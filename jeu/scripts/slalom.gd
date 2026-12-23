@@ -123,7 +123,7 @@ func total() -> float: return time + missed * PENALTY
 func step(dt: float, sk: Skier) -> void:
 	if state != "run": return
 	time += dt
-	if _rec.size() * 0.1 <= time: _rec.append([snappedf(sk.pos.x, 0.01), snappedf(sk.pos.y, 0.01), snappedf(sk.pos.z, 0.01), snappedf(sk.yaw, 0.001), snappedf(sk.lean, 0.01)])
+	if _rec.size() * 0.1 <= time: _rec.append([snappedf(sk.pos.x, 0.01), snappedf(sk.pos.y, 0.01), snappedf(sk.pos.z, 0.01), snappedf(sk.yaw, 0.001), snappedf(-sk.lean if sk.switch else sk.lean, 0.01)])
 	var p := Vector2(sk.pos.x, sk.pos.z)
 	if next < gates.size():
 		var g: Dictionary = gates[next]

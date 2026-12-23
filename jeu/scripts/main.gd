@@ -755,6 +755,7 @@ func _update_body(dt: float) -> void:
 	_up = goal if dt >= 0.99 else _up.slerp(goal, 1.0 - exp(-dt * (18.0 if skier.grounded or skier.riding else 7.0))).normalized()
 	_air = move_toward(_air, 0.0 if skier.grounded or skier.riding else 1.0, dt * (4.0 if not skier.riding else 9.0))
 	var up := _up
+	var vlean := -v_lean if skier.switch else v_lean              # en arrière, la gauche du corps est la droite de la course
 	var yaw := v_yaw - signf(v_lean) * skier.over * 0.24        # en dérapage, les skis se mettent un peu en travers
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
 	fwd = (fwd - up * fwd.dot(up)).normalized()
@@ -774,6 +775,7 @@ func _update_body(dt: float) -> void:
 	body.tr_arch = lerpf(body.tr_arch, arch, ks); body.tr_tuck = lerpf(body.tr_tuck, grp, ks); body.tr_open = lerpf(body.tr_open, open, minf(1.0, dt * 9.0))
 	body.tr_spin = lerpf(body.tr_spin, clampf(skier.spin_v / 5.5, -1.0, 1.0) * w_air * (1.0 - 0.7 * land) * (0.35 if fw > 0.0 else 1.0) if skier.big else (-sin(skier.rail_side) if skier.riding else 0.0), minf(1.0, dt * 10.0))
 	body.tr_grab = skier.grab; body.tr_kind = skier.grab_kind
+	_switch_pose(dt, vlean)
 	ct += 0.45 * maxf(grp, absf(body.tr_spin) * 0.6) + 0.25 * skier.grab - 0.55 * land - 0.5 * arch * w_air
 	_cork = lerpf(_cork, clampf(skier.spin_v / 7.0, -1.0, 1.0) * 0.42 * w_air * smoothstep(0.15, 0.55, skier.eta) if skier.big else 0.0, minf(1.0, dt * 6.0))
 	crouch += (clampf(ct, 0.0, 1.0) - crouch) * minf(1.0, dt * (30.0 if mog > 0.2 else (16.0 if skier.compress < -0.15 else 8.0)))
@@ -792,24 +794,36 @@ func _update_body(dt: float) -> void:
 	_lift = lerpf(_lift, minf(lift, 0.3), minf(1.0, dt * 40.0))
 	if _lift > 0.002: body.global_position.y += _lift
 	if menu.visible and (menu.page == "home" or (menu.page == "options" and menu._from == "home")): body.global_position += up * 0.07      # écran d'accueil : skis entiers sur la neige
-	if skier.grounded and skier.doll == null: body.global_position -= up * skier.sink; body.ski_pitch += 0.09 * skier.deep * skier.floaty      # skis dans la poudre, spatules qui ressortent
+	if skier.grounded and skier.doll == null: body.global_position -= up * skier.sink; body.ski_pitch += (0.09 if not skier.switch else -0.05) * skier.deep * skier.floaty      # skis dans la poudre, spatules qui ressortent
 	var poster := menu.page == "home" or (menu.page == "options" and menu._from == "home")
 	if poster: crouch = 0.45
 	# poudre accrochée : elle vient avec la neige profonde et les chutes, elle s'envole avec la vitesse
 	var got := 0.55 if skier.crash_t > 0.0 else skier.deep * (0.35 + 0.5 * absf(skier.lean)) if skier.grounded else 0.0
 	_snowy = move_toward(_snowy, maxf(got, 0.0), dt * (0.9 if got > _snowy else 0.03 + 0.004 * skier.speed())) if dt < 0.99 else 0.0
 	body.weather(_snowy, smoothstep(5.0, 28.0, skier.speed()))
-	body.pose(crouch, 0.16 if poster else -v_lean + sin(skier.t * 9.0) * 0.30 * skier.wobble, skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
+	body.pose(crouch, 0.16 if poster else -vlean + sin(skier.t * 9.0) * 0.30 * skier.wobble + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
 	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
 		var hd3 := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 1.0 else Vector3(sin(yaw), 0, cos(yaw))
-		var turn := Basis(Vector3.UP.cross(hd3), v_flip) * Basis(hd3, _cork) * Basis(Vector3.UP.cross(hd3), -absf(_cork) * 0.55)
+		var turn := Basis(Vector3.UP.cross(hd3), -v_flip if skier._sw0 else v_flip) * Basis(hd3, _cork) * Basis(Vector3.UP.cross(hd3), -absf(_cork) * 0.55)
 		var c := body.global_transform.basis.y * body.com; var bt := body.global_transform
 		body.global_transform = Transform3D(turn * bt.basis, bt.origin + c - turn * c + bt.basis.y * maxf(0.0, 0.92 - body.com) * _air * 0.7)
 	if skier.doll != null:            # chute : le corps suit Ragdoll ; relevé : il revient en douceur à la pose debout
 		var w := smoothstep(0.0, 0.10, skier.doll.t)
 		if skier.rising: w = smoothstep(0.12, 1.0, skier.crash_t / Skier.RISE)
 		body.pose_doll(skier.doll, _vu, w, skier.doll.released and not (skier.rising and skier.crash_t < 0.6 * Skier.RISE), dt)
+
+## en arrière : il regarde par-dessus l'épaule du côté où il tourne ; prévenu une seule fois de la façon d'en sortir
+var _back_t := 0.0
+var _back_told := false
+var _fp_off := 0.0               # vue subjective : écart entre le regard et le corps (le regard reste vers l'aval)
+func _switch_pose(dt: float, vlean: float) -> void:
+	var on := skier.facing_back() and skier.crash_t <= 0.0
+	if on and body.tr_back < 0.1 and absf(skier.spin) > 1.0: body.tr_side = signf(skier.spin)      # la tête finit le tour commencé
+	var want: float = signf(vlean) if on and absf(vlean) > 0.22 else signf(body.tr_side)
+	body.tr_side = move_toward(body.tr_side, want, dt * 3.5); body.tr_back = move_toward(body.tr_back, 1.0 if on else 0.0, dt * 4.5) if dt < 0.99 else (1.0 if on else 0.0)
+	_back_t = _back_t + dt if skier.switch and skier.grounded and skier.speed() > 3.0 else 0.0
+	if _back_t > 2.8 and _back_t < 9.0 and not _back_told: _back_told = true; _message("En arrière : un nouveau 180 te remet face à la pente", 2.6)
 
 func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos
@@ -822,7 +836,8 @@ func _update_camera(dt: float, snap: bool) -> void:
 		camera.fov = 46.0; camera.position = p - to * 4.4 - rt * 1.15 + Vector3(0, 0.95, 0)
 		camera.position.y = maxf(camera.position.y, core.height(camera.position.x, camera.position.z) + 0.5)
 		camera.look_at(camera.position + to * 10.0 + Vector3(0, 1.0, 0)); _cam_off = camera.position - p; return
-	var head := Vector3(sin(v_yaw), 0, cos(v_yaw))
+	var head := Vector3(sin(v_yaw), 0, cos(v_yaw)) * (-1.0 if skier.switch else 1.0)
+	if skier._stand: head = cam_dir                                # il se retourne sur place : la caméra ne bouge pas
 	var sp := skier.speed()
 	var want := head
 	if sp > 2.5: want = Vector3(skier.vel.x, 0, skier.vel.z).normalized().lerp(head, 0.3 if skier.grounded else 0.0).normalized()
@@ -848,9 +863,13 @@ func _update_camera(dt: float, snap: bool) -> void:
 		if menu.opts.shake: eye += (bb0.y * sin(skier.t * 31.0) + bb0.x * 0.6 * sin(skier.t * 23.0 + 1.0)) * shake
 		# regard le long de la pente, un peu vers le bas (spatules en bas de l'écran), roulis modéré dans les virages
 		var bb := body.global_transform.basis
-		var fwd := bb.z.normalized()
+		var turned := PI * signf(body.tr_side) if (skier.facing_back() or skier._stand) and skier.crash_t <= 0.0 else 0.0
+		if skier._stand: turned = wrapf(skier._stand_to - v_yaw, -PI, PI)
+		elif absf(_fp_off) > 2.5 and absf(turned) > 2.5: _fp_off = absf(_fp_off) * signf(turned)
+		_fp_off = turned if snap or skier._stand else lerpf(_fp_off, turned, 1.0 - exp(-9.0 * dt))
+		var fwd := bb.z.normalized().rotated(bb.y.normalized(), _fp_off)
 		var upv := bb.y.normalized()
-		var tilt := bb.x * (-v_lean * 0.3)
+		var tilt := bb.x * (-v_lean * 0.3) * cos(_fp_off)
 		cam_pos = eye
 		camera.position = eye
 		var gz := fwd.rotated(Vector3.UP, look_off.x)
@@ -953,6 +972,7 @@ func _update_snow_fx() -> void:
 	var sp := skier.speed()
 	var on := skier.grounded and skier.crash_t <= 0.0 and sp > 0.5
 	var b := body.global_transform
+	if skier.switch: b.basis = Basis(-b.basis.x, b.basis.y, -b.basis.z)      # repère de la course, pas du corps
 	if on:
 		var side := b.basis.x
 		var pts := []
