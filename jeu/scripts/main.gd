@@ -1416,6 +1416,10 @@ func _track_run(dt: float) -> void:
 	if stepd < 10.0: run.dist += stepd
 	run.last = skier.pos
 	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos); _lift_here(); _park_step(dt)
+	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 and _at_lift < 0 and skier.assis.is_empty() else 0.0
+	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
+	for n in chrono.sounds: audio.play(n, 0.45)
+	chrono.sounds.clear()
 
 ## passage dans le snowpark : les points des figures s'additionnent de l'entrée à la sortie, record gardé
 var _park := {"on": false, "pts": 0, "n": 0, "out": 0.0}
@@ -1441,10 +1445,6 @@ func _park_step(dt: float) -> void:
 		if fl: fl.store_string(JSON.stringify({"record": _park.pts}))
 	_message("Snowpark  ·  %d figure%s  ·  %d points\n%s" % [_park.n, "s" if _park.n > 1 else "", _park.pts, "nouveau record" if rec else "record %d" % old], 4.0)
 	if rec: audio.play("medal", 0.35)
-	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 else 0.0
-	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
-	for n in chrono.sounds: audio.play(n, 0.45)
-	chrono.sounds.clear()
 
 ## nuage d'éclats : choc, réception, jeune sapin traversé
 func _puff(force: float) -> void:
