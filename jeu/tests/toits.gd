@@ -17,14 +17,14 @@ func _initialize() -> void:
 
 func _inp(o := {}) -> Dictionary: return {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}.merged(o, true)
 func _series(nm: String, list: Array, kmh: float) -> void:
-	var n := 0; var pose := 0; var out := 0; var stuck := 0; var why := {}; var glide := 0.0; var jerk := 0; var worst := 0.0; var shown := 0; var named := {}; var after := {}
+	var n := 0; var pose := 0; var out := 0; var stuck := 0; var ride := 0; var why := {}; var glide := 0.0; var jerk := 0; var worst := 0.0; var shown := 0; var named := {}; var after := {}
 	for e in list:
 		for k in 8:
 			var d: Vector2 = (e[1] as Vector2).rotated(k * PI / 4.0); var p: Vector2 = e[0] - d * 2.0; var y: float = m.solids.ground(p.x, p.y, 9999.0)[0]
 			if y < m.core.height(p.x, p.y) + 1.5: continue
 			n += 1; s.place(p.x, p.y, atan2(d.x, d.y)); s._take_off(); s.pos.y = y + 1.5; s.vel = Vector3(d.x, 0, d.y) * kmh / 3.6; s.events.clear(); var on := false; var end := false; var dist := 0.0; var fell := false
 			for i in 120 * 14:
-				var p0 := s.pos; var v0 := s.vel; var was := s.grounded; var slow := s.grounded and s.speed() < 2.0 and i > 120; var aval := wrapf(atan2(s.normal.x, s.normal.z) - s.yaw, -PI, PI) if s.normal.y < 0.995 else 0.0
+				var p0 := s.pos; var v0 := s.vel; var was := s.grounded; var slow := s.grounded and s.speed() < 4.0 and s.vel.y > -0.3 and i > 120; var aval := wrapf(atan2(s.normal.x, s.normal.z) - s.yaw, -PI, PI) if s.normal.y < 0.995 else 0.0
 				s.step(DT, _inp({"push": 1.0 if slow else 0.0, "steer": clampf(-aval * 2.0, -1.0, 1.0) if slow else 0.0}))      # presque arrêté : on se tourne vers la pente, comme un joueur
 				var dy := absf(s.pos.y - p0.y - v0.y * DT); var lim := 0.05 + 1.2 * s.speed() * DT + absf(s.vel.y - v0.y) * DT
 				if dy > lim and s.crash_t <= 0.0:
@@ -38,8 +38,9 @@ func _series(nm: String, list: Array, kmh: float) -> void:
 				if on and s.grounded and s.on_rock != 2: end = true
 			if on: pose += 1; glide += dist
 			if end: out += 1
+			elif s.riding: ride += 1
 			elif on and not fell: stuck += 1; after[Vector2i(s.pos.x, s.pos.z)] = "%.1f m/s, air %s, y %.0f, neige %.0f, sens %d, parti de %s" % [s.speed(), not s.grounded, s.pos.y, m.core.height(s.pos.x, s.pos.z), k, e[0]]
-	print("%s : %d essais, posé %d, sorti %d, tombé %s, bloqué %d %s, glisse moyenne %.1f m, secousses %d (pire %.2f m), figures %s" % [nm, n, pose, out, why, stuck, after if stuck < 16 else "", glide / maxf(1.0, pose), jerk, worst, named])
+	print("%s : %d essais, posé %d, sorti %d, tombé %s, encore sur un câble %d, toujours sur le toit après 14 s %d %s, glisse moyenne %.1f m, secousses %d (pire %.2f m), figures %s" % [nm, n, pose, out, why, ride, stuck, after if stuck < 16 else "", glide / maxf(1.0, pose), jerk, worst, named])
 
 func _cables() -> void:
 	var ls: Array = m.station.lines; var tot := {}; var bad := 0
@@ -67,12 +68,13 @@ func _cables() -> void:
 	for i in range(0, vus.size(), maxi(1, vus.size() / 25)):
 		var r: Dictionary = vus[i]
 		for c in [[20.0, 0.0], [40.0, 0.5], [60.0, 0.0]]:
-			var u: float = (r.a + r.b) * 0.5; u -= m.station.ecart(r, u); var q := Parc.rail_at(r, u); s.place(q.x, q.z, r.yaw); s._take_off(); s.pos = q + Vector3(r.w.x * c[1], 0.6, r.w.y * c[1]); s.vel = Vector3(r.f.x, 0, r.f.y) * c[0] / 3.6; s.pos -= (s.vel - Vector3(r.f.x, 0, r.f.y) * 5.0) * 0.25; s.events.clear(); var on := false; var res := "manqué"; var t := 0.0; var off := 0.0
+			var u: float = (r.a + r.b) * 0.5; u -= m.station.ecart(r, u); var way := Parc.rail_at(r, u + 1.0) - Parc.rail_at(r, u); u -= (c[0] / 3.6 - 5.0) * 0.3; var q := Parc.rail_at(r, u); s.place(q.x, q.z, r.yaw); s._take_off(); s.pos = q + Vector3(r.w.x * c[1], 0.6, r.w.y * c[1]); s.vel = way.normalized() * c[0] / 3.6; s.events.clear(); var on := false; var res := "manqué"; var t := 0.0; var off := 0.0
 			for j in 120 * 30:
 				m.station._t += DT; s.step(DT, _inp({"jump": s.riding and t > 3.0 and t < 3.4}))
 				if s.riding: on = true; t += DT; off = maxf(off, absf(m.station.ecart(s.rail, s.rail_u)) if t > 0.6 and s.rail.has("arc") else 0.0)
 				if s.events.has("crash"): res = "CHUTE " + s.crash_msg; break
 				s.events.clear()
 				if s.grounded: res = "posé" if on else "manqué"; break
-			tot[res] = tot.get(res, 0) + 1; if on: len.append(off)
+				if on: res = "jamais descendu"
+			res = "%d km/h %s" % [c[0], res]; tot[res] = tot.get(res, 0) + 1; if on: len.append(off)
 	print("SIÈGES : ", tot, ", décalage maximal avec le siège %.2f m" % (len.max() if len.size() > 0 else 0.0))

@@ -502,7 +502,9 @@ func _leave(pop: bool) -> void:
 	if rail.has("line"): rail_info.pts = 200 + int(minf(L, 200.0) * 2.0)
 	riding = false; _rail_no = 0.35
 	if pop: _pop(normal); _need_release = true
-	var haut := rail.has("line"); rail = {}
+	var haut := rail.has("line")
+	if rail.has("arc"): _rail_no = 1.5; vel += Vector3(rail.f.x, 0, rail.f.y) * 3.5      # d'un siège, on s'élance vers l'avant, sans retomber dessus
+	rail = {}
 	var kept := _popped; _take_off(); _popped = kept
 	if haut: _mou = 8.0
 	if L > 2.5: events.append("railed")
