@@ -77,7 +77,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   - `scripts/main.gd` (scène, caméra, interface, boucle), `skier.gd` (glisse, sauts, figures, rails), `skier_body.gd` (corps et tenue),
     `ragdoll.gd` (chutes), `heightfield.gd` (relief), `mask.gd` (piste, forêt, bâtiments), `terrain.gd`, `forest.gd`, `rocks.gd`,
     `station.gd`, `crowd.gd` (autres skieurs), `chrono.gd`, `slalom.gd`, `monde.gd` (lieux et étoiles), `parc.gd` (snowpark),
-    `map_view.gd` (plan), `menu.gd` (menus et réglages), `mood.gd` (lumières), `ski_audio.gd`, `bench.gd` (test de fluidité).
+    `map_view.gd` et `plan.gd` (plan, pistes et noms selon le zoom), `figures.gd` (collection, points, rangs), `aisance.gd` (qualités, résolution automatique, limite d'images), `menu.gd` (menus et réglages), `mood.gd` (lumières), `ski_audio.gd`, `bench.gd` (test de fluidité).
   - `data/` : terrain et objets, produits par `tools/`. `tests/` : contrôles automatiques.
 - `prototype-web/` : tout premier prototype dans le navigateur (novembre 2026). Abandonné, gardé car `jeu/tools/prepare.py` lit ses données.
 - `memoire/` : chantiers et journal.
@@ -90,6 +90,10 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - Relief affiché = relief de la physique. Toute forme ajoutée passe par `HeightField.height()`.
 - Dans le code, lire les images par `load()` : en version exportée, les `.png` d'origine n'existent plus.
 - Dossier des records : il porte encore l'ancien nom, « Les Arcs Ski » (`custom_user_dir_name` dans `project.godot`). **Ne pas le changer** : les records seraient perdus.
+- `moguls.bin` (format BOS2) : bosses, aspérités et rebords des pistes, refaits par `tools/make_asperites.py data` (relançable ; part de `tools/bosses_base.bin`).
+- `terrain.gdshader` a une version allégée (`#ifdef LEGER`) : toute couleur changée dans l'une doit l'être dans l'autre.
+- Médailles : à recaler (`tools/make_medals.py`, marche à suivre en tête du fichier, environ 5 min en parallèle) dès que la glisse, les bosses, le relief ou les tracés changent.
+- Motif sur le corps du skieur : le fixer aux UV, jamais à `VERTEX`, qui suit la pose.
 - Le snowpark se pose en dernier sur le terrain (`tools/make_parc.py`, une seule fois).
 - Après une chute filmée en mode test (`--choc`), Godot peut planter en quittant : connu, sans effet en jeu.
 
@@ -113,17 +117,19 @@ environ une minute, deux rendus en même temps au plus. Blender s'utilise par `p
 `tools/exporter.sh` fabrique deux zips, sans rien à installer :
 - `Powder-windows.zip` : PC avec carte graphique.
 - `Powder-pc-leger.zip` : PC sans carte graphique. Même jeu, plus un `override.cfg` qui choisit le rendu simplifié de Godot ;
-  la qualité démarre alors sur « Légère ». Mesuré sans carte graphique, même vue : Haute 2,7 s par image, Légère 0,9 s, cette version 0,5 s.
+  la qualité démarre alors sur « Très légère », 2 à 3 fois moins chère que l'ancienne « Légère » (mesuré en rendu logiciel seulement).
 
 Jamais essayé sur un vrai PC Windows par Claude. Un ami sans carte graphique teste (2026-12-23) : attendre son résultat de
-Réglages → « Tester la fluidité ». Si c'est trop lent : ajouter un niveau « Très légère » (moins de sapins et de rochers, sans ombres).
+Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec l'ancienne « Légère »).
 
 ## Reste à faire
 
+- Accepté, à faire juste après les retours du testeur : snowpark (plus de vitesse, bosses plus hautes, modules variés), télésièges montants où s'asseoir, forêt lointaine plus dense, puis tenues assorties et personnages.
+- Fluidité, pistes notées : lissage 2X en Haute (à juger sur son PC), immeubles proches et falaises encore lourds. Rendu simplifié : traces de ski trop sombres à l'ombre.
 - Vie dans Arc 1950 : boutiques, passants, terrasses (prochaine étape proposée).
-- Bas de Peisey-Vallandry coupés par le bord du terrain ; noms qui se chevauchent sur le plan général.
+- Bas de Peisey-Vallandry coupés par le bord du terrain.
 - Six sommets pointus atteints seulement en cliquant sur le plan.
 - Page web « Les Arcs Ski » : c'est l'ancien prototype du 24 novembre, pas ce jeu.
 
-Questions posées à l'utilisateur, sans réponse : résultat du test de fluidité sur son PC, largeur des couloirs, poudreuse trop
+Questions posées à l'utilisateur, sans réponse : résultat du nouveau test de fluidité (l'ancien, en QHD : 145 à 209 images/s), le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop
 punitive ou non, avis sur les sons, difficulté des médailles, plaisir de l'Aiguille Rouge et du Grand Col, télésiège jouable.
