@@ -3,9 +3,14 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Toits, câbles et sièges
+- On se pose sur les maisons, les gares, les câbles, les sièges et cabines qui descendent (mécanisme des rails du snowpark), et on en ressort. Six figures de plus dans la collection.
+- Atteignables par un vrai saut : 363 maisons sur 1498, 72 tronçons de câble sur 920. Pas fait : sièges montants, perches de téléski.
+- Vérifié : `toits`, `sortie`, `parc`, `collection`. Jamais joué à la main.
+
 ## 2026-12-23 · Plan, collection de figures, points et rangs
 - Plan : pistes et noms dessinés par le jeu (`plan.gd`), de plus en plus précis en zoomant ; survol qui allume la piste. Damier d'arrivée seulement pour la piste en cours.
-- 40 figures à collectionner, total de points gardé, 10 rangs qui débloquent tenues et masques (`figures.gd`, `main._gain`). Médailles durcies, à recaler une fois la nouvelle glisse fusionnée.
+- 46 figures à collectionner, total de points gardé, 10 rangs qui débloquent tenues et masques (`figures.gd`, `main._gain`). Médailles durcies, à recaler une fois la nouvelle glisse fusionnée.
 - Vérifié : clics, lancement, images du plan et des pages. Pas essayé : manette dans les nouvelles pages, aspect des nouvelles tenues.
 
 ## 2026-12-23 · Ralenti des figures

@@ -5,4 +5,4 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 
 | Depuis | Chantier | Fichiers touchés (binaires compris) | Où ça en est |
 |---|---|---|---|
-| 2026-12-23 | Retours du testeur (5 agents + vérification générale) | presque tout `jeu/scripts/`, `shaders/terrain.gdshader`, `data/moguls.bin`, `data/chronos.json` | ralenti, plan et collection faits (branche `claude/friendly-johnson-vmutxm`), quatre lots en cours, pas encore sur `main` ; ne rien toucher dans `jeu/` en attendant |
+| 2026-12-23 | Retours du testeur (5 agents + vérification générale) | presque tout `jeu/scripts/`, `shaders/terrain.gdshader`, `data/moguls.bin`, `data/chronos.json` | ralenti, plan, collection et toits faits (branche `claude/friendly-johnson-vmutxm`), trois lots en cours (fluidité, glisse, terrain), pas encore sur `main` ; ne rien toucher dans `jeu/` en attendant |
