@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · S'asseoir sur les télésièges qui montent
+- On s'assoit en sautant sur un siège (à moins d'un mètre de côté ; presque sûr jusqu'à 30 km/h, environ 7 fois sur 10 à 50 en visant bien, quasi impossible à 60) ou en attendant sur un quai de neige sous la gare. Espace pour descendre, sortie toute seule en haut. Quais ajoutés sans qu'il l'ait demandé : `QUAIS := false` dans `station.gd` les retire. Figure « Télésiège » (49 en tout).
+- Vérifié après fusion : `telesiege` (22 quais sur 22 à l'arrêt, 21 montées sur 23 finies proprement), `toits`, `sortie`, `parc`, `arriere`, `collection`. Pas essayé au clavier, fluidité pas mesurée.
+- Reste : en haut de la ligne 3 un choc, en haut de la ligne 22 une chute contre un bâtiment si on ne touche à rien ; quai de six lignes dur à atteindre par l'arrière ; câble un peu trop bas sous certains pylônes. Pas encore sur `main` : livré avec le snowpark et la forêt.
+
 ## 2026-12-23 · Plus d'envol après une chute contre un bâtiment
 - Signalé par l'utilisateur (250 km/h vers le ciel), reproduit à 199 km/h près de Combettes : pendant une chute, un corps passé sous le bord d'un toit était remonté d'un coup, et cette correction comptait comme de la vitesse. Remontée progressive, et une chute ne peut plus accélérer que par la pesanteur (`ragdoll.gd`).
 - Vérifié avec `tests/envol.gd` : 608 essais dans ce coin, 0 envol (3 sur 424 avant) ; 1584 essais autour de 198 autres endroits, 0 envol. Chutes ordinaires inchangées (glisse médiane à 50 cm près). La plupart des bâtiments restent à essayer pendant la chasse aux bugs.
