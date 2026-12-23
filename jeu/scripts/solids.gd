@@ -100,6 +100,15 @@ func ground(x: float, z: float, y: float, with_rocks := true) -> Array:
 		if b.node == null and b.y1 < y and b.y1 > h and absf(o.dot(b.ax)) < b.h.x and absf(o.cross(b.ax)) < b.h.y: h = b.y1; m = 3
 	return [h, m]
 
+## dessous le plus bas au-dessus de y (la coque d'une gare) ; INF : le ciel
+func plafond(x: float, z: float, y: float) -> float:
+	var out := INF
+	for b in boxes.get(_k(x, z), []):
+		if b.y0 < y or b.y0 > out or not b.prof.is_empty(): continue
+		var o := Vector2(x, z) - (b.c as Vector2)
+		if absf(o.dot(b.ax)) < b.h.x + 0.5 and absf(o.cross(b.ax)) < b.h.y + 0.5: out = b.y0
+	return out
+
 ## boule de rayon r à la hauteur y0..y1 : [point corrigé, normale sortante, message, mou] ou []
 func wall(p: Vector2, r: float, y0: float, y1: float) -> Array:
 	for b in boxes.get(_k(p.x, p.y), []):

@@ -221,6 +221,8 @@ var tr_grab := 0.0
 var tr_kind := 0
 var tr_back := 0.0                  # en arrière : tête par-dessus l'épaule, buste ouvert (0..1)
 var tr_side := 1.0                  # épaule par-dessus laquelle il regarde : +1 gauche, -1 droite
+var tr_sit := 0.0                   # assis sur un télésiège (0..1) : skis à l'origine, posés sur le repose-pieds
+const BASSIN := Vector3(0, 0.50, -0.47)      # bassin par rapport aux skis, une fois assis (station.gd : PIEDS)
 var com := 0.95                     # hauteur du centre du corps dans la pose
 # par grab : pli du buste, roulis, lacet ; puis par ski (droit, gauche) : décalage, tangage (+ spatule en bas), lacet, roulis ; main(s) et point tenu sur le ski
 const GRAB := [
@@ -257,8 +259,12 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	fold -= 0.22 * tr_back
 	if tr_back > 0.001: hips_t.basis = hips_t.basis * Basis(Vector3.UP, tr_side * 0.22 * tr_back)
 	var torso_t := hips_t * Transform3D(Basis(Vector3.UP, tr_side * 0.70 * tr_back + tr_spin * 0.55 * (1.0 - 0.6 * gw) + float(gk.yaw) * gw) * _rx(lerpf(fold, maxf(fold * 0.5, 0.0) + float(gk.fold), gw)) * _rz(-lean * 0.55 + float(gk.roll) * gw), Vector3.ZERO)
-	var hx := -(0.18 + a * 0.42 + tuck * 0.6) * 0.8
-	var head_t := torso_t * Transform3D(Basis(Vector3.UP, tr_side * 1.35 * tr_back + tr_spin * 0.75) * _rx(hx * (1.0 - 0.75 * tr_back) - tr_tuck * 0.25 - tr_arch * 0.35) * _rz(lean * 0.3 - float(gk.roll) * gw * 0.7), dims.head)
+	var sw := tr_sit; var look := 0.42 * sin(t * 0.37) + 0.18 * sin(t * 0.83 + 1.0)
+	if sw > 0.0:                          # il s'assoit : le bassin part en arrière et descend, le buste se redresse contre le dossier
+		hips_t = hips_t.interpolate_with(Transform3D(_rx(-0.12), BASSIN), sw)
+		torso_t = Transform3D(Basis(torso_t.basis.get_rotation_quaternion().slerp(Quaternion(Vector3.RIGHT, 0.06 + 0.015 * sin(t * 1.4)), sw)), hips_t.origin)
+	var hx := -(0.18 + a * 0.42 + tuck * 0.6) * 0.8 * (1.0 - 0.9 * sw)
+	var head_t := torso_t * Transform3D(Basis(Vector3.UP, tr_side * 1.35 * tr_back + tr_spin * 0.75 + look * sw) * _rx(hx * (1.0 - 0.75 * tr_back) - tr_tuck * 0.25 - tr_arch * 0.35) * _rz(lean * 0.3 - float(gk.roll) * gw * 0.7), dims.head)
 	var plough := brake * 0.28 * (1.0 - 2.0 * tr_back)            # en arrière, le chasse-neige s'ouvre devant, talons serrés
 	var ski_t: Array[Transform3D] = []
 	for s in 2:
@@ -270,6 +276,9 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		if gw > 0.0:
 			var q: Array = gk.ski[s]
 			tr = Transform3D(tr.basis * Basis(Vector3.UP, float(q[2]) * gw) * _rx(float(q[1]) * gw) * _rz(float(q[3]) * gw), tr.origin + (q[0] as Vector3) * gw)
+		if sw > 0.0:                      # skis qui pendent : spatules un peu tombantes, chacun vit sa vie
+			var dn := (0.15 if s == 0 else 0.10) + 0.045 * sin(t * 1.1 + s * 1.9)
+			tr = tr.interpolate_with(Transform3D(Basis(Vector3.UP, (0.05 if s == 0 else -0.07)) * _rx(dn), Vector3((-0.13 if s == 0 else 0.13), 0.0, 0.0)), sw)
 		var loose := maxf(maxf(absf(tr_spin) * 0.8, tr_tuck), tr_open * 0.5) * (1.0 - gw)      # en l'air les skis ne restent jamais parfaitement parallèles
 		if loose > 0.01: tr = Transform3D(tr.basis * Basis(Vector3.UP, (0.10 if s == 0 else -0.07) * loose) * _rx((-0.16 if s == 0 else 0.05) * loose - tr_tuck * 0.12), tr.origin + Vector3(0, (0.07 if s == 0 else 0.0) * loose, (0.05 if s == 0 else -0.04) * loose))
 		ski_t.append(tr)
@@ -280,9 +289,10 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		var W: Vector3 = ski_t[h[1]] * (h[2] as Vector3); held[h[0]] = W
 		var S: Vector3 = torso_t * Vector3((-1.0 if h[0] == 0 else 1.0) * dims.shoulder.x, dims.shoulder.y, dims.shoulder.z); var far: float = S.distance_to(W) - (dims.upper + dims.fore) * 0.97
 		if far > 0.0 and gw > 0.0: var mv: Vector3 = (W - S).normalized() * far * gw; hips_t.origin += mv; torso_t.origin += mv; head_t.origin += mv
-	com = hips_t.origin.y + 0.12
+	com = lerpf(hips_t.origin.y + 0.12, 0.95, sw)
 	var swing := sin(t * 5.0) * push
-	var bend := [Vector3.ZERO, Vector3.ZERO]      # côté du coude, quand la main tient le ski
+	var bend := [Vector3.ZERO, Vector3.ZERO]      # côté du coude, quand la main tient le ski (ou le garde-corps)
+	var bw := maxf(gw, sw)
 	var elbow := []
 	var wrist := []
 	var upper_b := []
@@ -315,6 +325,11 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 			W = S + (W - S).limit_length((dims.upper + dims.fore) * 0.99); elbow[s] = (elbow[s] as Vector3).lerp(_elbow(S, W, away), gw); wrist[s] = W; bend[s] = away
 			var y := -(torso_t.basis * Vector3(sg * 0.75, 0.10, -0.65)).normalized(); var z := (torso_t.basis.y - y * torso_t.basis.y.dot(y)).normalized()      # bâton vers l'arrière et dehors
 			poles[s].transform = Transform3D(poles[s].transform.basis.get_rotation_quaternion().slerp(Basis(y.cross(z), y, z).orthonormalized().get_rotation_quaternion(), gw), W)
+		if sw > 0.0:                      # mains posées sur le garde-corps, bâtons tenus au-dessus des genoux
+			var S: Vector3 = up_t.origin; var W: Vector3 = (wrist[s] as Vector3).lerp(Vector3(sg * 0.17, 0.80, -0.22), sw); var away := torso_t.basis * Vector3(sg * 0.35, -0.8, -0.5)
+			W = S + (W - S).limit_length((dims.upper + dims.fore) * 0.99); elbow[s] = (elbow[s] as Vector3).lerp(_elbow(S, W, away), sw); wrist[s] = W; bend[s] = away
+			var y := -Vector3(sg * (0.10 if s == 0 else 0.02), -0.50, 1.0).normalized(); var x := Vector3.UP.cross(y).normalized()
+			poles[s].transform = Transform3D(poles[s].transform.basis.get_rotation_quaternion().slerp(Basis(x, y, x.cross(y)).orthonormalized().get_rotation_quaternion(), sw), W)
 	# ---- recopie sur le squelette (pilote exprimé dans le repère du modèle -> espace squelette)
 	hips_t = m2s * hips_t; torso_t = m2s * torso_t; head_t = m2s * head_t
 	for s in 2:
@@ -338,7 +353,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	for s in 2:
 		var side: Callable = L if s == 1 else R          # bras 1 = gauche (+X)
 		var pu := (upper_b[s] as Basis) * Vector3.FORWARD; var pl2 := (lower_b[s] as Basis) * Vector3.BACK
-		if bend[s] != Vector3.ZERO: var bn: Vector3 = m2s.basis * (bend[s] as Vector3).normalized(); pu = pu.lerp(bn, gw); pl2 = pl2.lerp(-bn, gw)
+		if bend[s] != Vector3.ZERO: var bn: Vector3 = m2s.basis * (bend[s] as Vector3).normalized(); pu = pu.lerp(bn, bw); pl2 = pl2.lerp(-bn, bw)
 		_aim(side.call("upperarm"), side.call("lowerarm"), elbow[s], Vector3.FORWARD, pu)
 		_aim(side.call("lowerarm"), side.call("hand"), wrist[s], Vector3.BACK, pl2)
 		var hn: String = side.call("hand"); var fn: String = side.call("lowerarm")

@@ -35,6 +35,7 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Zoom | molette | |
 | Plan des pistes (clic n'importe où : partir de là) | M | Select |
 | Prendre la remontée (au pied) | E | RB |
+| Descendre d'un télésiège | Espace | A |
 | Couper / remettre le son | N | |
 | Plein écran / fenêtre | F11 | |
 | Menu | Échap | Start |
@@ -80,6 +81,9 @@ Trois lignes côte à côte : **bleue** à droite (sauts de 7 à 8 m, box), **ro
 - **Toits** : un saut depuis un talus ou un bord de piste mène sur bien des chalets ; on glisse sur la neige du toit et on ressort par le bord. Arrivé un peu court (moins d'un mètre sous le bord), le skieur se hisse. Les cheminées sont dures.
 - **Câbles, sièges et cabines** : un câble se prend comme un rail, dans le sens de la descente ; Espace saute, les pylônes se passent tout seuls, et l'on est ralenti puis lâché avant la gare du bas. Un siège ou une cabine qui descend porte le skieur jusqu'à ce qu'il saute.
   Figures : « Toit », « Toit à toit », « Gare », « Câble », « Siège », « Cabine ». Contrôles : `DUREE=600 tests/banc.sh toits` (posé, glissé, sorti, tombé) et `tests/toits_cherche.gd` (ce qui est vraiment atteignable, plusieurs minutes).
+- **Télésièges** : on s'assoit sur un siège qui monte. Le plus simple : grimper sur le **quai de neige** de la gare du bas, s'arrêter sur la ligne rouge face à la montée, le siège suivant cueille le skieur (un toutes les 5 s).
+  On peut aussi sauter dessus en route. Il faut être à peu près en face d'une place libre et ne pas arriver trop vite ; sinon le siège passe, sans chute. **Espace** pour descendre quand on veut ; en haut, le skieur se lève et repart tout seul.
+  Réglages : `PRISE` et `_assoir` (`skier.gd`), quais : `_quai` (`station.gd`, `QUAIS := false` les retire). Contrôle : `DUREE=900 tests/banc.sh telesiege [quai|prise|montee|saut]` ; images : `tests/telesiege_img.gd`.
 - Les points de tout le passage s'additionnent, avec un record.
 - **Ralenti** léger sur les grosses figures (salto, plus d'un tour, ou presque un tour avec un grab), seulement au snowpark. Réglages → « Ralenti au snowpark ».
 

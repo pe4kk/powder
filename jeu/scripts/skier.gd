@@ -110,6 +110,8 @@ var mogul_turns := 0           # virages enchaînés en cadence dans les bosses
 var mogul_run := 0             # nombre de virages de la dernière série terminée (événement « moguls »)
 var _work := 0.0               # les jambes travaillent : virages récents 0..1
 var _out := 0.0                # temps passé hors des bosses
+var assis := {}                 # assis sur un télésiège : le siège (station.nacelle) ; {} sinon
+var assise := 0.0               # 0 debout .. 1 assis (pose)
 var _free := 0.0              # quelques instants sans obstacles pour sortir d'un blocage
 
 func _init(h: HeightField, m: Mask, f: Forest) -> void:
@@ -163,11 +165,11 @@ func place(x: float, z: float, y_aw: float) -> void:
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
 	flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; riding = false; pivot = false; _stand = false; switch = false; _sw0 = false; mogul_turns = 0; _work = 0.0; _toit = {}; _mou = 0.0
-	floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0
+	floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0; _lache(); assise = 0.0
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
 func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.ZERO) -> void:
-	riding = false; _toit = {}
+	riding = false; _toit = {}; _lache()
 	_jolt = 0.0
 	if crash_t > 0.0: return
 	if v == Vector3.INF: v = vel
@@ -230,6 +232,9 @@ func step(dt: float, inp: Dictionary) -> void:
 	if crash_t > 0.0: _fall(dt, inp); return
 	_rail_no = maxf(0.0, _rail_no - dt)
 	if riding: _slide(dt, inp, inp.steer); return
+	assise = move_toward(assise, 0.0 if assis.is_empty() or assis.s > assis.l.half - 2.2 else 1.0, dt / 0.40)
+	if not assis.is_empty(): _telesiege(dt, inp); return
+	if station != null and _rail_no <= 0.0 and _assoir(dt, inp): return
 
 	var on_p := mask.piste(pos.x, pos.z)
 	on_piste = on_p
@@ -556,6 +561,61 @@ func _leave(pop: bool) -> void:
 	if haut: _mou = 8.0
 	if L > 2.5: events.append("railed")
 
+## un siège qui monte passe sous lui (ou le cueille par-derrière, comme sur un quai) : s'il y est à peu près, il s'assoit à la place libre la plus proche.
+## Rien n'attire de loin : dans les derniers centimètres seulement, un petit coup de pouce de côté.
+const PRISE := {"x": 0.62, "z0": -0.75, "z1": 0.65, "bas": -0.60, "sol": -1.0, "haut": 0.45}      # écarts permis (m) : de côté, en retrait, devant, dessous (en l'air, puis skis au sol), dessus
+func _assoir(dt: float, inp: Dictionary) -> bool:
+	var c := station.siege_pres(pos)
+	if c.is_empty() or absf(c.x) > 1.3 or c.y > 1.6 or c.y < -1.2: return false
+	var hv := Vector2(vel.x, vel.z); var vf: float = hv.dot(c.f) - c.l.speed; var vw := hv.dot(c.w)
+	if absf(vf) > 9.0 or absf(vw) > 5.0 or vel.y < -11.0 or absf(wrapf(flip, -PI, PI)) > 1.0 or flip_way != 0: return false
+	var cy := atan2(c.f.x, c.f.y)
+	if absf(wrapf(yaw - cy, -PI, PI)) > 1.9: return false                                       # il lui tourne le dos : on ne s'assoit pas à l'envers
+	if not grounded and absf(c.z) < 2.0: vel += Vector3(c.w.x, 0, c.w.y) * (clampf(-c.x * 4.0, -1.5, 1.5) - vw) * minf(1.0, dt * 4.0)
+	if absf(c.x) > PRISE.x or c.z < PRISE.z0 or c.z > PRISE.z1 or c.y > PRISE.haut or c.y < PRISE["sol" if grounded else "bas"] or vel.y > 3.0: return false
+	if vf > 4.0 and c.y < 0.1: return false                                                    # trop vite par-derrière : on ne traverse pas le dossier
+	var at := station.suspendu(c.l, c.s, cy, 0.0) * (Station.PIEDS + Vector3(c.px, 0, 0))
+	var tan3 := (station.cable(c.l, c.s + 1.0) - station.cable(c.l, c.s)).normalized() * float(c.l.speed)
+	assis = {"l": c.l, "i": c.i, "x": c.px, "s": c.s, "s0": c.s, "a": 0.0, "a0": 0.0, "v": clampf(-vf * 0.035, -0.22, 0.22), "yaw": cy, "yaw0": cy, "k": -1, "t": 0.0, "de": c.s, "libre": false,
+		"d": pos - at, "d0": pos - at, "dv": (vel - tan3).limit_length(3.5), "dy": wrapf(yaw - cy, -PI, PI), "dy0": wrapf(yaw - cy, -PI, PI)}
+	assis.T = station.suspendu(c.l, c.s, cy, 0.0); station.nacelle = assis
+	grounded = false; flip = 0.0; spin = 0.0; spin_v = 0.0; grab = 0.0; big = false; eta = 9.0; meant = false; switch = false; _sw0 = false; pivot = false; _stand = false; _popped = false; _jump_held = false; _need_release = inp.jump
+	compress = 0.0; skid = 0.0; carve = 0.0; over = 0.0; mogul = 0.0; on_rock = 0; _hang = 0.0; _toit = {}; near_i = -1; events.append("assis")
+	return true
+
+## porté par le siège : position tirée de l'horloge des remontées ; Espace (appuyer, relâcher) : sauter ; en haut, il se lève et repart
+func _telesiege(dt: float, inp: Dictionary) -> void:
+	var n := assis; n.s0 = n.s; n.a0 = n.a; n.yaw0 = n.yaw; n.d0 = n.d; n.dy0 = n.dy
+	n.s += n.l.speed * dt; n.s += (station.abscisse(n.l, n.i, n.s) - n.s) * minf(1.0, dt * 4.0); n.t += dt
+	var k: int = station._sur(n.l, n.s) / 8
+	if n.k >= 0 and k != n.k: n.v += 0.06; events.append("metal")                                # galets d'un pylône
+	n.k = k; station.balance(n, dt)
+	n.dv += (-81.0 * n.d - 18.0 * n.dv) * dt; n.d += n.dv * dt; n.dy *= exp(-dt / 0.11)          # de sa place à lui à celle du siège, sans à-coup
+	pos = pose_assise(1.0)[1]; yaw = n.yaw + n.dy; vel = (station.cable(n.l, n.s + 0.5) - station.cable(n.l, n.s)).normalized() * float(n.l.speed)
+	normal = Vector3.UP; lean *= exp(-dt * 8.0); air_time = 0.0; tuck = 0.0; brake = 0.0; push = 0.0; mogul = 0.0; deep *= exp(-dt * 3.0)
+	if not inp.jump: _need_release = false
+	if inp.jump and not _need_release: _jump_held = true; compress = minf(1.0, compress + dt * 2.5)
+	elif not _jump_held: compress *= exp(-dt * 6.0)
+	if n.s >= n.l.half - 1.0: _descend(false)
+	elif _jump_held and not inp.jump: _descend(true)
+
+## repère du corps et position des skis sur le siège ; u : entre deux pas de physique
+func pose_assise(u: float) -> Array:
+	var n := assis; var T := station.suspendu(n.l, lerpf(n.s0, n.s, u), lerp_angle(n.yaw0, n.yaw, u), lerpf(n.a0, n.a, u))
+	return [T, T * (Station.PIEDS + Vector3(n.x, 0, 0)) + (n.d0 as Vector3).lerp(n.d, u), T.basis * Basis(Vector3.UP, lerpf(n.dy0, n.dy, u))]
+
+func _descend(saut: bool) -> void:
+	var n := assis; var L: float = n.s - n.de; var f := Vector3(sin(n.yaw), 0, cos(n.yaw)); var c := compress
+	rail_info = {"name": "Télésiège", "len": L, "t": n.t, "pts": 250}
+	_lache(); n.v -= 0.30 if saut else 0.12; _jump_held = false; _need_release = true; compress = 0.0
+	vel = Vector3(vel.x, 0, vel.z) + f * (1.5 if saut else 0.6) + Vector3.UP * ((2.4 + 1.8 * c) if saut else 0.0)
+	_take_off(); _popped = saut; _pop_v = 0.0; _mou = 1.0; _rail_no = 1.5; yaw = n.yaw
+	if saut: events.append("jump")
+	if L > 60.0: events.append("railed")
+
+func _lache() -> void:
+	if not assis.is_empty(): assis.libre = true; assis.t = 0.0; assis = {}
+
 ## skis contre le flanc d'un rail : petit choc, on est repoussé, jamais de chute
 func _graze() -> void:
 	for r in parc.rails_at(pos.x, pos.z):
@@ -598,7 +658,7 @@ func _pop(n: Vector3) -> void:
 
 ## glissade sur un toit : « Toit » (ou « Gare »), « Toit à toit » si l'on saute de l'un à l'autre ; comptée une fois reposé sur la neige
 func _sur_toit(dt: float) -> void:
-	if on_rock == 2:
+	if on_rock == 2 and solids.nom != "Quai":
 		if _toit.is_empty(): _toit = {"nom": solids.nom, "t": 0.0, "d": 0.0, "n": 1, "c": solids.lieu}
 		if _toit.c.distance_squared_to(solids.lieu) > 1.0 and air_time > 0.25: _toit.n += 1      # un autre toit, atteint en sautant
 		_toit.c = solids.lieu
