@@ -311,7 +311,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		var R := (38.0 - 27.0 * abs_s - 6.0 * brake) * (1.15 if switch else 1.0)
 		var N := G * n.y + maxf(0.0, compress) * 2.0
 		var powder := 1.0 - on_p
-		var boost := lerpf(BOOST_LENT, SLOPE_BOOST, smoothstep(5.0, 24.0, sp)) * (1.0 - 0.18 * mogul)      # la vitesse vient en douceur, surtout dans les bosses ; la vitesse de pointe ne change pas
+		var boost := lerpf(lerpf(BOOST_LENT, SLOPE_BOOST, 0.8 * powder), SLOPE_BOOST, smoothstep(5.0, 24.0, sp)) * (1.0 - 0.18 * mogul)      # la vitesse vient en douceur, surtout dans les bosses ; la vitesse de pointe ne change pas
 		var grip := (1.25 + 0.35 * abs_s) * (1.0 - 0.14 * powder) * (1.0 - 0.65 * brake) * N
 		# poudreuse : lent, on s'enfonce et ça freine ; avec de l'élan les skis remontent et ça file
 		var fl := smoothstep(3.5, 10.0, sp) * (1.0 - 0.7 * brake)

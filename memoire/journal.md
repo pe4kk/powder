@@ -3,6 +3,21 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Skier à plusieurs, première version (sur la branche)
+- Menu « Skier à plusieurs » : inviter donne un code de huit signes, un ami le tape, et chacun voit skier les autres (jusqu'à 8) avec leur tenue, leur nom, leurs figures, sur les cartes aussi ; bouton « Retrouver ». `reseau.gd` : l'hôte relaie, 350 octets par pose, 20 fois par seconde ; rien de ce qui arrive n'est cru sans contrôle.
+- Vérifié sur une seule machine, par de vrais paquets : `tests/reseau.gd` (3 joueurs, poses à 2 mm près, 21 500 paquets abîmés) et `tests/amis.gd` (le jeu entier). **Jamais essayé entre deux maisons** : dépend de la box (UPnP) ; certaines ne laisseront pas entrer, le jeu le dit.
+- Pas encore : départ de course commun, collisions entre joueurs, voix.
+
+## 2026-12-24 · Rampes de neige vers les toits, les gares et les câbles (sur la branche)
+- 46 tremplins de neige non signalés (`data/rampes.json`), trouvés et essayés par `tests/rampes.gd` ; 27 à moins de 45 m d'une piste. Gardés seulement s'ils marchent au moins 5 fois sur 8 à 30-60 km/h (3 sur 8 pour gares et câbles, plus rares).
+- Poudreuse : la mise en vitesse plus douce ne s'y applique presque plus (elle l'avait ralentie de 10 à 20 %).
+
+## 2026-12-24 · Corps, bâtons, chutes ; bâtiments ; remontées : les trois derniers lots de la chasse réunis (sur la branche)
+- **Corps** : schuss + saut + grab ne l'écrase plus ; genoux jamais pliés à l'envers ; bâtons plantés du bon côté et fixes au sol, jamais dans la neige ni à travers un ski. Envols en martelant Espace près des cailloux : 21 sur 201 avant, 0 sur 212. Essais `corps`, `planche`, `chutes`, `cailloux`. Reste : cheville trop pliée dans certains grabs, main à 11 cm du ski dans le Tail.
+- **Bâtiments, quais, toits** : essais `batiments` et `batiments_depart`. Reste : 2 envols en chute contre un quai à 125 km/h, (706, 338) et (349, 778).
+- **Remontées** : téléskis avec départ et arrivée, équilibre à tenir sur câbles et rails (`equilibre`), sièges qu'on rejoint sans saut. Reste : haut de la ligne 22, six quais inaccessibles par l'arrière.
+- Pas fait : les autres skieurs n'évitent pas le joueur ; la caméra n'évite pas les murs.
+
 ## 2026-12-23 · Chasse aux bugs : trois lots réunis sur la branche (menus, figures, rochers et animaux)
 - **Menus, plan, sauvegardes** : bruits du chrono et rappel « T » muets depuis le snowpark ; une coupure pendant l'écriture n'efface plus réglages, étoiles ou records (`GameMenu.lire` et `ecrire`) ; plan qui sautait en zoomant ; touche E pendant un slalom. Essais `etats`, `hasard`, `sauvegardes` (ce dernier efface `user://` : toujours un `XDG_DATA_HOME` à part).
 - **Figures et snowpark** : 73 figures jusqu'au 2160, 28 exploits comptés à part, corks 15 % plus lents, flancs des tables qui ne lancent plus en l'air, demi-tour tout seul après une chute. Essais `parc_fou`, `apres_chute`, `figures_dures`. Le 2160 est surtout dur à trouver (4,75 s en l'air, falaise vers 4060, 6002), pas à exécuter.

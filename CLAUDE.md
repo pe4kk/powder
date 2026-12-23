@@ -55,7 +55,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   Règle (2026-12-23) : que de la neige. Ni métal dans les virages (c'était le bâton planté), ni vent qui « hurle » (le sapin frôlé). Refaits, vidéo avant/après envoyée ; attendre s'il en trouve d'autres.
   Il écoute sur son téléphone : envoyer des vidéos mp4, un fichier HTML joint s'y ouvre en texte.
 - **Interface** : messages discrets. Pas de message « tremplin », pas de porte d'arrivée, rien qui mette le jeu en pause.
-  Il n'aime pas les menus ni l'affichage de la vitesse et des figures : « trop ai slop » (2026-12-24). Lui proposer d'autres directions en images, attendre son choix avant de tout refaire.
+  Il n'aime pas les menus ni l'affichage de la vitesse et des figures : « trop ai slop » (2026-12-24). Lui proposer d'autres directions en images, attendre son choix avant de tout refaire. Trois envoyées le 2026-12-24 : A panneaux de station, B carnet de montagne, C film (mots dans le paysage).
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
   Demandé le 2026-12-23 : pouvoir y prendre plus de vitesse, bosses plus hautes, et remplir le vide entre les premières bosses et les rails avec des modules variés.
@@ -90,7 +90,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   - `scripts/main.gd` (scène, caméra, interface, boucle), `skier.gd` (glisse, sauts, figures, rails), `skier_body.gd` (corps et tenue),
     `ragdoll.gd` (chutes), `heightfield.gd` (relief), `mask.gd` (piste, forêt, bâtiments), `terrain.gd`, `forest.gd`, `rocks.gd`,
     `station.gd`, `crowd.gd` (autres skieurs), `chrono.gd`, `slalom.gd`, `monde.gd` (lieux et étoiles), `parc.gd` (snowpark),
-    `map_view.gd` et `plan.gd` (plan, pistes et noms selon le zoom), `figures.gd` (collection, exploits, points, rangs), `betes.gd` (animaux), `skis.gd` (skis de couleurs), `aisance.gd` (qualités, résolution automatique, limite d'images), `menu.gd` (menus et réglages), `mood.gd` (lumières), `ski_audio.gd`, `bench.gd` (test de fluidité).
+    `map_view.gd` et `plan.gd` (plan, pistes et noms selon le zoom), `figures.gd` (collection, exploits, points, rangs), `betes.gd` (animaux), `reseau.gd` (skier à plusieurs), `skis.gd` (skis de couleurs), `aisance.gd` (qualités, résolution automatique, limite d'images), `menu.gd` (menus et réglages), `mood.gd` (lumières), `ski_audio.gd`, `bench.gd` (test de fluidité).
   - `data/` : terrain et objets, produits par `tools/`. `tests/` : contrôles automatiques.
 - `prototype-web/` : tout premier prototype dans le navigateur (novembre 2026). Abandonné, gardé car `jeu/tools/prepare.py` lit ses données.
 - `memoire/` : chantiers et journal.
@@ -149,7 +149,7 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 
 - Ses réponses du 2026-12-23 vers 23 h : continuer à **embellir la Haute** (bâtiments, rochers, ciel, skieur) ; continuer l'**optimisation, surtout « Très légère »** (30 images/s chez son ami sans carte graphique, but 40), sans abîmer le jeu ;
   snowpark (troisièmes sauts) : rapidement ; envols sur les cailloux : pas grave si très rare ; points : plus tard ; forêt vide : plus tard, avec lui, ne pas y toucher seul ; Fond Blanc et Bois de l'Ours sur le plan : libre.
-- **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord). **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
+- **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord) ; première version faite, à essayer entre deux maisons. **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
 - **Nuit du 24, 4 h 20** : deux tours d'agents demandés (artiste très exigeant, skieur qui note glisse et sauts, optimisation de chaque qualité), solutions incorporées entre les tours, puis bilan.
 
 Questions posées à l'utilisateur, sans réponse : le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop
