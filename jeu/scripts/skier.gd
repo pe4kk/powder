@@ -129,7 +129,7 @@ func _n() -> Vector3:
 		var g: Array = solids.ground(pos.x, pos.z, pos.y + 0.35)
 		if g[0] > hf.height(pos.x, pos.z) + 0.01:
 			on_rock = g[1]; mogul = 0.0; var e := 0.35; var lim := 0.6
-			var f := func(x: float, z: float) -> float: return clampf(_h(x, z), g[0] - lim, g[0] + lim)       # au bord d'une dalle, la chute n'incline pas le skieur
+			var f := func(x: float, z: float) -> float: var q := _h(x, z); return g[0] if on_rock == 2 and q < g[0] - 0.3 else clampf(q, g[0] - lim, g[0] + lim)       # au bord d'une dalle, la chute n'incline pas le skieur (toit, quai : pas du tout)
 			return Vector3(f.call(pos.x - e, pos.z) - f.call(pos.x + e, pos.z), 2.0 * e, f.call(pos.x, pos.z - e) - f.call(pos.x, pos.z + e)).normalized()
 	mogul = hf.bumpy(pos.x, pos.z)
 	if mogul <= 0.02: return hf.normal(pos.x, pos.z)
