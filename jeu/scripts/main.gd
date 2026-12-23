@@ -915,9 +915,9 @@ func _update_camera(dt: float, snap: bool) -> void:
 		if sg.t < 0.1: _tour = 0.3
 		_tour = but if snap else _tour + (but - _tour) * minf(1.0, dt * 0.9)
 		var fs := Vector3(sin(skier.assis.yaw), 0, cos(skier.assis.yaw)); var out := (-fs).rotated(Vector3.UP, _tour + look_off.x); var d := (3.9 if cam_mode == 0 else 9.0) * cam_zoom; var up := lerpf(2.0 if cam_mode == 0 else 3.6, 1.5, gare) + look_off.y * -3.0; d = lerpf(d, minf(d, 3.6), gare)
-		for q in [1.0, 0.8, 0.62, 0.5]:                            # un sapin de la lisière : on se rapproche
+		for q in [1.0, 0.8, 0.62, 0.5]:                            # un sapin de la lisière, un pylône : on se rapproche
 			target = p + out * d * q + Vector3(0, up, 0); var tr := forest.nearest(target.x, target.z, 4.0)
-			if tr.i < 0 or tr.d > 1.0 + forest.hs[tr.i] * 0.13 or target.y > core.height(target.x, target.z) + forest.hs[tr.i] + 0.5: break
+			if (tr.i < 0 or tr.d > 1.0 + forest.hs[tr.i] * 0.13 or target.y > core.height(target.x, target.z) + forest.hs[tr.i] + 0.5) and station.hit(Vector2(target.x, target.z), 0.9, target.y).is_empty(): break
 		target.y = maxf(target.y, core.height(target.x, target.z) + 1.3); look = p + fs * (0.45 + 0.9 * cos(_tour)) + Vector3(0, 0.62, 0); _steep = lerpf(_steep, 0.0, minf(1.0, dt * 2.0))
 	else:
 		var fast := smoothstep(10.0, 26.0, sp)               # plus ça va vite, plus la caméra descend
