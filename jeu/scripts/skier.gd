@@ -373,12 +373,12 @@ func step(dt: float, inp: Dictionary) -> void:
 		if _rail_no <= 0.0 and (parc != null and _catch(dt, parc.rails_at(pos.x, pos.z)) or station != null and _cable(dt)): return
 		var ty := _h(pos.x, pos.z)
 		if pos.y <= ty:
-			pos.y = maxf(pos.y, ty - 0.3); var n := _n(); var hard := on_rock == 1 or on_rock == 3
+			var y0 := pos.y; pos.y = maxf(pos.y, ty - 0.3); var n := _n(); var hard := on_rock == 1 or on_rock == 3
 			normal = n
 			var vn := vel.dot(n)
 			var impact := maxf(0.0, -vn)
 			vel -= n * vn
-			pos.y = minf(ty, pos.y + 0.12)
+			pos.y = minf(ty, minf(pos.y + 0.12, y0 + 0.3))              # arrivé loin sous le bord d'une paroi : le reste se monte en douceur
 			grounded = true; _popped = false; _jump_held = false
 			compress = -minf(1.0, impact / 9.0)
 			var d := Vector3(sin(yaw), 0, cos(yaw))
@@ -671,18 +671,23 @@ func _lifts_off(sp: float) -> bool:
 	var h0 := _h(pos.x, pos.z)
 	if h0 > pos.y + 0.1: return false                   # une marche ou le dos d'une lèvre : on la monte, elle ne lance pas en l'air
 	var b := 1.2 / sp
-	var vy := maxf(vel.y, (h0 - (hf.height(pos.x - vel.x * b, pos.z - vel.z * b) if on_rock == 0 else INF)) / b)
+	var vy := maxf(vel.y, (hf.height(pos.x, pos.z) - hf.height(pos.x - vel.x * b, pos.z - vel.z * b)) / b) if on_rock == 0 else vel.y      # pente de la neige seule : le bord d'une dalle sous les skis n'est pas une rampe
 	for u in [0.05, 0.11, 0.2]:
 		if h0 + vy * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
-	vel.y = vy; if vel.length() > sp: vel *= sp / vel.length()      # la pente dévie l'élan, elle n'en donne pas : sinon le flanc d'une table lance à chaque pas un peu plus fort
+	vel.y = vy; vel = vel.limit_length(sp)               # la pente redresse l'élan, elle n'en donne pas : sans ça, un talus raide pris vite catapultait (60 -> 73 km/h en montant)
 	return true
 
 func _ground_soon(u: float) -> bool:
 	return pos.y + vel.y * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u)
 
 func _pop(n: Vector3) -> void:
-	_pop_v = 3.0 + 3.4 * clampf(compress, 0.0, 1.0); vel += n * _pop_v; pos.y += 0.05; compress = 0.0
+	_pop_v = 3.0 + 3.4 * clampf(compress, 0.0, 1.0); vel += n * _pop_v; pos.y += 0.05; compress = 0.0; _calme()
 	_jump_held = false; _popped = true; events.append("jump")
+
+## la face d'un rocher redresse l'élan : en le quittant, on ne monte jamais plus fort qu'un saut ordinaire (ou que la pente de neige)
+func _calme() -> void:
+	if on_rock != 1: return
+	var n := hf.normal(pos.x, pos.z); vel.y = minf(vel.y, maxf(6.4, -(n.x * vel.x + n.z * vel.z) / n.y))
 
 ## glissade sur un toit : « Toit » (ou « Gare »), « Toit à toit » si l'on saute de l'un à l'autre ; comptée une fois reposé sur la neige
 func _sur_toit(dt: float) -> void:
@@ -697,7 +702,7 @@ func _sur_toit(dt: float) -> void:
 		_toit = {}
 
 func _take_off() -> void:
-	_mou = 6.0 if on_rock == 2 else 0.0
+	_mou = 6.0 if on_rock == 2 else 0.0; _calme()
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
 	assiette = 0.0; flip_v = 0.0; flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; boule = 0.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
 
@@ -805,7 +810,7 @@ func _collide(dt: float) -> void:
 	if hf.reach(pos.x, pos.z) > lim:
 		pos.x = clampf(pos.x, hf.cx - lim, hf.cx + lim); pos.z = clampf(pos.z, hf.cz - lim, hf.cz + lim)
 		vel *= 0.3; events.append("edge")
-		pos.y = hf.height(pos.x, pos.z)
+		pos.y = hf.height(pos.x, pos.z) if grounded else maxf(pos.y, hf.height(pos.x, pos.z))      # en l'air, il retombe au lieu d'être plaqué au sol
 	if station != null: station.props.touch(self, dt)
 	if crash_t > 0.0 or _free > 0.0: return
 	# sapin : le tronc arrête, les branches basses freinent et secouent

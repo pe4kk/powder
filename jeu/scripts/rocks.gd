@@ -19,7 +19,7 @@ var _job := -1
 func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: Mesh) -> void:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	var n := raw.size() / 6
-	_raw = raw; _hf = hf
+	_raw = raw; _hf = hf; _drift = talus.get_faces()
 	_vol = FileAccess.get_file_as_bytes("res://data/rocks_sdf.f32").to_float32_array()
 	xs.resize(n); zs.resize(n); hs.resize(n); rs.resize(n)
 	for i in n: var r := raw[i * 6 + 2]; xs[i] = raw[i * 6]; zs[i] = raw[i * 6 + 1]; hs[i] = r * 0.8; rs[i] = r * 0.62
@@ -98,7 +98,9 @@ const NX := 45
 const NY := 38
 func _sdf(k: int, q: Vector3) -> float:
 	var g := (q - LO) / STEP
-	if g.x < 0.0 or g.y < 0.0 or g.z < 0.0 or g.x >= NX - 1 or g.y >= NY - 1 or g.z >= NX - 1: return 0.5
+	var lim := Vector3(NX, NY, NX) - Vector3.ONE * 1.001
+	if g.x < 0.0 or g.y < 0.0 or g.z < 0.0 or g.x > lim.x or g.y > lim.y or g.z > lim.z:      # hors du volume : celle du bord, plus le chemin jusqu'à lui (une valeur fixe rendait les cailloux de 30 à 60 cm sensibles à toute hauteur : on montait au ciel en sautant par-dessus)
+		var c := g.clamp(Vector3.ZERO, lim); return Vector2(_sdf(k, LO + c * STEP), g.distance_to(c) * STEP).length()
 	var i := int(g.x); var j := int(g.y); var l := int(g.z); var u := g.x - i; var v := g.y - j; var w := g.z - l
 	var o := ((k * NX + i) * NY + j) * NX + l; var X := NY * NX
 	var a := lerpf(lerpf(_vol[o], _vol[o + 1], w), lerpf(_vol[o + NX], _vol[o + NX + 1], w), v)
@@ -123,6 +125,24 @@ func top(x: float, z: float, y: float) -> float:
 				break
 			h -= maxf(d, 0.02)
 			if h < c.y - r or h < out: break
+	return out
+
+## dessus du talus de neige dessiné au pied des gros rochers, à la verticale de (x, z) (-INF s'il n'y en a pas) : pour l'affichage, le skieur passe dessus au lieu d'y disparaître jusqu'à la taille
+var _drift: PackedVector3Array
+var _heaps := {}                    # rocher -> triangles du talus (monde), calculés à la première approche
+func heap(x: float, z: float) -> float:
+	var out := -INF
+	for i in _near.get(Vector2i(floori(x / 8.0), floori(z / 8.0)), PackedInt32Array()):
+		if not _heaps.has(i):
+			var r := _raw[i * 6 + 2]; var f := PackedVector3Array()
+			if r > 1.2 and _hf.normal(xs[i], zs[i], 3.0).y > 0.89: f = Transform3D(_basis(i, true).scaled_local(Vector3.ONE * r), Vector3(xs[i], _hf.height(xs[i], zs[i]) - r * 0.02, zs[i])) * _drift
+			_heaps[i] = f
+		var v: PackedVector3Array = _heaps[i]
+		for q in range(0, v.size(), 3):
+			var a := v[q]; var b := v[q + 1]; var c := v[q + 2]; var d := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+			if absf(d) < 1e-6: continue
+			var s := ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d; var t := ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d
+			if s >= 0.0 and t >= 0.0 and s + t <= 1.0: out = maxf(out, s * a.y + t * b.y + (1.0 - s - t) * c.y)
 	return out
 
 ## de combien, et vers où, repousser une boule de rayon rad placée en p pour qu'elle ne touche plus aucun rocher

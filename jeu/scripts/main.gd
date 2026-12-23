@@ -129,7 +129,7 @@ func _ready() -> void:
 	figures = Figures.new(); figures.save = monde.save; add_child(figures)
 	parc.build(tex, station); skier.parc = parc
 	for e in parc.mods: if e.kind == "table": lips.append(e.o)
-	skier.station = station; solids.finish(); skier.solids = solids
+	skier.station = station; solids.finish(); skier.solids = solids; monde.betes.installe(forest, rocks, solids, mask)
 	crowd = Crowd.new(features, core, mask, station); crowd.forest = forest; crowd.solids = solids; add_child(crowd)
 	slalom = Slalom.new(features, core, station, font_bold); add_child(slalom)
 	station.saplings(_saplings, _tree_mat)
@@ -836,6 +836,12 @@ func _update_body(dt: float) -> void:
 				lift = maxf(lift, core.height(p.x + hd2.x * d + side.x * sd, p.z + hd2.y * d + side.y * sd) - p.y - tan_s * d)
 	_lift = lerpf(_lift, minf(lift, 0.3), minf(1.0, dt * 40.0))
 	if _lift > 0.002: body.global_position.y += _lift
+	var heap := 0.0                             # talus de neige au pied des gros rochers : les skis passent dessus
+	if skier.doll == null and not skier.riding and skier.assis.is_empty():
+		for d: float in [-0.6, 0.0, 0.6]: heap = maxf(heap, rocks.heap(p.x + fwd.x * d, p.z + fwd.z * d) - p.y - fwd.y * d)
+	if heap > _heap: _heap = lerpf(_heap, minf(heap, 1.6), minf(1.0, dt * 30.0))
+	else: _heap = lerpf(_heap, heap, minf(1.0, dt * 14.0))
+	if _heap > 0.002: body.global_position.y += _heap
 	if menu.visible and (menu.page == "home" or (menu.page == "options" and menu._from == "home")): body.global_position += up * 0.07      # écran d'accueil : skis entiers sur la neige
 	if skier.grounded and skier.doll == null: body.global_position -= up * skier.sink; body.ski_pitch += (0.09 if not skier.switch else -0.05) * skier.deep * skier.floaty      # skis dans la poudre, spatules qui ressortent
 	var poster := menu.page == "home" or (menu.page == "options" and menu._from == "home")
@@ -859,6 +865,7 @@ func _update_body(dt: float) -> void:
 ## en arrière : il regarde par-dessus l'épaule du côté où il tourne ; prévenu une seule fois de la façon d'en sortir
 var _back_t := 0.0
 var _back_told := false
+var _heap := 0.0
 var _fp_off := 0.0               # vue subjective : écart entre le regard et le corps (le regard reste vers l'aval)
 func _switch_pose(dt: float, vlean: float) -> void:
 	var on := skier.facing_back() and skier.crash_t <= 0.0
@@ -1431,7 +1438,7 @@ func _track_run(dt: float) -> void:
 	var stepd := skier.pos.distance_to(run.last)
 	if stepd < 10.0: run.dist += stepd
 	run.last = skier.pos
-	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos); _lift_here(); _park_step(dt)
+	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos, skier.vel); _lift_here(); _park_step(dt)
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 and _at_lift < 0 and skier.assis.is_empty() else 0.0
 	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)

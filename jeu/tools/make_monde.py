@@ -84,31 +84,6 @@ for i in range(13):
     mid_ = b.lerp(t, .74); m.rod(b, mid_, q, (ICE, ICE2, (.25, .50, .72))[i % 3], 6, q * .82); m.rod(mid_, t, q * .82, ICE2, 6, .02)
 m.done("Cristaux")
 
-# --- bouquetin et chamois : corps d'un seul tenant, cornes, pattes fines
-def goat(name, big, pose):
-    m = M(); s = 1.0 if big else .80; body = FUR if big else (.17, .11, .07); lt = FUR2; V_ = lambda x, y, z: Vector((x, y, z)) * s
-    m.limb([(V_(0, .76, .92), .17 * s, .20 * s), (V_(0, .52, .92), .29 * s, .33 * s), (V_(0, .05, .88), .31 * s, .35 * s), (V_(0, -.42, .95), .31 * s, .38 * s), (V_(0, -.68, 1.10), .20 * s, .26 * s)], body, 8)
-    hd = V_(0, -1.02, 1.48) if pose == 0 else (V_(0, -1.18, .72) if pose == 1 else V_(.42, -.86, 1.48))
-    nb = V_(0, -.56, 1.16); m.limb([(nb, .21 * s, .27 * s), (nb.lerp(hd, .55), .16 * s, .19 * s), (hd, .10 * s, .12 * s)], body, 7)
-    f = Vector((0, -1, -.35)).normalized() if pose == 0 else (Vector((0, -.45, -1)).normalized() if pose == 1 else Vector((.9, -.4, -.25)).normalized()); sd = Vector((-f.y, f.x, 0)).normalized(); up = sd.cross(f) * -1; up = up if up.z > 0 else -up
-    m.limb([(hd - f * .08 * s, .10 * s, .12 * s), (hd + f * .10 * s, .105 * s, .115 * s), (hd + f * .34 * s, .055 * s, .06 * s)], lt if big else (.55, .45, .33), 7)
-    for k in (-1, 1):
-        b = hd + up * .10 * s + sd * k * .06 * s; m.rod(hd + up * .06 * s + sd * k * .08 * s, hd + up * .10 * s + sd * k * .24 * s, .035 * s, body, 4, .01)
-        if big: pts = [b + up * (.46 * math.sin(t * 2.5)) * s - f * (.42 * (1 - math.cos(t * 2.5))) * s + sd * k * .14 * t * s for t in (0, .2, .4, .6, .8, 1)]; m.limb([(p, (.065 - .045 * i / 5) * s, (.085 - .060 * i / 5) * s) for i, p in enumerate(pts)], HORN, 5)
-        else: m.rod(b, b + up * .24 * s, .020 * s, HORN, 5, .015 * s); m.rod(b + up * .24 * s, b + up * .22 * s - f * .09 * s, .015 * s, HORN, 5, .004)
-        for y, o in ((-.42, 0), (.50, .06)): m.limb([(V_(k * .13, y, .86), .12 * s, .16 * s), (V_(k * .14, y + o, .44), .055 * s, .065 * s), (V_(k * .14, y + o * .3, .04), .045 * s, .05 * s)], body if y > 0 else (.12, .08, .06), 6); m.box(V_(k * .14, y + o * .3 - .02, .03), (.09 * s, .12 * s, .10 * s), HORN)
-    m.rod(V_(0, .78, 1.08), V_(0, .92, .98), .04 * s, HORN, 5, .015); m.done(name)
-for i in range(3): goat("Bouquetin_%d" % i, True, i)
-for i in range(2): goat("Chamois_%d" % i, False, i)
-
-# --- renard roux assis, lièvre blanc
-m = M(); RX = (.55, .17, .035); m.limb([((0, .18, .05), .17, .17), ((0, .10, .28), .16, .17), ((0, -.02, .50), .10, .11), ((0, -.05, .62), .07, .08)], RX, 7); m.limb([((0, .02, .66), .10, .09), ((0, -.12, .67), .09, .08), ((0, -.30, .62), .022, .022)], RX, 7); m.limb([((0, -.10, .60), .06, .04), ((0, -.29, .60), .015, .015)], WHITE, 5); m.limb([((0, -.10, .22), .07, .06), ((0, -.10, .45), .06, .05)], WHITE, 6)
-for k in (-1, 1): m.rod((k * .06, 0, .72), (k * .08, .01, .87), .045, DARK, 4, .004); m.rod((k * .06, -.12, .30), (k * .06, -.14, .0), .032, DARK, 5)
-m.limb([((0, .28, .06), .05, .05), ((.22, .34, .09), .09, .09), ((.40, .14, .10), .08, .08), ((.42, -.06, .09), .02, .02)], RX, 6, Vector((0, 0, 1))); m.done("Renard")
-m = M(); m.limb([((0, .20, .12), .08, .09), ((0, .08, .17), .13, .15), ((0, -.10, .19), .10, .12), ((0, -.20, .28), .07, .08)], WHITE, 7); m.ball((0, -.24, .33), .085, WHITE); m.ball((0, .27, .16), .05, WHITE)
-for k in (-1, 1): m.rod((k * .03, -.20, .38), (k * .06, -.13, .54), .030, WHITE, 5, .012); m.box((k * .062, -.125, .54), (.03, .03, .05), DARK); m.box((k * .07, -.16, .03), (.05, .16, .06), WHITE)
-m.done("Lievre")
-
 # --- dameuse rouge garée, lame levée, gyrophare
 m = M(); 
 for s in (-1, 1):
