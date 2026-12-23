@@ -84,7 +84,8 @@ droite dit quelle piste est chronométrée, avec le record. Le jeu ne se met jam
 Les 44 couloirs en forêt sont chronométrés aussi (fanions verts). Bronze, argent ou or par parcours, fantôme bleu de ton
 record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s. R pendant la course ou juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
 chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py`
-(l'or vaut la meilleure descente de deux robots ; marche à suivre en tête du fichier) ; défauts à ne pas revoir : `tests/defauts.gd`.
+(l'or vaut la meilleure descente de deux robots ; marche à suivre en tête du fichier ; compter 3 à 5 min par quart pour le robot rapide,
+environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
 
 ## Agrandir le terrain
 

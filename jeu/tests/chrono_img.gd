@@ -1,5 +1,5 @@
 extends SceneTree
-# chrono_img.gd -- préfixe piste : images du départ, du chrono en cours, de l'arrivée et du résultat ; « slalom » pour l'arrivée du slalom
+# chrono_img.gd -- préfixe piste : images du départ, du chrono en cours, de l'arrivée et du résultat ; « slalom » pour l'arrivée du slalom ; « sans » en plus : la même arrivée sans chrono
 var m; var o: String; var n := 0
 func shot() -> void:
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s_%d.png" % [o, n]); n += 1
@@ -21,7 +21,13 @@ func _initialize() -> void:
 		for i in 8: await process_frame
 		await shot()
 		for i in 50: await process_frame
-		await shot(); c.best[nm] = {"time": 71.4, "splits": []}; put(l.p, l.s1 - 7, 16.0); c.live[0].k = l.s1 - 8; c.live[0].time = 66.2
+		await shot()
+		if a.has("sans"):
+			c.reset(); put(l.p, l.s1 - 7, 16.0); c._prev = Vector2.INF
+			for i in 14: await process_frame
+			await shot(); c.reset(); put(l.p, l.s0 - 3, 9.0); c._prev = Vector2.INF
+			for i in 58: await process_frame
+		c.best[nm] = {"time": 71.4, "splits": []}; put(l.p, l.s1 - 7, 16.0); c.live[0].k = l.s1 - 8; c.live[0].time = 66.2
 		for i in 14: await process_frame
 		await shot()
 		for i in 60: await process_frame
