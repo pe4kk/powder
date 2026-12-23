@@ -227,8 +227,8 @@ var com := 0.95                     # hauteur du centre du corps dans la pose
 # par grab : pli du buste, roulis, lacet ; puis par ski (droit, gauche) : décalage, tangage (+ spatule en bas), lacet, roulis ; main(s) et point tenu sur le ski
 const GRAB := [
 	{"fold": 0.45, "roll": 0.42, "yaw": -0.10, "ski": [[Vector3(0.03, 0.36, 0.02), -0.12, 0.22, -0.42], [Vector3(0.05, 0.27, 0.04), -0.02, 0.22, -0.30]], "hand": [[0, 0, Vector3(-0.075, 0.05, -0.02)]], "pointe": Vector3(0.42, 0.10, -0.90)},
-	{"fold": 0.62, "roll": 0.10, "yaw": -0.60, "ski": [[Vector3(0.06, 0.40, 0.06), -0.34, 0.34, -0.20], [Vector3(-0.03, 0.27, 0.0), 0.04, -0.26, 0.10]], "hand": [[1, 0, Vector3(-0.02, 0.05, 0.30)]], "pointe": Vector3(0.62, 0.22, 0.75)},
-	{"fold": -0.10, "roll": 0.18, "yaw": -0.62, "ski": [[Vector3(-0.02, 0.44, -0.20), 1.02, 0.0, -0.10], [Vector3(0.02, 0.16, 0.14), -0.16, 0.05, 0.0]], "hand": [[0, 0, Vector3(-0.02, 0.05, -0.56)]], "pointe": Vector3(0.80, -0.10, -0.60)},
+	{"fold": 0.62, "roll": 0.10, "yaw": -0.60, "ski": [[Vector3(0.06, 0.40, 0.06), -0.34, 0.34, -0.20], [Vector3(-0.03, 0.27, 0.0), 0.04, -0.26, 0.10]], "hand": [[1, 0, Vector3(-0.02, 0.05, 0.30)]], "pointe": Vector3(0.62, 0.55, 0.65)},
+	{"fold": -0.10, "roll": 0.18, "yaw": -0.62, "ski": [[Vector3(-0.02, 0.44, -0.20), 1.02, 0.0, -0.10], [Vector3(0.02, 0.06, 0.12), -0.16, 0.05, 0.0]], "bassin": 0.12, "hand": [[0, 0, Vector3(-0.02, 0.05, -0.56)]], "pointe": Vector3(0.80, -0.10, -0.60)},
 	{"fold": 0.80, "roll": 0.0, "yaw": 0.0, "ski": [[Vector3(-0.02, 0.36, 0.40), -0.98, 0.0, 0.0], [Vector3(0.02, 0.36, 0.40), -0.98, 0.0, 0.0]], "hand": [[0, 0, Vector3(0, 0.05, 0.60)], [1, 1, Vector3(0, 0.05, 0.60)]], "pointe": Vector3(0.85, 0.15, 0.50)}]
 
 ## coude d'un bras plié entre l'épaule et le poignet
@@ -257,6 +257,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	var hip_o := hips_t * Vector3(0.115 * signf(lean), -0.01, 0)
 	if absf(lean) > 0.02 and hip_o.distance_to(outer) > reach:
 		hips_t.origin += (outer - hip_o) * (1.0 - reach / hip_o.distance_to(outer))
+	hips_t.origin.y += float(gk.get("bassin", 0.0)) * gw
 	var fold: float = 0.18 + a * 0.12 + tuck * 0.85 + tr_tuck * 0.62 - tr_arch * 0.62 - tr_open * 0.10
 	fold -= 0.22 * tr_back
 	if tr_back > 0.001: hips_t.basis = hips_t.basis * Basis(Vector3.UP, tr_side * 0.22 * tr_back)
@@ -380,7 +381,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	# jambes : IK à deux os vers la chaussure ; les genoux gardent 19 cm d'écart
 	var splay := _splay(ski_t, lean, ankle_y, lt, ls)
 	for s in 2:
-		_leg(s, ski_t[s], (ski_t[s] as Transform3D).basis * Vector3.BACK + Vector3(1, 0, 0) * (-lean * 0.5 + (splay if s == 1 else -splay)))
+		_leg(s, ski_t[s], (ski_t[s] as Transform3D).basis * Vector3.BACK + qh * Vector3.BACK * 1.2 * gw + Vector3(1, 0, 0) * (-lean * 0.5 + (splay if s == 1 else -splay)))
 	_batons(vise, held, gw)
 	_released(false, null)
 
@@ -420,7 +421,8 @@ func _pointe(s: int, sg: float, pl: float, W: Vector3, pousse: float, ok: bool) 
 	elif pl > 0.12 and monte: but = Vector3(sg * 0.24, -0.92, 0.36); planter = pl > 0.75
 	if but == Vector3.ZERO: return []
 	if planter:
-		var tip := global_transform * (F + but.normalized() * LONG); var g := neige.height(tip.x, tip.z)
+		if _axe[s].angle_to(but) > 0.35: return [W, but, 0.0]      # le bâton n'est pas encore devant
+		var tip := global_transform * (F + _axe[s] * LONG); var g := neige.height(tip.x, tip.z)
 		if tip.y < g + 0.22: tip.y = g - 0.03; _fixe[s] = tip
 	return [W, but, 0.0]
 
@@ -461,10 +463,10 @@ func _gene(F: Vector3, d: Vector3, seg: Array) -> Vector3:
 	return Vector3.ZERO
 
 func _hors_neige(F: Vector3, d: Vector3) -> Vector3:
-	if neige == null or not au_sol: return d
+	if neige == null: return d
 	for i in 14:
 		var p := global_transform * (F + d * LONG)
-		if p.y > neige.height(p.x, p.z) + 0.03: break
+		if p.y > neige.height(p.x, p.z) + 0.06: break
 		d = (d + Vector3(0, 0.07, -0.02)).normalized()
 	return d
 

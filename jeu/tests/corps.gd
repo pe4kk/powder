@@ -129,7 +129,7 @@ func _mesure() -> void:
 		var dedans := func(a: Vector3, c: Vector3, r: float) -> float: return 0.13 + r - _seg(a, c, bas, C)
 		_note("avant-bras dans le buste (m)", dedans.call(E.lerp(W, 0.35), W, 0.035), 0.02); _note("coude dans le buste (m)", 0.10 - _seg(E, E, bas, C), 0.0)
 		_note("main dans la tête (m)", 0.15 - _seg(E.lerp(W, 0.4), W, H, H), 0.0)
-		for q in seg: _note("main dans la jambe (m)", seg[q][2] + 0.045 - _seg(W, W, seg[q][0], seg[q][1]), 0.02 if s.grab < 0.5 else 0.05)
+		for q in seg: _note("main dans la jambe (m)", seg[q][2] + 0.045 - _seg(W, W, seg[q][0], seg[q][1]), 0.02 if b.tr_grab < 0.5 else 0.05)
 		if b.poles[i].visible:
 			_note("bâton dans le buste (m)", 0.125 - _seg(top, tip, bas, C), 0.0); _note("bâton dans la tête (m)", 0.12 - _seg(top, tip, H, H), 0.0)
 			for q in seg: _note("bâton dans la jambe (m)", float(seg[q][2]) - 0.01 - _seg(po * Vector3(0, -0.12, 0), tip, seg[q][0], seg[q][1]), 0.0)
@@ -139,8 +139,8 @@ func _mesure() -> void:
 			var tw := b.global_transform * tip
 			if s.grounded: _note("pointe sous la neige (m)", hf.height(tw.x, tw.z) - tw.y - s.sink, 0.06)
 			_note("deux bâtons l'un dans l'autre", 0.012 - _seg(top, tip, b.poles[1].transform * Vector3(0, 0.1, 0), b.poles[1].transform * Vector3(0, -PL, 0)) if i == 0 else 0.0, 0.0)
-		var gk: Dictionary = SkierBody.GRAB[s.grab_kind]
-		if s.grab > 0.97:
+		var gk: Dictionary = SkierBody.GRAB[b.tr_kind]
+		if b.tr_grab > 0.97:
 			for h in gk.hand: if h[0] == i: _note("main loin du ski tenu (m)", (b.m2s.affine_inverse() * (b._gpose("hand" + e) * (b._fist[i][0] as Vector3))).distance_to((b.skis[h[1]].transform as Transform3D) * (h[2] as Vector3)), 0.09)
 		# à-coups d'une image à l'autre (60 images par seconde)
 		var now := {"main" + e: [W, 0.10], "coude" + e: [E, 0.09], "genou" + e: [K, 0.08]}

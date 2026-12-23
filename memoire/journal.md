@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Chasse aux bugs : trois lots réunis sur la branche (menus, figures, rochers et animaux)
+- **Menus, plan, sauvegardes** : bruits du chrono et rappel « T » muets depuis le snowpark ; une coupure pendant l'écriture n'efface plus réglages, étoiles ou records (`GameMenu.lire` et `ecrire`) ; plan qui sautait en zoomant ; touche E pendant un slalom. Essais `etats`, `hasard`, `sauvegardes` (ce dernier efface `user://` : toujours un `XDG_DATA_HOME` à part).
+- **Figures et snowpark** : 73 figures jusqu'au 2160, 28 exploits comptés à part, corks 15 % plus lents, flancs des tables qui ne lancent plus en l'air, demi-tour tout seul après une chute. Essais `parc_fou`, `apres_chute`, `figures_dures`. Le 2160 est surtout dur à trouver (4,75 s en l'air, falaise vers 4060, 6002), pas à exécuter.
+- **Rochers, relief, animaux** : 20 000 cailloux poussaient vers le haut à toute hauteur (`rocks.gd`, `_sdf`) : 10 envols sur 274 sauts avant, 0 après ; un rocher ou un talus ne donne plus d'élan ; bouquetins, chamois, renards et lièvres refaits, sabots sur la neige (`betes.gd`, `make_betes.py`). Essais `nature`, `betes`.
+- Contrôles communs à repasser sur la version réunie. Connu : rendu de secours OpenGL injouable, 4 sapins dans un toit, une box prise à contresens se traverse.
+
 ## 2026-12-23 · Liberté en l'air : rotations commandées, réception à plat (en cours de réunion)
 - Demandé par l'utilisateur (super figure du télésiège du Clocheret, sol plat, impossible de se poser à plat). Cause : le corps piquait dans le sens de la chute. Les skis viennent maintenant à plat sur la neige où il va se poser ; salto possible depuis un siège ; touche tenue = on continue, touche inverse = il s'ouvre et attend ; hors salto, ↑ et ↓ penchent les spatules.
 - `tests/libre.gd`, 18 sauts de 4 à 17 m depuis les sièges du Clocheret : écart des skis avec la neige au toucher, médiane 1° (54° avant), 17 posés. Pas joué au clavier.
