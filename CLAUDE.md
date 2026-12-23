@@ -65,6 +65,8 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   marquage des tremplins plus discret ; damier d'arrivée visible seulement pour la piste en cours ; jamais de virage tout seul ; skier en arrière après un 180 (on y reste, le skieur ne se retourne jamais tout seul ; un nouveau 180 remet à l'endroit) ;
   pas de figure sans vitesse ni vrai saut ; collection de figures ; médailles plus dures ; noms précis sur le plan en zoomant ;
   se poser sur les toits et les télésièges ; **au moins 40 images/s sur un PC sans carte graphique** (il en avait 15).
+- **Plan** : parfaitement fluide quand on le déplace, et assez de noms dès le zoom d'ouverture.
+- **Collisions** : il en trouve encore beaucoup de buguées (2026-12-23 : entré dans un bâtiment près de « Combet », envolé à 250 km/h). Il veut une chasse à tous les bugs par des agents, la nuit.
 - **Points de style** : ils doivent servir à quelque chose (total gardé, rangs, récompenses visibles).
 - **Fluidité** : optimiser au maximum toutes les qualités, Haute comprise, en perdant le minimum de beauté ; le but est de pouvoir embellir le jeu ensuite.
   Le joueur peut limiter ses images par seconde.

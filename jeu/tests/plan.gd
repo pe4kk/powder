@@ -17,7 +17,7 @@ func _initialize() -> void:
 		m.monde.save = false; m.monde.found["Le Grand Col"] = true; m.monde.found["Aiguille Rouge"] = true; m.monde.found["Le yéti"] = true; m._toggle_map(true); await process_frame; p.wait(); await process_frame; var i := 0
 		for s in a.slice(1):
 			if s.begins_with("--"): continue
-			var o := s.split(","); v.center = Vector2(float(o[0]), float(o[1])); v.mpp = float(o[2]); v._hover = Vector2(float(o[3]), float(o[4])) if o.size() > 4 else Vector2(-1, -1); v._on = {}; v._frame(); v._aim(); v.queue_redraw(); v._top.queue_redraw()
+			var o := s.split(","); v.center = Vector2(float(o[0]), float(o[1])); v.mpp = float(o[2]); v._hover = Vector2(float(o[3]), float(o[4])) if o.size() > 4 else Vector2(-1, -1); v._on = {}; v._frame(); v._aim(); v.refresh()
 			await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s_%d.png" % [a[0], i]); i += 1
 		quit(); return
 	var names := {}; for c in p.chains: if c.kind != "foret": names[c.n] = true

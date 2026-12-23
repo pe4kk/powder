@@ -1122,7 +1122,7 @@ func _build_ui() -> void:
 	for l in chrono.lines: if l.has("glade") or l.has("free"): plan.add_line(l.name, "foret" if l.has("glade") else "freeride", l.p)
 	for l in lifts: plan.dots.append([l.top, str(l.name)])
 	for r in map_view.races: plan.marks.append(r.at)
-	plan.places = monde.places; plan.found = monde.found; plan.prepare(); plan.ready_.connect(func(_i): map_view.queue_redraw(); mini_map.queue_redraw())
+	plan.places = monde.places; plan.found = monde.found; plan.prepare(); plan.ready_.connect(func(_i): map_view.refresh(); mini_map.queue_redraw())
 	if args.has("shot"): plan.wait()
 	map_view.closed.connect(func(): _toggle_map(false))
 	ui.add_child(map_view)
@@ -1165,7 +1165,7 @@ func _tell(t: String, dur := 4.0, col := Color.WHITE) -> void:
 	hud_found.text = t; hud_found.modulate = col; _find_t = dur; hud_find.size = Vector2.ZERO; hud_find.reset_size()
 const SORT := {"sommet": "Sommet", "col": "Col", "village": "Village", "restaurant": "Restaurant", "trouvaille": "Trouvaille", "secret": "Secret", "lieu": "Lieu"}
 func _found(l: Dictionary, n: int, total: int) -> void:
-	audio.play("find", 0.55); var s := monde.total_places(l.s); map_view.queue_redraw(); mini_map.queue_redraw()
+	audio.play("find", 0.55); var s := monde.total_places(l.s); map_view.refresh(); mini_map.queue_redraw()
 	_tell("%s découvert   ·   %s   ·   %s" % [SORT[l.k], l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]] if l.k != "trouvaille" else "%s   ·   %s" % [l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]], 5.0)
 func _star(n: int, total: int, row: int) -> void:
 	audio.play("star", 0.5, pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16][mini(row - 1, 7)]))
@@ -1245,14 +1245,14 @@ func _steer_axis(dt: float) -> float:
 	return _steer
 
 func _toggle_map(on: bool) -> void:
-	map_view.visible = on
+	map_view.visible = on; get_viewport().disable_3d = on      # le plan couvre tout l'écran : inutile de calculer la montagne derrière
 	if not on and run.is_empty() and slalom.state == "off" and not args.has("plan"): _restart()
 	skier._need_release = true
 	if on:
 		map_view.plan.prepare(); map_view.center = Vector2(skier.pos.x, skier.pos.z)
 		map_view.mpp = 14.0 if not _map_seen else 3.2; _map_seen = true      # la première fois, tout le domaine
 		map_view.player = skier.pos; map_view.player_yaw = skier.heading()
-		map_view._hover = map_view.get_local_mouse_position(); map_view._aim(); map_view.queue_redraw(); map_view._top.queue_redraw()
+		map_view._hover = map_view.get_local_mouse_position(); map_view._aim(); map_view.refresh()
 
 func _message(t: String, dur: float) -> void:
 	hud_msg.text = t

@@ -1,6 +1,6 @@
 ## Plan des pistes plein écran (M) et mini-carte. Le fond est data/map.jpg (2 m/px, tout le terrain) ; pistes, remontées et noms : scripts/plan.gd.
 ## Molette, + et −, ou gâchettes : zoom ; glisser : déplacer ; clic : téléportation, n'importe où (les ronds sont des départs tout prêts).
-## Deux couches : le plan lui-même, redessiné quand la vue change ; par-dessus, ce qui suit la souris.
+## Trois couches : le fond ; deux feuilles (tracés, puis pictogrammes et noms) qu'on fait glisser sans les redessiner ; par-dessus, ce qui suit la souris. Coût : tests/carte.gd.
 class_name MapView
 extends Control
 
@@ -51,7 +51,7 @@ func move_sel(dir: Vector2) -> void:
 		if score < best: best = score; pick = i
 	sel = pick
 	if sel >= 0: center = center.lerp(lifts[sel].top, 0.6)
-	queue_redraw(); _top.queue_redraw()
+	_shift()
 
 func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 	tex = t
@@ -62,6 +62,8 @@ func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 	if mini:
 		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/plan_rond.gdshader"); material = sm
 	else:
+		for i in 2: var s := Node2D.new(); s.draw.connect(_sheet.bind(i)); add_child(s); _sheets.append(s)
+		resized.connect(refresh)
 		_top = Control.new(); _top.mouse_filter = Control.MOUSE_FILTER_IGNORE; _top.set_anchors_preset(Control.PRESET_FULL_RECT); _top.draw.connect(_draw_top); add_child(_top)
 
 func _exit_tree() -> void: if plan != null: plan.stop()
@@ -69,6 +71,9 @@ func _exit_tree() -> void: if plan != null: plan.stop()
 ## la même chose que la molette, au clavier (+ −, Page haut et bas) et à la manette (gâchettes)
 func _process(dt: float) -> void:
 	if mini or not is_visible_in_tree(): return
+	if _settle > 0.0:                                 # zoom posé : une feuille par image
+		_settle -= dt
+		if _settle <= 0.0: for i in 2: if _ref[i][1] != mpp: _sheets[i].queue_redraw(); _settle = 0.001; break
 	_zoom_t -= dt; if _zoom_t > 0.0: return
 	var z := 0
 	if Input.is_key_pressed(KEY_KP_ADD) or Input.is_key_pressed(KEY_PAGEUP) or Input.is_key_pressed(KEY_EQUAL) or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.5: z = 1
@@ -77,7 +82,7 @@ func _process(dt: float) -> void:
 
 func _zoom(closer: bool, at: Vector2) -> void:
 	var before := screen_to_world(at); mpp = clampf(mpp * (0.87 if closer else 1.15), 0.4, minf(14.0, 2.0 * half / maxf(size.y - BAR, 1.0))); center += before - screen_to_world(at)
-	_frame(); _aim(); queue_redraw(); _top.queue_redraw()
+	_shift(); _aim()
 
 ## la carte remplit toujours l'écran
 func _frame() -> void:
@@ -94,7 +99,7 @@ func screen_to_world(s: Vector2) -> Vector2: return center + (s - size / 2.0) * 
 
 ## couloirs en forêt : pointillés verts
 const GLADE := Color(0.25, 0.85, 0.45)
-func _glades(rad: float) -> void:
+func _glades(rad: float, ci: CanvasItem = self) -> void:
 	for l in lifts:
 		if not l.has("line"): continue
 		if mini:
@@ -102,14 +107,14 @@ func _glades(rad: float) -> void:
 			if not (l.line_box as Rect2).grow(rad * mpp + 1.0).has_point(center): continue
 		for q in l.line:
 			var p := world_to_screen(q)
-			if p.distance_to(size / 2.0) < rad: draw_circle(p, 2.6 if mini else 3.4, GLADE)
+			if p.distance_to(size / 2.0) < rad: ci.draw_circle(p, 2.6 if mini else 3.4, GLADE)
 
 ## itinéraires : tirets orange
-func _wilds(rad: float) -> void:
+func _wilds(rad: float, ci: CanvasItem = self) -> void:
 	for l in wild:
 		for i in range(0, l.p.size() - 2, 4):
 			var a := world_to_screen(l.p[i]); if a.distance_to(size / 2.0) > rad: continue
-			draw_line(a, world_to_screen(l.p[mini(i + 2, l.p.size() - 1)]), Color(0.05, 0.09, 0.15, 0.75), 6.0); draw_line(a, world_to_screen(l.p[mini(i + 2, l.p.size() - 1)]), Color(1.0, 0.55, 0.10), 3.6)
+			ci.draw_line(a, world_to_screen(l.p[mini(i + 2, l.p.size() - 1)]), Color(0.05, 0.09, 0.15, 0.75), 6.0); ci.draw_line(a, world_to_screen(l.p[mini(i + 2, l.p.size() - 1)]), Color(1.0, 0.55, 0.10), 3.6)
 
 func _draw() -> void:
 	if mini: (material as ShaderMaterial).set_shader_parameter("centre", global_position + size / 2.0); (material as ShaderMaterial).set_shader_parameter("rayon", size.x / 2.0 + 1.5)
@@ -163,29 +168,58 @@ func _draw() -> void:
 		draw_rect(r, Color(0.80, 0.86, 0.92))
 		var w0 := world_to_screen(mid - Vector2(half, half)); var w1 := world_to_screen(mid + Vector2(half, half))
 		draw_texture_rect(tex, Rect2(w0, w1 - w0), false)
-		plan.draw_lines(self, xf, view, mpp)
-		if mpp < 4.0: _glades(1e6)
-		_wilds(1e6)
-		if mpp < Plan.CLOSE: plan.draw_arrows(self, xf, view, mpp)
-		for i in lifts.size():
-			var l: Dictionary = lifts[i]
-			var p := world_to_screen(l.top)
-			var wood: bool = l.has("line") and mpp > 3.4      # vue d'ensemble : la forêt s'efface derrière les sommets
-			if wood: draw_circle(p, 6.0, Color(0.05, 0.09, 0.15)); draw_circle(p, 4.5, GLADE); continue
-			var rr := 11.0 if mpp < 6.5 else 7.0; draw_circle(p, rr, GLADE if l.has("line") else Color(1, 1, 1))
-			draw_arc(p, rr, 0, TAU, 28, Color(0.05, 0.09, 0.15), 3.0)
-		for l in places:                   # lieux : point d'interrogation, puis étoile et nom une fois trouvés
-			var p := world_to_screen(Vector2(l.x, l.z)); var ok: bool = found.has(l.n)
-			if not r.grow(20.0).has_point(p) or (not ok and l.k == "secret"): continue
-			var q := 11.0 if mpp < 3.4 else 7.5 if mpp < Plan.WIDE else 5.0
-			draw_circle(p, q, Color(0.05, 0.09, 0.15, 0.9 if ok else 0.5)); draw_circle(p, q - 2.5, Color(1.0, 0.76, 0.22) if ok else Color(1, 1, 1, 0.55))
-			if not ok and q > 6.0: draw_string(font, p + Vector2(-q * 0.42, q * 0.62), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, int(q * 1.7), Color(0.05, 0.09, 0.15))
-		for rc in (races if mpp < 6.5 else []):                   # losange à la couleur de la piste, cerclé de la médaille obtenue
-			var p := world_to_screen(rc.at); var b := float(chrono.best.get(rc.line.name, {}).get("time", 0.0)); var md := chrono.medal(rc.line.name, b) if b > 0.0 else ""
-			for e in [[13.0, Color(0.05, 0.09, 0.15)], [11.0, Chrono.MCOL.get(md, Color.WHITE)], [6.5, rc.col]]:
-				var k: float = e[0]; draw_colored_polygon(PackedVector2Array([p + Vector2(0, -k), p + Vector2(k, 0), p + Vector2(0, k), p + Vector2(-k, 0)]), e[1])
-		plan.draw_labels(self, xf, view, mpp)
 	if mini: _arrow(self)
+
+## les deux feuilles posées sur le fond : tracés, puis pictogrammes et noms. Elles débordent de l'écran ; glisser ne fait que les déplacer, elles sont redessinées quand on en sort ou quand le zoom s'est posé
+const SPARE := [0.30, 0.45]      # débord de chaque côté, en part d'écran : différent, pour ne pas redessiner les deux à la même image
+var _sheets: Array[Node2D] = []      # Node2D : étirer un Control le redessine
+var _ref := [[Vector2.ZERO, 0.0], [Vector2.ZERO, 0.0]]      # vue dans laquelle chaque feuille a été dessinée : centre, mètres par pixel
+var _settle := 0.0
+func _spread(i: int) -> Rect2: return Rect2(-size * SPARE[i], size * (1.0 + 2.0 * SPARE[i]))
+func _sheet(i: int) -> void:
+	if plan == null: return
+	_frame(); _ref[i] = [center, mpp]; _place(i); var ci := _sheets[i]; var r := _spread(i); var view := Rect2(screen_to_world(r.position), r.size * mpp); var xf := _xf()
+	if i == 0:
+		plan.draw_lines(ci, xf, view, mpp)
+		if mpp < 4.0: _glades(1e6, ci)
+		_wilds(1e6, ci)
+		if mpp < Plan.CLOSE: plan.draw_arrows(ci, xf, view, mpp)
+		return
+	var ik := Plan.icon(mpp)
+	for l in lifts:
+		var p := world_to_screen(l.top); if not r.has_point(p): continue
+		var wood: bool = l.has("line") and mpp > 3.4      # vue d'ensemble : la forêt s'efface derrière les sommets
+		if wood: ci.draw_circle(p, 6.0 * ik, Color(0.05, 0.09, 0.15)); ci.draw_circle(p, 4.5 * ik, GLADE); continue
+		ci.draw_circle(p, 11.0 * ik, GLADE if l.has("line") else Color(1, 1, 1)); ci.draw_arc(p, 11.0 * ik, 0, TAU, 28, Color(0.05, 0.09, 0.15), 3.0 * ik)
+	for l in places:                   # lieux : point d'interrogation, puis étoile et nom une fois trouvés
+		var p := world_to_screen(Vector2(l.x, l.z)); var ok: bool = found.has(l.n)
+		if not r.has_point(p) or (not ok and l.k == "secret"): continue
+		var q := 11.0 * ik if mpp < 7.5 else 5.0
+		ci.draw_circle(p, q, Color(0.05, 0.09, 0.15, 0.9 if ok else 0.5)); ci.draw_circle(p, q - 2.5, Color(1.0, 0.76, 0.22) if ok else Color(1, 1, 1, 0.55))
+		if not ok and q > 6.0: ci.draw_string(font, p + Vector2(-q * 0.42, q * 0.62), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, int(q * 1.7), Color(0.05, 0.09, 0.15))
+	for rc in (races if mpp < 6.5 else []):                   # losange à la couleur de la piste, cerclé de la médaille obtenue
+		var p := world_to_screen(rc.at); if not r.has_point(p): continue
+		var b := float(chrono.best.get(rc.line.name, {}).get("time", 0.0)); var md := chrono.medal(rc.line.name, b) if b > 0.0 else ""
+		for e in [[13.0, Color(0.05, 0.09, 0.15)], [11.0, Chrono.MCOL.get(md, Color.WHITE)], [6.5, rc.col]]:
+			var k: float = e[0] * ik; ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -k), p + Vector2(k, 0), p + Vector2(0, k), p + Vector2(-k, 0)]), e[1])
+	plan.draw_labels(ci, xf, view, mpp)
+
+func _place(i: int) -> void: var k: float = _ref[i][1] / mpp; _sheets[i].scale = Vector2(k, k); _sheets[i].position = size / 2.0 * (1.0 - k) + (_ref[i][0] - center) / mpp
+
+## la vue a bougé : le fond suit, les feuilles glissent (ou s'étirent, le temps d'un zoom)
+func _shift() -> void:
+	_frame(); queue_redraw(); _top.queue_redraw(); var all := Rect2(mid - Vector2(half, half), Vector2(half, half) * 2.0); var seen := Rect2(screen_to_world(Vector2.ZERO), size * mpp).intersection(all)
+	for i in _sheets.size():
+		if _ref[i][1] <= 0.0: _sheets[i].queue_redraw(); continue
+		_place(i); var m: float = _ref[i][1]; var r := _spread(i)
+		if not Rect2(_ref[i][0] + (r.position - size / 2.0) * m, r.size * m).grow(1.0).encloses(seen): _sheets[i].queue_redraw()
+		elif m != mpp: _settle = 0.10
+
+## tout redessiner : ouverture, noms prêts, lieu trouvé
+func refresh() -> void:
+	queue_redraw()
+	if _top != null: _top.queue_redraw()
+	for s in _sheets: s.queue_redraw()
 
 ## joueur : flèche orientée
 func _arrow(ci: CanvasItem) -> void:
@@ -267,4 +301,4 @@ func _gui_input(e: InputEvent) -> void:
 		var mm := e as InputEventMouseMotion
 		if mm.position.distance_to(_drag_from) > 4.0: _moved = true
 		center = _drag_center - (mm.position - _drag_from) * mpp; _hover = mm.position
-		_on = {}; queue_redraw(); _top.queue_redraw()
+		_on = {}; _shift()

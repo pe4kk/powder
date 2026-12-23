@@ -8,8 +8,8 @@ const COL := {"novice": Color(0.10, 0.60, 0.26), "easy": Color(0.10, 0.42, 0.87)
 const LIFT := {"chair_lift": ["Télésiège", "TS"], "gondola": ["Télécabine", "TC"], "cable_car": ["Téléphérique", "TPH"], "drag_lift": ["Téléski", "TK"], "t-bar": ["Téléski", "TK"], "platter": ["Téléski", "TK"]}
 const SECTORS := [["ARC 1600", Vector2(-560, -330)], ["ARC 1800", Vector2(-1500, 1990)], ["VALLANDRY", Vector2(-1560, 4750)], ["ARC 1950 · 2000", Vector2(2320, 1930)], ["VILLAROGER", Vector2(5250, -500)], ["AIGUILLE ROUGE  3 226 m", Vector2(3790, 4300)], ["COL DE LA CHAL", Vector2(1700, 4640)], ["LA GURRAZ", Vector2(5000, 3300)]]
 const ZOOMS := [0.40, 0.54, 0.74, 1.0, 1.37, 1.86, 2.53, 3.44, 4.68, 6.4, 8.7]      # paliers, en mètres par pixel
-const WIDE := 5.5                       # au-delà : les secteurs seulement ; en dessous, les grandes pistes
-const MIDDLE := 3.0                     # en dessous : toutes les pistes, les remontées, les lieux trouvés
+const WIDE := 7.5                       # au-delà : les secteurs seulement ; en dessous, les grandes pistes
+const MIDDLE := 5.0                     # en dessous : toutes les pistes, les remontées, les lieux trouvés
 const CLOSE := 1.6                      # en dessous : liaisons fléchées, câbles nommés, couloirs, lieux-dits
 const BIG := 1400.0                     # une « grande piste » : sa longueur en mètres
 const CELL := 9.0                       # case du plan réservée par un nom, en pixels
@@ -128,7 +128,7 @@ var _m := 1.0
 var _out: Array = []
 func _layout(m: float) -> Dictionary:
 	if _near.is_empty(): _grid()
-	_occ = {}; _m = m; _out = []; var arrows := []; var r := 1.0 if m < MIDDLE else 0.6
+	_occ = {}; _m = m; _out = []; var arrows := []; var r := icon(m)
 	if m >= MIDDLE:
 		for e in SECTORS: _flat(e[0], e[1], 34, Color(1.0, 0.95, 0.82), "secteur", [Vector2(0, 0)], true)
 	for q in marks: _block(q, 13.0 * r)
@@ -295,6 +295,8 @@ func _cable(c: Dictionary) -> void:
 	if p.size() > 2: _along({"n": c.full, "col": COL.remontee, "p": p, "kind": "cable"}, 18, 0.5, 0.5)
 
 # ---------------------------------------------------------------- dessin
+## taille des pictogrammes : plus petits de loin, pour laisser la place aux noms
+static func icon(mpp: float) -> float: return clampf(remap(mpp, 1.8, 4.2, 1.0, 0.6), 0.6, 1.0)
 static func line_width(mpp: float) -> float: return clampf(7.0 * pow(mpp, -0.45), 2.6, 9.0)
 
 ## pistes et remontées visibles dans « view » (monde), sur n'importe quelle surface de dessin
@@ -322,7 +324,10 @@ func draw_labels(ci: CanvasItem, xf: Transform2D, view: Rect2, mpp: float, kinds
 			var fs := roundi(l.fs * k); var sector: bool = l.kind == "secteur"; var col: Color = (Color(0.05, 0.09, 0.15, 0.95) if sector else Color(1, 1, 1, 0.95)) if turn == 0 else l.col
 			for g in l.t:
 				ci.draw_set_transform(xf * (g[1] as Vector2), g[2], Vector2.ONE)
-				if turn == 0: ci.draw_string_outline(font, g[3] * k, g[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 11 if sector else 7, col)
+				if g[0].length() == 1:                                             # lettre seule : pas de mise en page à refaire
+					if turn == 0: ci.draw_char_outline(font, g[3] * k, g[0], fs, 7, col)
+					else: ci.draw_char(font, g[3] * k, g[0], fs, col)
+				elif turn == 0: ci.draw_string_outline(font, g[3] * k, g[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 11 if sector else 7, col)
 				else: ci.draw_string(font, g[3] * k, g[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	ci.draw_set_transform(Vector2.ZERO)
 
