@@ -57,7 +57,7 @@ Trois lignes côte à côte : **bleue** à droite (sauts de 7 à 8 m, box), **ro
 - **Rails et box** : viser l'élan, le skieur se pose tout seul. ← → : skis en travers ; changer de côté : swap ; Espace : sauter du rail. Au bout, il se remet droit.
 - **Toits** : un saut depuis un talus ou un bord de piste mène sur bien des chalets ; on glisse sur la neige du toit et on ressort par le bord. Arrivé un peu court (moins d'un mètre sous le bord), le skieur se hisse. Les cheminées sont dures.
 - **Câbles, sièges et cabines** : un câble se prend comme un rail, dans le sens de la descente ; Espace saute, les pylônes se passent tout seuls, et l'on est ralenti puis lâché avant la gare du bas. Un siège ou une cabine qui descend porte le skieur jusqu'à ce qu'il saute.
-  Figures : « Toit », « Toit à toit », « Gare », « Câble », « Siège », « Cabine ». Contrôles : `tests/banc.sh toits` (posé, glissé, sorti, tombé) et `tests/toits_cherche.gd` (ce qui est vraiment atteignable, plusieurs minutes).
+  Figures : « Toit », « Toit à toit », « Gare », « Câble », « Siège », « Cabine ». Contrôles : `DUREE=600 tests/banc.sh toits` (posé, glissé, sorti, tombé) et `tests/toits_cherche.gd` (ce qui est vraiment atteignable, plusieurs minutes).
 - Les points de tout le passage s'additionnent, avec un record.
 - **Ralenti** sur les grosses figures (salto, plus d'un tour, ou presque un tour avec un grab), partout sur la montagne sauf en slalom. Réglages → « Ralenti des grosses figures ».
 
