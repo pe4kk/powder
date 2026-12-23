@@ -122,5 +122,5 @@ func wall(p: Vector2, r: float, y0: float, y1: float) -> Array:
 			if gx < gz: n = Vector2(signf(l.x) if l.x != 0.0 else 1.0, 0); q.x = h.x * n.x
 			else: n = Vector2(0, signf(l.y) if l.y != 0.0 else 1.0); q.y = h.y * n.y
 		var w := q + n * r
-		return [b.c + ax * w.x + az * w.y, ax * n.x + az * n.y, b.msg, b.soft]
+		return [b.c + ax * w.x + az * w.y, ax * n.x + az * n.y, b.msg, b.soft, b.y0]
 	return station.hit(p, r, y0)

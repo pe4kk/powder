@@ -809,7 +809,7 @@ func _collide(dt: float) -> void:
 	if hf.reach(pos.x, pos.z) > lim:
 		pos.x = clampf(pos.x, hf.cx - lim, hf.cx + lim); pos.z = clampf(pos.z, hf.cz - lim, hf.cz + lim)
 		vel *= 0.3; events.append("edge")
-		if grounded: pos.y = hf.height(pos.x, pos.z)            # en l'air (sauté d'un câble), on continue de tomber au lieu d'être posé d'un coup
+		var g := hf.height(pos.x, pos.z); pos.y = g if grounded else maxf(pos.y, g)      # en l'air (sauté d'un câble), on continue de tomber au lieu d'être posé d'un coup
 	if station != null: station.props.touch(self, dt)
 	if crash_t > 0.0 or _free > 0.0: return
 	# sapin : le tronc arrête, les branches basses freinent et secouent
@@ -844,6 +844,8 @@ func _collide(dt: float) -> void:
 	if crash_t > 0.0: return
 	if solids != null:
 		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
+		if h.size() > 4 and not grounded and h[4] > pos.y + 0.7:         # la tête seule touche le dessous d'une gare : on la baisse, sans être poussé de côté ni arrêté net
+			vel.y = minf(vel.y, 0.0); pos.y -= minf(pos.y + 1.7 - h[4], 4.0 * dt); return
 		if h.size() > 0 and not grounded and vel.y > -9.0:             # arrivé un peu court : à moins d'un mètre sous le bord d'un toit, on se hisse dessus au lieu de taper dans le mur
 			var up: float = solids.ground(pos.x, pos.z, pos.y + 1.05)[0] - pos.y
 			if up > 0.3 and up < 1.05: vel.y = maxf(vel.y, 4.5); return
