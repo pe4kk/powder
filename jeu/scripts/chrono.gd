@@ -241,7 +241,7 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 			r.splits.append(r.time); var b: Dictionary = best.get(l.name, {}); var i: int = r.splits.size() - 1
 			if b.has("splits") and i < b.splits.size(): r.gap = r.time - float(b.splits[i]); r.gap_t = 3.0
 		r.gap_t = maxf(0.0, r.gap_t - dt); r.fall_t = maxf(0.0, r.fall_t - dt)
-		if r.time >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(sk.lean, 0.01)])
+		if r.time >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(-sk.lean if sk.switch else sk.lean, 0.01)])
 		if r.away > 2.5 or (r.k >= l.p.size() - 1 and bd > 25.0):
 			live.erase(r); _show_ends()
 			if live.is_empty() and r.time > 6.0: shown = {"title": l.name, "time": -1.0, "info": "Chrono arrêté : tu as quitté la piste", "k": -1.0, "diff": l.diff, "hot": 0}; _hold = 3.0

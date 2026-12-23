@@ -39,6 +39,14 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Plein écran / fenêtre | F11 | |
 | Menu | Échap | Start |
 
+En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace pour un grab. La rotation dépend de l'élan : à l'arrêt, un petit 180 au plus ;
+un 360 demande environ 30 km/h et un saut préparé ; un salto demande un tremplin, une bosse, une rupture de pente, ou une vraie pente à bonne vitesse.
+
+**Skier en arrière** : un 180 (petit saut et flèche) laisse le skieur dos à la pente. On tourne, freine et saute comme d'habitude, sans schuss complet.
+Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les figures lancées en arrière s'appellent « Switch… » et rapportent un peu plus.
+
+**Bosses** : tout schuss, on est secoué, freiné, puis on tombe. Enchaîner les virages en cadence (un changement de côté toutes les 0,5 à 2 s) rend l'équilibre et relance un peu.
+
 ## Explorer
 
 - **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
@@ -50,7 +58,7 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 
 ## Figures, points et rangs
 
-Menu → Carnet de découvertes → **Collection de figures** : 46 figures à réussir, en sept familles et trois difficultés, avec ton meilleur score et le nombre de fois. Une nouvelle
+Menu → Carnet de découvertes → **Collection de figures** : 48 figures à réussir, en sept familles et trois difficultés, avec ton meilleur score et le nombre de fois. Une nouvelle
 s'annonce d'une ligne en bas de l'écran. 12 et 25 figures débloquent les masques « Aurore » et « Magma ».
 
 Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** ; chaque rang débloque une tenue ou un masque
@@ -89,6 +97,7 @@ record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s
 chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py`
 (l'or vaut la meilleure descente de deux robots ; marche à suivre en tête du fichier ; compter 3 à 5 min par quart pour le robot rapide,
 environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
+Glisse : `tests/banc.sh tout_droit` (cap sans toucher à rien), `bosses_droit` (tout droit, freiné, en cadence), `elan` (figures selon vitesse et pente), `arriere` (ski en arrière).
 
 ## Agrandir le terrain
 

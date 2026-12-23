@@ -20,7 +20,7 @@ const LIST := [
 	["sw", 3, 0, "Décollage en arrière", "sauter en skiant en arrière : au moins 5 m"], ["sw180", 3, 0, "Switch 180", "parti en arrière, reçu en avant"], ["sw360", 3, 1, "Switch 360", "parti et reçu en arrière"], ["sw540", 3, 2, "Switch 540", "un tour et demi, parti en arrière"], ["swsalto", 3, 2, "Switch salto", "un salto, parti en arrière"],
 	["box", 4, 0, "50-50 sur box", "tout droit jusqu'au bout"], ["slidebox", 4, 0, "Slide sur box", "← ou → : skis en travers"], ["sliderail", 4, 0, "Slide sur rail", "sur la barre fine"], ["swap", 4, 1, "Swap", "changer de côté sur le rail"], ["swap2", 4, 2, "Double swap", "changer deux fois de côté"], ["in180", 4, 1, "180 in", "arriver sur le rail en tournant"], ["in270", 4, 2, "270 in", "trois quarts de tour, puis le rail"],
 	["20m", 5, 0, "Saut de 20 m", "de la vitesse et une belle bosse"], ["35m", 5, 1, "Saut de 35 m", "schuss avant la lèvre"], ["50m", 5, 2, "Saut de 50 m", "là où la montagne plonge"], ["libre", 5, 1, "Figure en hors-piste", "sur un saut naturel, loin des pistes"],
-	["sapins3", 5, 0, "3 sapins frôlés", "à la suite, sans tomber"], ["sapins8", 5, 2, "8 sapins frôlés", "à la suite, sans tomber"], ["cinq", 5, 2, "Cinq figures", "cinq figures différentes dans la même descente"],
+	["sapins3", 5, 0, "3 sapins frôlés", "à la suite, sans tomber"], ["sapins8", 5, 2, "8 sapins frôlés", "à la suite, sans tomber"], ["bosses8", 5, 0, "8 virages dans les bosses", "tourner en rythme, sans s'arrêter"], ["bosses25", 5, 2, "25 virages dans les bosses", "une longue série en cadence"], ["cinq", 5, 2, "Cinq figures", "cinq figures différentes dans la même descente"],
 	["Toit", 6, 0, "Toit", "se poser sur une maison, puis revenir sur la neige"], ["Toit à toit", 6, 2, "Toit à toit", "d'une maison à l'autre sans toucher la neige"], ["Gare", 6, 1, "Gare", "sur le toit d'une remontée"],
 	["Câble", 6, 1, "Câble", "glisser sur le câble d'une remontée"], ["Siège", 6, 2, "Siège", "se poser sur un siège qui descend"], ["Cabine", 6, 2, "Cabine", "se poser sur une cabine qui descend"]]
 var done := {}                          # clef -> [nombre de fois, meilleur score]
@@ -92,6 +92,8 @@ func rail(r: Dictionary, pts: int) -> PackedStringArray:
 	return _add(got, pts)
 
 func brushed(n: int, pts: int) -> PackedStringArray: return _add((["sapins3"] if n >= 3 else []) + (["sapins8"] if n >= 8 else []), pts)
+
+func moguls(n: int, pts: int) -> PackedStringArray: return _add((["bosses8"] if n >= 8 else []) + (["bosses25"] if n >= 25 else []), pts)
 
 func _add(got: Array, pts: int) -> PackedStringArray:
 	var fresh := PackedStringArray()
