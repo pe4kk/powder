@@ -312,9 +312,9 @@ func step(dt: float, inp: Dictionary) -> void:
 		vel += a * dt
 		# rampe de roche : l'élan qui bute contre la face se paie, même si les skis montent dessus
 		_jolt *= exp(-dt / 0.05)
-		if on_rock == 1 or on_rock == 2: _jolt += maxf(0.0, -vel.dot(n) - jolt_free)
+		if on_rock == 1 or on_rock == 2 and solids.nom == "Quai": _jolt += maxf(0.0, -vel.dot(n) - jolt_free)
 		vel -= n * vel.dot(n)
-		if _jolt > jolt_max and safe <= 0.0 and on_rock == 2: _crash("Quai !" if solids.nom == "Quai" else "Bâtiment !", Vector3(vel.x, minf(vel.y, 1.5), vel.z) * 0.7); return      # talus d'un quai pris trop vite : une chute, pas une catapulte
+		if _jolt > jolt_max and safe <= 0.0 and on_rock == 2: _crash("Quai !", Vector3(vel.x, minf(vel.y, 1.5), vel.z) * 0.7); return      # talus d'un quai pris trop vite : une chute, pas une catapulte
 		if _jolt > jolt_max and safe <= 0.0: _crash("Rocher !", vel * 0.8 + n * 0.8, Vector3.ZERO, -vel * 0.25); return
 		if _jolt > 2.4 and wobble < 0.2: vel *= 1.0 - 0.05 * _jolt; _stagger(_jolt / 6.0); events.append("bump")
 		if on_rock == 1 or on_rock == 3: sk = maxf(sk, 0.7)
@@ -394,7 +394,9 @@ func step(dt: float, inp: Dictionary) -> void:
 			if absf(flip) > PI: _flips += TAU * signf(flip)
 			if up_err > 0.55: vel *= 0.82; _stagger(0.8)
 			if impact > (10.0 if hard else 15.0 + _mou) or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
-				var f := vel; _crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > (10.0 if hard else 15.0 + _mou) else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
+				var f := vel
+				if on_rock >= 2: f.y = minf(f.y, 5.0)                                  # tombé sur le talus d'un quai : il n'est pas relancé vers le ciel
+				_crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > (10.0 if hard else 15.0 + _mou) else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
