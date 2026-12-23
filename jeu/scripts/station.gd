@@ -337,7 +337,7 @@ func ecart(r: Dictionary, u: float) -> float:
 	var i := 0
 	while i < 7 and r.pts[i + 1].x < u: i += 1
 	var s := lerpf(r.arc[i], r.arc[i + 1], (u - r.pts[i].x) / maxf(0.01, r.pts[i + 1].x - r.pts[i].x)); var step: float = r.line.len / r.line.n
-	return fposmod(s - _t * r.line.speed + step * 0.5, step) - step * 0.5
+	return fposmod(s - _tm() * r.line.speed + step * 0.5, step) - step * 0.5
 
 # ------------------------------------------------------------------ s'asseoir sur un siège qui monte (skier.gd : _assoir, _telesiege)
 var montants := {}               # case de 8 m -> portées montantes des télésièges
