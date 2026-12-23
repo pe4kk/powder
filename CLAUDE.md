@@ -57,6 +57,8 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
   Demandé le 2026-12-23 : pouvoir y prendre plus de vitesse, bosses plus hautes, et remplir le vide entre les premières bosses et les rails avec des modules variés.
 - **Télésièges qui montent** : pouvoir s'y asseoir en jouant, si on arrive assez bien dessus (comme dans Roblox). Trouver le juste milieu : ni automatique, ni trop difficile.
+- **Neige sur la tenue** : il aime l'idée, mais réaliste : des plaques fixées au tissu, jamais des petits points qui bougent (« nuit étoilée »).
+- **Tenues et personnages** : d'abord des ensembles manteau + pantalon de couleurs qui vont ensemble ; plus tard, de vrais personnages différents avec leurs modèles.
 - **Forêt au loin** : plus dense, avec des sapins plus larges au fond (il les trouve trop maigres).
 - **Retours du testeur** (2026-12-23, un ami qui connaît la station ; il jouait à une version sans le snowpark), à respecter :
   bosses plus punitives (impossible de les descendre tout schuss, tout droit ; techniques comme en vrai, et slalomer entre elles est récompensé) ; bosses sur les pistes Crêtes et Tuffes ; petites aspérités sur les pistes ; bords de piste plus marqués, pour sauter dessus ;

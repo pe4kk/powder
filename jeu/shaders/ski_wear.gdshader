@@ -17,6 +17,9 @@ float h31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.y
 float vn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+
 void vertex() {
 	rp = VERTEX;
 	wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
@@ -45,12 +48,21 @@ void fragment() {
 	if (part == 2) { float g = vn3(rp * 420.0); c *= 0.80 + 0.4 * g; rough = 0.50 + 0.22 * g; }
 	if (part == 5 && sm == 1) c *= 0.85 + 0.3 * step(0.5, fract(UV.y * 330.0));
 	float ao = mix(0.35, 1.0, smoothstep(0.05, 0.75, COLOR.r));
-	// poudre : bas du pantalon, dessus des plis
-	float grain = vn3(rp * 95.0) * 0.6 + vn3(rp * 310.0) * 0.4;
-	float bas = part == 1 ? 1.0 - smoothstep(0.10, 0.62, 1.06 - UV.y * 0.98) : 0.0;
-	float s = neige * (bas * 0.60 + 0.42 * smoothstep(0.35, 0.95, wn.y)) + bas * 0.16;
-	float sn = smoothstep(1.0 - s - 0.10, 1.0 - s + 0.12, grain) * step(0.001, s);
-	c = mix(c, vec3(0.86, 0.90, 0.96), sn); rough = mix(rough, 0.9, sn);
+	// poudre accrochée au tissu : motif posé sur les UV (m, en mètres), jamais sur rp, qui suit la pose et ferait glisser les grains
+	float bas = part == 1 ? 1.0 - smoothstep(0.06, 0.60, 1.06 - UV.y * 0.98) : 0.0;
+	float s = part == 4 ? 0.0 : neige * (bas * 0.95 + 0.30 * smoothstep(0.25, 0.95, wn.y) + 0.10 * (1.0 - ao));      // d'abord le bas des jambes, puis épaules, cuisses et plis
+	float sn = 0.0;
+	if (s > 0.01) {
+		vec2 g = part == 2 || part == 3 ? UV * 0.5 : m;
+		float gros = vn2(g * vec2(24.0, 17.0)) * 0.55 + vn2(g * 58.0 + 7.3) * 0.45;                               // plaques de quelques centimètres
+		float fin = mix(0.5, vn2(g * 150.0) * 0.55 + vn2(g * 370.0) * 0.45, 1.0 - smoothstep(0.0016, 0.0050, px));      // bord poudreux, effacé de loin
+		float q = gros * 0.62 + fin * 0.38;
+		float plaque = smoothstep(0.88 - s * 0.95, 1.14 - s * 0.95, q);
+		float voile = smoothstep(0.10, 0.90, s) * (0.05 + 0.50 * smoothstep(0.35, 0.80, q));                                      // fine pellicule entre les plaques
+		sn = max(plaque, voile);
+		n.xy = mix(n.xy, vec2(0.5) + (vec2(vn2(g * 71.0 + vec2(8.3, 7.3)), vn2(g * 71.0 + vec2(7.3, 8.3))) - vec2(vn2(g * 71.0 + 7.3))) * 0.35, plaque * 0.8);      // la plaque efface la trame et prend du relief
+	}
+	c = mix(c, vec3(0.86, 0.90, 0.96), sn); rough = mix(rough, 0.92, sn);
 	ALBEDO = c * (FRONT_FACING ? 1.0 : 0.4);
 	AO = ao; AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = rough; SPECULAR = 0.26;
