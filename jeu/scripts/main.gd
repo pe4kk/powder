@@ -844,6 +844,7 @@ func _update_body(dt: float) -> void:
 	var got := 0.55 if skier.crash_t > 0.0 else skier.deep * (0.35 + 0.5 * absf(skier.lean)) if skier.grounded else 0.0
 	_snowy = move_toward(_snowy, maxf(got, 0.0), dt * (0.9 if got > _snowy else 0.03 + 0.004 * skier.speed())) if dt < 0.99 else 0.0
 	body.weather(_snowy, smoothstep(5.0, 28.0, skier.speed()))
+	body.neige = core; body.vite = skier.speed(); body.pas = dt; body.au_sol = tenu and not assis and not skier.riding and skier.doll == null
 	body.pose(crouch, 0.16 if poster else -vlean + sin(skier.t * 9.0) * 0.30 * skier.wobble + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
 	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
