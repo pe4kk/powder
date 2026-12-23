@@ -5,6 +5,7 @@ extends Node3D
 const SAVE := "user://chronos.json"
 const LEAVE := 34.0                     # au-delà de cette distance de l'axe pendant 2,5 s, on n'est plus sur la piste
 const NO_RACE := ["Ski tranquille"]
+const APRES := {"Fond Blanc": "Bois de l'Ours"}      # ces chronos partent juste après le croisement avec l'autre piste
 var lines: Array = []                   # {name, diff, p: points tous les 6 m, s0, s1, a: [centre, sens, demi-largeur] du départ, b: idem de l'arrivée}
 var live: Array = []                    # chronos en cours (deux pistes peuvent se suivre ou se croiser) ; le dernier lancé est affiché
 var best := {}
@@ -47,13 +48,14 @@ func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Fon
 		by[p["name"]].append([q, p["diff"]])
 	var tool := SurfaceTool.new(); tool.begin(Mesh.PRIMITIVE_TRIANGLES); var flags := []
 	var todo := []
-	for nm in by: todo.append(_line(nm, by[nm], spawns))
+	for nm in by: todo.append(_line(nm, by[nm], spawns, by.get(APRES.get(nm, ""), [])))
 	for i in glades.size(): todo.append(_glade("Forêt %d" % (i + 1), glades[i], flags))
 	for w in wild: var l := _glade(w[0], w[1], flags, 6.5); l.erase("glade"); l.free = true; todo.append(l)
 	for l in todo:
 		if l.is_empty(): continue
 		var nm: String = l.name
-		lines.append(l)
+		lines.append(l); var vieux: Array = best.get(nm, {}).get("ghost", [])
+		if not vieux.is_empty() and Vector2(vieux[0][0], vieux[0][2]).distance_to(l.a[0]) > 60.0: best[nm] = {"time": best[nm].time}      # la ligne de départ a changé : le temps reste, le fantôme et les intermédiaires ne veulent plus rien dire
 		paint(tool, hf, l.a, false)
 		_sign(self, l.a, "DÉPART CHRONO\n" + nm, Color(0.05, 0.50, 0.20), 46.0, 0.8)
 	st._many("Fanion", flags, 420.0, self, false)
@@ -127,7 +129,7 @@ func card(l: Dictionary) -> String:
 	return t + ("   à battre : %s %s" % [g[0], GameMenu.fmt(g[1])] if not g.is_empty() else "")
 
 ## tronçons du même nom mis bout à bout (la plus longue descente), puis place des deux lignes
-func _line(nm: String, segs: Array, spawns: Array) -> Dictionary:
+func _line(nm: String, segs: Array, spawns: Array, autre := []) -> Dictionary:
 	var top := []; var bl := 0.0
 	for i in segs.size():
 		var c := _chain(segs, i, []); var ln := 0.0
@@ -150,6 +152,11 @@ func _line(nm: String, segs: Array, spawns: Array) -> Dictionary:
 	for s in spawns:                                                            # un départ tout prêt doit se trouver avant la ligne
 		for k in int(p.size() * 0.3):
 			if p[k].distance_to(s) < 14.0: k0 = maxi(k0, k + 5)
+	if not autre.is_empty():
+		var croise := -1
+		for k in p.size():
+			for e in autre: for q in e[0]: if p[k].distance_to(q) < 20.0: croise = k
+		if croise >= 0: k0 = maxi(k0, croise + 5)
 	while k1 > k0 + 30 and hf.reach(p[k1].x, p[k1].y) > hf.half - Skier.EDGE - 130.0: k1 -= 1      # de quoi s'arrêter avant le bord du domaine
 	while k1 > k0 + 30 and not _clear(p, k1): k1 -= 1
 	while k1 > k0 + 30 and hf.height(p[k1 - 4].x, p[k1 - 4].y) - hf.height(p[k1].x, p[k1].y) < 24.0 * 0.06: k1 -= 1      # pas d'arrivée au bout d'un replat

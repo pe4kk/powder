@@ -104,7 +104,7 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	for f in ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]: ResourceLoader.load_threaded_request("res://data/" + f)      # grandes images : lues sur les autres cœurs pendant que le reste se prépare
-	core = HeightField.new("res://data/core_low_%d.f32", 4096, 4096.0, Vector2(2048, 2048)); core.add_bumps("res://data/moguls.bin")
+	core = HeightField.new("res://data/core_low_%d.f32", 4096, 4096.0, Vector2(2048, 2048), "res://data/rampes.json"); core.add_bumps("res://data/moguls.bin")
 	parc = Parc.new(core); core.parc_box = parc.rect; core.parc = parc; add_child(parc)
 	mid = HeightField.new("res://data/mid_low.f32", 1024, 8192.0)
 	far = HeightField.new("res://data/far_low.f32", 2048, 40960.0)
@@ -391,14 +391,23 @@ func _apply_options() -> void:
 	_quality(clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3)); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
+	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
 	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln if args.has("masque") or menu.lens_ok(ln) else 0)
 	var w := clampi(int(args.get("tenue", menu.opts.get("wear", 0))), 0, Monde.WEAR.size() - 1)
 	menu.stars = monde.total_stars().x; body.wear(w if args.has("tenue") or menu.wear_ok(w) else 0)
 
+## qualité Haute embellie : modelé de la neige, cristaux, sapins nuancés (g_beau dans les shaders), lumière moins brûlée, ombres plus fines
+func _beau(on: bool) -> void:
+	RenderingServer.global_shader_parameter_set("g_beau", 1.0 if on else 0.0)
+	var o: Dictionary = Mood.M[int(args.get("mood", menu.opts.mood))]
+	env.tonemap_exposure = o.expo * (0.90 if on else 1.0); env.adjustment_contrast = 1.10 if on else 1.05; env.adjustment_saturation = o.sat * (1.04 if on else 1.0)
+	env.ambient_light_color = (o.amb as Color).lerp(Color(0.74, 0.80, 0.96), 0.30 if on else 0.0); env.ambient_light_energy = o.amb_e * (1.10 if on else 1.0)      # ombres moins « plastique bleu », éclairées par tout le ciel
+	env.glow_intensity = 0.38 if on else 0.25; env.glow_bloom = 0.03 if on else 0.0
 var _q := -1
 func _quality(q: int) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
+	_beau.call_deferred(q > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
 	_q = q; terrain.setup([96, 128, 144, 160][q], q == 0)
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats, tracks.material)
@@ -780,9 +789,11 @@ var _tele_hint := false          # « Espace : descendre », une fois par partie
 func _update_body(dt: float) -> void:
 	var goal := skier.normal; var assis := not skier.assis.is_empty(); var tenu := skier.grounded or skier.riding or assis
 	if not tenu and skier.speed() > 3.0:                  # en l'air : skis dans le sens du vol
-		var vd := skier.vel.normalized()
-		goal = (Vector3.UP - vd * vd.y).normalized().slerp(skier.normal, 0.25)
-	_up = goal if dt >= 0.99 else _up.slerp(goal, 1.0 - exp(-dt * (18.0 if tenu else 7.0))).normalized()
+		# en l'air : skis dans le sens du vol sans jamais piquer du nez, puis à plat sur la neige où il va se poser ; ↑ et ↓ penchent les spatules
+		var vd := skier.vel.normalized(); var h2 := Vector3(vd.x, 0.0, vd.z); var pique := clampf(atan2(vd.y, maxf(0.05, h2.length())), -0.35, 0.45); h2 = h2.normalized()
+		goal = (Vector3.UP * cos(pique) - h2 * sin(pique)).slerp(skier.sol, 1.0 - smoothstep(0.18, 0.75, skier.eta))
+		goal = goal.rotated(Vector3.UP.cross(h2).normalized(), skier.assiette * (-1.0 if skier.facing_back() else 1.0)) if h2 != Vector3.ZERO else goal
+	_up = goal if dt >= 0.99 else _up.slerp(goal, 1.0 - exp(-dt * (18.0 if tenu else 9.0))).normalized()
 	_air = move_toward(_air, 0.0 if tenu else 1.0, dt * (4.0 if not skier.riding else 9.0))
 	var up := _up
 	var vlean := -v_lean if skier.switch else v_lean              # en arrière, la gauche du corps est la droite de la course

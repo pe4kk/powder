@@ -106,7 +106,7 @@ func open(p: String, data := {}) -> void:
 		"options":
 			_box.add_theme_constant_override("separation", 6); label("Réglages", 76, Color.WHITE, bold); _gap(8)
 			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés (détaillés)", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés (anciens)"], "trees"); _cycle("Qualité", Aisance.NAMES, "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Limite d'images par seconde", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else str(c)), "cap"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
-			_cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Sac à dos", ["Non", "Oui"], "bag"); _cycle("Masque", range(SkierBody.LENS.size()).map(func(i): return SkierBody.LENS[i][0] if lens_ok(i) else "%s (%s)" % [SkierBody.LENS[i][0], "%d figures" % SkierBody.LENS[i][3] if SkierBody.LENS[i][3] > 0 else "rang " + str(Figures.RANKS[SkierBody.LENS[i][4]][0])]), "lens"); _cycle("Caméra", ["Proche du skieur", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses de caméra", ["Non", "Oui"], "shake"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow")
+			_cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis"); _cycle("Sac à dos", ["Non", "Oui"], "bag"); _cycle("Masque", range(SkierBody.LENS.size()).map(func(i): return SkierBody.LENS[i][0] if lens_ok(i) else "%s (%s)" % [SkierBody.LENS[i][0], "%d figures" % SkierBody.LENS[i][3] if SkierBody.LENS[i][3] > 0 else "rang " + str(Figures.RANKS[SkierBody.LENS[i][4]][0])]), "lens"); _cycle("Caméra", ["Proche du skieur", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses de caméra", ["Non", "Oui"], "shake"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow")
 			button("Tester la fluidité (40 s)", "bench"); _gap(12); button("Retour", "back")
 		"bench":
 			result = data.get("text", ""); label("Fluidité", 76, Color.WHITE, bold); label(result, 23, Color(1, 1, 1, 0.9)); _gap(8)
@@ -163,6 +163,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"fps": return int(opts.fps)
 			"shake": return int(opts.shake)
 			"slow": return clampi(int(opts.get("slow", 1)), 0, 1)
+			"skis": return clampi(int(opts.get("skis", 0)), 0, Skis.LISTE.size() - 1)
 			"bag": return clampi(int(opts.get("bag", 1)), 0, 1)
 			"lens": return clampi(int(opts.get("lens", 0)), 0, SkierBody.LENS.size() - 1)
 			"cam": return clampi(int(opts.get("cam", 0)), 0, 2)
@@ -181,6 +182,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"fps": opts.fps = i == 1
 			"shake": opts.shake = i == 1
 			"slow": opts.slow = i
+			"skis": opts.skis = i
 			"bag": opts.bag = i
 			"lens": opts.lens = i
 			"cam": opts.cam = i
