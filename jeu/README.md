@@ -74,8 +74,10 @@ Le fond est `data/map.jpg` (`tools/make_map.py`) ; pistes et noms sont placés p
 ## Snowpark
 
 À sa vraie place, au téléski Snow Park (Arc 1800) : plan (**M**), puis clic sur le rond blanc « Snow Park » ou n'importe où sur la ligne violette.
-Trois lignes côte à côte : **bleue** à droite (sauts de 7 à 8 m, box), **rouge** au milieu (12 à 15 m), **noire** à gauche (17 à 20 m, longs rails).
+Trois lignes côte à côte : **bleue** à droite (sauts de 11 à 13 m, box), **rouge** au milieu (15 à 17 m), **noire** à gauche (19 à 21 m, longs rails).
+Deux plongeons raides donnent l'élan, avant les premiers sauts et après les rails. Arrivée aux premiers sauts : environ 53 km/h sans rien faire, 62 à 70 en tenant ↑ (sur la noire, tenir ↑ est nécessaire pour passer les plats).
 
+- **Entre les premiers sauts et les rails** : à droite des rouleaux puis la baleine (un gros dos rond) ; au milieu le hip (réception tournée sur le côté droit) puis le dôme (box large et bombé) ; à gauche le step-up (on atterrit plus haut) puis la spine (une arête, on retombe d'un côté ou de l'autre).
 - **Sauter plus haut** : maintenir Espace dans l'élan, relâcher sur la bande de couleur. En l'air, les figures habituelles.
 - **Rails et box** : viser l'élan, le skieur se pose tout seul. ← → : skis en travers ; changer de côté : swap ; Espace : sauter du rail. Au bout, il se remet droit.
 - **Toits** : un saut depuis un talus ou un bord de piste mène sur bien des chalets ; on glisse sur la neige du toit et on ressort par le bord. Arrivé un peu court (moins d'un mètre sous le bord), le skieur se hisse. Les cheminées sont dures.
@@ -113,7 +115,7 @@ Le terrain est cousu à partir de quatre zones de 4 km (`zones/A` à `D`). Pour 
 Les petites formes des pistes viennent de `make_asperites.py data` : bosses de Crêtes et de Tuffes, aspérités (petits envols dès 50 km/h environ), rebords le long des pistes. Il lit le relief fini et complète
 `data/moguls.bin` ; relançable sans empiler (les bosses d'origine sont gardées dans `tools/bosses_base.bin`). À relancer si les pistes, les tremplins, les lignes de chrono ou le relief changent. Contrôle : `tests/banc.sh asperites`.
 
-Le snowpark se pose en dernier : `make_parc.py data` (une seule fois sur un terrain sans parc ; `--plan` montre les vols sans rien écrire), puis `make_map.py`. Les formes des sauts sont dans `data/parc.json`, lues par `scripts/parc.gd` pour l'image et pour la glisse. Contrôle : `tests/banc.sh parc`.
+Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart toujours du terrain sans parc gardé dans `tools/parc_base.npz`, refait tout seul si `data/` sort de `stitch.py` ; `--plan` montre les vols sans rien écrire), puis `make_map.py`. Les formes des sauts sont dans `data/parc.json`, lues par `scripts/parc.gd` pour l'image et pour la glisse. Contrôles : `tests/banc.sh parc`, et `tests/banc.sh parc_vols --part=0/3` (puis 1/3 et 2/3) : chaque saut trop lent, juste et trop vite, droit, avec 360 et avec salto, puis 18 descentes complètes.
 
 ## Données et licences
 

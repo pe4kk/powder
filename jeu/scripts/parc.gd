@@ -1,10 +1,11 @@
 ## Snowpark (Apocalypse Park, au téléski Snow Park) : data/parc.json, écrit par tools/make_parc.py.
-## Chaque table est une forme exacte : profil en long depuis la lèvre, demi-largeur, flancs. HeightField.height() la connaît, donc skis, traces, caméra et ombres suivent.
+## Chaque table ou module (kind « table », « forme » : lèvre puis arête ou plateau, « doux » : rouleaux et dos ronds, sans lèvre) est une forme exacte :
+## profil en long depuis la lèvre, demi-largeur, pente (fl) et arrondi (bord) des flancs. HeightField.height() la connaît, donc skis, traces, caméra et ombres suivent.
 class_name Parc
 extends Node3D
 
-const FLANC := 1.15             # pente des flancs
-const BORD := 0.4               # arrondi du bord
+const FLANC := 1.15             # pente des flancs, sauf avis contraire
+const BORD := 0.4               # arrondi du bord, sauf avis contraire
 const PAS := 0.1                # finesse du profil (m)
 const TON := {"bleue": Color(0.02, 0.20, 0.85), "rouge": Color(0.80, 0.02, 0.10), "noire": Color(0.03, 0.03, 0.05)}
 var mods: Array = []            # {o, f, w, u0, u1, y: profil, wk, wl, gap, …}
@@ -22,13 +23,13 @@ func _init(h: HeightField) -> void:
 	for q in j.axe: axe.append(Vector2(q[0], q[1]))
 	for q in j.demi: demi.append(q)
 	for m in j.modules:
-		var f := Vector2(sin(m.yaw), cos(m.yaw)); var P: Array = m.P; var e := {"o": Vector2(m.x, m.z), "f": f, "w": Vector2(-f.y, f.x), "u0": float(P[0][0]), "u1": float(P[-1][0]), "wk": float(m.wk), "wl": float(m.wl), "gap": float(m.get("gap", 0.0)), "P": P, "kind": m.kind, "ligne": m.ligne, "yaw": float(m.yaw), "s": float(m.s)}
+		var f := Vector2(sin(m.yaw), cos(m.yaw)); var P: Array = m.P; var e := {"o": Vector2(m.x, m.z), "f": f, "w": Vector2(-f.y, f.x), "u0": float(P[0][0]), "u1": float(P[-1][0]), "wk": float(m.wk), "wl": float(m.wl), "gap": float(m.get("gap", 0.0)), "P": P, "kind": m.kind, "ligne": m.ligne, "yaw": float(m.yaw), "s": float(m.s), "nom": str(m.get("nom", "")), "bord": float(m.get("bord", BORD)), "fg": float(m.fl[0]) if m.has("fl") else FLANC, "fd": float(m.fl[1]) if m.has("fl") else FLANC, "net": m.kind != "doux"}
 		var y := PackedFloat32Array(); var k := 0; var n := int((e.u1 - e.u0) / PAS) + 1
 		for i in n:
 			var u: float = e.u0 + i * PAS
 			while k < P.size() - 2 and float(P[k + 1][0]) < u: k += 1
 			y.append(lerpf(P[k][1], P[k + 1][1], clampf((u - P[k][0]) / maxf(0.001, P[k + 1][0] - P[k][0]), 0.0, 1.0)))
-		e.y = y; mods.append(e); _index(_g, e, e.u0, e.u1, maxf(e.wk, e.wl) + 9.0)
+		e.y = y; mods.append(e); _index(_g, e, e.u0, e.u1, maxf(e.wk, e.wl) + (9.0 if m.kind == "table" else 10.5))
 		if m.has("rail"):
 			var pts := PackedVector2Array(); for q in m.rail: pts.append(Vector2(q[0], q[1]))
 			var r := {"o": e.o, "f": f, "w": e.w, "a": pts[0].x, "b": pts[-1].x, "pts": pts, "hw": float(m.w), "box": m.kind == "box", "yaw": float(m.yaw), "len": float(m.len), "ligne": m.ligne, "h": float(m.h)}
@@ -47,7 +48,10 @@ func _index(g: Dictionary, e: Dictionary, a: float, b: float, r: float) -> void:
 		u += 4.0
 
 static func _large(e: Dictionary, u: float) -> float: return lerpf(e.wk, e.wl, clampf(u / maxf(1.0, e.gap), 0.0, 1.0))
-static func _chute(d: float) -> float: return 0.0 if d <= 0.0 else (0.5 * FLANC * d * d / BORD if d < BORD else FLANC * (d - 0.5 * BORD))
+static func _chute(e: Dictionary, d: float, droite: bool) -> float:
+	if d <= 0.0: return 0.0
+	var f: float = e.fd if droite else e.fg; var b: float = e.bord
+	return 0.5 * f * d * d / b if d < b else f * (d - 0.5 * b)
 
 ## hauteur du module le plus haut en ce point (-INF : aucun)
 func h(x: float, z: float) -> float:
@@ -55,7 +59,7 @@ func h(x: float, z: float) -> float:
 	for e in _g.get(Vector2i(floori(x / 8.0), floori(z / 8.0)), []):
 		var q := Vector2(x, z) - (e.o as Vector2); var u := q.dot(e.f)
 		if u < e.u0 or u >= e.u1: continue
-		out = maxf(out, _y(e, u) - _chute(absf(q.dot(e.w)) - _large(e, u)))
+		var v := q.dot(e.w); out = maxf(out, _y(e, u) - _chute(e, absf(v) - _large(e, u), v > 0.0))
 	return out
 
 func _y(e: Dictionary, u: float) -> float:
@@ -68,11 +72,12 @@ func normal(x: float, z: float, g: float) -> Vector3:
 		var q := Vector2(x, z) - (e.o as Vector2); var u := q.dot(e.f)
 		if u < e.u0 or u >= e.u1: continue
 		var v := q.dot(e.w); var d := absf(v) - _large(e, u)
-		if _y(e, u) - _chute(d) < g - 0.03: continue
+		if _y(e, u) - _chute(e, d, v > 0.0) < g - 0.03: continue
 		var a := u - 0.45; var b := u + 0.45
-		if u < 0.02 and b > -0.05: b = -0.05; a = minf(u, b) - 0.6
+		if not e.net: pass
+		elif u < 0.02 and b > -0.05: b = -0.05; a = minf(u, b) - 0.6
 		elif u >= 0.02 and a < 0.75: a = 0.75; b = maxf(a, u) + 0.6
-		var su := (_y(e, b) - _y(e, a)) / (b - a); var sv := 0.0 if d <= 0.0 else -signf(v) * FLANC * minf(1.0, d / BORD)
+		var su := (_y(e, b) - _y(e, a)) / (b - a); var sv: float = 0.0 if d <= 0.0 else -signf(v) * (e.fd if v > 0.0 else e.fg) * minf(1.0, d / e.bord)
 		return Vector3(-su * e.f.x - sv * e.w.x, 1.0, -su * e.f.y - sv * e.w.y).normalized()
 	return Vector3.ZERO
 
@@ -97,7 +102,7 @@ func build(tex: Dictionary, station: Station) -> void:
 	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/parc.gdshader"); sm.set_shader_parameter("sun_core", tex.sun_core)
 	for e in mods:
 		var mi := MeshInstance3D.new(); mi.mesh = _forme(e); mi.material_override = sm; mi.visibility_range_end = 2600.0; add_child(mi)
-		var c: Color = TON[e.ligne]; mi.set_instance_shader_parameter("teinte", Vector3(c.r, c.g, c.b)); mi.set_instance_shader_parameter("cotes", Vector4(e.gap, e.u0, 1.0 if e.kind == "table" else 0.0, e.wk))
+		var c: Color = TON[e.ligne]; mi.set_instance_shader_parameter("teinte", Vector3(c.r, c.g, c.b)); mi.set_instance_shader_parameter("cotes", Vector4(e.gap, e.u0, 1.0 if e.kind == "table" else {"doux": -1.0, "forme": 0.25}.get(e.kind, 0.0), e.wk))
 	var rm := ShaderMaterial.new(); rm.shader = load("res://shaders/rail.gdshader")
 	for r in rails: var mi := MeshInstance3D.new(); mi.mesh = _barre(r); mi.material_override = rm; mi.visibility_range_end = 700.0; add_child(mi)
 	_decor(station)
@@ -110,19 +115,19 @@ func _forme(e: Dictionary) -> ArrayMesh:
 	rows.append(Vector2(P[-1][0], P[-1][1]))
 	var ang := PackedFloat32Array(); for i in rows.size() - 1: ang.append(atan2(rows[i + 1].y - rows[i].y, rows[i + 1].x - rows[i].x))
 	var ve := PackedVector3Array(); var no := PackedVector3Array(); var uv := PackedVector2Array(); var u2 := PackedVector2Array(); var ix := PackedInt32Array(); var up := Vector3.UP
-	var cols := [0.0, 0.13, 0.28, 0.4]                    # arrondi du bord, puis le flanc jusque sous la neige
+	var cols := [0.0, 0.33, 0.7, 1.0]                     # arrondi du bord, puis le flanc jusque sous la neige
 	var row := func(p: Vector2, a: float) -> void:
 		var w := _large(e, p.x); var f3 := Vector3(e.f.x, 0, e.f.y); var w3 := Vector3(e.w.x, 0, e.w.y); var nt := up * cos(a) - f3 * sin(a)
 		for sd in [-1.0, 1.0]:
 			var line := []
-			for d in cols: line.append(d)
-			var far := BORD; var q: Vector2 = e.o + e.f * p.x
-			while far < 12.0 and p.y - _chute(far) > hf.base(q.x + e.w.x * sd * (w + far), q.y + e.w.y * sd * (w + far)) - 0.25: far += 0.5
-			line.append(lerpf(BORD, far, 0.5)); line.append(far); line.push_front(-w)
+			for d in cols: line.append(d * e.bord)
+			var far: float = e.bord; var fl: float = e.fd if sd > 0.0 else e.fg; var q: Vector2 = e.o + e.f * p.x
+			while far < 12.0 and p.y - _chute(e, far, sd > 0.0) > hf.base(q.x + e.w.x * sd * (w + far), q.y + e.w.y * sd * (w + far)) - 0.25: far += 0.5
+			line.append(lerpf(e.bord, far, 0.5)); line.append(far); line.push_front(-w)
 			if sd < 0.0: line.reverse()
 			for d in line:
-				var v: float = sd * (w + d); var c: Vector2 = q + e.w * v; ve.append(Vector3(c.x, p.y - _chute(d), c.y))
-				no.append((nt + w3 * sd * FLANC * clampf(d / BORD, 0.0, 1.0)).normalized()); uv.append(Vector2(v, p.x)); u2.append(Vector2(-d, 0.0))
+				var v: float = sd * (w + d); var c: Vector2 = q + e.w * v; ve.append(Vector3(c.x, p.y - _chute(e, d, sd > 0.0), c.y))
+				no.append((nt + w3 * sd * fl * clampf(d / e.bord, 0.0, 1.0)).normalized()); uv.append(Vector2(v, p.x)); u2.append(Vector2(-d, 0.0))
 	for i in rows.size() - 1:
 		var a0 := ang[i]; var a1 := ang[i]
 		if i > 0 and absf(ang[i - 1] - a0) < 0.35: a0 = (ang[i - 1] + a0) * 0.5
@@ -205,15 +210,15 @@ func _decor(station: Station) -> void:
 		for sd in [-1.0, 1.0]: _pied(station, o + w * sd * R)
 	var c0 := at(54.0) + Vector3.UP * 5.05 - f * 0.12           # bandeau
 	_plaque(st, c0, w, -f, 3.6, 0.62, noir); station._text("SNOWPARK", c0 - f * 0.07, atan2(-f.x, -f.z), 0.0125, 260.0, Color.WHITE)
-	for l in [["bleue", 25.0, "BLEUE", "petits sauts  ·  box"], ["rouge", 1.0, "ROUGE", "sauts de 13 à 15 m"], ["noire", -24.0, "NOIRE", "sauts de 19 à 23 m"]]:
-		var o := at(142.0, l[1] + 8.5); var y := yaw_at(142.0); var g := Vector3(sin(y), 0, cos(y)); var r := Vector3(-g.z, 0, g.x)
+	for l in [["bleue", 15.4, "BLEUE", "sauts de 11 à 13 m"], ["rouge", 4.4, "ROUGE", "sauts de 15 à 17 m"], ["noire", -14.6, "NOIRE", "sauts de 19 à 21 m"]]:
+		var o := at(104.0, l[1]); var y := yaw_at(104.0); var g := Vector3(sin(y), 0, cos(y)); var r := Vector3(-g.z, 0, g.x)      # sur le replat, avant le plongeon : on choisit là
 		for sd in [-1.0, 1.0]: _long(st, [o + r * sd * 0.95 + Vector3.UP * 2.3, o + r * sd * 0.95 - Vector3.UP * 0.3], g, rond.call(0.045), noir)
 		var c := o + Vector3.UP * 1.85; _plaque(st, c, r, -g, 1.15, 0.50, TON[l[0]]); _pied(station, o)
 		station._text(l[2], c - g * 0.07 + Vector3.UP * 0.13, atan2(-g.x, -g.z), 0.0062, 160.0, Color.WHITE); station._text(l[3], c - g * 0.07 - Vector3.UP * 0.24, atan2(-g.x, -g.z), 0.0030, 70.0, Color.WHITE)
-	for e in mods:                                              # deux voiles à la lèvre de chaque table, une à l'entrée de chaque rail
+	for e in mods:                                              # deux voiles à la lèvre de chaque table, une à l'entrée de chaque module et de chaque rail
 		var big: bool = e.kind == "table"; var g := Vector3(e.f.x, 0, e.f.y); var r := Vector3(e.w.x, 0, e.w.y)
 		for sd in ([-1.0, 1.0] if big else [1.0]):
-			var q: Vector2 = e.o + e.f * (-1.5 if big else -4.0) + e.w * sd * (e.wk + (6.0 if big else 2.2)); _voile(st, Vector3(q.x, hf.height(q.x, q.y), q.y), g, r, 3.4 if big else 2.0, TON[e.ligne], rond)
+			var q: Vector2 = e.o + e.f * (-1.5 if big else -4.0) + e.w * sd * (e.wk + (6.0 if big else (4.5 if e.kind in ["forme", "doux"] else 2.2))); _voile(st, Vector3(q.x, hf.height(q.x, q.y), q.y), g, r, 3.4 if big else 2.0, TON[e.ligne], rond)
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = station.mat; mi.visibility_range_end = 900.0; add_child(mi)
 
 func _plaque(st: SurfaceTool, c: Vector3, r: Vector3, n: Vector3, hw: float, hh: float, col: Color) -> void:
