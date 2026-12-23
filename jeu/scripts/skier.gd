@@ -21,6 +21,8 @@ var riding := false
 var rail_u := 0.0                # avancée le long du rail (m)
 var rail_v := 0.0                # vitesse le long du rail
 var rail_side := 0.0             # angle des skis avec le rail : 0 droit, ±PI/2 en travers
+var equi := 0.0                  # équilibre sur un rail ou un câble : -1 il tombe à gauche .. 1 à droite
+var _equi_v := 0.0
 var rail_info := {}              # dernier rail : nom, points, longueur
 var _rail := {}
 var _rail_no := 0.0
@@ -179,7 +181,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; _hisse = false; spin = 0.0; _need_release = false
 	assiette = 0.0; flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; riding = false; pivot = false; _stand = false; switch = false; _sw0 = false; mogul_turns = 0; _work = 0.0; _toit = {}; _mou = 0.0
-	_popped = false; meant = false; floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0; _lache(); assise = 0.0
+	_popped = false; meant = false; floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0; _lache(); assise = 0.0; equi = 0.0
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
 func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.ZERO) -> void:
@@ -191,7 +193,7 @@ func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.
 	var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - normal * f.dot(normal)).normalized()
 	var turn := _flip_basis(); var c := normal * 0.95
 	force = clampf((v.length() + high.length() + low.length()) / 22.0, 0.25, 1.0)
-	doll = Ragdoll.new(hf, pos + c - turn * c, turn * Basis(normal.cross(f), normal, f) * Basis(Vector3.BACK, -lean * (0.8 if not switch else -0.8)), v); flip = 0.0; flip_way = 0; grab = 0.0; switch = false; _sw0 = false; pivot = false; _stand = false; mogul_turns = 0; _hang = 0.0; _shakes = 0
+	doll = Ragdoll.new(hf, pos + c - turn * c, (Basis(Vector3(v.x, 0, v.z).normalized(), equi * 0.62) if absf(equi) > 0.3 and v.length() > 1.0 else Basis()) * turn * Basis(normal.cross(f), normal, f) * Basis(Vector3.BACK, -lean * (0.8 if not switch else -0.8)), v); flip = 0.0; flip_way = 0; grab = 0.0; switch = false; _sw0 = false; pivot = false; _stand = false; mogul_turns = 0; _hang = 0.0; _shakes = 0
 	doll.push(high, low)
 	if v.length() > 13.0: doll.release()              # au-dessus de 47 km/h, les fixations lâchent
 	events.append("crash")
@@ -256,6 +258,7 @@ func step(dt: float, inp: Dictionary) -> void:
 	if crash_t > 0.0: _fall(dt, inp); return
 	_rail_no = maxf(0.0, _rail_no - dt)
 	if riding: _slide(dt, inp, inp.steer); return
+	equi *= exp(-dt * 6.0)
 	assise = move_toward(assise, 0.0 if assis.is_empty() or assis.s > assis.l.half - 2.2 else 1.0, dt / 0.40)
 	if not assis.is_empty(): _telesiege(dt, inp); return
 	if station != null and _rail_no <= 0.0 and _assoir(dt, inp): return
@@ -417,7 +420,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			if impact > tient or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
 				var f := vel
 				if on_rock >= 2: f.y = minf(f.y, 5.0)                                  # tombé sur le talus d'un quai : il n'est pas relancé vers le ciel
-				_crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > tient else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
+				_crash(("Atterri sur la roche" if on_rock == 1 else "Réception trop violente") if impact > tient else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
@@ -531,8 +534,9 @@ func _catch(dt: float, list: Array) -> bool:
 
 func _grimpe(r: Dictionary, u: float, v: float, rel: float, sp: float, deg := 0) -> void:
 	rail = r; riding = true; rail_u = u; rail_v = sp; rail_side = wrapf(yaw - r.yaw, -PI, PI)
-	_rail = {"sw": switch, "v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": deg, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "held": false}
+	_rail = {"sw": switch, "v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": deg, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "tenu": 1.0, "cote": 0.0, "x": 0.0, "p": randf() * TAU, "q": randf() * TAU}
 	if not r.box: _rail.way = -signf(spin) if absf(spin) > 0.5 else (float(_turn_sign) if _turn_sign != 0 else 1.0)      # rail fin : on glisse en travers, du côté où l'on tournait
+	equi = 0.0; _equi_v = 0.9 * (1.0 if randf() < 0.5 else -1.0) * _tangue(r)
 	flip = 0.0; flip_way = 0; big = false; eta = 1.0; compress = -0.35; _popped = false; _jump_held = false; _need_release = true; events.append("railon")
 
 ## câbles et sièges des remontées : le câble se prend comme un rail ; un siège ou une cabine ne se prend que s'il y en a un sous les pieds
@@ -548,10 +552,29 @@ func _cable(dt: float) -> bool:
 			continue
 		var hv := Vector2(vel.x, vel.z); var x := station.ecart(r, u)
 		if absf(q.dot(r.w)) > r.hw or absf(x) > 1.4 or rel > 0.35 or vel.y > 0.5 or absf(hv.dot(r.w)) > 7.0 or absf(hv.dot(r.f) - r.line.speed) > 14.0 or absf(wrapf(flip, -PI, PI)) > 1.15: continue
-		_grimpe(r, u - x, q.dot(r.w), rel, r.line.speed); return true
+		_grimpe(r, u - x, q.dot(r.w), rel, r.line.speed); _rail.x = x; return true
 	return not best.is_empty() and _catch(dt, [best])
 
-## sur le rail : flèche tenue = skis en travers de ce côté, Espace = sauter, le bout du rail = envol
+## à quel point on y tangue : un box large presque pas, un rail fin nettement ; un câble doucement d'abord, puis de plus en plus avec la distance ; un siège, jamais
+func _tangue(r: Dictionary) -> float: return 0.0 if r.has("arc") else 0.30 if r.box else 0.35 if r.has("line") else 1.0
+
+## équilibre : le corps part peu à peu d'un côté, ← → le redressent (petits appuis) ; laissé trop loin, on tombe. Vrai : il vient de tomber.
+func _equilibre(dt: float, steer: float) -> bool:
+	var k := _tangue(rail)
+	if k == 0.0: equi *= exp(-dt * 6.0); return false
+	var fil: bool = rail.has("line"); var D := k * (0.55 + 0.45 * minf(rail_v / 12.5, 1.5)) * (1.0 + (1.8 * minf((rail_u - _rail.u0) / 600.0, 1.0) if fil else 0.0))
+	_equi_v += (9.0 * D * equi + 2.5 * D * (0.6 * sin(2.1 * _rail.t + _rail.p) + 0.4 * sin(3.7 * _rail.t + _rail.q)) + (20.0 if equi * steer < 0.0 else 1.0) * (0.35 if rail.box else 1.0) * steer) * dt      # se redresser est franc, se pencher tout seul est lent
+	_equi_v *= exp(-dt * 5.0); equi += _equi_v * dt
+	if absf(equi) < 1.0: return false
+	var out := Vector3(rail.w.x, 0, rail.w.y) * signf(equi); var haut := pos.y - _h(pos.x, pos.z); riding = false; rail = {}; _rail_no = 0.8; switch = cos(rail_side) < 0.0; equi = signf(equi)
+	if fil and haut > 2.5: _crash("Équilibre perdu !", vel * 0.9 + out * 1.8, out * 1.6); return true
+	vel = vel * 0.92 + out * 1.8 + Vector3.UP * 0.5; _jump_held = false; _need_release = true; _take_off(); _stagger(0.9)      # rail du snowpark : on glisse à côté, sans chute, mais la figure est perdue
+	return true
+
+## ce que ferait un joueur attentif pour rester dessus, avec la flèche qu'il veut tenir par ailleurs (robots d'essai)
+func redresse(voulu := 0.0) -> float: return clampf(-(equi + _equi_v * 0.22) * 4.0, -1.0, 1.0) if riding and absf(equi) > (0.12 if voulu == 0.0 else 0.35) else voulu
+
+## sur le rail : petits appuis ← → = garder l'équilibre, flèche tenue = skis en travers de ce côté, Espace = sauter, le bout du rail = envol
 func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 	var r := rail; var slope := (Parc.rail_y(r, minf(rail_u + 0.3, r.b)) - Parc.rail_y(r, rail_u - 0.3)) / (minf(rail_u + 0.3, r.b) - rail_u + 0.3); var c := 1.0 / sqrt(1.0 + slope * slope)
 	if absf(cos(rail_side)) > 0.5: switch = cos(rail_side) < 0.0
@@ -561,9 +584,10 @@ func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 		else:
 			rail_v -= 0.0075 * rail_v * rail_v * dt
 			if r.end: rail_v = minf(rail_v, sqrt(16.0 + 12.0 * maxf(0.0, r.b - rail_u)))
-	rail_u += rail_v * c * dt; _rail.t += dt; grab = maxf(0.0, grab - dt * 6.0)
+	if _equilibre(dt, steer): return
+	rail_u += rail_v * c * dt; _rail.t += dt; _rail.tenu = _rail.tenu + dt if absf(steer) > 0.3 and (signf(steer) == _rail.cote or _rail.cote == 0.0) else 0.0; _rail.cote = signf(steer); grab = maxf(0.0, grab - dt * 6.0)
 	var left: float = (r.b - rail_u) / maxf(1.0, rail_v)
-	if absf(steer) > 0.3:
+	if absf(steer) > 0.3 and (r.box or _rail.tenu > 0.28):      # rail fin et câble : un petit appui ne fait que redresser le corps, les skis ne changent de côté que si la flèche est tenue
 		if signf(steer) != _rail.way:
 			if _rail.way != 0.0 and _rail.slide > 0.1: _rail.swap += 1; events.append("trick")
 			_rail.way = signf(steer)
@@ -574,6 +598,7 @@ func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 	if across > 0.7: _rail.slide += dt
 	_rail.v *= exp(-dt / 0.07); _rail.y *= exp(-dt / 0.05)
 	var p := Parc.rail_at(r, rail_u); pos = p + Vector3(r.w.x, 0, r.w.y) * _rail.v + Vector3.UP * _rail.y
+	if absf(_rail.x) > 0.001: pos += Vector3(r.f.x, slope, r.f.y) * _rail.x; _rail.x *= exp(-dt / 0.10)      # posé un peu devant ou derrière le siège : on y glisse au lieu d'y être mis d'un coup
 	if r.has("line") and not r.has("arc"):                    # petit saut par-dessus la tête du pylône
 		var near := minf(rail_u if r.a == 0.0 else 9.0, r.b - rail_u if not r.next.is_empty() else 9.0); pos.y += 0.5 * smoothstep(3.0, 0.4, near)
 	var f3 := Vector3(r.f.x, slope, r.f.y).normalized(); vel = f3 * rail_v; yaw = r.yaw + rail_side; normal = Vector3(-slope * r.f.x, 1.0, -slope * r.f.y).normalized()
@@ -582,14 +607,14 @@ func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 	if inp.jump and not _need_release: _jump_held = true; compress = minf(1.0, compress + dt * 3.5)
 	elif not _jump_held: compress *= exp(-dt * 6.0)
 	if rail_u >= r.b and r.has("next") and not r.next.is_empty() and not _jump_held: _pylone(r)
-	elif rail_u >= r.b or rail_v < 0.8: _leave(_jump_held)
+	elif rail_u >= r.b or rail_v < 0.8 or r.has("line") and hf.reach(pos.x, pos.z) > hf.half - EDGE - 3.0: _leave(_jump_held)      # bout du câble, arrêt, ou bord du domaine
 	elif _jump_held and not inp.jump: _leave(true)
 
 ## d'un pylône au brin suivant, sans s'arrêter ; Espace tenu : on saute au pylône
 func _pylone(r: Dictionary) -> void:
 	var n: Dictionary = r.next; var q := Vector2(pos.x, pos.z) - (n.o as Vector2)
 	_rail.u0 -= r.b - n.a; _rail.v = q.dot(n.w); rail_u = n.a + rail_u - r.b; rail_side = wrapf(rail_side + r.yaw - n.yaw, -PI, PI); rail = n
-	_rail.y = Parc.rail_y(r, r.b) - Parc.rail_y(n, n.a); compress = maxf(compress, 0.25); events.append("metal")
+	_rail.y = Parc.rail_y(r, r.b) - Parc.rail_y(n, n.a); compress = maxf(compress, 0.25); _equi_v += 1.2 if randf() < 0.5 else -1.2; events.append("metal")
 
 func _leave(pop: bool) -> void:
 	var L: float = rail_u - _rail.u0; var sl: bool = _rail.slide > 0.25; var name := ("Slide" if sl else "50-50") + (" sur box" if rail.box else " sur rail")
@@ -599,6 +624,7 @@ func _leave(pop: bool) -> void:
 	rail_info = {"name": name, "lieu": str(rail.get("nom", "")), "len": L, "t": _rail.t, "pts": 60 + int(L * 12.0) + (100 + int(minf(_rail.slide, 1.5) * 100.0) if sl else 0) + 150 * int(_rail.swap) + (int(_rail.deg) if _rail.deg >= 180 else 0)}
 	if rail.has("line"): rail_info.pts = 200 + int(minf(L, 200.0) * 2.0)
 	elif _rail.sw: rail_info.name = "Switch " + rail_info.name; rail_info.pts += 50
+	if not rail.box: rail_info.pts += int(clampf((_rail.t - 0.8) * 60.0, 0.0, 600.0))      # équilibre tenu longtemps
 	switch = cos(rail_side) < 0.0; riding = false; _rail_no = 0.35; var tv := absf(sin(rail_side)) > 0.7 and not rail.has("line")
 	if pop: _pop(normal); _need_release = true
 	var haut := rail.has("line")
@@ -638,7 +664,8 @@ func _telesiege(dt: float, inp: Dictionary) -> void:
 	if n.k >= 0 and k != n.k: n.v += 0.06; events.append("metal")                                # galets d'un pylône
 	n.k = k; station.balance(n, dt)
 	n.dv += (-81.0 * n.d - 18.0 * n.dv) * dt; n.d += n.dv * dt; n.dy *= exp(-dt / 0.11)          # de sa place à lui à celle du siège, sans à-coup
-	pos = pose_assise(1.0)[1]; yaw = n.yaw + n.dy; vel = (station.cable(n.l, n.s + 0.5) - station.cable(n.l, n.s)).normalized() * float(n.l.speed)
+	if n.s > n.l.half - 6.0 and not n.has("sortie"): n.sortie = _sortie(pos, n.yaw)
+	pos = pose_assise(1.0)[1]; yaw = n.yaw + n.dy + n.get("sortie", 0.0) * smoothstep(n.l.half - 4.5, n.l.half - 1.2, n.s); vel = (station.cable(n.l, n.s + 0.5) - station.cable(n.l, n.s)).normalized() * float(n.l.speed)
 	normal = Vector3.UP; lean *= exp(-dt * 8.0); air_time = 0.0; tuck = 0.0; brake = 0.0; push = 0.0; mogul = 0.0; deep *= exp(-dt * 3.0)
 	if not inp.jump: _need_release = false
 	if inp.jump and not _need_release: _jump_held = true; compress = minf(1.0, compress + dt * 2.5)
@@ -649,14 +676,28 @@ func _telesiege(dt: float, inp: Dictionary) -> void:
 ## repère du corps et position des skis sur le siège ; u : entre deux pas de physique
 func pose_assise(u: float) -> Array:
 	var n := assis; var T := station.suspendu(n.l, lerpf(n.s0, n.s, u), lerp_angle(n.yaw0, n.yaw, u), lerpf(n.a0, n.a, u))
-	return [T, T * (Station.PIEDS + Vector3(n.x, 0, 0)) + (n.d0 as Vector3).lerp(n.d, u), T.basis * Basis(Vector3.UP, lerpf(n.dy0, n.dy, u))]
+	return [T, T * (Station.PIEDS + Vector3(n.x, 0, 0)) + (n.d0 as Vector3).lerp(n.d, u), T.basis * Basis(Vector3.UP, lerpf(n.dy0, n.dy, u) + n.get("sortie", 0.0) * smoothstep(n.l.half - 4.5, n.l.half - 1.2, lerpf(n.s0, n.s, u)))]
+
+## en haut : écart de cap (0 si le passage est libre tout droit) pour quitter le siège vers un passage dégagé sur 55 m
+func _sortie(p: Vector3, cap: float) -> float:
+	var best := 0.0; var far := 0.0
+	for o: float in [0.0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36, 0.48, -0.48]:
+		var d := 6.0
+		while d < 62.0:
+			var x := p.x + sin(cap + o) * d; var z := p.z + cos(cap + o) * d; var y := hf.height(x, z); var large := 0.9 + 0.02 * d; var g := solids.ground(x, z, y + 2.2) if solids != null else [0.0, 0]
+			if g[1] == 2: y = g[0]                          # encore sur la rampe du quai
+			if solids != null and solids.wall(Vector2(x, z), large, y + 0.35, y + 1.6).size() > 0 or forest.nearest(x, z, 4.0).d < large + 0.5 or rocks != null and rocks.probe(Vector3(x, y + 0.7, z), 0.8) != Vector3.ZERO: break
+			d += 1.0
+		if d > far + 4.0: far = d; best = o
+		if d >= 62.0: break
+	return best
 
 func _descend(saut: bool) -> void:
-	var n := assis; var L: float = n.s - n.de; var f := Vector3(sin(n.yaw), 0, cos(n.yaw)); var c := compress
+	var n := assis; var L: float = n.s - n.de; var cap: float = n.yaw + (0.0 if saut else n.get("sortie", 0.0)); var f := Vector3(sin(cap), 0, cos(cap)); var c := compress
 	rail_info = {"name": "Télésiège", "len": L, "t": n.t, "pts": 250}
 	_lache(); n.v -= 0.30 if saut else 0.12; _jump_held = false; _need_release = true; compress = 0.0
-	vel = Vector3(vel.x, 0, vel.z) + f * (1.5 if saut else 0.6) + Vector3.UP * ((2.4 + 1.8 * c) if saut else 0.0)
-	_take_off(); _popped = saut; _pop_v = 0.0; _mou = 1.0; _rail_no = 1.5; yaw = n.yaw
+	vel = (Vector3(vel.x, 0, vel.z) if saut else f * Vector2(vel.x, vel.z).length()) + f * (1.5 if saut else 0.6) + Vector3.UP * ((2.4 + 1.8 * c) if saut else 0.0)
+	_take_off(); _popped = saut; _pop_v = 0.0; _mou = 1.0; _rail_no = 1.5; yaw = cap
 	if saut: events.append("jump")
 	if L > 60.0: events.append("railed")
 
@@ -830,10 +871,10 @@ func _collide(dt: float) -> void:
 	if hf.reach(pos.x, pos.z) > lim:
 		pos.x = clampf(pos.x, hf.cx - lim, hf.cx + lim); pos.z = clampf(pos.z, hf.cz - lim, hf.cz + lim)
 		vel *= 0.3; events.append("edge")
-		pos.y = hf.height(pos.x, pos.z) if grounded else maxf(pos.y, hf.height(pos.x, pos.z))      # en l'air, il retombe au lieu d'être plaqué au sol
+		var g := hf.height(pos.x, pos.z); pos.y = g if grounded else maxf(pos.y, g)      # en l'air (sauté d'un câble), on continue de tomber au lieu d'être posé d'un coup
 	if station != null: station.props.touch(self, dt)
 	if crash_t > 0.0: return
-	if _free > 0.0: _murs(); return
+	if _free > 0.0: _murs(dt); return
 	# sapin : le tronc arrête, les branches basses freinent et secouent
 	var tr := forest.nearest(pos.x, pos.z, 4.0)
 	if near_i >= 0 and tr.i != near_i:                 # passé : frôlé sans choc, à bonne allure
@@ -864,11 +905,13 @@ func _collide(dt: float) -> void:
 				continue
 			_impact(f.normalized(), m * m / f.length(), "Rocher !", false, f.length() / m); break
 	if crash_t > 0.0: return
-	_murs()
+	_murs(dt)
 
-func _murs() -> void:
+func _murs(dt: float) -> void:
 	if solids != null:
 		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
+		if h.size() > 4 and not grounded and h[4] > pos.y + 0.7:         # la tête seule touche le dessous d'une gare : on la baisse, sans être poussé de côté ni arrêté net
+			vel.y = minf(vel.y, 0.0); pos.y -= minf(pos.y + 1.7 - h[4], 4.0 * dt); return
 		if (h.size() > 0 or _hisse) and not grounded and vel.y > -9.0:             # arrivé un peu court : à moins d'un mètre sous le bord d'un toit, on se hisse dessus au lieu de taper dans le mur
 			var up: float = solids.ground(pos.x, pos.z, pos.y + 1.05)[0] - pos.y
 			if up > 0.3 and up < 1.05 and (h.is_empty() or Vector2(pos.x, pos.z).distance_to(h[0]) < 3.0): _hisse = true; pos.y += minf(up, 0.07); vel.y = maxf(vel.y, 1.5); return      # vite, mais sans élan, et jusqu'en haut : lentement, il traversait le bâtiment sous le toit
@@ -885,6 +928,7 @@ func _impact(n: Vector2, depth: float, msg: String, soft := false, facing := 1.0
 	var before := vel
 	vel += u * c * 1.08                                   # la part de vitesse dirigée vers l'obstacle est perdue, le reste continue
 	c *= facing                                             # une face inclinée dévie plus qu'elle n'arrête
+	if msg == "Cheminée !" and c < 22.0: vel *= 0.8; _stagger(1.0); events.append("bump"); return      # sur un toit, une cheminée fait trébucher, pas tomber
 	if c > (9.5 if soft else 6.5) and safe <= 0.0: before *= 0.92; before.y = minf(before.y, 5.0); _crash(msg, before); return      # un obstacle arrête, il ne lance pas vers le ciel
 	vel *= 1.0 - minf(0.35, c * 0.05)
 	if c > 1.8: _stagger(c / 6.5); events.append("bump")

@@ -28,7 +28,7 @@ func _initialize() -> void:
 			var a: Vector2 = r.o - r.f * 12.0; s.place(a.x, a.y, r.yaw); s.vel = Vector3(r.f.x, 0, r.f.y) * 12.5; s.events.clear()
 			for i in 500:
 				var u: float = (Vector2(s.pos.x, s.pos.z) - r.o).dot(r.f); var st: float = (c[0] if fmod(u, r.len * 0.66) < r.len * 0.33 else (c[1] if c[1] != 0.0 else c[0])) if s.riding else (1.0 if c.size() > 2 and not s.grounded and absf(s.spin) < c[2] else 0.0)
-				s.step(1.0 / 120.0, Z.merged({"steer": st, "jump": c.size() > 2 and u < -0.2 and u > -5.0}, true))
+				s.step(1.0 / 120.0, Z.merged({"steer": s.redresse(st), "jump": c.size() > 2 and u < -0.2 and u > -5.0}, true))
 				if s.events.has("railed"): m._railed(s.rail_info)
 				if s.events.has("crash") or s.events.has("jumped"): break
 				s.events.clear()

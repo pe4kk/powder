@@ -776,7 +776,7 @@ var _vu := 1.0
 var _pitch := 0.0
 var _lift := 0.0                 # skis posés sur les crêtes : ils ne traversent pas la bosse
 func _bump() -> void:
-	if skier.crash_t > 0.0: return
+	if skier.crash_t > 0.0 or not skier.assis.is_empty(): return      # assis sur un siège, personne ne le bouscule
 	var dv := crowd.bump(skier.pos, skier.vel)
 	if dv != Vector3.ZERO: skier.bumped(dv); audio.play("land", 0.6)
 
@@ -805,6 +805,8 @@ func _update_body(dt: float) -> void:
 	var b := Basis(left, up, fwd)
 	var p := v_pos
 	body.global_transform = Transform3D(b, p); body.tr_sit = smoothstep(0.0, 1.0, skier.assise)
+	if absf(skier.equi) > 0.01 and skier.doll == null:            # en équilibre sur un rail ou un câble : le corps et les skis penchent autour de lui, quel que soit le sens des skis
+		var ax := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 0.2 and absf(skier.vel.x) + absf(skier.vel.z) > 0.1 else Vector3(fwd.x, 0, fwd.z).normalized(); body.global_transform = Transform3D(Basis(ax, skier.equi * 0.62) * b, p)
 	if assis: var q := skier.pose_assise(_vu); station.nacelle.T = q[0]; body.global_transform = Transform3D(q[2], q[1]); _up = (q[2] as Basis).y
 	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (1.2 * skier.crash_t if skier.rising else 0.0) + skier.wobble * 0.3
 	# bosses : les genoux montent sur la crête et se déplient dans le creux, le buste reste calme
@@ -850,7 +852,7 @@ func _update_body(dt: float) -> void:
 	var got := 0.55 if skier.crash_t > 0.0 else skier.deep * (0.35 + 0.5 * absf(skier.lean)) if skier.grounded else 0.0
 	_snowy = move_toward(_snowy, maxf(got, 0.0), dt * (0.9 if got > _snowy else 0.03 + 0.004 * skier.speed())) if dt < 0.99 else 0.0
 	body.weather(_snowy, smoothstep(5.0, 28.0, skier.speed()))
-	body.pose(crouch, 0.16 if poster else -vlean + sin(skier.t * 9.0) * 0.30 * skier.wobble + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
+	body.pose(crouch, 0.16 if poster else -vlean + sin(skier.t * 9.0) * 0.30 * skier.wobble + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, maxf(skier.wobble, 0.22 + 0.9 * smoothstep(0.1, 0.8, absf(skier.equi)) if skier.riding and not skier.rail.box else absf(skier.equi) * 0.8), _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
 	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
 		var hd3 := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 1.0 else Vector3(sin(yaw), 0, cos(yaw))
@@ -932,9 +934,9 @@ func _update_camera(dt: float, snap: bool) -> void:
 		if sg.t < 0.1: _tour = 0.3
 		_tour = but if snap else _tour + (but - _tour) * minf(1.0, dt * 0.9)
 		var fs := Vector3(sin(skier.assis.yaw), 0, cos(skier.assis.yaw)); var out := (-fs).rotated(Vector3.UP, _tour + look_off.x); var d := (3.9 if cam_mode == 0 else 9.0) * cam_zoom; var up := lerpf(2.0 if cam_mode == 0 else 3.6, 1.5, gare) + look_off.y * -3.0; d = lerpf(d, minf(d, 3.6), gare)
-		for q in [1.0, 0.8, 0.62, 0.5]:                            # un sapin de la lisière : on se rapproche
+		for q in [1.0, 0.8, 0.62, 0.5]:                            # un sapin de la lisière, un pylône : on se rapproche
 			target = p + out * d * q + Vector3(0, up, 0); var tr := forest.nearest(target.x, target.z, 4.0)
-			if tr.i < 0 or tr.d > 1.0 + forest.hs[tr.i] * 0.13 or target.y > core.height(target.x, target.z) + forest.hs[tr.i] + 0.5: break
+			if (tr.i < 0 or tr.d > 1.0 + forest.hs[tr.i] * 0.13 or target.y > core.height(target.x, target.z) + forest.hs[tr.i] + 0.5) and station.hit(Vector2(target.x, target.z), 0.9, target.y).is_empty(): break
 		target.y = maxf(target.y, core.height(target.x, target.z) + 1.3); look = p + fs * (0.45 + 0.9 * cos(_tour)) + Vector3(0, 0.62, 0); _steep = lerpf(_steep, 0.0, minf(1.0, dt * 2.0))
 	else:
 		var fast := smoothstep(10.0, 26.0, sp)               # plus ça va vite, plus la caméra descend
@@ -1221,7 +1223,7 @@ func _lift_here() -> void:
 	if not skier.assis.is_empty(): return
 	if _at_lift >= 0: _tell("E : prendre la remontée   ·   %s   ·   %d m" % [lifts[_at_lift].name, core.height(lifts[_at_lift].top.x, lifts[_at_lift].top.y)] + ("" if _tele_hint or station.quai_pres(p) > 34.0 else "   ·   ou monte sur le quai et attends un siège"), 0.3)
 func _ride() -> void:
-	if _at_lift < 0 or _fade.color.a > 0.0: return
+	if _at_lift < 0 or _fade.color.a > 0.0 or slalom.state != "off" or bench.on: return      # pendant un slalom, la remontée d'avant le départ ne compte plus
 	var i := _at_lift; var tw := create_tween(); audio.play("go", 0.2)
 	tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): if not menu.visible and not map_view.visible and slalom.state == "off" and not bench.on: _spawn_at_lift(i));      # Échap ou M pendant le fondu : on reste
 	tw.tween_interval(0.12); tw.tween_property(_fade, "color:a", 0.0, 0.55)
@@ -1234,7 +1236,7 @@ func _first_spot() -> Array: return [spawn, spawn_yaw, "Belvédère, puis Cachet
 
 func _menu(id: String) -> void:
 	match id:
-		"resume": menu.close(); skier._need_release = true
+		"resume": menu.close(); skier._need_release = true; skier._jump_held = false
 		"free": menu.close(); slalom.stop(); _restart()
 		"arc1600": menu.close(); slalom.stop(); home_spot = _first_spot(); _restart()
 		"aiguille":
@@ -1288,7 +1290,7 @@ func _steer_axis(dt: float) -> float:
 func _toggle_map(on: bool) -> void:
 	map_view.visible = on; get_viewport().disable_3d = on      # le plan couvre tout l'écran : inutile de calculer la montagne derrière
 	if not on and run.is_empty() and slalom.state == "off" and not args.has("plan"): _restart()
-	skier._need_release = true
+	skier._need_release = true; skier._jump_held = false      # Espace lâché pendant que le plan est ouvert : pas de saut au retour
 	if on:
 		map_view.plan.prepare(); map_view.center = Vector2(skier.pos.x, skier.pos.z)
 		map_view.mpp = 4.6 if not _map_seen else 3.2; _map_seen = true      # la première fois, toute la largeur du domaine, déjà nommée

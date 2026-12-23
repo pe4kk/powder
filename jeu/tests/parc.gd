@@ -46,7 +46,7 @@ func _rail(r) -> void:
 			if c[0] == "slide" and s.riding: st = 1.0
 			if c[0] == "swap" and s.riding: st = 1.0 if u < r.len * 0.5 else -1.0
 			if c[0] == "270" and not s.grounded and not s.riding and not on and absf(s.spin) < 4.0: st = 1.0
-			s.step(1.0 / 120.0, _inp({"steer": st, "jump": (c[0] == "270" and u < -0.2 and u > -5.0) or (c[0] == "saute" and s.riding and u > r.len * 0.3 and u < r.len * 0.5)}))
+			s.step(1.0 / 120.0, _inp({"steer": s.redresse(st), "jump": (c[0] == "270" and u < -0.2 and u > -5.0) or (c[0] == "saute" and s.riding and u > r.len * 0.3 and u < r.len * 0.5)}))
 			if s.riding: on = true; tm += 1.0 / 120.0
 			for ev in s.events:
 				if ev == "crash": res = "CHUTE " + s.crash_msg
@@ -63,7 +63,7 @@ func _run(l) -> void:
 	for i in 120 * 110:
 		var w := P.where(Vector2(s.pos.x, s.pos.z)); if w.x > 705.0 or (w.x < 0.0 and t > 3.0): break
 		var g := P.at(minf(w.x + 14.0, 728.0), l[1] * smoothstep(70.0, 150.0, w.x) * (1.0 - smoothstep(660.0, 700.0, w.x))); var off := wrapf(atan2(g.x - s.pos.x, g.z - s.pos.z) - s.yaw, -PI, PI)
-		s.step(1.0 / 120.0, _inp({"steer": clampf(-off * 2.2, -1.0, 1.0) if s.grounded else 0.0, "tuck": l[2] if w.x > 95.0 and w.x < 330.0 or w.x > 490.0 else 0.0, "push": 1.0 if s.speed() < 6.0 else 0.0})); t += 1.0 / 120.0
+		s.step(1.0 / 120.0, _inp({"steer": clampf(-off * 2.2, -1.0, 1.0) if s.grounded else s.redresse(), "tuck": l[2] if w.x > 95.0 and w.x < 330.0 or w.x > 490.0 else 0.0, "push": 1.0 if s.speed() < 6.0 else 0.0})); t += 1.0 / 120.0
 		for ev in s.events:
 			if ev == "jump": pass
 			if ev == "crash": falls += 1; log.append("CHUTE %s s %.0f v %.0f" % [s.crash_msg, w.x, w.y])

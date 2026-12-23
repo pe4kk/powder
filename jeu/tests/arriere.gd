@@ -47,7 +47,7 @@ func _initialize() -> void:
 		var q: Vector2 = r.o - r.f * 12.0; s.place(q.x, q.y, r.yaw); s.vel = Vector3(r.f.x, 0, r.f.y) * 45.0 / 3.6; s.events.clear(); var was := false; c += 1
 		for i in 660:
 			var u: float = (Vector2(s.pos.x, s.pos.z) - r.o).dot(r.f); var in_air := not s.grounded and not s.riding and not was
-			s.step(DT, _inp({"steer": 1.0 if in_air and absf(s.spin) < 1.9 else 0.0, "jump": u < -0.2 and u > -5.0}))
+			s.step(DT, _inp({"steer": 1.0 if in_air and absf(s.spin) < 1.9 else s.redresse(), "jump": u < -0.2 and u > -5.0}))
 			if s.riding: was = true
 			if s.events.has("railed"): names[s.rail_info.name] = names.get(s.rail_info.name, 0) + 1; if s.switch: outb += 1
 			if s.events.has("crash"): print("ARRIERE rail chute ", s.crash_msg); break

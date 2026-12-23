@@ -25,7 +25,7 @@ func _series(nm: String, list: Array, kmh: float) -> void:
 			n += 1; s.place(p.x, p.y, atan2(d.x, d.y)); s._take_off(); s.pos.y = y + 1.5; s.vel = Vector3(d.x, 0, d.y) * kmh / 3.6; s.events.clear(); var on := false; var end := false; var dist := 0.0; var fell := false
 			for i in 120 * 14:
 				var p0 := s.pos; var v0 := s.vel; var was := s.grounded; var slow := s.grounded and s.speed() < 4.0 and s.vel.y > -0.3 and i > 120; var aval := wrapf(atan2(s.normal.x, s.normal.z) - s.yaw, -PI, PI) if s.normal.y < 0.995 else 0.0
-				s.step(DT, _inp({"push": 1.0 if slow else 0.0, "steer": clampf(-aval * 2.0, -1.0, 1.0) if slow else 0.0}))      # presque arrêté : on se tourne vers la pente, comme un joueur
+				s.step(DT, _inp({"push": 1.0 if slow else 0.0, "steer": clampf(-aval * 2.0, -1.0, 1.0) if slow else s.redresse()}))      # presque arrêté : on se tourne vers la pente, comme un joueur
 				var dy := absf(s.pos.y - p0.y - v0.y * DT); var lim := 0.05 + 1.2 * s.speed() * DT + absf(s.vel.y - v0.y) * DT
 				if dy > lim and s.crash_t <= 0.0:
 					jerk += 1; worst = maxf(worst, dy)
@@ -52,7 +52,7 @@ func _cables() -> void:
 			var r: Dictionary = brins[int(c[0] * (brins.size() - 1))]; var u := lerpf(r.a, r.b, 0.3); var q := Parc.rail_at(r, u); s.place(q.x, q.z, r.yaw); s._take_off(); s.pos = q + Vector3(r.w.x * 0.8, 1.2, r.w.y * 0.8); s.vel = (Parc.rail_at(r, u + 1.0) - q).normalized() * c[1] / 3.6; s.events.clear()
 			var on := false; var t := 0.0; var res := ""; var pyl := 0; var vm := 0.0; var h := 0.0
 			for j in 120 * 200:
-				m.station._t += DT; s.step(DT, _inp({"jump": c[2] and s.riding and t > 1.0 and t < 1.4}))
+				m.station._t += DT; s.step(DT, _inp({"steer": s.redresse(), "jump": c[2] and s.riding and t > 1.0 and t < 1.4}))
 				if s.riding: on = true; t += DT; vm = maxf(vm, s.speed()); h = s.pos.y - m.core.height(s.pos.x, s.pos.z)
 				if s.events.has("metal"): pyl += 1
 				if s.events.has("crash"): res = "CHUTE " + s.crash_msg; break
@@ -70,7 +70,7 @@ func _cables() -> void:
 		for c in [[20.0, 0.0], [40.0, 0.5], [60.0, 0.0]]:
 			var u: float = (r.a + r.b) * 0.5; u -= m.station.ecart(r, u); var way := Parc.rail_at(r, u + 1.0) - Parc.rail_at(r, u); u -= (c[0] / 3.6 - 5.0) * 0.3; var q := Parc.rail_at(r, u); s.place(q.x, q.z, r.yaw); s._take_off(); s.pos = q + Vector3(r.w.x * c[1], 0.6, r.w.y * c[1]); s.vel = way.normalized() * c[0] / 3.6; s.events.clear(); var on := false; var res := "manqué"; var t := 0.0; var off := 0.0
 			for j in 120 * 30:
-				m.station._t += DT; s.step(DT, _inp({"jump": s.riding and t > 3.0 and t < 3.4}))
+				m.station._t += DT; s.step(DT, _inp({"steer": s.redresse(), "jump": s.riding and t > 3.0 and t < 3.4}))
 				if s.riding: on = true; t += DT; off = maxf(off, absf(m.station.ecart(s.rail, s.rail_u)) if t > 0.6 and s.rail.has("arc") else 0.0)
 				if s.events.has("crash"): res = "CHUTE " + s.crash_msg; break
 				s.events.clear()
