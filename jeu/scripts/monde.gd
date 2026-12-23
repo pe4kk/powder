@@ -4,7 +4,7 @@ extends Node3D
 
 const SAVE := "user://monde.json"
 const REACH := {"lieu": 45.0, "village": 120.0, "restaurant": 55.0, "sommet": 48.0, "col": 40.0, "trouvaille": 30.0, "secret": 26.0}
-const FAR := {"Bouquetin": 420.0, "Chamois": 420.0, "Renard": 260.0, "Lievre": 200.0, "Cairn": 700.0, "Panneau": 420.0, "Feu": 520.0, "Ratelier": 300.0, "Panorama": 700.0, "Igloo": 1100.0, "Tipi": 1500.0, "Croix": 1600.0, "Dameuse": 1300.0}      # au-delà : 2400 m
+const FAR := {"Cairn": 700.0, "Panneau": 420.0, "Feu": 520.0, "Ratelier": 300.0, "Panorama": 700.0, "Igloo": 1100.0, "Tipi": 1500.0, "Croix": 1600.0, "Dameuse": 1300.0}      # au-delà : 2400 m
 const HARD := {"Horloge": [[0, 0, 1.8, 1.8, 12.0]], "Chapelle": [[0, -0.6, 2.1, 3.2, 5.0], [0, 3.0, 0.9, 0.9, 8.0]], "Refuge": [[0, 0, 3.2, 2.4, 3.1]], "Alpage": [[0, 0, 2.6, 2.1, 2.5]], "Igloo": [[0, 0, 1.6, 1.7, 1.5]], "Croix": [[0, 0, 0.3, 0.3, 4.4]], "Cairn": [[0, 0, 0.75, 0.7, 1.5]], "Panorama": [[0, 0, 0.7, 0.7, 1.05]], "ArcheGlace": [[-6.0, 0, 1.5, 1.3, 4.0], [6.0, 0, 1.5, 1.3, 4.0]], "ArcheRoche": [[-7.4, 0, 2.0, 1.8, 5.0], [7.4, 0, 2.0, 1.8, 5.0]],
 	"Cristaux": [[0, 0, 1.7, 1.7, 3.0]], "Dameuse": [[0, 0.3, 1.9, 3.2, 2.9]], "VieuxPylone": [[0, 0, 0.9, 0.9, 8.0]], "Tipi": [[0, 0, 1.8, 1.8, 2.6]], "Yeti": [[0, 0, 1.4, 1.5, 3.4]], "Panneau": [[0, 0, 0.12, 0.12, 2.4]], "Feu": [[-1.9, 0, 0.22, 0.9, 0.5], [1.9, 0, 0.22, 0.9, 0.5]]}
 const TOITS := {"Refuge": [[[-3.5, 3.34], [-0.45, 5.46], [0.45, 5.46], [3.5, 3.34]], 3.0], "Alpage": [[[-2.9, 2.5], [0.0, 3.96], [2.9, 2.5]], 2.45]}      # profil du toit et demi-longueur (tools/make_monde.py)
@@ -25,8 +25,7 @@ var save := true
 var _grid := {}                  # case de 128 m -> lieux
 var _sg := {}                    # case de 32 m -> indices d'étoiles
 var _mm := {}                    # indice d'étoile -> [MultiMesh, rang]
-var _beasts := {}                # case de 64 m -> animaux
-var _run := []
+var betes: Betes                 # animaux (scripts/betes.gd)
 var _sky := []                   # [nœud, centre, rayon, vitesse, phase, sorte]
 var _t := 0.0
 var _row := 0
@@ -34,7 +33,7 @@ var _row_t := 0.0
 var _dirty := 0.0
 
 func _init(h: HeightField, st: Station) -> void:
-	hf = h; station = st
+	hf = h; station = st; betes = Betes.new(h); add_child(betes)
 	var kit := {}; var g: Node3D = load("res://models/monde.glb").instantiate()
 	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
 	g.free()
@@ -50,7 +49,10 @@ func _init(h: HeightField, st: Station) -> void:
 			if not _grid.has(k): _grid[k] = []
 			_grid[k].append(l)
 		var sets := {}
+		var b: Array = l.m.filter(func(q): return Betes.est(q[0]))
+		if not b.is_empty(): betes.ajoute(b)
 		for q in l.m:
+			if Betes.est(q[0]): continue
 			if not sets.has(q[0]): sets[q[0]] = []
 			sets[q[0]].append(q)
 		for nm in sets: _put(nm, kit[nm], sets[nm], i)
@@ -66,8 +68,8 @@ func _put(nm: String, mesh: Mesh, list: Array, seed_: int) -> void:
 		if HARD.has(base) and base in ["Refuge", "Alpage", "Igloo", "Tipi", "Dameuse", "ArcheGlace", "ArcheRoche"]:      # posé sur le point le plus bas de son emprise : rien ne flotte
 			for e in HARD[base]:
 				for a in 8: var w := b * Vector3(e[0] + cos(a * PI / 4) * e[2], 0, e[1] + sin(a * PI / 4) * e[3]) * sc; y = minf(y, hf.height(q[1] + w.x, q[2] + w.z) + (1.1 if base.begins_with("Arche") else 0.55 if base == "Refuge" else 0.4))
-		if base in ["Bouquetin", "Chamois", "Dameuse"]:      # l'animal se tient sur la pente
-			var up := hf.normal(q[1], q[2], 1.5).lerp(Vector3.UP, 0.55 if base != "Dameuse" else 0.0).normalized(); var f := b.z; f = (f - up * f.dot(up)).normalized(); b = Basis(up.cross(f), up, f)
+		if base == "Dameuse":      # à plat sur la pente
+			var up := hf.normal(q[1], q[2], 1.5); var f := b.z; f = (f - up * f.dot(up)).normalized(); b = Basis(up.cross(f), up, f)
 		ts.append(Transform3D(b.scaled_local(Vector3.ONE * sc), Vector3(q[1], y - 0.04, q[2]))); c += ts[-1].origin / list.size()
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = list.size()
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = station.mat; mi.position = c; mi.visibility_range_end = FAR.get(base, 2400.0)
@@ -75,11 +77,6 @@ func _put(nm: String, mesh: Mesh, list: Array, seed_: int) -> void:
 		var t: Transform3D = ts[i]; mm.set_instance_transform(i, Transform3D(t.basis, t.origin - c)); mm.set_instance_custom_data(i, TINT[(seed_ + i) % 4])
 		for e in HARD.get(base, []): station.solids.box(Transform3D(t.basis.orthonormalized(), t.origin), Vector2(e[0], e[1]) * list[i][4], Vector2(e[2], e[3]) * list[i][4], -0.6, e[4] * list[i][4], HIT.get(base, "Attention !"))
 		if TOITS.has(base): station.solids.toit(Transform3D(t.basis.orthonormalized(), t.origin), TOITS[base][0].map(func(q): return [q[0] * list[i][4], q[1] * list[i][4]]), -TOITS[base][1] * list[i][4], TOITS[base][1] * list[i][4])
-		if base in ["Bouquetin", "Chamois", "Renard", "Lievre"]:
-			var k := Vector2i(floori(t.origin.x / 64.0), floori(t.origin.z / 64.0))
-			if not _beasts.has(k): _beasts[k] = []
-			_beasts[k].append({"mm": mm, "i": i, "c": c, "p": t.origin, "home": t, "s": list[i][4], "k": base, "t": 0.0, "yaw": 0.0})
-	if base in ["Bouquetin", "Chamois", "Renard", "Lievre"]: mi.custom_aabb = AABB(Vector3(-90, -60, -90), Vector3(180, 120, 180))      # elles courent hors de leur boîte d'origine
 	add_child(mi)
 
 func _stars(mesh: Mesh, list: Array) -> void:
@@ -131,8 +128,8 @@ func next(p: Vector2, r := 900.0) -> Dictionary:
 		if d < r and not found.has(l.n): r = d; out = l
 	return out
 
-func step(dt: float, p: Vector3) -> void:
-	_t += dt; _fly(); _row_t -= dt
+func step(dt: float, p: Vector3, v := Vector3.ZERO) -> void:
+	betes.step(dt, p, v); _t += dt; _fly(); _row_t -= dt
 	if _row_t <= 0.0: _row = 0
 	var at := Vector2(p.x, p.z)
 	for i in range(-1, 2):
@@ -145,24 +142,9 @@ func step(dt: float, p: Vector3) -> void:
 				if taken.has(stars[s][2]) or Vector2(o.x, o.z).length() > 2.7 or absf(o.y) > 3.4: continue
 				taken[stars[s][2]] = true; _dirty = 1.5; var m: Array = _mm[s]; m[0].set_instance_transform(m[1], Transform3D(Basis().scaled(Vector3.ZERO), stars[s][0]))
 				_row += 1; _row_t = 12.0; var n := total_stars(); star.emit(n.x, n.y, _row)
-			for b in _beasts.get(Vector2i(floori(p.x / 64.0) + i, floori(p.z / 64.0) + j), []):
-				if b.t == 0.0 and (b.p as Vector3).distance_to(p) < 24.0: _flee(b, p)
-	for b in _run.duplicate(): _hop(b, dt)
 	if _dirty > 0.0:
 		_dirty -= dt
 		if _dirty <= 0.0: flush()
-
-## un animal dérangé file de côté, par bonds, puis s'arrête plus loin
-func _flee(b: Dictionary, p: Vector3) -> void:
-	var away := Vector2(b.p.x - p.x, b.p.z - p.z).normalized(); var best := -1e9; b.t = 0.001; _run.append(b)
-	for k in 9:
-		var d := away.rotated((k - 4) * 0.35); var q := Vector2(b.p.x, b.p.z) + d * 30.0; var s := d.dot(away) - absf(hf.height(q.x, q.y) - b.p.y) / 22.0 - (3.0 if not station.hit(q, 3.0).is_empty() else 0.0)
-		if s > best: best = s; b.yaw = atan2(d.x, d.y)
-func _hop(b: Dictionary, dt: float) -> void:
-	b.t += dt; var big: bool = b.k in ["Bouquetin", "Chamois"]; var life := 5.0 if big else 4.0; var sp := (8.5 if big else 10.0) * clampf(b.t * 3.0, 0.0, 1.0) * clampf((life - b.t) * 1.2, 0.0, 1.0)
-	b.p += Vector3(sin(b.yaw), 0, cos(b.yaw)) * sp * dt; b.p.y = hf.height(b.p.x, b.p.z); var ph: float = b.t * (9.0 if big else 13.0); var k := sp / 9.0
-	var bs := Basis(Vector3.UP, b.yaw) * Basis(Vector3.RIGHT, -0.32 * cos(ph) * k); (b.mm as MultiMesh).set_instance_transform(b.i, Transform3D(bs.scaled_local(Vector3.ONE * float(b.s)), b.p + Vector3(0, absf(sin(ph * 0.5)) * (0.75 if big else 0.5) * k, 0) - b.c))
-	if b.t > life: _run.erase(b); b.t = 0.0 if (b.p as Vector3).distance_to(b.home.origin) < 60.0 else -1.0
 
 func flush() -> void:
 	_dirty = 0.0
