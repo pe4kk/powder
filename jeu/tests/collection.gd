@@ -1,5 +1,5 @@
 extends SceneTree
-# collection.gd : figures vraiment sautées -> entrées cochées, points et rangs, fichier relu, et ce que rapporte une descente, le snowpark ou un petit saut répété sur place
+# collection.gd : figures vraiment sautées -> entrées cochées, points et rangs, fichier relu (ancienne sauvegarde comprise), exploits comptés à part, et ce que rapporte une descente, le snowpark ou un petit saut répété sur place
 const Z := {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}
 var m; var s: Skier; var deg := {}; var far := 0.0
 func fly(o: Vector2, yaw: float, back: float, kmh: float, st: float, fl: float, grab: int, until := 0.35) -> void:
@@ -33,10 +33,19 @@ func _initialize() -> void:
 				if s.events.has("crash") or s.events.has("jumped"): break
 				s.events.clear()
 	print("COLLECTION sauts réels : %d / %d ; manquent %s\n   plus long %d m ; figures posées %s" % [f.count().x, f.count().y, Figures.LIST.filter(func(e): return not f.done.has(e[0])).map(func(e): return e[3]), far, deg])
+	for e in P.mods:                                             # les modules nommés, d'où l'on décolle à plusieurs endroits du dos ou de la lèvre
+		if e.nom == "" or e.kind == "box": continue
+		for u in ([0.0] if e.net else [5.5, 9.5, 15.5]): for v in [40.0, 55.0, 70.0]: for g in [0, 1]: fly(e.o + e.f * u, e.yaw, 14.0 + (0.0 if e.net else u), v, 1.0 if g == 0 else 0.0, 0.0, g)
+	print("COLLECTION exploits réels : %d / %d ; manquent %s" % [f.count(-1, Figures.EXPLOITS).x, f.count(-1, Figures.EXPLOITS).y, Figures.EXPLOITS.filter(func(e): return not f.done.has(e[0])).map(func(e): return e[3])])
+	var cl := (Figures.LIST + Figures.EXPLOITS).map(func(e): return e[0]); for k in cl: if cl.count(k) > 1: print("COLLECTION ERREUR : clef en double ", k)
 	for t in [["720", 720, 0, false, ["Tail", "Truck Driver"]], ["Switch 180", 180, 0, true, []], ["Backflip", 0, 1, true, []], ["Double Backflip", 0, 2, false, []]]: f.jump({"d": 22.0, "clean": true, "trick": {"name": t[0], "deg": t[1], "flips": t[2], "switch": t[3], "grabs": t[4], "back": t[0].contains("Back"), "pts": 500}}, 900, false, 5)
 	for k in ["sw", "sw180", "swsalto", "dback", "720grab", "truck", "cinq"]: if not f.done.has(k): print("COLLECTION ERREUR : %s devrait être coché" % k)
 	m._brush = [8, 0.0]; m._brush_end(0.1); print("COLLECTION sapins : ", f.done.has("sapins8"), " ; écriture en attente : ", not f._timer.is_stopped())
 	var n := f.points; f.flush(); var g := Figures.new(); print("COLLECTION relue : ", g.done == f.done and g.points == n and g.points > 0, " (%d entrées, %d points)" % [g.done.size(), g.points]); g.free()
+	# sauvegarde d'avant les exploits : 49 clefs mêlées, tout doit se relire, et rien de gagné ne se perd
+	var vieux := {}; for k in VIEUX: vieux[k] = [2, 300]
+	var fic := FileAccess.open(Figures.SAVE, FileAccess.WRITE); fic.store_string(JSON.stringify({"points": 123456, "figures": vieux})); fic.close(); g = Figures.new(); print("COLLECTION ancienne sauvegarde : ", g.done.size() == 49 and g.total() == 49 and g.points == 123456 and g.rank() == 4, " (%s figures, %s exploits, rang %d)" % [g.count(), g.count(-1, Figures.EXPLOITS), g.rank()]); g.free(); f.flush()
+	m._find_t = 0.0; m._new_tricks(PackedStringArray(["1080", "sapins3"])); print("COLLECTION annonce : « %s »" % m.hud_found.text.replace("\n", " / ")); m._new_tricks(PackedStringArray(["Câble"])); print("COLLECTION annonce : « %s »" % m.hud_found.text)
 	f.points = 1990; m._gain(20); print("COLLECTION rang : « %s »" % m.hud_found.text); print("COLLECTION tenues ouvertes %s, masques %s" % [range(Monde.WEAR.size()).filter(func(i): return m.menu.wear_ok(i)).map(func(i): return Monde.WEAR[i][0]), range(SkierBody.LENS.size()).filter(func(i): return m.menu.lens_ok(i)).map(func(i): return SkierBody.LENS[i][0])])
 	# rendement : sautiller une minute sur du plat en alternant deux figures ; puis un passage de snowpark avec des figures variées
 	m._spots.clear(); m._style = {"n": 0}; f.points = 0; var l: Dictionary; for x in m.chrono.lines: if x.name == "Belvédère": l = x
@@ -59,3 +68,6 @@ func _initialize() -> void:
 			s.events.clear()
 		n += 1
 	print("COLLECTION six tables du snowpark, figures simples variées : %d points" % f.points); f.points = 0; f.done.clear(); f.save = false; quit()
+
+const VIEUX := ["180", "360", "360net", "540", "720", "900", "front", "back", "salto180", "cork", "cork720", "dback", "dfront", "safety", "mute", "tail", "truck", "deuxgrabs", "360grab", "saltograb", "720grab", "sw", "sw180", "sw360", "sw540", "swsalto",
+	"box", "slidebox", "sliderail", "swap", "swap2", "in180", "in270", "20m", "35m", "50m", "libre", "sapins3", "sapins8", "bosses8", "bosses25", "cinq", "Toit", "Toit à toit", "Gare", "Câble", "Siège", "Télésiège", "Cabine"]

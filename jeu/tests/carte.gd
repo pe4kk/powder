@@ -1,7 +1,7 @@
 extends SceneTree
 # carte.gd : temps de calcul du plan ouvert (ms par image, moyenne et pire) : immobile, glisser, survol, molette, à quatre zooms
 var m; var v: MapView
-func _motion(p: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = p; v._gui_input(e)
+func _motion(p: Vector2) -> void: var e := InputEventMouseMotion.new(); e.position = p; e.button_mask = 1 if v._drag else 0; v._gui_input(e)
 func _button(p: Vector2, b: int, down: bool) -> void: var e := InputEventMouseButton.new(); e.position = p; e.button_index = b; e.pressed = down; v._gui_input(e)
 func _frames(n: int, f: Callable) -> String:
 	var l := []

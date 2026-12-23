@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """Petites formes de neige des pistes, ajoutées à la planche des bosses (data/moguls.bin), à lancer après stitch.py et make_parc.py :
-  1. champs de bosses de Crêtes et de Tuffes (parties raides seulement, passage lisse d'un côté) ;
+  1. champs de bosses, un type par piste (BOSSES) : hautes, longues, serrées, en marches, sauvages… Les bosses d'origine ne disent plus que OÙ il y en a ; Crêtes et Tuffes : parties raides seulement ;
   2. aspérités : roulis, ruptures et petits paquets de neige, espacés et irréguliers, un petit envol à partir de 50 km/h environ ;
   3. rebords : par longs tronçons, un bourrelet taillé juste à la limite de la piste, en pente douce côté piste et net côté poudreuse.
 Usage : make_asperites.py data/        Relançable sans empiler : les bosses d'origine sont gardées dans tools/bosses_base.bin
 (si data/moguls.bin sort de stitch.py, il devient la nouvelle base). Tirage fixe : mêmes données, même résultat.
 Seules les vraies bosses ont une « zone » (canal A) ; le reste n'est que du relief, sans l'effet des bosses sur le skieur.
 Fichier écrit : « BOS2 », nombre de pages, pages par rangée, place de chaque page (x, z), puis deux PNG précédés de leur taille :
-la planche (pages de 64 m + 2 m de marge de chaque côté ; L = hauteur sur 1,2 m, A = zone) et la présence (1024², carrés de 8 m)."""
+la planche (pages de 64 m + 2 m de marge de chaque côté ; L = hauteur sur 1,6 m, A = zone) et la présence (1024², carrés de 8 m)."""
 import io, json, math, os, struct, sys, numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates, distance_transform_edt, maximum_filter
 from scipy.spatial import cKDTree
 D = sys.argv[-1]; P = lambda f: os.path.join(D, f); BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bosses_base.bin")
-LO, M, TOP, PAGE, EDGE, COLS = -2048, 8192, 1.2, 64, 2, 60
+LO, M, TOP, PAGE, EDGE, COLS = -2048, 8192, 1.6, 64, 2, 60      # TOP : hauteur codée par 255 (aussi dans heightfield.gd et terrain.gdshader)
 RNG = {k: np.random.default_rng(i) for i, k in enumerate(("bosses", "asperites", "rebords"), 41)}      # un tirage par famille : toucher à l'une ne change pas les autres
 J = lambda f: json.load(open(P(f))); smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
@@ -23,8 +23,8 @@ if raw[:4] != b"BOS2": open(BASE, "wb").write(raw)
 raw = open(BASE, "rb").read(); n = struct.unpack("<I", raw[:4])[0]; A = np.asarray(Image.open(io.BytesIO(raw[4 + 4 * n:])))
 out = np.zeros((M + 1, M + 1), "f2"); zone = np.zeros((M + 1, M + 1), "f2")      # valeurs aux mètres entiers
 for i in range(n):
-    tx, tz = struct.unpack("<HH", raw[4 + 4 * i:8 + 4 * i]); a = A[i // 16 * 130:, i % 16 * 130:][:129, :129] / 255.0; s = (slice(tz * 128, tz * 128 + 129), slice(tx * 128, tx * 128 + 129)); out[s] = np.maximum(out[s], a[..., 0] * TOP); zone[s] = np.maximum(zone[s], a[..., 1])
-old = zone > .02
+    tx, tz = struct.unpack("<HH", raw[4 + 4 * i:8 + 4 * i]); a = A[i // 16 * 130:, i % 16 * 130:][:129, :129] / 255.0; s = (slice(tz * 128, tz * 128 + 129), slice(tx * 128, tx * 128 + 129)); zone[s] = np.maximum(zone[s], a[..., 1])
+OU = np.clip(gaussian_filter(maximum_filter(zone.astype('f4'), 5), 1.5), 0, 1); zone[:] = 0      # où : force du champ d'origine (passages lisses, abords des sauts et des croisements compris)
 
 # ---- le terrain
 H = np.empty((4096, 4096), "f4")
@@ -88,24 +88,36 @@ AXES = [axe(i) for i in range(len(LIGNES))]
 def carre(a, r):
     x0, z0 = int(round(a[0] - LO)), int(round(a[1] - LO)); zz, xx = np.mgrid[max(0, z0 - r):min(M + 1, z0 + r + 1), max(0, x0 - r):min(M + 1, x0 + r + 1)]; return (slice(zz[0, 0], zz[-1, 0] + 1), slice(xx[0, 0], xx[0, -1] + 1)), xx + LO - a[0], zz + LO - a[1]
 
-# ---- 1. bosses de Crêtes et de Tuffes (mêmes blocs taillés que tools/make_moguls.py)
-BOSSES = {"Crêtes": (1.0, .27, .36), "Tuffes": (.74, .17, .27)}      # hauteur, pente où elles commencent, pente où elles sont entières
-rng = RNG["bosses"]; faits = []; autre = cKDTree(AX[~np.isin(NOMS[AN], list(BOSSES))]); saut = cKDTree(np.array([av(k, d) for k in K + S if k["lieu" if "lieu" in k else "x"] not in ("pente", "foret") for d in (-10, 0, 14)])); ligne = LOIN[0][0]
+# ---- 1. bosses
+# [hauteur, écart entre rangs, écart en travers, montée, descente, demi-largeur, désordre] en mètres ; désordre : 0 rangées nettes .. 1 sauvage
+TYPES = {"classiques": (.86, 6.0, 4.5, 3.9, 2.9, 2.6, .12), "hautes": (1.22, 7.0, 5.0, 4.4, 3.0, 2.9, .12), "géantes": (1.42, 10.5, 6.6, 6.6, 4.6, 4.0, .15), "longues": (.98, 9.4, 5.6, 6.2, 4.4, 3.3, .12),
+         "serrées": (.74, 4.9, 3.8, 3.1, 2.3, 2.15, .10), "petites": (.50, 4.6, 3.6, 3.0, 2.4, 2.1, .15), "marches": (1.02, 7.4, 5.0, 5.4, 1.9, 2.9, .12), "dos ronds": (.66, 8.0, 6.2, 4.8, 4.4, 3.9, .18), "sauvages": (.92, 6.6, 5.0, 4.0, 2.8, 2.7, .60)}
+BOSSES = {"Bois de l'Ours": ["classiques"], "Rouelles": ["hautes"], "Comborcière": ["longues"], "Clair Blanc": ["petites"], "Fond Blanc": ["serrées"], "Muguet": ["dos ronds"], "Malgovert": ["sauvages"], "Droset": ["longues", "hautes"], "Dou de l'Homme": ["géantes"],
+          "Varet": ["serrées", "classiques"], "Robert Blanc": ["hautes", "marches"], "Bosses": ["petites", "classiques", "longues", "hautes"], "Crêtes": ["marches"], "Tuffes": ["dos ronds"]}      # plusieurs types : l'un après l'autre en descendant
+NEUVES = {"Crêtes": (.27, .36), "Tuffes": (.17, .27)}      # champs absents de la base : pente où ils commencent, pente où ils sont entiers
+rng = RNG["bosses"]; faits = [np.zeros(2)]; cases = {}; autre = cKDTree(AX[~np.isin(NOMS[AN], list(NEUVES))]); saut = cKDTree(np.array([av(k, d) for k in K + S if k["lieu" if "lieu" in k else "x"] not in ("pente", "foret") for d in (-10, 0, 14)])); ligne = LOIN[0][0]
+def pres(a, r):      # une bosse déjà posée à moins de r mètres ?
+    i, j = int(a[0] // 8), int(a[1] // 8); return any(math.dist(a, o) < r for x in (-1, 0, 1) for z in (-1, 0, 1) for o in cases.get((i + x, j + z), ()))
 for i, p in enumerate(LIGNES):
-    if p["name"] not in BOSSES: continue
-    s, c, t, pente, _ = AXES[i]; haut, p0, p1 = BOSSES[p["name"]]; cote = 1.0 if len(faits) % 2 else -1.0; nb = 0
-    raide = gaussian_filter(smooth(p0, p1, pente), 8)      # par longs passages : le champ entier apparaît et s'efface en douceur
-    for r, s0 in enumerate(np.arange(4, s[-1] - 4, 5.6)):
-        for v0 in np.arange(-14.5, 7.0, 4.3) + (2.15 if r % 2 else 0):
-            j = int(np.clip(s0 + rng.uniform(-.7, .7), 0, len(c) - 1)); a = c[j] + np.array([-t[j][1], t[j][0]]) * cote * (v0 + rng.uniform(-.5, .5)); alea = rng.uniform(.68, .92), rng.uniform(-.25, .25, 7) + rng.uniform(0, 6.28), rng.uniform(.9, 1.1, 7)
-            k = raide[j] * smooth(16, 26, autre.query(a)[0]) * smooth(10, 50, s0) * smooth(10, 60, s[-1] - s0) * smooth(18, 32, saut.query(a)[0]) * smooth(22, 40, ligne.query(a)[0]) * smooth(0, 3, bord(a)[0])
-            z0, x0 = int(a[1] - LO), int(a[0] - LO)
-            if k < .12 or old[z0 - 3:z0 + 4, x0 - 3:x0 + 4].any() or any(math.dist(a, o) < 3.0 for o in faits[-400:]): continue
-            faits.append(a); nb += 1; e = 8.0; g = np.array([lire(G, a + [e, 0])[0] - lire(G, a - [e, 0])[0], lire(G, a + [0, e])[0] - lire(G, a - [0, e])[0]]); f = -g / max(np.hypot(*g), 1e-6) * .6 + t[j] * .4; f /= np.linalg.norm(f)
-            sl, dx, dz = carre(a, 7); u = dx * f[0] + dz * f[1]; b = -dx * f[1] + dz * f[0]; th = np.arange(7) * 2 * np.pi / 7 + alea[1]
-            rr = np.max([(np.cos(q) * u / (3.9 if np.cos(q) < 0 else 2.9) + np.sin(q) * b / 2.6) * w for q, w in zip(th, alea[2])], axis=0)
-            out[sl] = np.maximum(out[sl], alea[0] * haut * k * np.clip(np.minimum(1.45 * (1 - rr), .90 + .10 * (1 - rr)), 0, 1)); zone[sl] = np.maximum(zone[sl], k * np.clip((6.5 - np.hypot(u, b)) / 3, 0, 1))
-    print("%-8s %5d m, %4d bosses" % (p["name"], s[-1], nb))
+    if p["name"] not in BOSSES or AXES[i] is None: continue
+    s, c, t, pente, _ = AXES[i]; neuf = NEUVES.get(p["name"]); cote = 1.0 if len(faits) % 2 else -1.0; nb = {}; s0 = 4.0; rang = 0; w = np.stack([-t[:, 1], t[:, 0]], 1) * cote
+    if neuf: raide = gaussian_filter(smooth(*neuf, pente), 8)      # par longs passages : le champ entier apparaît et s'efface en douceur
+    while s0 < s[-1] - 4:
+        l = BOSSES[p["name"]]; nom = l[min(len(l) - 1, int(s0 / s[-1] * len(l)))]; ht, pl, pt, L1, L2, la, des = TYPES[nom]; rang += 1
+        for v0 in (np.arange(-14.5, 7.0, pt) if neuf else np.arange(-4 * pt, 4.1 * pt, pt)) + (pt / 2 if rang % 2 else 0):
+            j = int(np.clip(s0 + rng.uniform(-1, 1) * (.4 + 2.2 * des), 0, len(c) - 1)); a = c[j] + w[j] * (v0 + rng.uniform(-1, 1) * (.25 + 1.6 * des)); alea = rng.uniform(1 - .9 * des - .06, 1.06), rng.uniform(-.25, .25, 7) + rng.uniform(0, 6.28), rng.uniform(.9, 1.1, 7), rng.uniform(1 - .5 * des, 1 + .35 * des)
+            z0, x0 = int(round(a[1] - LO)), int(round(a[0] - LO))
+            if not (8 < z0 < M - 8 and 8 < x0 < M - 8): continue
+            k = raide[j] * smooth(16, 26, autre.query(a)[0]) * smooth(10, 50, s0) * smooth(10, 60, s[-1] - s0) * smooth(18, 32, saut.query(a)[0]) * smooth(22, 40, ligne.query(a)[0]) * smooth(0, 3, bord(a)[0]) if neuf else smooth(.12, .62, OU[z0, x0])
+            if k < .12 or pres(a, .62 * min(pl, pt)): continue
+            faits.append(a); cases.setdefault((int(a[0] // 8), int(a[1] // 8)), []).append(a); nb[nom] = nb.get(nom, 0) + 1; e = 8.0; g = np.array([lire(G, a + [e, 0])[0] - lire(G, a - [e, 0])[0], lire(G, a + [0, e])[0] - lire(G, a - [0, e])[0]]); f = -g / max(np.hypot(*g), 1e-6) * .6 + t[j] * .4; f /= np.linalg.norm(f)
+            q_ = alea[3]; sl, dx, dz = carre(a, int(L1 * q_ * 1.15) + 3); u = dx * f[0] + dz * f[1]; b = -dx * f[1] + dz * f[0]; th = np.arange(7) * 2 * np.pi / 7 + alea[1]
+            # bloc taillé : sept pans inclinés et un dessus presque plat, amont doux, aval plus raide
+            rr = np.max([(np.cos(q) * u / ((L1 if np.cos(q) < 0 else L2) * q_) + np.sin(q) * b / (la * q_)) * h_ for q, h_ in zip(th, alea[2])], axis=0)
+            out[sl] = np.maximum(out[sl], alea[0] * ht * k * np.clip(np.minimum(1.45 * (1 - rr), .90 + .10 * (1 - rr)), 0, 1)); zone[sl] = np.maximum(zone[sl], k * np.clip((L1 * q_ + 2.6 - np.hypot(u, b)) / 3, 0, 1))
+        s0 += pl
+    if nb: print("%-16s %5d m, %s" % (p["name"], s[-1], nb))
+print("bosses : %d, plus haute %.2f m ; champs d'origine laissés sans bosses : %.1f %%" % (len(faits) - 1, out.max(), 100 * ((OU > .6) & (zone < .05)).sum() / max(1, (OU > .6).sum())))
 ZB = cKDTree(np.argwhere(zone[::4, ::4] > .02)[:, ::-1] * 4.0 + LO)      # rien d'autre près des bosses
 
 # ---- 2. aspérités
@@ -173,7 +185,7 @@ for i, p in enumerate(LIGNES):
 print("rebords : %d tronçons, %.1f km" % (nt, long / 1000))
 
 # ---- écriture
-del sd, H, G, old; W_ = PAGE + 2 * EDGE; at = []; pages = []; X = np.zeros((M + 2 * EDGE, M + 2 * EDGE, 2), "u1")      # marge de 2 m tout autour
+del sd, H, G, OU; W_ = PAGE + 2 * EDGE; at = []; pages = []; X = np.zeros((M + 2 * EDGE, M + 2 * EDGE, 2), "u1")      # marge de 2 m tout autour
 for a in range(0, M, 512): X[a + EDGE:a + EDGE + 512, EDGE:-EDGE, 0] = np.clip(out[a:a + 512, :M] * (255 / TOP) + .5, 0, 255); X[a + EDGE:a + EDGE + 512, EDGE:-EDGE, 1] = np.clip(zone[a:a + 512, :M] * 255.0, 0, 255)
 X[..., 0][X[..., 0] < 2] = 0
 for tz in range(M // PAGE):

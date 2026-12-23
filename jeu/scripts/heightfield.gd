@@ -11,7 +11,7 @@ var texture: ImageTexture
 var cx: float                    # centre du carré
 var cz: float
 
-func _init(path: String, size: int, half_size: float, center := Vector2.ZERO) -> void:
+func _init(path: String, size: int, half_size: float, center := Vector2.ZERO, formes := "") -> void:
 	n = size; cx = center.x; cz = center.y
 	half = half_size
 	cell = 2.0 * half / n
@@ -23,13 +23,30 @@ func _init(path: String, size: int, half_size: float, center := Vector2.ZERO) ->
 			for j in n / 2: bytes.append_array(l.slice(j * row, (j + 1) * row)); bytes.append_array(r.slice(j * row, (j + 1) * row))
 	else: bytes = FileAccess.get_file_as_bytes(path)
 	data = bytes.to_float32_array()
+	if formes != "" and FileAccess.file_exists(formes):
+		for f in JSON.parse_string(FileAccess.get_file_as_string(formes)): rampe(f)
+		bytes = data.to_byte_array()
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RF, bytes)
 	texture = ImageTexture.create_from_image(img)
+
+## rampe de neige posée sur le relief (data/rampes.json, tools dans tests/rampes.gd) : x, z = milieu de la lèvre, cap, y = hauteur de la lèvre, pente = sa montée, l = demi-largeur, L = longueur
+func rampe(f: Dictionary) -> Dictionary:
+	var d := Vector2(sin(f.cap), cos(f.cap)); var w := Vector2(-d.y, d.x); var o := Vector2(f.x, f.z); var r := int(ceil((f.L + 4.0) / cell)) + 1; var avant := {}
+	var i0 := roundi((o.x - cx + half) / cell - 0.5); var j0 := roundi((o.y - cz + half) / cell - 0.5)
+	for j in range(maxi(0, j0 - r), mini(n, j0 + r + 1)):
+		for i in range(maxi(0, i0 - r), mini(n, i0 + r + 1)):
+			var q := Vector2((i + 0.5) * cell - half + cx, (j + 0.5) * cell - half + cz) - o; var u := q.dot(d); var v := absf(q.dot(w))
+			if u > 1.9 or u < -f.L or v > f.l + 2.6: continue
+			var a: float = -u if u < 0.4 else 0.0      # derrière la lèvre : elle descend en se redressant ; devant : elle se casse
+			var y: float = f.y - f.pente * a + f.pente / (2.0 * f.L) * a * a
+			var k := j * n + i; var g := data[k]; var bord := (1.0 - smoothstep(0.4, 1.9, u)) * (1.0 - smoothstep(f.l - 0.4, f.l + 2.6, v))
+			if y > g: avant[k] = g; data[k] = lerpf(g, y, bord)
+	return avant
 
 # petites formes de neige (bosses, aspérités et rebords des pistes) : relief ajouté à 1 m de résolution, valeurs aux mètres entiers comme les sommets
 # du terrain affiché, seulement là où il y en a : des pages de 64 m rangées dans une planche (data/moguls.bin, tools/make_asperites.py), et un index
 # sur 16 bits qui dit laquelle couvre chaque carré. Chaque page a 2 m de marge tout autour : l'image se lit sans jamais changer de page.
-const BUMP := 1.2                # hauteur codée par la valeur 255
+const BUMP := 1.6                # hauteur codée par la valeur 255
 const PAGE := 64
 const SIDE := PAGE + 4
 var bumps: ImageTexture

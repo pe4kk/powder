@@ -3,6 +3,15 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Liberté en l'air : rotations commandées, réception à plat (en cours de réunion)
+- Demandé par l'utilisateur (super figure du télésiège du Clocheret, sol plat, impossible de se poser à plat). Cause : le corps piquait dans le sens de la chute. Les skis viennent maintenant à plat sur la neige où il va se poser ; salto possible depuis un siège ; touche tenue = on continue, touche inverse = il s'ouvre et attend ; hors salto, ↑ et ↓ penchent les spatules.
+- `tests/libre.gd`, 18 sauts de 4 à 17 m depuis les sièges du Clocheret : écart des skis avec la neige au toucher, médiane 1° (54° avant), 17 posés. Pas joué au clavier.
+
+## 2026-12-23 · Bosses, élan, arrêt, chrono Fond Blanc, skis de couleurs, qualité Haute (en cours de réunion)
+- Neuf types de bosses selon la piste (`TYPES` et `BOSSES` dans `make_asperites.py`), jusqu'à 1,5 m ; godille à 37-47 km/h (50-61 avant), sauts en 180 par-dessus bien plus risqués ; élan 15 à 20 % plus lent à basse vitesse, vitesses de pointe inchangées ; arrêt complet jusqu'à 33° de pente en freinant.
+- Chrono Fond Blanc : départ juste après le croisement avec Bois de l'Ours. Dix modèles de skis (`skis.gd`, menu Réglages). Qualité Haute : modelé de la neige, cristaux, sapins nuancés (`g_beau`).
+- Reste : médailles à recaler, fluidité de Haute à mesurer.
+
 ## 2026-12-23 · Livraison : snowpark, télésièges montants, forêt au loin
 - Les trois lots réunis sur `main`. Vérifié sur la version finale : 29 contrôles, 4 descentes et 5 slaloms automatiques (seule chute : le bâtiment en bas de Mont-Blanc à 130 km/h, déjà connue), images. Ombres de montagne et fond du plan recalculés pour le snowpark. Rien joué à la main.
 - À reprendre par la chasse aux bugs : bord du quai de Mont-Blanc (-630, -631) qui fait dévier de 22° un skieur parti collé à lui.

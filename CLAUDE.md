@@ -65,6 +65,13 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   marquage des tremplins plus discret ; damier d'arrivée visible seulement pour la piste en cours ; jamais de virage tout seul ; skier en arrière après un 180 (on y reste, le skieur ne se retourne jamais tout seul ; un nouveau 180 remet à l'endroit) ;
   pas de figure sans vitesse ni vrai saut ; collection de figures ; médailles plus dures ; noms précis sur le plan en zoomant ;
   se poser sur les toits et les télésièges ; **au moins 40 images/s sur un PC sans carte graphique** (il en avait 15).
+- **Deuxième retour du testeur** (2026-12-23 au soir, sur la version avec snowpark et télésièges), à respecter :
+  bosses plus difficiles, surtout quand on saute par-dessus en 180 ; accélération plus douce, surtout dans les bosses, et vitesse plus basse dans les bosses, pour pouvoir godiller ; types de bosses différents selon la piste (plus hautes, plus longues…) ;
+  corks 15 % moins rapides ; figures bien plus dures, jusqu'au 2160 ; virages dans les bosses, sapins frôlés et autres « subjectifs » rangés à part, en **exploits**, pas en figures ;
+  câbles et rails plus exigeants une fois dessus ; tremplins de neige sans marquage pour monter sur les toits et les remontées ; pouvoir s'arrêter à 0 km/h quand c'est logique ;
+  téléskis avec un vrai départ et une vraie arrivée ; chrono Fond Blanc après le croisement avec Bois de l'Ours ; bouquetins qui marchent sur la neige ; bâtons cohérents ; pose correcte en schuss + saut + grab ; ne jamais s'envoler sur un caillou ;
+  qualité Haute plus belle ; skis de différentes couleurs.
+- **Liberté en l'air** (2026-12-23) : il se sent bridé pendant les figures. Exemple : une grosse figure lancée du télésiège du Clocheret, arrivée sur du plat, impossible de se poser à plat comme il veut. Le joueur doit commander lui-même ses rotations et sa réception ; le jeu aide, mais ne décide pas.
 - **Plan** : parfaitement fluide quand on le déplace, et assez de noms dès le zoom d'ouverture.
 - **Collisions** : il en trouve encore beaucoup de buguées (2026-12-23 : entré dans un bâtiment près de « Combet », envolé à 250 km/h). Il veut une chasse à tous les bugs par des agents, la nuit.
 - **Points de style** : ils doivent servir à quelque chose (total gardé, rangs, récompenses visibles).

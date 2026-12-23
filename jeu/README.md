@@ -59,8 +59,18 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 
 ## Figures, points et rangs
 
-Menu → Carnet de découvertes → **Collection de figures** : 49 figures à réussir, en sept familles et trois difficultés, avec ton meilleur score et le nombre de fois. Une nouvelle
-s'annonce d'une ligne en bas de l'écran. 12 et 25 figures débloquent les masques « Aurore » et « Magma ».
+Menu → Carnet de découvertes → **Collection de figures** : 73 figures à réussir, en six familles (rotations, saltos, corks, grabs, en arrière, rails et box) et cinq difficultés, avec ton meilleur score et
+le nombre de fois. Du 180 au **2160**, jusqu'aux quadruples corks. Une nouvelle s'annonce d'une ligne en bas de l'écran.
+
+- **Tourner plus vite** : après un tour et demi, ou après un premier salto, tenir un grab (Espace) accélère peu à peu la rotation. Il faut lâcher à temps pour se poser dans l'axe.
+- Salto et vrille ensemble (cork) tournent 15 % moins vite qu'une vrille ou un salto seul (`CORK`, dans `skier.gd`).
+- Les rotations au-delà de 1440 et les triples corks demandent une falaise ou une rupture de pente, en hors-piste.
+- Un demi-tour subi, une vrille posée à moitié ou un saut sur place ne comptent pas.
+
+**Exploits** (même carnet, page à part) : 28 défis qui ne sont pas des figures, chacun avec sa règle chiffrée : longueur et temps des sauts, sapins frôlés, virages dans les bosses, modules du snowpark, toits, câbles, sièges.
+12 et 25 réussites (figures et exploits ensemble) débloquent les masques « Aurore » et « Magma ». Les anciennes sauvegardes se relisent entières.
+
+Une figure n'entre dans la liste (`LIST`, dans `scripts/figures.gd`) que si un robot l'a posée : `DUREE=1500 tests/banc.sh figures_dures i/6` (`--extremes` : seulement les plus dures, environ 10 min ; `--clefs=2160,qcork1800` pour n'afficher que celles-là).
 
 Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** ; certains rangs débloquent un masque
 (`RANKS`, dans `scripts/figures.gd`). Répéter la même figure, ou sauter sur place, rapporte de moins en moins. Contrôle : `tests/banc.sh collection`.
@@ -82,7 +92,7 @@ Deux plongeons raides donnent l'élan, avant les premiers sauts et après les ra
 - **Rails et box** : viser l'élan, le skieur se pose tout seul. ← → : skis en travers ; changer de côté : swap ; Espace : sauter du rail. Au bout, il se remet droit.
 - **Toits** : un saut depuis un talus ou un bord de piste mène sur bien des chalets ; on glisse sur la neige du toit et on ressort par le bord. Arrivé un peu court (moins d'un mètre sous le bord), le skieur se hisse. Les cheminées sont dures.
 - **Câbles, sièges et cabines** : un câble se prend comme un rail, dans le sens de la descente ; Espace saute, les pylônes se passent tout seuls, et l'on est ralenti puis lâché avant la gare du bas. Un siège ou une cabine qui descend porte le skieur jusqu'à ce qu'il saute.
-  Figures : « Toit », « Toit à toit », « Gare », « Câble », « Siège », « Cabine ». Contrôles : `DUREE=600 tests/banc.sh toits` (posé, glissé, sorti, tombé) et `tests/toits_cherche.gd` (ce qui est vraiment atteignable, plusieurs minutes).
+  Exploits : « Toit », « Toit à toit », « Gare », « Câble », « Siège », « Cabine ». Contrôles : `DUREE=600 tests/banc.sh toits` (posé, glissé, sorti, tombé) et `tests/toits_cherche.gd` (ce qui est vraiment atteignable, plusieurs minutes).
 - **Télésièges** : on s'assoit sur un siège qui monte. Le plus simple : grimper sur le **quai de neige** de la gare du bas, s'arrêter sur la ligne rouge face à la montée, le siège suivant cueille le skieur (un toutes les 5 s).
   On peut aussi sauter dessus en route. Il faut être à peu près en face d'une place libre et ne pas arriver trop vite ; sinon le siège passe, sans chute. **Espace** pour descendre quand on veut ; en haut, le skieur se lève et repart tout seul.
   Réglages : `PRISE` et `_assoir` (`skier.gd`), quais : `_quai` (`station.gd`, `QUAIS := false` les retire). Contrôle : `DUREE=900 tests/banc.sh telesiege [quai|prise|montee|saut]` ; images : `tests/telesiege_img.gd`.
@@ -103,6 +113,7 @@ record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s
 chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py`
 (l'or vaut la meilleure descente de deux robots ; marche à suivre en tête du fichier ; compter 3 à 5 min par quart pour le robot rapide,
 environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
+Snowpark : `tests/banc.sh parc_fou [i/3] [--quoi=relief,hasard]` (relief affiché contre relief touché, puis skieurs lancés de tous les côtés sur chaque module) ; `apres_chute` (rien ne reste d'un saut interrompu).
 Collisions : `DUREE=200 tests/banc.sh envol [i/n] [--pres=x,z,rayon] [--graine=1] [--duree=60]` (skieurs lancés contre les bâtiments et les gares ; signale vitesses, hauteurs et positions impossibles).
 
 Glisse : `tests/banc.sh tout_droit` (cap sans toucher à rien), `bosses_droit` (tout droit, freiné, en cadence), `elan` (figures selon vitesse et pente), `arriere` (ski en arrière).
