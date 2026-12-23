@@ -97,7 +97,9 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - `terrain.gdshader` a une version allégée (`#ifdef LEGER`) : toute couleur changée dans l'une doit l'être dans l'autre.
 - Médailles : à recaler (`tools/make_medals.py`, marche à suivre en tête du fichier, environ 5 min en parallèle) dès que la glisse, les bosses, le relief ou les tracés changent.
 - Motif sur le corps du skieur : le fixer aux UV, jamais à `VERTEX`, qui suit la pose.
-- Le snowpark se pose en dernier sur le terrain (`tools/make_parc.py`, une seule fois).
+- Le snowpark se pose en dernier sur le terrain (`tools/make_parc.py data`, relançable : il repart de `tools/parc_base.npz`). Après un changement de relief : `bake_sun.py data`, puis `make_map.py`.
+- Une correction de position (sortir d'un mur, remonter sur un toit) ne doit jamais devenir de la vitesse : c'était la cause des envols à 250 km/h.
+- Sapins de loin : `sapin_loin.gd` ; densité au fond par `Forest.DENSE` (1 par défaut, 2 plus dense). Sièges montants : réglages `PRISE` dans `skier.gd`, quais `QUAIS` dans `station.gd`.
 - Après une chute filmée en mode test (`--choc`), Godot peut planter en quittant : connu, sans effet en jeu.
 
 ### Commandes (depuis `jeu/`)
@@ -127,7 +129,8 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 
 ## Reste à faire
 
-- Accepté, à faire juste après les retours du testeur : snowpark (plus de vitesse, bosses plus hautes, modules variés), télésièges montants où s'asseoir, forêt lointaine plus dense, puis tenues assorties et personnages.
+- Prochaine étape acceptée : tenues assorties (manteau + pantalon), puis vrais personnages. Avant : chasse aux bugs par des agents (nuit du 2026-12-23).
+- Snowpark : les troisièmes sauts n'ont rien gagné (ni vitesse ni temps en l'air) ; six modules à ajouter à la collection de figures (Rouleaux, Baleine, Hip, Dôme, Step-up, Spine).
 - Fluidité, pistes notées : lissage 2X en Haute (à juger sur son PC), immeubles proches et falaises encore lourds. Rendu simplifié : traces de ski trop sombres à l'ombre.
 - Vie dans Arc 1950 : boutiques, passants, terrasses (prochaine étape proposée).
 - Bas de Peisey-Vallandry coupés par le bord du terrain.

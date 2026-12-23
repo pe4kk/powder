@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Snowpark : plus d'élan, sauts plus hauts, six modules
+- Deux plongeons raides pour prendre de la vitesse, lèvres plus hautes sur les neuf tables (1,4–3,7 m → 2,7–4,1 m), réceptions qui amortissent. Entre les premiers sauts et les rails : Rouleaux et Baleine (bleue), Hip et Dôme (rouge), Step-up et Spine (noire). `make_parc.py` est maintenant relançable.
+- Robot sans Espace : premiers sauts 3 à 8 km/h plus vite ; temps en l'air par descente en hausse sur la bleue et la rouge, stable ou en hausse sur la noire ; 0 chute sur 18 descentes (2 avant). Troisièmes sauts : pas de gain, et jusqu'à 4 km/h de moins.
+- Pas joué au clavier. La troisième table noire prise à plus de 80 km/h avec une figure finit en chute.
+
 ## 2026-12-23 · Forêt au loin plus large et plus dense
 - Sapins lointains redessinés (`sapin_loin.gd`), élargis peu à peu avec la distance ; 66 000 sapins d'appoint visibles seulement au-delà de 305 m, jamais sur une piste ; ombre de sous-bois au loin. `Forest.DENSE` : 1 « un peu » (choisi), 2 « nettement », 0 sans. Pas d'appoint en Très légère.
 - Coût mesuré en rendu logiciel (±5 %) : Haute −4 à +1 %, Très légère −1 à −7 %. Premier lancement : environ 2 s de plus, une seule fois.
