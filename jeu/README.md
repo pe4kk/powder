@@ -39,6 +39,14 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Plein écran / fenêtre | F11 | |
 | Menu | Échap | Start |
 
+En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace pour un grab. La rotation dépend de l'élan : à l'arrêt, un petit 180 au plus ;
+un 360 demande environ 30 km/h et un saut préparé ; un salto demande un tremplin, une bosse, une rupture de pente, ou une vraie pente à bonne vitesse.
+
+**Skier en arrière** : un 180 (petit saut et flèche) laisse le skieur dos à la pente. On tourne, freine et saute comme d'habitude, sans schuss complet.
+Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les figures lancées en arrière s'appellent « Switch… » et rapportent un peu plus.
+
+**Bosses** : tout schuss, on est secoué, freiné, puis on tombe. Enchaîner les virages en cadence (un changement de côté toutes les 0,5 à 2 s) rend l'équilibre et relance un peu.
+
 ## Explorer
 
 - **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
@@ -70,6 +78,7 @@ droite dit quelle piste est chronométrée, avec le record. Le jeu ne se met jam
 Les 44 couloirs en forêt sont chronométrés aussi (fanions verts). Bronze, argent ou or par parcours, fantôme bleu de ton
 record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s. R pendant la course ou juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
 chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py` ; défauts à ne pas revoir : `tests/defauts.gd`.
+Glisse : `tests/banc.sh tout_droit` (cap sans toucher à rien), `bosses_droit` (tout droit, freiné, en cadence), `elan` (figures selon vitesse et pente), `arriere` (ski en arrière).
 
 ## Agrandir le terrain
 

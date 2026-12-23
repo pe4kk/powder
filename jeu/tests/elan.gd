@@ -28,7 +28,7 @@ func _initialize() -> void:
 				row.append("%2d km/h : %s / %s / %s" % [v, _jump(v, h, PI, 0.0), _jump(v, h, TAU, 0.0), _jump(v, h, 0.0, -1.0)])
 			print("ELAN pente %2d° (demande 180 / 360 / salto)   " % a, "  |  ".join(PackedStringArray(row)))
 	hf.tilt = 14.0
-	for w in [[0.0, 12.0], [0.15, 9.0], [0.25, 12.0], [0.4, 20.0]]:
+	for w in [[0.0, 12.0], [0.15, 9.0], [0.25, 12.0], [0.4, 20.0], [0.6, 12.0], [0.9, 16.0]]:
 		hf.amp = w[0]; hf.wave = w[1]; var o := []
 		for v in [40.0, 60.0, 80.0]:
 			s.place(0.0, 0.0, 0.0); s.vel = Vector3(0, 0, v / 3.6); s.events.clear(); var wob := 0; var fl := 0; var air := 0.0; var amax := 0.0; var n := 0

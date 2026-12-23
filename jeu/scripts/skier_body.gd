@@ -254,9 +254,9 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	var fold: float = 0.18 + a * 0.12 + tuck * 0.85 + tr_tuck * 0.62 - tr_arch * 0.62 - tr_open * 0.10
 	fold -= 0.22 * tr_back
 	if tr_back > 0.001: hips_t.basis = hips_t.basis * Basis(Vector3.UP, tr_side * 0.22 * tr_back)
-	var torso_t := hips_t * Transform3D(Basis(Vector3.UP, tr_side * 0.62 * tr_back + tr_spin * 0.55 * (1.0 - 0.6 * gw) + float(gk.yaw) * gw) * _rx(lerpf(fold, maxf(fold * 0.5, 0.0) + float(gk.fold), gw)) * _rz(-lean * 0.55 + float(gk.roll) * gw), Vector3.ZERO)
+	var torso_t := hips_t * Transform3D(Basis(Vector3.UP, tr_side * 0.70 * tr_back + tr_spin * 0.55 * (1.0 - 0.6 * gw) + float(gk.yaw) * gw) * _rx(lerpf(fold, maxf(fold * 0.5, 0.0) + float(gk.fold), gw)) * _rz(-lean * 0.55 + float(gk.roll) * gw), Vector3.ZERO)
 	var hx := -(0.18 + a * 0.42 + tuck * 0.6) * 0.8
-	var head_t := torso_t * Transform3D(Basis(Vector3.UP, tr_side * 1.15 * tr_back + tr_spin * 0.75) * _rx(hx * (1.0 - 0.75 * tr_back) - tr_tuck * 0.25 - tr_arch * 0.35) * _rz(lean * 0.3 - float(gk.roll) * gw * 0.7), dims.head)
+	var head_t := torso_t * Transform3D(Basis(Vector3.UP, tr_side * 1.35 * tr_back + tr_spin * 0.75) * _rx(hx * (1.0 - 0.75 * tr_back) - tr_tuck * 0.25 - tr_arch * 0.35) * _rz(lean * 0.3 - float(gk.roll) * gw * 0.7), dims.head)
 	var plough := brake * 0.28 * (1.0 - 2.0 * tr_back)            # en arrière, le chasse-neige s'ouvre devant, talons serrés
 	var ski_t: Array[Transform3D] = []
 	for s in 2:
