@@ -98,7 +98,9 @@ const NX := 45
 const NY := 38
 func _sdf(k: int, q: Vector3) -> float:
 	var g := (q - LO) / STEP
-	if g.x < 0.0 or g.y < 0.0 or g.z < 0.0 or g.x >= NX - 1 or g.y >= NY - 1 or g.z >= NX - 1: return 0.5
+	var lim := Vector3(NX, NY, NX) - Vector3.ONE * 1.001
+	if g.x < 0.0 or g.y < 0.0 or g.z < 0.0 or g.x > lim.x or g.y > lim.y or g.z > lim.z:      # hors du volume : celle du bord, plus le chemin jusqu'à lui (une valeur fixe rendait les cailloux de 30 à 60 cm sensibles à toute hauteur : on montait au ciel en sautant par-dessus)
+		var c := g.clamp(Vector3.ZERO, lim); return Vector2(_sdf(k, LO + c * STEP), g.distance_to(c) * STEP).length()
 	var i := int(g.x); var j := int(g.y); var l := int(g.z); var u := g.x - i; var v := g.y - j; var w := g.z - l
 	var o := ((k * NX + i) * NY + j) * NX + l; var X := NY * NX
 	var a := lerpf(lerpf(_vol[o], _vol[o + 1], w), lerpf(_vol[o + NX], _vol[o + NX + 1], w), v)
