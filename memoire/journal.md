@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Forêt au loin plus large et plus dense
+- Sapins lointains redessinés (`sapin_loin.gd`), élargis peu à peu avec la distance ; 66 000 sapins d'appoint visibles seulement au-delà de 305 m, jamais sur une piste ; ombre de sous-bois au loin. `Forest.DENSE` : 1 « un peu » (choisi), 2 « nettement », 0 sans. Pas d'appoint en Très légère.
+- Coût mesuré en rendu logiciel (±5 %) : Haute −4 à +1 %, Très légère −1 à −7 %. Premier lancement : environ 2 s de plus, une seule fois.
+- Vérifié après fusion : `clics`, `couloirs`, `defauts`, `charge`, images côte à côte. Pas vu en mouvement, ni sur une vraie carte graphique. Pas encore sur `main` : livré avec le snowpark et les télésièges.
+
 ## 2026-12-23 · S'asseoir sur les télésièges qui montent
 - On s'assoit en sautant sur un siège (à moins d'un mètre de côté ; presque sûr jusqu'à 30 km/h, environ 7 fois sur 10 à 50 en visant bien, quasi impossible à 60) ou en attendant sur un quai de neige sous la gare. Espace pour descendre, sortie toute seule en haut. Quais ajoutés sans qu'il l'ait demandé : `QUAIS := false` dans `station.gd` les retire. Figure « Télésiège » (49 en tout).
 - Vérifié après fusion : `telesiege` (22 quais sur 22 à l'arrêt, 21 montées sur 23 finies proprement), `toits`, `sortie`, `parc`, `arriere`, `collection`. Pas essayé au clavier, fluidité pas mesurée.
