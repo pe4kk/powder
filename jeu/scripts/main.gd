@@ -391,7 +391,7 @@ func _quality(q: int) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	if q == _q: return
-	_q = q; terrain.setup([96, 128, 160, 192][q], q == 0)
+	_q = q; terrain.setup([96, 128, 144, 160][q], q == 0)
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats, tracks.material)
 	var vp := get_viewport(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q < 3 and full else Viewport.SCALING_3D_MODE_BILINEAR
@@ -402,8 +402,8 @@ func _quality(q: int) -> void:
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q]
-	sun.directional_shadow_max_distance = [50.0, 180.0, 350.0, 600.0][q]
-	env.ssao_enabled = q > 2; RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 1, 40.0, 160.0)      # la moitié de son prix d'avant ; il ne se voit que de près
+	sun.directional_shadow_max_distance = [50.0, 180.0, 320.0, 420.0][q]
+	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
 	sun.directional_shadow_blend_splits = q > 2
 	env.glow_enabled = q > 1
 	forest.reach([[0.0, 26.0, 100.0, 280.0, 2400.0, 26.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]][q])

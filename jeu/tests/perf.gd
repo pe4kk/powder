@@ -14,7 +14,8 @@ func _initialize() -> void:
 		var p: Array = PLACES[int(k)]; m.set_process(true); m._depart(Vector3(p[1], 0, p[2]), p[3])
 		root.disable_3d = true; for i in 24: await process_frame
 		root.disable_3d = false; for i in 2: await process_frame
-		m.set_process(false); var o := await _measure(n, r); _row(p[0], o, 0.0)
+		m.set_process(false); if k == only[0]: await _measure(n, r)      # la première fois, des shaders se préparent encore
+		var o := await _measure(n, r); _row(p[0], o, 0.0)
 		if m.args.has("image"): root.get_texture().get_image().save_png("%s_%s.png" % [m.args.image, k])
 		for g in String(m.args.get("sans", "")).split(",", false):
 			var back := _hide(g); await process_frame; var a := await _measure(n, r)
