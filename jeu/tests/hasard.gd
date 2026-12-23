@@ -38,7 +38,7 @@ func bouton() -> String:
 	var b: Button = l.pick_random(); var t := b.text; b.pressed.emit(); return "bouton « %s »" % t
 func rare(s: Skier) -> String:
 	var act := ""
-	match randi() % 6:
+	match randi() % 8:
 		0: var cl: Dictionary = m.chrono.lines.pick_random(); act = "course " + cl.name; m._start_race(cl)
 		1: var l: Dictionary = m.lifts.filter(func(e): return not e.has("line")).pick_random(); act = "pied de " + str(l.name); s.place(l.bottom.x, l.bottom.y, randf() * TAU); m._snap_view()
 		2: act = "chute"; if s.crash_t <= 0.0: s._crash("Chute")
@@ -47,6 +47,13 @@ func rare(s: Skier) -> String:
 		5:
 			if m.slalom.state == "run": act = "fin du slalom"; m.slalom.next = m.slalom.gates.size() - 1; var f: Dictionary = m.slalom.gates[-1]; var q: Vector2 = f.c - f.d * 8.0; s.place(q.x, q.y, atan2(f.d.x, f.d.y)); s.vel = Vector3(f.d.x, 0, f.d.y) * 15.0; m.slalom._prev = q
 			elif not m.chrono.live.is_empty(): act = "fin de course"; var lv: Dictionary = m.chrono.live[-1]; var f: Array = lv.line.b; var q: Vector2 = f[0] - f[1] * 6.0; lv.k = lv.line.s1 - 2; s.place(q.x, q.y, atan2(f[1].x, f[1].y)); s.vel = Vector3(f[1].x, 0, f[1].y) * 15.0; m.chrono._prev = q
+		6:
+			var st: Station = m.station; var tl: Dictionary = st.lines.filter(func(e): return e.has("places") and e.mms.size() == 5 and not e.tram).pick_random(); var i := randi() % int(tl.n); var x := fposmod(st.abscisse(tl, i, 0.0), tl.len)
+			if x > 15.0 and x < tl.half - 5.0:
+				var d := (st.cable(tl, x + 0.5) - st.cable(tl, x - 0.5)).normalized(); var f := Vector3(d.x, 0, d.z).normalized(); var fr: Array = Station.LIBRES[tl.places][st.occupe(i)]
+				var q := st.cable(tl, x) + Vector3(f.z, 0, -f.x) * st.place_x(tl, fr[0]) + f * Station.PIEDS.z + Vector3(0, Station.PIEDS.y, 0); s.place(q.x, q.z, atan2(f.x, f.z)); s._take_off(); s.pos = q; s.vel = d * tl.speed
+				act = "siège : %s" % s._assoir(1.0 / 120.0, {"jump": false})
+		7: act = "écran d'accueil"; if not m.map_view.visible: m._menu("home")
 	return act
 func etat() -> String: return ("menu " + m.menu.page) if m.menu.visible else ("plan" if m.map_view.visible else "") + (" slalom " + m.slalom.state if m.slalom.state != "off" else "") + (" chute" if m.skier.crash_t > 0.0 else " assis" if not m.skier.assis.is_empty() else " en l'air" if not m.skier.grounded else " au sol") + (" course" if not m.chrono.live.is_empty() else "") + (" test" if m.bench.on else "")
 func voir() -> void:
@@ -71,9 +78,9 @@ func voir() -> void:
 func _initialize() -> void:
 	OS.add_logger(guet); var a := OS.get_cmdline_user_args(); var g := int(a[0]) if a.size() > 0 else 1; seed(g); var total := int(a[1]) if a.size() > 1 else 6000
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; var s: Skier = m.skier; var o0 := 0; var n0 := 0; var mem := 0; var hz := RandomNumberGenerator.new(); hz.seed = g; var rs := {}
-	var i := 0; var W: Vector2 = m.map_view.size
+	var i := 0; var W := Vector2.ZERO
 	while i < total:
-		var r := hz.randf(); var act := ""
+		W = m.map_view.size; var r := hz.randf(); var act := ""
 		if m.menu.visible: for b in m.menu._box.get_children(): if b is Button and b.text == "Quitter": b.disabled = true
 		if r < 0.42: var k: int = KEYS.pick_random(); act = OS.get_keycode_string(k) + (" lâchée" if held.has(k) else ""); key(k, not held.has(k)); bascule(k)
 		elif r < 0.52: var b: int = [0, 1, 2, 3, 4, 6, 9, 10, 11, 12, 13, 14].pick_random(); var k := "b%d" % b; act = "manette " + k; pad(b, not held.has(k)); bascule(k)
