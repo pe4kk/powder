@@ -1,5 +1,5 @@
 extends SceneTree
-# figures_dures.gd [i/n] [--clefs=2160,qcork1800] : un robot cherche où et comment chaque figure en l'air est possible (tables du snowpark, puis les plus grands sauts naturels), et combien de fois elle passe
+# figures_dures.gd [i/n] [--extremes] [--clefs=2160,qcork1800] : un robot cherche où et comment chaque figure en l'air est possible (tables du snowpark, puis les plus grands sauts naturels), et combien de fois elle passe
 # quand il se trompe un peu (±0,08 s sur chaque geste). Sans « i/n », tout. Une figure jamais posée ici n'a rien à faire dans la collection.
 const DT := 1.0 / 120.0
 var m; var s: Skier; var f: Figures; var rng := RandomNumberGenerator.new()
@@ -7,11 +7,11 @@ func _inp(o := {}) -> Dictionary: return {"steer": 0.0, "tuck": 0.0, "brake": 0.
 
 ## un saut ; c = {rot : demi-tours visés, flips, sens, grabs : nombre, tenu : grab tenu sans lâcher, sw} ; err = maladresse (s). Rend les clefs cochées
 func _saut(q: Array, kmh: float, c: Dictionary, err := 0.0) -> Dictionary:
-	var d := Vector2(sin(q[1]), cos(q[1])); s.place(q[0].x - d.x * 14.0, q[0].y - d.y * 14.0, q[1] + (PI if c.sw else 0.0)); s.switch = c.sw; s.vel = Vector3(d.x, 0, d.y) * kmh / 3.6; s.events.clear(); s.safe = 0.0
+	var d := Vector2(sin(q[1]), cos(q[1])); var back: float = q[4] if q.size() > 4 else 14.0; s.place(q[0].x - d.x * back, q[0].y - d.y * back, q[1] + (PI if c.sw else 0.0)); s.switch = c.sw; s.air_time = 0.0; s.vel = Vector3(d.x, 0, d.y) * kmh / 3.6; s.events.clear(); s.safe = 0.0
 	var e1 := rng.randf_range(-err, err); var e2 := rng.randf_range(-err, err); var e3 := rng.randf_range(-err, err); var flew := false; var vl := 0.0; var tot := 0.0
 	for i in 1200:
 		var u: float = (Vector2(s.pos.x, s.pos.z) - q[0]).dot(d); var air := not s.grounded; var o := {}
-		if not air: o.jump = u > -8.0 and u < -0.3 and not flew
+		if not air: o.jump = u > -8.0 and u < -0.3 and not flew; o.tuck = 1.0 if back != 14.0 or q.size() > 4 else 0.0; flew = flew and q.size() <= 4      # hors-piste : tout schuss, et un petit rebond avant le bord n'est pas le saut
 		else:
 			flew = true; var t := s.air_time; if t < 0.02: vl = s.speed() * 3.6; tot = s.eta
 			if t > 0.05 + maxf(0.0, e1) and absf(s.spin) + absf(s.spin_v) * (0.10 + e2) < c.rot * PI - 0.35: o.steer = 1.0
@@ -19,10 +19,19 @@ func _saut(q: Array, kmh: float, c: Dictionary, err := 0.0) -> Dictionary:
 			if c.grabs > 0 and s.eta > 0.30 + e3 and t > 0.20: var k := int((t - 0.20) / maxf(0.3, (tot - 0.7) / c.grabs)); var w := (t - 0.20) - k * maxf(0.3, (tot - 0.7) / c.grabs); o.jump = w > 0.07 or k == 0 or k >= c.grabs
 		s.step(DT, _inp(o))
 		if s.events.has("crash"): return {"ok": false, "why": s.crash_msg, "v": vl, "t": s.air_time}
-		if s.events.has("jumped") and flew: var g := {"ok": true, "j": s.jump_info, "v": vl, "t": s.jump_info.t}; f.done.clear(); f.jump(s.jump_info, 900, false, 0); g.keys = f.done.keys(); return g
+		if s.events.has("jumped") and flew and (q.size() <= 4 or s.jump_info.t > 1.5): var g := {"ok": true, "j": s.jump_info, "v": vl, "t": s.jump_info.t}; f.done.clear(); f.jump(s.jump_info, 900, false, 0); g.keys = f.done.keys(); return g
 		s.events.clear()
 		if u > 220.0: break
 	return {"ok": false, "why": "rien", "v": vl, "t": 0.0}
+
+## le meilleur élan de chaque falaise : reculs et vitesses essayés tout schuss sans figure ; ne garde que les vols posés, les trois plus longs
+func _elans(q: Array) -> Array:
+	var out := []
+	for back in [0.5, 3.0, 8.0, 14.0, 22.0, 30.0]:
+		for k in [0.86, 0.93, 1.0, 1.07]:
+			var e := [Vector2(q[0], q[1]), q[2], q[3] * k, "hors-piste (%d, %d)" % [q[0], q[1]], back]; var g := _saut(e, e[2], {"rot": 0, "flips": 0, "grabs": 0, "sw": false, "sens": 1.0})
+			if g.ok and g.t > 1.5: e.append(g.t); e.append(g.v); out.append(e)
+	out.sort_custom(func(a, b): return a[5] > b[5]); return out.slice(0, 3)
 
 ## un rail : monté après « entre » quarts de tour, quitté au milieu skis en travers avec « sort » quarts de tour ; clefs cochées
 func _rail(r: Dictionary, kmh: float, back: float, entre: float, sort: float, swaps: int, sw: bool) -> Array:
@@ -59,11 +68,14 @@ func _initialize() -> void:
 	# endroits : les tables aux vitesses qu'on y atteint (63 à 75 km/h à la lèvre), puis des falaises
 	var spots := []
 	for e in m.parc.mods: if e.kind == "table": for v in [72.0, 79.0, 86.0]: spots.append([e.o, e.yaw, v, "table " + e.ligne])
-	for q in GRANDS: for v in [0.93, 1.0, 1.07]: spots.append([Vector2(q[0], q[1]), q[2], q[3] * v, "hors-piste (%d, %d)" % [q[0], q[1]]])
+	for q in GRANDS:
+		var el := _elans(q); spots += el
+		if part[0] == 0: print("DURES élan (%d, %d) : " % [q[0], q[1]], ", ".join(el.map(func(e): return "%.2f s à %d km/h" % [e[5], e[6]])))
 	var plans := []
 	for sw in [false, true]:
 		for rot in range(0, 13): plans.append([rot, 0, 0, sw]); if rot > 0: plans.append([rot, 0, 1, sw]); plans.append([rot, 0, 2, sw]); plans.append([rot, 0, 3, sw])
-		for fl in range(1, 5): for rot in range(0, 13): if rot <= fl * 3 + 2: for g in [0, 1, 2]: plans.append([rot, fl, g, sw])
+		for fl in range(1, 5): for rot in range(0, 13): if rot <= fl * 3 + 3: for g in [0, 1, 2]: plans.append([rot, fl, g, sw])
+	if m.args.has("extremes"): plans = plans.filter(func(p): return p[0] >= 11 or p[1] == 4 or (p[1] == 1 and p[0] == 6))      # seulement les plus dures
 	var want := str(m.args.get("clefs", "")).split(",", false); var res := {}; var n := 0
 	for i in plans.size():
 		if i % part[1] != part[0]: continue

@@ -70,7 +70,7 @@ le nombre de fois. Du 180 au **2160**, jusqu'aux quadruples corks. Une nouvelle 
 **Exploits** (même carnet, page à part) : 28 défis qui ne sont pas des figures, chacun avec sa règle chiffrée : longueur et temps des sauts, sapins frôlés, virages dans les bosses, modules du snowpark, toits, câbles, sièges.
 12 et 25 réussites (figures et exploits ensemble) débloquent les masques « Aurore » et « Magma ». Les anciennes sauvegardes se relisent entières.
 
-Une figure n'entre dans la liste (`LIST`, dans `scripts/figures.gd`) que si un robot l'a posée : `DUREE=1500 tests/banc.sh figures_dures i/6` (`--clefs=2160,qcork1800` pour n'afficher que celles-là).
+Une figure n'entre dans la liste (`LIST`, dans `scripts/figures.gd`) que si un robot l'a posée : `DUREE=1500 tests/banc.sh figures_dures i/6` (`--extremes` : seulement les plus dures, environ 10 min ; `--clefs=2160,qcork1800` pour n'afficher que celles-là).
 
 Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** ; certains rangs débloquent un masque
 (`RANKS`, dans `scripts/figures.gd`). Répéter la même figure, ou sauter sur place, rapporte de moins en moins. Contrôle : `tests/banc.sh collection`.
