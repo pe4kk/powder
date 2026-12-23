@@ -211,13 +211,15 @@ func _fall(dt: float, inp: Dictionary) -> void:
 ## se relève tourné vers la pente, ou vers le passage libre le plus proche
 func _way_out() -> float:
 	var base := atan2(normal.x, normal.z) if normal.y < 0.998 else yaw
-	for o in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]:
+	var best := base; var loin := 0.0
+	for o in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, PI]:
 		var ok := true
-		for d in [1.5, 3.0, 5.0]:
+		for d in [0.8, 1.5, 3.0, 5.0]:
 			var x: float = pos.x + sin(base + o) * d; var z: float = pos.z + cos(base + o) * d
-			if forest.nearest(x, z, 3.0).d < 1.5 or (rocks != null and rocks.probe(Vector3(x, hf.height(x, z) + 0.6, z), 0.7) != Vector3.ZERO) or (solids != null and solids.wall(Vector2(x, z), 0.8, pos.y - 1.0, pos.y + 1.5).size() > 0): ok = false
+			if forest.nearest(x, z, 3.0).d < 1.5 or (rocks != null and rocks.probe(Vector3(x, hf.height(x, z) + 0.6, z), 0.7) != Vector3.ZERO) or (solids != null and solids.wall(Vector2(x, z), 0.8, pos.y - 1.0, pos.y + 1.5).size() > 0): ok = false; break
+			if d > loin: loin = d; best = base + o                          # rien d'entièrement libre : le côté le plus dégagé
 		if ok: return base + o
-	return base
+	return best
 
 ## inp : steer (-1 gauche … 1 droite), tuck, brake, push (0..1), jump (bool)
 func step(dt: float, inp: Dictionary) -> void:
@@ -413,14 +415,16 @@ func step(dt: float, inp: Dictionary) -> void:
 		var dy := wrapf(tg - hd, -PI, PI)
 		yaw += signf(dy) * minf(absf(dy), dt * (6.0 if pivot else 4.0))
 		if absf(dy) < 0.25: pivot = false; _stand = false
-	# bloqué contre un sapin ou un rocher : après 1,5 s de poussée, on glisse vers l'aval en traversant l'obstacle
+	# bloqué contre un sapin ou un rocher : après 1,5 s de poussée, on glisse vers l'aval en traversant l'obstacle (jamais un mur : voir _collide)
 	_free = maxf(0.0, _free - dt)
 	if inp.push > 0.0 and grounded and speed() < 0.8: _stuck += dt
 	else: _stuck = maxf(0.0, _stuck - dt * 0.5)
 	if _stuck > 1.5:
 		_stuck = 0.0; _free = 2.5
 		var dn := Vector3(normal.x, 0, normal.z)
-		if dn.length() > 0.03:
+		if solids != null and solids.wall(Vector2(pos.x, pos.z), 0.8, pos.y + 0.3, pos.y + 1.7).size() > 0:      # un mur ne se traverse pas : on repart le long
+			switch = false; yaw = _way_out(); vel = Vector3(sin(yaw), 0, cos(yaw)) * 3.0
+		elif dn.length() > 0.03:
 			switch = false; yaw = atan2(dn.x, dn.z); vel += dn.normalized() * 3.0
 	_branch = maxf(0.0, _branch - dt)
 	_collide(dt)
@@ -771,7 +775,8 @@ func _collide(dt: float) -> void:
 		vel *= 0.3; events.append("edge")
 		pos.y = hf.height(pos.x, pos.z)
 	if station != null: station.props.touch(self, dt)
-	if crash_t > 0.0 or _free > 0.0: return
+	if crash_t > 0.0: return
+	if _free > 0.0: _murs(); return
 	# sapin : le tronc arrête, les branches basses freinent et secouent
 	var tr := forest.nearest(pos.x, pos.z, 4.0)
 	if near_i >= 0 and tr.i != near_i:                 # passé : frôlé sans choc, à bonne allure
@@ -802,6 +807,9 @@ func _collide(dt: float) -> void:
 				continue
 			_impact(f.normalized(), m * m / f.length(), "Rocher !", false, f.length() / m); break
 	if crash_t > 0.0: return
+	_murs()
+
+func _murs() -> void:
 	if solids != null:
 		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
 		if h.size() > 0 and not grounded and vel.y > -9.0:             # arrivé un peu court : à moins d'un mètre sous le bord d'un toit, on se hisse dessus au lieu de taper dans le mur
