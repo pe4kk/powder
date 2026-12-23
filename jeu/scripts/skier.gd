@@ -646,7 +646,7 @@ func _lifts_off(sp: float) -> bool:
 	var vy := maxf(vel.y, (h0 - (hf.height(pos.x - vel.x * b, pos.z - vel.z * b) if on_rock == 0 else INF)) / b)
 	for u in [0.05, 0.11, 0.2]:
 		if h0 + vy * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
-	vel.y = vy
+	vel.y = vy; vel = vel.limit_length(sp)               # la pente redresse l'élan, elle n'en donne pas : sans ça, un talus raide pris vite catapultait (60 -> 73 km/h en montant)
 	return true
 
 func _ground_soon(u: float) -> bool:
