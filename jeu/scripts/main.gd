@@ -821,9 +821,11 @@ func _update_body(dt: float) -> void:
 	var ks := minf(1.0, dt * 14.0)
 	body.tr_arch = lerpf(body.tr_arch, arch, ks); body.tr_tuck = lerpf(body.tr_tuck, grp, ks); body.tr_open = lerpf(body.tr_open, open, minf(1.0, dt * 9.0))
 	body.tr_spin = lerpf(body.tr_spin, clampf(skier.spin_v / 5.5, -1.0, 1.0) * w_air * (1.0 - 0.7 * land) * (0.35 if fw > 0.0 else 1.0) if skier.big else (-sin(skier.rail_side) if skier.riding else 0.0), minf(1.0, dt * 10.0))
-	body.tr_grab = skier.grab; body.tr_kind = skier.grab_kind
+	# la main va au ski en un quart de seconde ; une autre prise attend qu'elle l'ait lâché
+	if body.tr_grab < 0.02: body.tr_kind = skier.grab_kind
+	body.tr_grab = move_toward(body.tr_grab, skier.grab if body.tr_kind == skier.grab_kind else 0.0, dt * (4.2 if not tenu else 7.0))
 	_switch_pose(dt, vlean)
-	ct += 0.45 * maxf(grp, absf(body.tr_spin) * 0.6) + 0.25 * skier.grab - 0.55 * land - 0.5 * arch * w_air
+	ct += 0.45 * maxf(grp, absf(body.tr_spin) * 0.6) + 0.25 * body.tr_grab - 0.55 * land - 0.5 * arch * w_air
 	_cork = lerpf(_cork, clampf(skier.spin_v / 7.0, -1.0, 1.0) * 0.42 * w_air * smoothstep(0.15, 0.55, skier.eta) if skier.big else 0.0, minf(1.0, dt * 6.0))
 	crouch += (clampf(ct, 0.0, 1.0) - crouch) * minf(1.0, dt * (30.0 if mog > 0.2 else (16.0 if skier.compress < -0.15 else 8.0)))
 	var pitch := 0.0
@@ -854,6 +856,7 @@ func _update_body(dt: float) -> void:
 	var got := 0.55 if skier.crash_t > 0.0 else skier.deep * (0.35 + 0.5 * absf(skier.lean)) if skier.grounded else 0.0
 	_snowy = move_toward(_snowy, maxf(got, 0.0), dt * (0.9 if got > _snowy else 0.03 + 0.004 * skier.speed())) if dt < 0.99 else 0.0
 	body.weather(_snowy, smoothstep(5.0, 28.0, skier.speed()))
+	body.neige = core; body.vite = skier.speed(); body.pas = dt; body.au_sol = tenu and not assis and not skier.riding and skier.doll == null
 	body.pose(crouch, 0.16 if poster else -vlean + sin(skier.t * 9.0) * 0.30 * skier.wobble + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, maxf(skier.wobble, 0.22 + 0.9 * smoothstep(0.1, 0.8, absf(skier.equi)) if skier.riding and not skier.rail.box else absf(skier.equi) * 0.8), _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
 	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):

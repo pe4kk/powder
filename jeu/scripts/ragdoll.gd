@@ -27,6 +27,8 @@ var thud := 0.0                            # plus gros choc au sol depuis la der
 var released := false
 var free := []                             # skis déchaussés : [position, vitesse, cap, rotation du cap, penché]
 var hf: HeightField
+var _mass := 0.0
+var down := 0                              # points posés sur quelque chose
 var _rest := 0                             # points posés sur un rocher
 var _dur := false                          # porte sur autre chose que la neige pendant ce pas
 var _so: Solids = null                     # surfaces dures autour, s'il y en a
@@ -50,6 +52,7 @@ func _init(h: HeightField, pos: Vector3, basis: Basis, v: Vector3) -> void:
 		_link(KNE + s, TIP + s, 0.90, 1.10); _link(KNE + s, TAIL + s, 0.92, 1.12)           # la chaussure bloque la cheville
 	_links.append([KNE, KNE_L, 0.20, 0.75]); _links.append([ANK, ANK_L, 0.22, 0.95]); _links.append([TIP, TIP_L, 0.20, 1.7]); _links.append([TAIL, TAIL_L, 0.20, 1.7]); _links.append([WRI, WRI_L, 0.22, 2.0])
 	com = pos + basis * Vector3(0, 0.95, 0); vel = v
+	for w in INV: _mass += 1.0 / w
 
 ## élan ajouté au haut du corps (choc à hauteur d'épaules) ou aux pieds (skis arrêtés net)
 func push(high: Vector3, low := Vector3.ZERO) -> void:
@@ -79,15 +82,16 @@ func step(dt: float, world: Skier = null) -> void:
 	_so = world.solids if world != null and world.solids != null and world.solids.near(com.x, com.z) else null
 	for i in COUNT: prev[i] = p[i]
 	var n := hf.normal(com.x, com.z, 1.2)
-	var down := 0; var mean := Vector3.ZERO; var wt := 0.0
+	var air := down == 0; down = 0; var mean := Vector3.ZERO; var wt := 0.0
 	for i in COUNT: var m := 1.0 / INV[i]; mean += (p[i] - q[i]) * m; wt += m
 	mean /= wt
 	var calmer := 1.0 - exp(-dt * 2.2)                 # muscles : le corps résiste, il ne tournoie pas comme une toupie
+	var pull := Vector3(0, -9.81 * dt * dt, 0) - (mean * (0.004 * mean.length()) if air else Vector3.ZERO)      # pesanteur, et l'air sur une longue chute dans le vide
 	for i in COUNT:
 		var d := (p[i] - q[i]).lerp(mean, calmer)
 		var rel := d - mean; var l := rel.length()
 		if l > 9.0 * dt: d = mean + rel * (9.0 * dt / l)
-		q[i] = p[i]; p[i] += d + Vector3(0, -9.81 * dt * dt, 0)
+		q[i] = p[i]; p[i] += d + pull
 	for it in 7:
 		for l in _links:
 			var a: int = l[0]; var b: int = l[1]; var e := p[b] - p[a]; var d := e.length()
@@ -109,11 +113,11 @@ func step(dt: float, world: Skier = null) -> void:
 	# le corps entier est freiné dès qu'il porte sur la neige (il s'y enfonce un peu), même si peu de points touchent
 	var mt := mean - n * mean.dot(n); var ml := mt.length()
 	if down > 1 and ml > 0.00001:
-		var cut := mt * minf(1.0, minf(1.0, down / 5.0) * (BRAKE + 0.16 * ml / dt) * dt * dt / ml)
+		var cut := mt * minf(1.0, minf(1.0, down / 5.0) * (BRAKE + 0.16 * ml / dt + 4.0 * maxf(0.0, t - 4.0)) * dt * dt / ml)      # longue glissade sur une pente raide : il finit par s'agripper
 		for i in COUNT: q[i] += cut
 	var c2 := Vector3.ZERO; var v2 := Vector3.ZERO
 	for i in COUNT: var m := 1.0 / INV[i]; c2 += p[i] * m; v2 += (p[i] - q[i]) * m
-	var top := mean.length() + 12.0 * dt * dt; var v3 := v2 / wt      # seule la pesanteur accélère une chute : ni un mur, ni un toit, ni une articulation
+	var top := (mean + Vector3(0, -9.81 * dt * dt, 0)).length() + 0.02 * dt * dt; var v3 := v2 / wt      # seule la pesanteur accélère une chute : ni un mur, ni un toit, ni une articulation
 	if v3.length() > top:
 		var extra := v3 * (1.0 - top / v3.length()); v3 -= extra
 		for i in COUNT: q[i] += extra
@@ -128,13 +132,16 @@ func step(dt: float, world: Skier = null) -> void:
 ## genoux vers l'avant, coudes vers l'arrière
 func _joints() -> void:
 	var left := p[HIP_L] - p[HIP]; var up := p[SHO] + p[SHO_L] - p[HIP] - p[HIP_L]; var f := left.cross(up).normalized()
+	var net := Vector3.ZERO                            # élan donné par ces corrections : rendu au corps entier, sinon une articulation forcée le pousse comme un moteur
 	for s in 2:
 		var k := (p[KNE + s] - (p[HIP + s] + p[ANK + s]) * 0.5).dot(f)
-		if k < 0.05: var c := f * (0.05 - k) * 0.5; p[KNE + s] += c; p[ANK + s] -= c * 0.7; p[HIP + s] -= c * 0.25
+		if k < 0.05: var c := f * (0.05 - k) * 0.5; p[KNE + s] += c; p[ANK + s] -= c * 0.7; p[HIP + s] -= c * 0.25; net += c * (1.0 / INV[KNE] - 0.7 / INV[ANK] - 0.25 / INV[HIP])
 		var h := (p[KNE + s] - p[HIP + s]).dot(f)
-		if h < -0.10: p[KNE + s] += f * (-0.10 - h) * 0.5
+		if h < -0.10: p[KNE + s] += f * (-0.10 - h) * 0.5; net += f * ((-0.10 - h) * 0.5 / INV[KNE])
 		var e := (p[ELB + s] - (p[SHO + s] + p[WRI + s]) * 0.5).dot(f)
-		if e > -0.02: p[ELB + s] -= f * (e + 0.02) * 0.5; p[WRI + s] += f * (e + 0.02) * 0.4
+		if e > -0.02: p[ELB + s] -= f * (e + 0.02) * 0.5; p[WRI + s] += f * (e + 0.02) * 0.4; net += f * ((e + 0.02) * (0.4 / INV[WRI] - 0.5 / INV[ELB]))
+	net /= _mass
+	for i in COUNT: p[i] -= net
 
 ## neige, paroi ou toit sous un point (les rochers sont traités en volume par _solids)
 func _floor(v: Vector3) -> float:
@@ -154,7 +161,7 @@ func _ground(n: Vector3, dt: float, last: bool) -> void:
 ## obstacles (tronc, rocher, mur) : le corps bute dessus, il ne rebondit pas comme un ressort
 func _solids(world: Skier, dt: float) -> void:
 	var tr := world.forest.nearest(com.x, com.z, 4.0) if world.forest != null else {"i": -1}
-	var wall: bool = _so != null and _so.wall(Vector2(com.x, com.z), 1.6, com.y - 1.2, com.y + 1.2).size() > 0 or world.station != null and world.station.hit(Vector2(com.x, com.z), 1.6, com.y).size() > 0
+	var wall: bool = _so != null or world.station != null and world.station.pylon(Vector2(com.x, com.z), 1.6).size() > 0      # chaque point bute sur le mur, sans attendre que le ventre soit dedans
 	var skirt := minf(3.6, world.forest.hs[tr.i] * 0.32) + 0.3 if tr.i >= 0 else 0.0
 	for i in TIP:
 		var e := world.rocks.probe(p[i], RAD[i]) if world.rocks != null else Vector3.ZERO

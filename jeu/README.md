@@ -115,6 +115,7 @@ chronométrées, ton record et le temps à battre. Médailles : `tools/make_meda
 environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
 Snowpark : `tests/banc.sh parc_fou [i/3] [--quoi=relief,hasard]` (relief affiché contre relief touché, puis skieurs lancés de tous les côtés sur chaque module) ; `apres_chute` (rien ne reste d'un saut interrompu).
 Collisions : `DUREE=200 tests/banc.sh envol [i/n] [--pres=x,z,rayon] [--graine=1] [--duree=60]` (skieurs lancés contre les bâtiments et les gares ; signale vitesses, hauteurs et positions impossibles).
+Chutes et corps : `tests/banc.sh chutes [i/n] [--sorte=blocs,murs,…] [--espace]` (chutes contre chaque sorte d'obstacle, relevé compris), `cailloux` (Espace martelé dans les rochers), `DUREE=400 tests/banc.sh corps [--filtre=grab] [--planche=/tmp/p.var]` (toutes les poses et leurs passages : membres trop pliés, bâtons dans la neige, à-coups), puis `. tests/env.sh; ecran -s $T/planche.gd -- /tmp/p.var /tmp/p.png "grab Mute 1.2|schuss 1.2"` (les mêmes poses en images, de trois côtés).
 
 Glisse : `tests/banc.sh tout_droit` (cap sans toucher à rien), `bosses_droit` (tout droit, freiné, en cadence), `elan` (figures selon vitesse et pente), `arriere` (ski en arrière).
 
