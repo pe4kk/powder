@@ -21,6 +21,8 @@ var solids: Solids
 var labels: Array[Label3D] = []
 var edges: Array = []            # points au bord des pistes (jeunes sapins)
 var lift_near := 1e9             # distance de la caméra au pylône ou à la gare la plus proche (bruit de poulies)
+var close := 160.0               # sièges détaillés, avec leurs passagers, en deçà de cette distance
+var lazy := 1.0                  # sièges du loin déplacés moins souvent (qualité)
 var _t := 0.0
 var _job := -1
 var _far := []
@@ -296,7 +298,7 @@ func update(dt: float, cam: Vector3) -> void:
 		# câble entier hors champ, et assez loin pour que ses sièges ne projettent pas d'ombre : rien à déplacer (remis en place dès qu'il revient)
 		if vis and dc > 165.0 and l.mms.size() > 1 and _outside(l.far_box, planes): l.t = -1.0; continue
 		# au loin, on ne déplace les sièges que lorsqu'ils ont avancé de près d'un pixel
-		if not vis or (dc > 260.0 and l.t >= 0.0 and _t - l.t < dc * 0.00013): continue
+		if not vis or (dc > 260.0 and l.t >= 0.0 and _t - l.t < dc * 0.00013 * lazy): continue
 		l.t = _t
 		var path: PackedVector3Array = l.path
 		var cum: PackedFloat32Array = l.cum; var turn: Array[Basis] = l.turn
@@ -322,7 +324,7 @@ func update(dt: float, cam: Vector3) -> void:
 			if multi:
 				# à la montée : sièges occupés ; à la descente : sièges vides
 				var full: bool = s < l.half and i % 5 != 4
-				if p.distance_squared_to(cam) < 160.0 * 160.0: v = (3 + i % 2) if full else 2
+				if p.distance_squared_to(cam) < close * close: v = (3 + i % 2) if full else 2
 				else: v = 1 if full else 0
 			l.mms[v].set_instance_transform(used[v], tr); used[v] += 1
 			s += step
@@ -502,6 +504,7 @@ func _place(shapes: Array, chunk: float, solid: bool) -> void:
 	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/building.gdshader"); wm.set_shader_parameter("flat_deck", 0.0 if solid else 1.0)
 	for s in shapes:
 		var o := Vector3((s[0].x + 0.5) * chunk, 0, (s[0].y + 0.5) * chunk)
+		if not solid: s[2] = _tops(s[2])
 		for e in [[s[1], wm], [s[2], mat]]:
 			var mi := MeshInstance3D.new(); mi.mesh = ArrayMesh.new(); mi.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0]); mi.material_override = e[1]; mi.position = o
 			mi.visibility_range_end = 4000.0 if solid else 0.0
@@ -509,6 +512,16 @@ func _place(shapes: Array, chunk: float, solid: bool) -> void:
 			add_child(mi)
 		if s[3].is_empty() or s[3][Mesh.ARRAY_VERTEX] == null or s[3][Mesh.ARRAY_VERTEX].is_empty(): continue
 		var bm := MeshInstance3D.new(); bm.mesh = ArrayMesh.new(); bm.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[3]); bm.material_override = mat; bm.position = o; bm.visibility_range_end = 1500.0; add_child(bm)
+
+## villages de la vallée, toujours vus d'en haut et de loin : seules les faces tournées vers le ciel sont gardées
+static func _tops(a: Array) -> Array:
+	if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null: return a
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var old := PackedInt32Array(); var keep := PackedInt32Array(); if a[Mesh.ARRAY_INDEX] != null: old = a[Mesh.ARRAY_INDEX]
+	for i in range(0, old.size() if not old.is_empty() else n.size(), 3):
+		var j := i if old.is_empty() else old[i]
+		if n[j].y > 0.15: for k in 3: keep.append(i + k if old.is_empty() else old[i + k])
+	if not keep.is_empty(): a[Mesh.ARRAY_INDEX] = keep
+	return a
 
 static func _area(p: PackedVector2Array) -> float:
 	var a := 0.0
@@ -668,8 +681,11 @@ func _marks(pistes: Array) -> void:
 
 ## peinture sur la neige, discrète : un fin trait orange sur la lèvre des tremplins, un chevron bleu pâle sur l'élan
 func _paint(built: Array) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cells := {}      # par carrés de 512 m : un seul maillage pour tout le domaine était dessiné en entier à chaque image
 	for k in built:
+		var cell := Vector2i(floori(k.x / 512.0), floori(k.z / 512.0))
+		if not cells.has(cell): cells[cell] = SurfaceTool.new(); cells[cell].begin(Mesh.PRIMITIVE_TRIANGLES)
+		var st: SurfaceTool = cells[cell]
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x); var o := Vector2(k.x, k.z); var hw := float(k.get("l", 3.4)) + 0.4
 		var strip := func(a: Vector2, b: Vector2, th: float, col: Color, rise := 0.0) -> void:       # bande de a à b (latéral, avance), épaisseur th le long de la piste
 			for i in 14:
@@ -681,7 +697,7 @@ func _paint(built: Array) -> void:
 		strip.call(Vector2(-hw, -1.3), Vector2(hw, -1.3), 0.60, Color(1.0, 0.44, 0.14), 0.12)      # inclinée vers l'arrivant : elle se voit de loin
 		for s in [-4.4]:
 			strip.call(Vector2(-1.7, s - 2.1), Vector2(0.0, s), 0.34, Color(0.42, 0.56, 0.80)); strip.call(Vector2(0.0, s), Vector2(1.7, s - 2.1), 0.34, Color(0.42, 0.56, 0.80))
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	for c in cells: var mi := MeshInstance3D.new(); mi.mesh = cells[c].commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 1600.0; add_child(mi)
 
 ## jeunes sapins le long des pistes : le bord défile, on sent la vitesse (trop petits pour gêner, pas de collision)
 var _young := []

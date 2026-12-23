@@ -65,6 +65,9 @@ vec2 mogul_uv(vec2 p) {
 	ivec2 b = ivec2(texelFetch(mogul_at, k, 0).rg * 255.0 + 0.5); int i = b.x + b.y * 256 - 1;
 	return i < 0 ? vec2(-1.0) : vec2(float(i % 60), float(i / 60)) * 68.0 + q - vec2(k) * 64.0 + 2.5;
 }
+varying vec4 v_air;      // calculés par sommet, car ils varient lentement : air, pente, nuance lente et grands pans, gauchissement des facettes
+varying vec3 v_nrm;
+varying vec4 v_big;
 void vertex() {
 	float s = level_info.x, e = level_info.y;
 	vec2 c = MODEL_MATRIX[3].xz;
@@ -85,8 +88,102 @@ void vertex() {
 	}
 	VERTEX = vec3(w.x - c.x, h, w.z - c.y);
 	v_world = vec3(w.x, h, w.z);
+	if (!IN_SHADOW_PASS) {
+	float o = max(s, 2.0); bool ici = core_reach(w.xz) < core_half - 4.0; float fm = ici ? 38.0 : (max(abs(w.x), abs(w.z)) < mid_half - 100.0 ? 440.0 : 1200.0);
+	v_nrm = vec3(H(w.xz - vec2(o, 0.0)) - H(w.xz + vec2(o, 0.0)), 2.0 * o, H(w.xz - vec2(0.0, o)) - H(w.xz + vec2(0.0, o)));
+	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * (ici ? 14.0 : fm * 0.475));
+	v_air = air_objet(v_world, CAMERA_POSITION_WORLD); }
 }
 
+#ifdef LEGER
+// Version « Très légère » (Terrain.light) : mêmes couleurs, mêmes facettes, même bord de piste ; trois lectures du relief par pixel au lieu de sept à dix,
+// ce qui varie lentement est calculé par sommet, et le grain de près (velours, rainures, rides de vent, paillettes) disparaît.
+vec3 facette(vec2 p, vec2 gauchi, float T, bool pres, out vec2 nid) {
+	vec2 u = (p + gauchi) / T, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, a = u - v0, o = a.x > a.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+	vec2 q0 = v0 * T - gauchi, e1 = (o - 0.2113249) * T, e2 = vec2(0.5773503) * T; nid = v0 + o * 3.7;
+	float h0 = pres ? Hc(q0) : H(q0); vec3 t1 = vec3(e1.x, (pres ? Hc(q0 + e1) : H(q0 + e1)) - h0, e1.y), t2 = vec3(e2.x, (pres ? Hc(q0 + e2) : H(q0 + e2)) - h0, e2.y);
+	vec3 n = normalize(cross(t2, t1)); return n * sign(n.y);
+}
+void fragment() {
+	vec3 p = v_world;
+	float hole = inner_info.z - 0.6 * level_info.x;
+	if (inner_info.z > 0.0 && abs(p.x - inner_info.x) < hole && abs(p.z - inner_info.y) < hole) discard;
+	float dist = length(CAMERA_POSITION_WORLD - p), m8 = max(abs(p.x), abs(p.z)), mc = core_reach(p.xz);
+	bool in_core = mc < core_half - 4.0, in_mid = m8 < mid_half - 100.0; vec2 cu = core_uv(p.xz), mu = (p.xz + mid_half) / (2.0 * mid_half), nid;
+	vec4 m = in_core ? texture(core_mask, cu) : vec4(0.0);
+	float piste = smoothstep(0.40, 0.60, m.r), id, pan = 0.0, slope, mog = 0.0, bshade = 0.0, forest = 0.0, ground = 0.0, rock = 0.0; vec2 brel = vec2(0.0);
+	vec3 n = normalize(v_nrm), nw, vis;
+	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
+	if (in_core) {
+		id = texture(core_tint, cu).r; vis = texture(sun_core, cu).rgb;
+		vec2 mm = v_mog > 0.01 ? mogul_uv(p.xz) : vec2(-1.0);
+		if (mm.x >= 0.0) {      // bosses, aspérités, rebords : pente en avant seulement (trois lectures au lieu de quatre)
+			vec2 iz = 1.0 / vec2(textureSize(mogul, 0)); float bs = clamp(dist * 0.003, 0.7, 1.4), w = 0.035 + dist * 0.0012;
+			vec2 mb = textureLod(mogul, mm * iz, 0.0).ra; mog = mb.y; float bh = mb.x * 1.2;
+			vec2 bg = (mb.x - vec2(textureLod(mogul, (mm + vec2(bs, 0.0)) * iz, 0.0).r, textureLod(mogul, (mm + vec2(0.0, bs)) * iz, 0.0).r)) * (1.2 / bs) * (1.0 - smoothstep(300.0, 420.0, dist));
+			n = normalize(n / n.y + vec3(bg.x, 0.0, bg.y) * 1.5); fac *= (1.0 - smoothstep(0.03, 0.15, bh)) * (1.0 - step(0.01, mog));
+			brel = vec2(dot(bg, normalize(g_sun.xz)), length(bg)) * (1.0 - smoothstep(0.0, 0.1, mog));
+			if (mog > 0.0) bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
+		} else if (dist > 700.0) {      // au loin, les pans taillés du relief se lisent au pixel : la normale par sommet serait molle
+			float st = max(2.0, dist * 0.0016), h0 = Hc(p.xz); n = normalize(vec3(h0 - Hc(p.xz + vec2(st, 0.0)), st, h0 - Hc(p.xz + vec2(0.0, st))));
+		}
+		slope = mog > 0.0 ? min(1.0 - n.y, 0.2) : 1.0 - n.y;
+		if (fac > 0.01) {
+			vec3 nf = facette(p.xz, v_big.zw, 8.0, true, nid); vec2 tj = vec2(hash12(nid), hash12(nid * 1.7 + 31.0)) - 0.5;
+			nf = normalize(nf + vec3(tj.x, 0.0, tj.y) * 0.20); pan = tj.x * fac; n = normalize(mix(n, nf, 0.85 * fac));
+			float fine = fac * (1.0 - smoothstep(35.0, 90.0, dist));
+			if (fine > 0.01) {      // éclats de près
+				vec2 uf = (p.xz * vec2(1.0, 0.7) + sin(p.zx * 0.9) * 0.9) / 2.6, jf = floor(uf + (uf.x + uf.y) * 0.3660254), af = uf - jf + (jf.x + jf.y) * 0.2113249, k2 = jf * 1.7 + (af.x > af.y ? 11.0 : 47.0), tf = vec2(hash12(k2), hash12(k2 + 23.0)) - 0.5;
+				n = normalize(n + vec3(tf.x, 0.0, tf.y) * 0.17 * fine); pan += tf.x * 0.8 * fine;
+			}
+		}
+		forest = m.g * smoothstep(2900.0, 3300.0, dist);
+	} else {
+		vis = in_mid ? texture(sun_mid, mu).rgb : texture(sun_far, (p.xz + far_half) / (2.0 * far_half)).rgb;
+		vec3 nf = facette(p.xz, v_big.zw, in_mid ? 110.0 : 300.0, false, nid); id = hash12(nid); slope = 1.0 - nf.y; n = normalize(mix(n, nf, 0.78));
+		forest = texture(mid_forest, mu).r * (1.0 - smoothstep(mid_half - 600.0, mid_half, m8));
+		forest = max(forest, 0.10 * (1.0 - smoothstep(1100.0, 2600.0, mc - core_half)) * (1.0 - smoothstep(1700.0, 1950.0, p.y)));
+		float line = 1000.0 + 250.0 * (v_big.x - 0.5) + 150.0 * max(0.0, n.z);
+		ground = (1.0 - smoothstep(line - 90.0, line + 90.0, p.y + (id - 0.5) * 160.0)) * smoothstep(1800.0, 5200.0, mc - core_half);
+	}
+	nw = n;
+	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * v_big.x + 0.25 * id) * mix(vec3(0.89, 0.93, 0.985) * (0.93 + 0.09 * id), vec3(1.0), piste);
+	alb *= mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(n.xz, normalize(g_sun.xz)) + pan * 0.45)) * (0.955 + 0.06 * smoothstep(0.47, 0.53, v_big.y));
+	float mk = mog * (1.0 - smoothstep(300.0, 420.0, dist)); alb *= mix(vec3(1.0), mix(vec3(1.03), vec3(0.74, 0.82, 0.95), bshade), mk);
+	alb *= 1.0 + (clamp(brel.x * 1.5, -0.17, 0.06) - min(brel.y, 0.10)) * vec3(1.2, 1.0, 0.6);
+	float dame = piste * (1.0 - smoothstep(0.1, 0.4, mog));
+	if (dame > 0.01) {      // bandes de dameuse et joints
+		vec2 g = texture(groom, cu).rg, fall = normalize(n.xz + vec2(1e-4)); float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.5, g.g)), fw = fwidth(across), lane = abs(fract(across / 5.2) - 0.5) * 5.2;
+		float seam = (1.0 - smoothstep(0.05, 0.05 + max(0.10, fw), lane)) * (1.0 - smoothstep(0.4, 1.6, fw)), band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(2.0, 7.0, fw));
+		alb *= mix(1.0, 0.99 - 0.095 * band - 0.07 * seam, dame);
+	}
+	if (dist < 14.0) alb *= 1.0 + (hash12(floor(p.xz * 60.0)) - 0.5) * 0.05 * (1.0 - smoothstep(4.0, 14.0, dist));      // grain
+	if (in_core && m.r > 0.10 && m.r < 0.52 && dist < 300.0) {      // bord du damage : arête franche
+		float ts = 1.2 / (2.0 * core_half); vec2 gr = vec2(texture(core_mask, cu + vec2(ts, 0.0)).r - m.r, texture(core_mask, cu + vec2(0.0, ts)).r - m.r); float gl = length(gr);
+		if (gl > 0.01) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * smoothstep(0.10, 0.22, m.r) * (1.0 - smoothstep(0.50, 0.52, m.r)) * (m.r < 0.36 ? -0.42 : 0.42) * (1.0 - smoothstep(100.0, 300.0, dist)));
+	}
+	if (!(in_core && dist < 2300.0) && abs(mc - core_half) >= 60.0) rock = step(in_core ? 0.325 : 0.235, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
+	alb = mix(alb, mix(rock_dark, rock_light, id) * (0.90 + 0.16 * step(0.42, fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3))), rock);
+	if (forest > 0.02) {
+		float cover = smoothstep(0.38, 0.52, forest + (vnoise(p.xz / 60.0) - 0.5) * 0.6);
+		if (!in_core && mc - core_half < 2600.0) {      // juste après le dernier vrai sapin : la même forêt, dessinée arbre par arbre
+			vec2 tq = p.xz / 13.0, tc = floor(tq); float fwt = max(fwidth(tq.x), fwidth(tq.y)), th = hash12(tc), dens = (0.16 + 0.75 * forest) * smoothstep(0.30, 0.62, 0.5 + 0.35 * forest) * (1.0 - smoothstep(1650.0, 1950.0, p.y));
+			float r = 0.13 + 0.10 * fract(th * 23.0), dot_ = step(th, dens) * (1.0 - smoothstep(r, r + 0.04 + max(0.06, fwt), length((fract(tq) - 0.5 - (vec2(fract(th * 57.0), fract(th * 91.0)) - 0.5) * 0.4) * vec2(1.0, 1.25))));
+			cover = mix(cover, mix(dot_, dens * 0.22, smoothstep(0.25, 0.7, fwt)), 1.0 - smoothstep(1100.0, 2600.0, mc - core_half));
+		}
+		alb = mix(alb, vec3(0.048, 0.090, 0.091) * (0.85 + 0.3 * id), cover * (1.0 - rock));
+	}
+	alb = mix(alb, mix(vec3(0.27, 0.28, 0.19), vec3(0.38, 0.35, 0.25), id), ground * (1.0 - forest * 0.7));
+	ALBEDO = alb; ROUGHNESS = 0.9; SPECULAR = 0.0; v_spark = 0.0; v_sheen = 0.0;
+	v_sunlit = smoothstep(0.31, 0.85, dot(vis, g_mood)) * (1.0 - 0.62 * bshade * mk); v_soft = (1.0 - rock) * (1.0 - ground);
+	FOG = g_cloud_low.a > 0.01 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief
+	if (g_mood.z > 0.5) {      // crépuscule : sommets embrasés, lueur des fenêtres
+		EMISSION = vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock);
+		if (in_core && dist < 1800.0) EMISSION += vec3(1.0, 0.36, 0.07) * alb * 3.2 * texture(glow_map, cu).r * (1.0 - 0.75 * v_sunlit);
+	}
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+}
+#else
 void fragment() {
 	vec3 p = v_world;
 	float hole = inner_info.z - 0.6 * level_info.x;      // l'anneau grossier déborde sous le fin (géométrie identique là) : plus de pointillés de ciel aux raccords
@@ -101,7 +198,8 @@ void fragment() {
 	// normale au pixel : arêtes franches entre facettes
 	float st = in_core ? mix(1.0, 2.5, smoothstep(0.02, 0.3, m.r)) : (in_mid ? 9.0 : 24.0);
 	st = max(st, dist * 0.0012);
-	vec3 n = normalize(vec3(H(p.xz - vec2(st, 0)) - H(p.xz + vec2(st, 0)), 2.0 * st, H(p.xz - vec2(0, st)) - H(p.xz + vec2(0, st))));
+	// là où la maille est fine, ou quand la normale des facettes la remplace, celle des sommets suffit : quatre lectures du relief en moins
+	vec3 n = in_core && (level_info.x <= 2.0 || (m.r < 0.04 && dist < 600.0)) ? normalize(v_nrm) : normalize(vec3(H(p.xz - vec2(st, 0)) - H(p.xz + vec2(st, 0)), 2.0 * st, H(p.xz - vec2(0, st)) - H(p.xz + vec2(0, st))));
 	// bosses : relief fin ajouté à la normale, creux bleutés et crêtes claires
 	float mog = 0.0, bh = 0.0, bshade = 0.0; vec2 brel = vec2(0.0);
 	vec2 mu = v_mog > 0.01 && in_core ? mogul_uv(p.xz) : vec2(-1.0);
@@ -117,12 +215,12 @@ void fragment() {
 		if (mog > 0.0) bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
 	}
 	float id = in_core ? texture(core_tint, core_uv(p.xz)).r : (in_mid ? texture(mid_tint, (p.xz + mid_half) / (2.0 * mid_half)).r : hash12(floor(p.xz / 330.0)));
-	float low = vnoise(p.xz / 240.0);
+	float low = v_big.x;
 	vec3 n0 = n; float pan = 0.0;
 	// neige non damée taillée en facettes : normale d'un triangle d'environ 8 m (grille tordue pour casser la régularité)
 	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - smoothstep(0.03, 0.15, bh)) * (1.0 - step(0.01, mog)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
 	if (fac > 0.01) {
-		vec2 wq = (vec2(vnoise(p.xz / 38.0), vnoise(p.xz / 38.0 + 9.7)) - 0.5) * 14.0; const float FS = 8.0;
+		vec2 wq = v_big.zw; const float FS = 8.0;
 		vec2 u = (p.xz + wq) / FS, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, a = u - v0;
 		vec2 o = a.x > a.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
 		vec2 q0 = v0 * FS - wq, e1 = (o - 0.2113249) * FS, e2 = vec2(0.5773503) * FS;
@@ -141,7 +239,7 @@ void fragment() {
 	}
 	// montagnes lointaines : mêmes facettes franches, en plus grand (la roche suit les pans)
 	if (!in_core && dist < 26000.0) {
-		float FM = in_mid ? 110.0 : 300.0; vec2 wm = (vec2(vnoise(p.xz / (FM * 4.0)), vnoise(p.xz / (FM * 4.0) + 9.7)) - 0.5) * FM * 1.9;
+		float FM = in_mid ? 110.0 : 300.0; vec2 wm = v_big.zw;
 		vec2 u = (p.xz + wm) / FM, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, a = u - v0;
 		vec2 o = a.x > a.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0), q0 = v0 * FM - wm, e1 = (o - 0.2113249) * FM, e2 = vec2(0.5773503) * FM;
 		float h0 = H(q0); vec3 t1 = vec3(e1.x, H(q0 + e1) - h0, e1.y), t2 = vec3(e2.x, H(q0 + e2) - h0, e2.y);
@@ -154,7 +252,7 @@ void fragment() {
 	alb *= mix(vec3(0.89, 0.93, 0.985) * (0.93 + 0.09 * id), vec3(1.0), piste);        // hors piste plus froid : la piste se lit d'un coup d'œil
 	// la pente se lit : versants tournés vers le soleil plus clairs, et grands pans de neige plus ou moins tassée
 	alb *= mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(n.xz, normalize(g_sun.xz)) + pan * 0.45));      // au soleil la neige plafonnait : la plage va maintenant jusqu'aux pentes raides
-	alb *= 0.955 + 0.06 * smoothstep(0.47, 0.53, vnoise(p.xz / vec2(55.0, 140.0)));
+	alb *= 0.955 + 0.06 * smoothstep(0.47, 0.53, v_big.y);
 	float rough = 0.72, drift = 0.0;
 	vec3 nw = n;
 	// --- piste damée : bandes de dameuse et velours, bord net
@@ -183,7 +281,7 @@ void fragment() {
 			float wav = (vnoise(p.xz / 24.0) - 0.5) * 7.0 + (vnoise(p.xz / 9.0 + 7.0) - 0.5) * 1.5, c0 = (across + wav) * 1.9, id0 = floor(c0), sf = abs(fract(c0) - 0.5) / 1.9, on = step(0.52, hash12(vec2(id0, 7.0))) * smoothstep(0.42, 0.58, vnoise(p.xz / 17.0 + id0 * 3.1));
 			ski = on * (1.0 - smoothstep(0.035, 0.035 + max(0.05, fw), abs(sf - 0.10))) * (1.0 - smoothstep(35.0, 90.0, dist)) * (1.0 - smoothstep(0.1, 0.3, fw));
 		}
-		float worn = smoothstep(0.50, 0.68, vnoise(p.xz / vec2(6.5, 9.0) + 3.0) * 0.7 + vnoise(p.xz / 1.7) * 0.3) * (1.0 - smoothstep(60.0, 160.0, dist));
+		float worn = dist > 160.0 ? 0.0 : smoothstep(0.50, 0.68, vnoise(p.xz / vec2(6.5, 9.0) + 3.0) * 0.7 + vnoise(p.xz / 1.7) * 0.3) * (1.0 - smoothstep(60.0, 160.0, dist));
 		cord *= 1.0 - 0.85 * max(ski, worn);
 		alb *= mix(1.0, 0.99 - 0.095 * band - 0.07 * seam + 0.060 * cord + 0.022 * worn, dame) * (1.0 - vec3(0.13, 0.095, 0.05) * ski * dame);
 		nw = normalize(n + vec3(-fall.y, 0.0, fall.x) * cord * 0.10 * max(0.45, smoothstep(0.08, 0.45, g_sun.y)) * dame);
@@ -256,7 +354,7 @@ void fragment() {
 	v_sunlit = smoothstep(0.31, 0.85, dot(vis, g_mood)); v_soft = (1.0 - rock) * (1.0 - ground);
 	float mk = mog * (1.0 - smoothstep(300.0, 420.0, dist));
 	v_sunlit *= 1.0 - 0.62 * bshade * mk; v_sheen = v_soft * (1.0 - 0.85 * mk);      // le flanc est vraiment à l'ombre, sans voile brillant
-	FOG = air(p, CAMERA_POSITION_WORLD);
+	FOG = g_cloud_low.a > 0.01 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // l'air seul varie lentement ; la mer de nuages se calcule au pixel
 	// crépuscule : les plus hauts sommets restent embrasés quand la vallée est déjà bleue
 	if (g_mood.z > 0.5) EMISSION += vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock);
 	// crépuscule : la lueur des fenêtres se pose sur la neige autour des immeubles (tools/bake_glow.py)
@@ -274,6 +372,7 @@ void fragment() {
 		SPECULAR = mix(0.06, 1.0, sp); ALBEDO = mix(alb, vec3(1.0), sp * 0.8); v_spark = sp;        // éteint tout seul à l'ombre
 	}
 }
+#endif
 
 void light() {
 	float nl = dot(NORMAL, LIGHT);
@@ -283,6 +382,8 @@ void light() {
 	vec3 warm = mix(vec3(1.0), vec3(1.10, 0.97, 0.86), v_soft * (1.0 - smoothstep(0.0, 0.45, nl)));
 	vec3 l = LIGHT_COLOR * ATTENUATION * v_sunlit;
 	DIFFUSE_LIGHT += l * k * warm / PI;
+#ifndef LEGER
 	float nh = max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0);
 	SPECULAR_LIGHT += l * k * (pow(nh, 24.0) * (0.06 - 0.02 * g_mood.x) * v_sheen + pow(nh, 200.0) * v_spark);
+#endif
 }

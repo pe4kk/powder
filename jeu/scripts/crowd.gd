@@ -5,6 +5,7 @@ extends Node3D
 const COUNT := 24
 # skieurs en même temps autour du joueur, au plus, par couleur de piste : du monde sur les vertes et bleues, peu sur les rouges, presque personne sur les noires
 const MOST := {"novice": 24, "easy": 24, "intermediate": 8, "advanced": 2, "expert": 2, "freeride": 2}
+var few := 1.0              # part de ce monde-là (qualité)
 var hf: HeightField
 var paths: Array[Path] = []
 var who: Array[One] = []
@@ -195,7 +196,7 @@ func _room(k: int) -> bool:
 	var n := 0; var kind: String = paths[k].kind
 	for w in who:
 		if w.path >= 0 and paths[w.path].kind == kind: n += 1
-	return n < int(MOST.get(kind, 2))
+	return n < maxi(1, int(MOST.get(kind, 2) * few))
 
 func _respawn(w: One, me: Vector3, first: bool) -> void:
 	w.path = -1; w.fresh = false; w.wait = 1.0

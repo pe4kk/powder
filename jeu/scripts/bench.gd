@@ -13,23 +13,37 @@ var depart: Callable
 var place := 0
 var _t := 0.0
 var _prev := 0
+var _begin := 0
 var _frames := PackedFloat32Array()
 var _gpu := 0.0
-var _cpu := 0.0
+var _cpu := 0.0              # nos scripts seuls, chronométrés du premier au dernier _process de l'image
+var _draw := 0.0             # préparation du dessin par le processeur
+var _top: Array[Node] = []
+
+## Performance.TIME_PROCESS ne convient pas : c'est l'image la plus lente de la dernière seconde, pas une moyenne (vérifié avec une attente connue).
+class Top extends Node:
+	var at := 0
+	func _process(_dt: float) -> void: at = Time.get_ticks_usec()
 var _rows := []
 var _vsync := DisplayServer.VSYNC_ENABLED
+var _max := 0                 # limite d'images par seconde du joueur, rendue à la fin
+var aisance: Aisance
+var _label := ""
 
 func start() -> void:
 	_vsync = DisplayServer.window_get_vsync_mode(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_max = Engine.max_fps; Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	for p in [-4096, 4096]: var n := Top.new(); n.process_priority = p; add_child(n); _top.append(n)
 	on = true; _rows = []; place = -1; _next()
 
 func stop() -> void:
 	if not on: return
-	on = false; DisplayServer.window_set_vsync_mode(_vsync); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
+	for n in _top: n.queue_free()
+	_top.clear(); on = false; _label = aisance.label() if aisance != null else ""; DisplayServer.window_set_vsync_mode(_vsync); Engine.max_fps = _max; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 
 func _next() -> void:
-	place += 1; _t = 0.0; _prev = 0; _frames = PackedFloat32Array(); _gpu = 0.0; _cpu = 0.0
+	place += 1; _t = 0.0; _prev = 0; _frames = PackedFloat32Array(); _gpu = 0.0; _cpu = 0.0; _draw = 0.0
 	if place < PLACES.size(): depart.call(Vector3(PLACES[place][1], 0, PLACES[place][2]), PLACES[place][3]); return
 	stop(); finished.emit(report())
 
@@ -42,13 +56,13 @@ func input() -> Dictionary:
 
 func _process(_dt: float) -> void:
 	if not on: return
-	var now := Time.get_ticks_usec(); var d := (now - _prev) / 1000.0; var first := _prev == 0; _prev = now
+	var now := Time.get_ticks_usec(); var d := (now - _prev) / 1000.0; var first := _prev == 0; _prev = now; var code: float = (_top[1].at - _begin) / 1000.0; _begin = _top[0].at      # image d'avant : celle-ci n'est pas finie
 	if first: return
 	_t += d / 1000.0
 	if _t < WARM: return
 	var vp := get_viewport().get_viewport_rid()
-	_frames.append(d); _gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp); _cpu += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
-	if _t >= WARM + LAST: _rows.append(measure(PLACES[place][0], _frames, _gpu / _frames.size(), _cpu / _frames.size())); _next()
+	_frames.append(d); _gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp); _cpu += code; _draw += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+	if _t >= WARM + LAST: _rows.append(measure(PLACES[place][0], _frames, _gpu / _frames.size(), _cpu / _frames.size())); _rows[-1]["draw"] = _draw / _frames.size(); _rows[-1]["px"] = roundi(get_viewport().scaling_3d_scale * 100.0); _next()
 
 ## moyenne, et moyenne du centième le plus lent (« 1 % bas »)
 static func measure(name: String, ms: PackedFloat32Array, gpu: float, cpu: float) -> Dictionary:
@@ -60,5 +74,6 @@ static func measure(name: String, ms: PackedFloat32Array, gpu: float, cpu: float
 
 func report() -> String:
 	var w := get_window().size; var t := "%s · %d × %d\n" % [RenderingServer.get_video_adapter_name(), w.x, w.y]
-	for r in _rows: t += "\n%s : %d images/s, au pire %d\n   carte %.1f ms · processeur %.1f ms · pic %.0f ms\n" % [r.name, r.fps, r.low, r.gpu, r.cpu, r.max]
+	if _label != "": t += _label + "\n"
+	for r in _rows: t += "\n%s : %d images/s, au pire %d\n   carte %.1f ms · jeu %.1f ms · préparation du dessin %.1f ms · pic %.0f ms · 3D à %d %%\n" % [r.name, r.fps, r.low, r.gpu, r.cpu, r.get("draw", 0.0), r.max, r.get("px", 100)]
 	return t
