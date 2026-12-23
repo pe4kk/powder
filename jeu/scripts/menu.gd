@@ -36,9 +36,10 @@ func _init(font: Font, font_bold: Font) -> void:
 	# qualité : -1 très légère, 0 légère, 1 moyenne, 2 haute (les réglages déjà enregistrés gardent leur sens)
 	var weak := RenderingServer.get_current_rendering_method() in ["mobile", "gl_compatibility"]; var chip := RenderingServer.get_video_adapter_type()      # version PC léger (tools/exporter.sh), ou puce intégrée au processeur
 	if weak or chip == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or (chip == RenderingDevice.DEVICE_TYPE_CPU and OS.get_cmdline_user_args().is_empty()): opts.quality = -1
-	if FileAccess.file_exists(OPTS):
-		var j = JSON.parse_string(FileAccess.get_file_as_string(OPTS))
-		if j is Dictionary: opts.merge(j, true)
+	var j := lire(OPTS)
+	for c in j: if typeof(j[c]) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT] and is_finite(float(j[c])): opts[c] = j[c]
+	opts.mood = clampi(int(opts.mood), 0, Mood.NAMES.size() - 1); opts.volume = clampf(float(opts.volume), 0.0, 1.0); opts.sens = clampf(float(opts.sens), 0.5, 2.0)      # un fichier abîmé ne doit pas empêcher de jouer
+	if not Aisance.CAPS.has(int(opts.get("cap", 0))): opts.cap = 0
 	if int(opts.get("quality_v", 0)) < 1:      # la version PC léger d'avant enregistrait « Légère », sa plus basse qualité
 		opts.quality_v = 1
 		if weak and int(opts.quality) == 0: opts.quality = -1
@@ -110,7 +111,7 @@ func open(p: String, data := {}) -> void:
 			button("Tester la fluidité (40 s)", "bench"); _gap(12); button("Retour", "back")
 		"bench":
 			result = data.get("text", ""); label("Fluidité", 76, Color.WHITE, bold); label(result, 23, Color(1, 1, 1, 0.9)); _gap(8)
-			first = button("Copier le résultat", "copy"); button("Refaire le test", "bench"); button("Retour", "back")
+			first = button("Copier le résultat", "copy"); first.pressed.connect(func(): first.text = "Copié"); button("Refaire le test", "bench"); button("Retour", "back")
 	if first: first.grab_focus.call_deferred()
 
 ## tenues et masques gagnés : étoiles, collection ou rang
@@ -192,10 +193,24 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"cap": opts.cap = Aisance.CAPS[i]
 			_: opts.quality = i - 1
 		show.call()
-		var f := FileAccess.open(OPTS, FileAccess.WRITE)
-		if f: f.store_string(JSON.stringify(opts))
+		ecrire(OPTS, opts)
 		action.emit("apply"))
 	return b
+
+## sauvegardes (réglages, records, lieux, points) : un fichier absent, vide ou coupé rend {} ; s'il manque ou ne se lit plus, on reprend la copie en cours d'écriture
+static func lire(path: String) -> Dictionary:
+	for p in [path, path + ".tmp"]:
+		if not FileAccess.file_exists(p): continue
+		var j := JSON.new()
+		if j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary: return j.data
+	return {}
+## écrite à côté, puis mise en place d'un coup : une coupure pendant l'écriture ne vide rien
+static func ecrire(path: String, d: Dictionary) -> void:
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if f == null: return
+	var ok := f.store_string(JSON.stringify(d)); f.close()
+	if ok: DirAccess.rename_absolute(path + ".tmp", path)
+static func nombre(v, sinon := 0.0) -> float: return float(v) if (v is float or v is int) and is_finite(v) else sinon
 
 static func fmt(t: float) -> String:
 	var c := roundi(t * 100.0)

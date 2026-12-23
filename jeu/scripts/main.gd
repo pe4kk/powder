@@ -1440,14 +1440,9 @@ func _park_step(dt: float) -> void:
 	if _park.out < 1.6: return
 	_park.on = false
 	if _park.n == 0: return
-	var old := 0
-	if FileAccess.file_exists(PARK):
-		var j = JSON.parse_string(FileAccess.get_file_as_string(PARK))
-		if j is Dictionary: old = int(j.get("record", 0))
+	var old := int(GameMenu.nombre(GameMenu.lire(PARK).get("record")))
 	var rec: bool = _park.pts > old
-	if rec and not (args.has("sim") or args.has("shot")):
-		var fl := FileAccess.open(PARK, FileAccess.WRITE)
-		if fl: fl.store_string(JSON.stringify({"record": _park.pts}))
+	if rec and not (args.has("sim") or args.has("shot")): GameMenu.ecrire(PARK, {"record": _park.pts})
 	_message("Snowpark  ·  %d figure%s  ·  %d points\n%s" % [_park.n, "s" if _park.n > 1 else "", _park.pts, "nouveau record" if rec else "record %d" % old], 4.0)
 	if rec: audio.play("medal", 0.35)
 

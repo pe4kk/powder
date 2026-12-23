@@ -91,9 +91,8 @@ func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> vo
 	visible = false
 	var demo = JSON.parse_string(FileAccess.get_file_as_string("res://data/ghost.json")) if FileAccess.file_exists("res://data/ghost.json") else null
 	if demo is Dictionary and demo.get("gates", 0) == gates.size(): guide = demo
-	if FileAccess.file_exists(SAVE):
-		var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if j is Dictionary and j.get("gates", 0) == gates.size(): best = j
+	var j := GameMenu.lire(SAVE)
+	if int(GameMenu.nombre(j.get("gates"))) == gates.size() and Chrono.bon(j): best = j
 
 func begin() -> void:
 	visible = true; state = "count"; count = 3.0; time = 0.0; next = 0; missed = 0; splits = []; _rec = []; split_t = 0.0
@@ -158,8 +157,7 @@ func _finish() -> void:
 	last_run = {"time": t, "splits": splits, "ghost": _rec, "gates": gates.size()}
 	if record and save:
 		best = {"time": t, "splits": splits, "ghost": _rec, "gates": gates.size()}
-		var f := FileAccess.open(SAVE, FileAccess.WRITE)
-		if f: f.store_string(JSON.stringify(best))
+		GameMenu.ecrire(SAVE, best)
 	finished.emit({"time": t, "missed": missed, "medal": medal, "record": record, "old": old, "best": best.get("time", t)})
 
 func frame(dt: float) -> void:
