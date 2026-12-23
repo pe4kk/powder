@@ -185,12 +185,20 @@ func _lift(l: Dictionary) -> void:
 			for q in up.size():
 				var c: Vector3 = up[q]; var e := Vector2(c.x - k.x, c.z - k.z).length(); if e > 25.0: continue
 				up[q].y = minf(c.y, maxf(k.y + maxf(0.0, e - 8.0) * 0.75, _ground(c.x, c.z) + 3.6))
+	if not drag and not tram:                               # même chose pour ce qui descend (et pour les télécabines) : sinon un pylône se dressait en pleine gare, son câble à travers le toit
+		for li in ([up, down] if cabin else [down]):
+			for k in [knots[0], knots[-1]]:
+				for q in li.size():
+					var c: Vector3 = li[q]; var e := Vector2(c.x - k.x, c.z - k.z).length(); if e > 25.0: continue
+					li[q].y = minf(c.y, maxf(k.y + maxf(0.0, e - 8.0) * 0.75, _ground(c.x, c.z) + (4.9 if cabin else 3.6)))
 	for i in range(1, knots.size() - 1):
 		var k := knots[i]
+		if not drag and not tram and minf(Vector2(k.x - a.x, k.z - a.y).length(), Vector2(k.x - b.x, k.z - b.y).length()) < 10.0: continue      # la gare tient déjà le câble
+		var roll := (down[i * 8].y - up[i * 8].y) / (2.0 * gap); k.y = (down[i * 8].y + up[i * 8].y) * 0.5      # la tête suit ses deux câbles
 		var d := (knots[i + 1] - knots[i - 1]); d.y = 0; d = d.normalized()
 		var gy := _ground(k.x, k.z)
 		futs.append([Transform3D(Basis().scaled(Vector3(1, k.y - gy + 1.0, 1)), Vector3(k.x, gy - 1.0, k.z)), grey])
-		heads.append([Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), k + Vector3(0, 0.45, 0)), grey])
+		heads.append([Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)) * Basis(Vector3.BACK, roll), k + Vector3(0, 0.45, 0)), grey])
 		var key := Vector2i(floori(k.x / 16.0), floori(k.z / 16.0))
 		if not pylons.has(key): pylons[key] = []
 		pylons[key].append(Vector2(k.x, k.z))
