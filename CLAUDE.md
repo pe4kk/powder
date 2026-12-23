@@ -91,7 +91,8 @@ tests/parcours.sh         # 4 descentes et 5 slaloms en pilote automatique
 tools/exporter.sh         # versions Windows à envoyer (dossier exports/, non versionné)
 ```
 
-Si `godot` manque, `export GODOT=/chemin/vers/Godot_v4.5.1-stable_linux.x86_64`. Pas de carte graphique dans le cloud : une image prend
+L'environnement cloud **`powder`** (créé le 2026-12-23) installe au démarrage Godot (`godot`), l'affichage logiciel et numpy, scipy, pillow. Ailleurs :
+`export GODOT=/chemin/vers/Godot_v4.5.1-stable_linux.x86_64`. Pas de carte graphique dans le cloud : une image prend
 environ une minute, deux rendus en même temps au plus. Blender s'utilise par `pip install bpy`.
 
 ### Envoyer le jeu à des amis
