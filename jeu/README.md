@@ -56,7 +56,7 @@ Trois lignes côte à côte : **bleue** à droite (sauts de 7 à 8 m, box), **ro
 - **Sauter plus haut** : maintenir Espace dans l'élan, relâcher sur la bande de couleur. En l'air, les figures habituelles.
 - **Rails et box** : viser l'élan, le skieur se pose tout seul. ← → : skis en travers ; changer de côté : swap ; Espace : sauter du rail. Au bout, il se remet droit.
 - Les points de tout le passage s'additionnent, avec un record.
-- **Ralenti** sur les grosses figures (salto, plus d'un tour, ou presque un tour avec un grab), partout sur la montagne sauf en slalom. Réglages → « Ralenti des grosses figures ».
+- **Ralenti** léger sur les grosses figures (salto, plus d'un tour, ou presque un tour avec un grab), seulement au snowpark. Réglages → « Ralenti au snowpark ».
 
 ## Hors-piste
 

@@ -44,9 +44,10 @@ var _p0 := []
 var v_flip := 0.0
 var _cork := 0.0                 # rotation désaxée
 var _steep := 0.0                # 0..0.7 : raideur de la pente devant, au-delà de 14°
-var _slow := 0.0                 # 0..1 : ralenti d'une grosse figure
+const SLOW := 0.28               # part du temps retirée au plus fort du ralenti (0,64 était trop)
+var _slow := 0.0                 # 0..1 : ralenti d'une grosse figure au snowpark
 var _rate := 1.0                 # vitesse du temps
-var _show := 0.0                 # 0..1 : une figure est en cours (caméra, ralenti)
+var _show := 0.0                 # 0..1 : une figure est en cours (caméra)
 var _style := {"last": "", "n": 0}
 var run := {}                       # descente libre en cours : temps, vitesse max, sauts…
 var chrono: Chrono
@@ -404,12 +405,12 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
-	# en pleine figure, sur un grand saut, le temps s'étire un peu ; jamais pendant le slalom
+	# ralenti : léger, et seulement sur les grosses figures lancées dans le snowpark ; jamais ailleurs sur la montagne
 	var act := 0.0 if skier.grounded or skier.crash_t > 0.0 or not skier.big else clampf(maxf(absf(skier.spin_v) / 5.0, maxf(1.0 if skier.flip_way != 0 else 0.0, skier.grab)), 0.0, 1.0)
 	_show = move_toward(_show, act, dt * (4.0 if act > _show else 2.5))
-	_slow = move_toward(_slow, 1.0 if skier.epic() and skier.eta > 0.42 else 0.0, dt * 3.2)
+	_slow = move_toward(_slow, 1.0 if skier.epic() and skier.eta > 0.42 and parc.where(Vector2(skier.takeoff.x, skier.takeoff.z)).x >= 0.0 else 0.0, dt * 3.2)
 	var free := slalom.state == "off" and not args.has("sim") and int(menu.opts.get("slow", 1)) == 1 and not bench.on
-	_rate = 1.0 - maxf(0.34 * _show * smoothstep(0.20, 0.55, skier.eta) * (0.0 if skier.grounded else 1.0), 0.64 * smoothstep(0.0, 1.0, _slow)) if free else 1.0
+	_rate = 1.0 - SLOW * smoothstep(0.0, 1.0, _slow) if free else 1.0
 	dt *= _rate
 	if not args.has("cam"):
 		if map_view.visible:
