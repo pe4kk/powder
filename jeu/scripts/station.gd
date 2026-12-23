@@ -40,6 +40,8 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	g.free(); g = load("res://models/monde.glb").instantiate()
 	for mi in g.find_children("GareTram", "MeshInstance3D", true, false): kit["GareTram"] = mi.mesh
 	g.free()
+	var ch = JSON.parse_string(FileAccess.get_file_as_string("res://data/chronos.json")) if FileAccess.file_exists("res://data/chronos.json") else {}
+	_pistes = features["pistes"].filter(func(p): return ch is Dictionary and ch.has(p["name"]))
 	for l in features["lifts"]: _lift(l)
 	_job2 = WorkerThreadPool.add_task(func(): _near_shapes = _shapes(features["buildings"], 512.0, true), true)      # pendant que les jalons se posent ; attendu par finish_near()
 	_job = WorkerThreadPool.add_task(func(): _far = _shapes(features["farBuildings"], 2048.0, false), true)      # 0,6 s de calcul pur : sur un autre cœur, posé par finish()
@@ -245,6 +247,7 @@ func _lift(l: Dictionary) -> void:
 			for ec in [6.5, 9.0]:                                  # au départ il en faut une : plus loin sur le côté, sinon juste derrière le mât, où elle ne gêne pas plus que lui
 				for sg in [1.0, -1.0]: if e == 0 and not ok: at = Vector3(d.z, 0, -d.x) * ec * sg; ok = mask.piste(k.x + at.x, k.z + at.z) < 0.6
 			if e == 0 and not ok: at = -d * (MAT + 3.6); ok = true
+			if drag and _axe(Vector2(k.x + at.x, k.z + at.z)) < 6.0: ok = false      # sur le passage d'une piste (Arpette) : pas de cabane, le mât et son moteur suffisent
 			if ok: _many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x + at.x, minf(gy, _ground(k.x + at.x, k.z + at.z)) - 0.2, k.z + at.z)), tint]], 1500.0, root)
 		elif tram:
 			_many("GareTram", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy, k.z)), Color(0.45, 0.035, 0.03)]], 4000.0, root)
@@ -281,6 +284,15 @@ func _lift(l: Dictionary) -> void:
 	_brins(lines[-1], up.size(), 1.0 if drag else (12.5 if tram else 7.3), "" if drag or tram else ("Cabine" if cabin else "Siège"), 1.7 if six else 1.2, n1)
 
 ## bout d'un téléski : le câble fait le tour d'une poulie couchée, tenue par une potence ; au départ, le moteur est au-dessus du mât. Origine : au milieu de la poulie, +Z vers la ligne
+var _pistes := []
+func _axe(p: Vector2) -> float:      # distance au milieu de la piste chronométrée la plus proche
+	var out := INF
+	for r in _pistes:
+		if r.get("area", false): continue
+		for i in r["pts"].size() - 1:
+			var a := Vector2(r["pts"][i][0], r["pts"][i][1]); var b := Vector2(r["pts"][i + 1][0], r["pts"][i + 1][1])
+			if absf(a.x - p.x) < 200.0 and absf(a.y - p.y) < 200.0: out = minf(out, Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p))
+	return out
 const MAT := 2.1                 # du centre de la poulie au mât
 func _tour_poulie(a: Vector3, b: Vector3, dehors: Vector3) -> PackedVector3Array:
 	var c := (a + b) * 0.5; var out := PackedVector3Array(); for i in range(1, 6): out.append(c + (a - c) * cos(i * PI / 6.0) + dehors * (a.distance_to(b) * 0.5) * sin(i * PI / 6.0))
