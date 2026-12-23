@@ -121,6 +121,7 @@ var _demi := -1                 # demi-tours comptés à la réception (-1 : en 
 var _travers := false           # quitté un rail ou un box skis en travers
 var assis := {}                 # assis sur un télésiège : le siège (station.nacelle) ; {} sinon
 var assise := 0.0               # 0 debout .. 1 assis (pose)
+var _hisse := false            # en train de se hisser sur un bord de toit
 var _free := 0.0              # quelques instants sans obstacles pour sortir d'un blocage
 
 func _init(h: HeightField, m: Mask, f: Forest) -> void:
@@ -138,8 +139,12 @@ func _n() -> Vector3:
 		var g: Array = solids.ground(pos.x, pos.z, pos.y + 0.35)
 		if g[0] > hf.height(pos.x, pos.z) + 0.01:
 			on_rock = g[1]; mogul = 0.0; var e := 0.35; var lim := 0.6
-			var f := func(x: float, z: float) -> float: return clampf(_h(x, z), g[0] - lim, g[0] + lim)       # au bord d'une dalle, la chute n'incline pas le skieur
-			return Vector3(f.call(pos.x - e, pos.z) - f.call(pos.x + e, pos.z), 2.0 * e, f.call(pos.x, pos.z - e) - f.call(pos.x, pos.z + e)).normalized()
+			var vide := on_rock >= 2 and solids.nom == "Quai"                     # quai : le vide d'à côté n'incline pas du tout (il faisait dévier)
+			for pas in 2:
+				var f := func(x: float, z: float) -> float: var q := _h(x, z); return g[0] if vide and q < g[0] - 0.3 else clampf(q, g[0] - lim, g[0] + lim)       # au bord d'une dalle, la chute n'incline pas le skieur
+				var n := Vector3(f.call(pos.x - e, pos.z) - f.call(pos.x + e, pos.z), 2.0 * e, f.call(pos.x, pos.z - e) - f.call(pos.x, pos.z + e)).normalized()
+				if vide or on_rock < 2 or vel.dot(n) >= 0.0: return n
+				vide = true                                                          # arête abordée de face (toit, table) : à plat, sinon elle sert de tremplin
 	mogul = hf.bumpy(pos.x, pos.z)
 	if mogul <= 0.02: return hf.normal(pos.x, pos.z)
 	return hf.base_normal(pos.x, pos.z).lerp(hf.normal(pos.x, pos.z, 0.9), 1.0 - 0.6 * mogul).normalized()      # les jambes avalent une partie de la bosse
@@ -172,7 +177,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	crash_t = 0.0
 	doll = null; rising = false; wobble = 0.0; safe = 0.0
 	lean = 0.0; skid = 0.0; compress = 0.0
-	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
+	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; _hisse = false; spin = 0.0; _need_release = false
 	assiette = 0.0; flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; riding = false; pivot = false; _stand = false; switch = false; _sw0 = false; mogul_turns = 0; _work = 0.0; _toit = {}; _mou = 0.0
 	_popped = false; meant = false; floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0; _lache(); assise = 0.0
 
@@ -211,22 +216,32 @@ func _fall(dt: float, inp: Dictionary) -> void:
 		if not key: _skip = true
 		var hurry: bool = _skip and key and doll.t > 0.9 and vel.length() < 9.0
 		if doll.calm > 0.3 or hurry or (doll.t > 4.5 and vel.length() < 4.0) or doll.t > 7.0:
-			rising = true; pos.y = g; vel = Vector3.ZERO; lean = 0.0; yaw = _way_out(); safe = 1.2; events.append("rise")
+			rising = true; pos.y = g; vel = Vector3.ZERO; lean = 0.0; _sors(); yaw = _way_out(); safe = 1.2; events.append("rise")
 		return
 	crash_t -= dt * (1.5 if inp.push > 0.5 or inp.jump else 1.0)
 	if crash_t <= 0.0:
 		crash_t = 0.0; doll = null; rising = false; _jump_held = false; _need_release = inp.jump; _stuck = 0.0; _edge_loss = 0.0
 
+## on ne se relève jamais dans un mur : juste à côté
+func _sors() -> void:
+	if solids == null: return
+	for i in 8:
+		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
+		if h.is_empty(): return
+		pos.x = h[0].x; pos.z = h[0].y; pos.y = _h(pos.x, pos.z)
+
 ## se relève tourné vers la pente, ou vers le passage libre le plus proche
 func _way_out() -> float:
 	var base := atan2(normal.x, normal.z) if normal.y < 0.998 else yaw
-	for o in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]:
+	var best := base; var loin := 0.0
+	for o in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, PI]:
 		var ok := true
-		for d in [1.5, 3.0, 5.0]:
+		for d in [0.8, 1.5, 3.0, 5.0]:
 			var x: float = pos.x + sin(base + o) * d; var z: float = pos.z + cos(base + o) * d
-			if forest.nearest(x, z, 3.0).d < 1.5 or (rocks != null and rocks.probe(Vector3(x, hf.height(x, z) + 0.6, z), 0.7) != Vector3.ZERO) or (solids != null and solids.wall(Vector2(x, z), 0.8, pos.y - 1.0, pos.y + 1.5).size() > 0): ok = false
+			if forest.nearest(x, z, 3.0).d < 1.5 or (rocks != null and rocks.probe(Vector3(x, hf.height(x, z) + 0.6, z), 0.7) != Vector3.ZERO) or (solids != null and solids.wall(Vector2(x, z), 0.8, pos.y - 1.0, pos.y + 1.5).size() > 0): ok = false; break
+			if d > loin: loin = d; best = base + o                          # rien d'entièrement libre : le côté le plus dégagé
 		if ok: return base + o
-	return base
+	return best
 
 ## inp : steer (-1 gauche … 1 droite), tuck, brake, push (0..1), jump (bool)
 func step(dt: float, inp: Dictionary) -> void:
@@ -314,8 +329,9 @@ func step(dt: float, inp: Dictionary) -> void:
 		vel += a * dt
 		# rampe de roche : l'élan qui bute contre la face se paie, même si les skis montent dessus
 		_jolt *= exp(-dt / 0.05)
-		if on_rock == 1: _jolt += maxf(0.0, -vel.dot(n) - jolt_free)
+		if on_rock == 1 or on_rock == 2 and solids.nom == "Quai": _jolt += maxf(0.0, -vel.dot(n) - jolt_free)
 		vel -= n * vel.dot(n)
+		if _jolt > jolt_max and safe <= 0.0 and on_rock == 2: _crash("Quai !", Vector3(vel.x, minf(vel.y, 1.5), vel.z) * 0.7); return      # talus d'un quai pris trop vite : une chute, pas une catapulte
 		if _jolt > jolt_max and safe <= 0.0: _crash("Rocher !", vel * 0.8 + n * 0.8, Vector3.ZERO, -vel * 0.25); return
 		if _jolt > 2.4 and wobble < 0.2: vel *= 1.0 - 0.05 * _jolt; _stagger(_jolt / 6.0); events.append("bump")
 		if on_rock == 1 or on_rock == 3: sk = maxf(sk, 0.7)
@@ -399,7 +415,9 @@ func step(dt: float, inp: Dictionary) -> void:
 			if up_err > 0.55: vel *= 0.82; _stagger(0.8)
 			var tient := 10.0 if hard else 15.0 + maxf(_mou, 5.0 if up_err < 0.5 and align > 0.8 else 0.0)      # bien à plat et dans l'axe, on encaisse une grande hauteur
 			if impact > tient or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
-				var f := vel; _crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > tient else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
+				var f := vel
+				if on_rock >= 2: f.y = minf(f.y, 5.0)                                  # tombé sur le talus d'un quai : il n'est pas relancé vers le ciel
+				_crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > tient else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
@@ -430,14 +448,16 @@ func step(dt: float, inp: Dictionary) -> void:
 		var dy := wrapf(tg - hd, -PI, PI)
 		yaw += signf(dy) * minf(absf(dy), dt * (6.0 if pivot else 4.0))
 		if absf(dy) < 0.25: pivot = false; _stand = false
-	# bloqué contre un sapin ou un rocher : après 1,5 s de poussée, on glisse vers l'aval en traversant l'obstacle
+	# bloqué contre un sapin ou un rocher : après 1,5 s de poussée, on glisse vers l'aval en traversant l'obstacle (jamais un mur : voir _collide)
 	_free = maxf(0.0, _free - dt)
 	if inp.push > 0.0 and grounded and speed() < 0.8: _stuck += dt
 	else: _stuck = maxf(0.0, _stuck - dt * 0.5)
 	if _stuck > 1.5:
 		_stuck = 0.0; _free = 2.5
 		var dn := Vector3(normal.x, 0, normal.z)
-		if dn.length() > 0.03:
+		if solids != null and solids.wall(Vector2(pos.x, pos.z), 0.8, pos.y + 0.3, pos.y + 1.7).size() > 0:      # un mur ne se traverse pas : on repart le long
+			switch = false; yaw = _way_out(); vel = Vector3(sin(yaw), 0, cos(yaw)) * 3.0
+		elif dn.length() > 0.03:
 			switch = false; yaw = atan2(dn.x, dn.z); vel += dn.normalized() * 3.0
 	_branch = maxf(0.0, _branch - dt)
 	_collide(dt)
@@ -812,7 +832,8 @@ func _collide(dt: float) -> void:
 		vel *= 0.3; events.append("edge")
 		pos.y = hf.height(pos.x, pos.z) if grounded else maxf(pos.y, hf.height(pos.x, pos.z))      # en l'air, il retombe au lieu d'être plaqué au sol
 	if station != null: station.props.touch(self, dt)
-	if crash_t > 0.0 or _free > 0.0: return
+	if crash_t > 0.0: return
+	if _free > 0.0: _murs(); return
 	# sapin : le tronc arrête, les branches basses freinent et secouent
 	var tr := forest.nearest(pos.x, pos.z, 4.0)
 	if near_i >= 0 and tr.i != near_i:                 # passé : frôlé sans choc, à bonne allure
@@ -843,11 +864,15 @@ func _collide(dt: float) -> void:
 				continue
 			_impact(f.normalized(), m * m / f.length(), "Rocher !", false, f.length() / m); break
 	if crash_t > 0.0: return
+	_murs()
+
+func _murs() -> void:
 	if solids != null:
 		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
-		if h.size() > 0 and not grounded and vel.y > -9.0:             # arrivé un peu court : à moins d'un mètre sous le bord d'un toit, on se hisse dessus au lieu de taper dans le mur
+		if (h.size() > 0 or _hisse) and not grounded and vel.y > -9.0:             # arrivé un peu court : à moins d'un mètre sous le bord d'un toit, on se hisse dessus au lieu de taper dans le mur
 			var up: float = solids.ground(pos.x, pos.z, pos.y + 1.05)[0] - pos.y
-			if up > 0.3 and up < 1.05: vel.y = maxf(vel.y, 4.5); return
+			if up > 0.3 and up < 1.05 and (h.is_empty() or Vector2(pos.x, pos.z).distance_to(h[0]) < 3.0): _hisse = true; pos.y += minf(up, 0.07); vel.y = maxf(vel.y, 1.5); return      # vite, mais sans élan, et jusqu'en haut : lentement, il traversait le bâtiment sous le toit
+		_hisse = false
 		if h.size() > 0: _impact(h[1], Vector2(pos.x, pos.z).distance_to(h[0]), h[2], h.size() > 3 and h[3])
 
 ## choc contre un obstacle fixe : n = direction qui en éloigne. Seule compte la vitesse à laquelle on fonce DEDANS.
@@ -860,7 +885,7 @@ func _impact(n: Vector2, depth: float, msg: String, soft := false, facing := 1.0
 	var before := vel
 	vel += u * c * 1.08                                   # la part de vitesse dirigée vers l'obstacle est perdue, le reste continue
 	c *= facing                                             # une face inclinée dévie plus qu'elle n'arrête
-	if c > (9.5 if soft else 6.5) and safe <= 0.0: _crash(msg, before * 0.92); return
+	if c > (9.5 if soft else 6.5) and safe <= 0.0: before *= 0.92; before.y = minf(before.y, 5.0); _crash(msg, before); return      # un obstacle arrête, il ne lance pas vers le ciel
 	vel *= 1.0 - minf(0.35, c * 0.05)
 	if c > 1.8: _stagger(c / 6.5); events.append("bump")
 
