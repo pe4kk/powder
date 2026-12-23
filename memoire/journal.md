@@ -14,7 +14,7 @@ Le détail est dans git (`git log`).
 - Calcul par image mesuré en rendu logiciel : Haute −26 à −30 %, Moyenne −15 à −21 %, Légère −22 à −39 % ; « Très légère » 2 à 3 fois moins chère que l'ancienne Légère, choisie d'office sur puce intégrée et en version PC léger.
 - Résolution automatique en Très légère et Légère (vise 42 images/s), limite d'images par seconde au choix (`aisance.gd`). Test de fluidité corrigé : l'ancien chiffre « processeur » était l'image la plus lente de la seconde.
 - Haute : occlusion ambiante retirée, seule différence visible (neige un peu plus claire sous les sapins proches). Neige sur la tenue : plaques fixées au tissu, plus de points qui scintillent.
-- Pas mesuré : vraie carte graphique, vrai Windows. 40 images/s chez le testeur : plausible, pas garanti.
+- Mesuré ensuite sur le PC de l'utilisateur (Haute, QHD) : +26 à +32 % d'images par seconde aux cinq endroits. Pas encore mesuré : le PC sans carte graphique du testeur. 40 images/s chez le testeur : plausible, pas garanti.
 
 ## 2026-12-23 · Médailles recalées
 - Les 152 parcours refaits par les deux robots sur la nouvelle glisse et les nouvelles bosses : or −7 %, argent −12 %, bronze −20 % (médianes, hors forêt). Records du joueur gardés.

@@ -68,6 +68,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Points de style** : ils doivent servir à quelque chose (total gardé, rangs, récompenses visibles).
 - **Fluidité** : optimiser au maximum toutes les qualités, Haute comprise, en perdant le minimum de beauté ; le but est de pouvoir embellir le jeu ensuite.
   Le joueur peut limiter ses images par seconde.
+  Mesuré sur son PC (Haute, QHD, 2026-12-23) : Cachette 267 images/s, poudreuse 200, forêt 182, forêt dense 219, station 245 (avant : 209, 152, 145, 171, 192). C'est la carte graphique qui limite (3,4 à 5,1 ms par image).
 - **Refusé pour l'instant** : le mode photo.
 - **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
 
@@ -131,5 +132,5 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 - Six sommets pointus atteints seulement en cliquant sur le plan.
 - Page web « Les Arcs Ski » : c'est l'ancien prototype du 24 novembre, pas ce jeu.
 
-Questions posées à l'utilisateur, sans réponse : résultat du nouveau test de fluidité (l'ancien, en QHD : 145 à 209 images/s), le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop
+Questions posées à l'utilisateur, sans réponse : le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop
 punitive ou non, avis sur les sons, difficulté des médailles, plaisir de l'Aiguille Rouge et du Grand Col, télésiège jouable.
