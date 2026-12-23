@@ -52,7 +52,8 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Hors-piste** : poudreuse rapide et joueuse, très jolie ; quatre essences de sapins mélangées ; pentes raides bien raides.
 - **Pistes** : cassure nette entre piste et hors-piste, presque plates en largeur ; bosses un peu exigeantes, pas trop.
 - **Sons** : doux, avec crescendo et decrescendo selon la vitesse, y compris au freinage.
-  Retour du 2026-12-23 au soir : certains sons ne font « pas trop neige », sont trop bruyants et pas cohérents. Page d'écoute numérotée et vidéos envoyées (il écoute sur son téléphone : un fichier HTML joint s'y ouvre en texte) ; attendre les numéros qui le gênent avant de changer.
+  Règle (2026-12-23) : que de la neige. Ni métal dans les virages (c'était le bâton planté), ni vent qui « hurle » (le sapin frôlé). Refaits, vidéo avant/après envoyée ; attendre s'il en trouve d'autres.
+  Il écoute sur son téléphone : envoyer des vidéos mp4, un fichier HTML joint s'y ouvre en texte.
 - **Interface** : messages discrets. Pas de message « tremplin », pas de porte d'arrivée, rien qui mette le jeu en pause.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.

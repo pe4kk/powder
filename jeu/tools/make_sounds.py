@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Sons du jeu fabriqués à partir de vraies prises (tools/sons_src, voir CREDITS.md). Usage : python make_sounds.py  (numpy, scipy, ffmpeg)
+"""Sons du jeu fabriqués à partir de vraies prises (tools/sons_src, voir CREDITS.md). Usage : python make_sounds.py [noms…]  (ex. : pole whoosh wind ; sans nom : tout ; numpy, scipy, ffmpeg)
 Glisse : nuages de milliers de grains de vraie neige, posés sur un anneau (boucles sans couture), gauche et droite différentes.
 Chocs : couches de vrais impacts, 4 à 6 versions de chacun. Les bips du chronomètre viennent de make_sounds_synth.py."""
 import numpy as np, wave, os, subprocess, sys
-from scipy.signal import butter, sosfilt, resample_poly, fftconvolve
-from scipy.ndimage import gaussian_filter1d
+from scipy.signal import butter, sosfilt, resample_poly, fftconvolve, stft, istft
+from scipy.ndimage import gaussian_filter1d, median_filter, uniform_filter1d
 SR = 44100; R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC = os.path.join(R, "tools", "sons_src"); OUT = os.path.join(R, "sounds"); rng = np.random.default_rng(3); C = {}
 def src(n):
     if n not in C:
@@ -47,7 +47,13 @@ def gust(n, k, lo, hi):
 def stereo(f, mix=.45):
     """gauche et droite tirées séparément + une part commune : large mais présent"""
     a, b, c = f(), f(), f(); return np.stack([a + mix * c, b + mix * c], 1)
+def sans_chant(x, marge=1.25):
+    """un vrai vent siffle et hurle sur quelques notes : chaque note qui dépasse ses voisines est ramenée à leur niveau, il ne reste que le souffle. Anneau gardé sans couture"""
+    b = SR; y = np.concatenate([x[-b:], x, x[:b]]); _, _, Z = stft(y, SR, nperseg=4096, noverlap=3072); A = np.abs(Z)
+    d = uniform_filter1d(median_filter(A, (81, 1)), 9, axis=1) + 1e-9; Z = Z * np.minimum(1, marge * d / (A + 1e-9)); _, o = istft(Z, SR, nperseg=4096, noverlap=3072); return o[b:b + len(x)]
+SEUL = [a for a in sys.argv[1:] if a != "rail"]
 def save(name, x, rms=None, peak=.89):
+    if SEUL and not any(name == a or name.startswith(a + "_") and name[len(a) + 1:].isdigit() for a in SEUL): return
     x = np.atleast_2d(x.T).T; x = x - x.mean(0)
     x = x * (10 ** (rms / 20) / np.sqrt((x ** 2).mean()) if rms else peak / np.abs(x).max())
     p = np.abs(x).max()
@@ -63,10 +69,10 @@ def loops():
     save("powder", stereo(lambda: shape(cloud(NEIGE, s, 260, (.08, .28), (.35, .8), .7), [(40, -6), (110, 0), (350, -4), (1200, -14), (4000, -28), (9000, -44)]) * gust(N, 10, .7, 1.0)), rms=-19)      # poudreuse : feutré
     save("rockslide", stereo(lambda: shape(cloud(crunch(["impact_mining_00%d" % i for i in range(5)] + ["impact_plate_light_00%d" % i for i in range(5)] + ["neige_glace"]), s / 2, 160, (.02, .08), (.8, 1.8), .6), [(80, -10), (400, 0), (2000, 0), (6000, -6), (12000, -20)])), rms=-18)
     w = 24.0; W = int(w * SR)
-    save("wind", stereo(lambda: shape(bed(["vent_grave", "vent_rafale"], w, 1.2), [(35, -8), (90, 0), (300, -4), (900, -13), (3000, -26), (9000, -46)], .8) * gust(W, 40, .65, 1.0)), rms=-18)      # l'air sur les oreilles
-    save("wind_air", stereo(lambda: shape(bed(["vent_rafale", "vent_hiver1"], w, .9), [(150, -30), (500, -10), (1500, 0), (4000, -5), (9000, -16), (15000, -30)], .8) * gust(W, 30, .6, 1.0)), rms=-22)      # sifflement du casque, à grande vitesse
-    save("ambience", stereo(lambda: bed(["vent_hiver1", "vent_hiver2"], w, 2.4) * gust(W, 6, .35, 1.0), .25), rms=-26)
-    save("trees_wind", stereo(lambda: shape(bed(["vent_rafale", "vent_hiver2"], w, 2.0), [(80, -18), (300, -6), (900, 0), (2500, -4), (6000, -14), (12000, -30)], .8) * gust(W, 7, .25, 1.0), .2), rms=-25)      # souffle dans les épicéas
+    save("wind", stereo(lambda: shape(sans_chant(bed(["vent_grave", "vent_rafale"], w, 1.2)), [(35, -8), (90, 0), (300, -4), (900, -13), (3000, -26), (9000, -46)], .8) * gust(W, 40, .65, 1.0)), rms=-18)      # l'air sur les oreilles
+    save("wind_air", stereo(lambda: shape(sans_chant(bed(["vent_rafale", "vent_hiver1"], w, .9)), [(150, -30), (500, -10), (1500, 0), (4000, -5), (9000, -16), (15000, -30)], .8) * gust(W, 30, .6, 1.0)), rms=-22)      # sifflement du casque, à grande vitesse
+    save("ambience", stereo(lambda: sans_chant(bed(["vent_hiver1", "vent_hiver2"], w, 2.4)) * gust(W, 6, .35, 1.0), .25), rms=-26)
+    save("trees_wind", stereo(lambda: shape(sans_chant(bed(["vent_rafale", "vent_hiver2"], w, 2.0)), [(80, -18), (300, -6), (900, 0), (2500, -4), (6000, -14), (12000, -30)], .8) * gust(W, 7, .25, 1.0), .2), rms=-25)      # souffle dans les épicéas
     # télésiège : ronflement des galets, claquement à chaque pince
     m = int(6 * SR); t = np.arange(m) / SR; hum = sum(np.sin(2 * np.pi * round(f * 6) / 6 * t + k) * a for k, (f, a) in enumerate(((49, 1), (98, .6), (147, .35), (196, .15)))) * .05 * (1 + .3 * np.sin(2 * np.pi * 2 * t)); o = np.stack([hum, hum], 1)
     for q in range(4):
@@ -85,7 +91,7 @@ def spray(sec, dens, dur=(.02, .09), pit=(.6, 1.3), fall=2.0, lo=200, hi=7000, P
     n = int(sec * SR); o = cloud(P or NEIGE, sec, dens, dur, pit, .8); return band(o, lo, hi) * np.linspace(1, 0, n) ** fall * np.minimum(1, np.linspace(0, sec * 90, n))
 r5 = lambda n: "%s_00%d" % (n, rng.integers(5)); u = lambda a, b: rng.uniform(a, b)
 def shots():
-    for i in range(6): save("land_%d" % i, lay(.9, (dull(r5("impact_soft_heavy"), .09), 0, .75, u(.8, 1), 0, 900), (r5("footstep_snow"), 0, .8, u(.55, .75), 60, 6000), (spray(.7, 500), .015, .45, 1, 150, 8000), (r5("impact_plate_light"), .012, .10, u(.9, 1.2), 500, 5000), (r5("impact_wood_light"), .03, .12, u(.8, 1.1), 200, 3000)))
+    for i in range(6): save("land_%d" % i, lay(.9, (dull(r5("impact_soft_heavy"), .09), 0, .75, u(.8, 1), 0, 900), (r5("footstep_snow"), 0, .8, u(.55, .75), 60, 6000), (spray(.7, 500), .015, .45, 1, 150, 8000)))
     for i in range(5):      # chute : le choc, le corps qui roule, le matériel qui s'entrechoque
         L = [(r5("impact_punch_heavy"), 0, .9, u(.7, .9), 0, 2500), (r5("footstep_snow"), 0, .8, u(.45, .6), 50, 6000), (spray(1.9, 420, fall=1.6), .02, .6, 1, 120, 7000)]; t = .16
         while t < 1.5: L += [(r5("impact_soft_medium"), t, .5 * (1 - t / 2), u(.7, 1.1), 0, 1200), (r5("footstep_snow"), t + .01, .6 * (1 - t / 2), u(.5, .8), 80, 6000), (r5("impact_plate_light" if rng.random() < .6 else "impact_wood_light"), t + u(0, .08), .16 * (1 - t / 2), u(.8, 1.4), 300, 6000)]; t += u(.14, .34)
@@ -98,10 +104,10 @@ def shots():
     for i in range(4): save("metal_%d" % i, lay(1.4, (r5("impact_metal_medium"), 0, .8, u(.6, .85), 100, 7000), (r5("impact_plate_medium"), .003, .7, u(.6, .8), 60, 5000), (r5("impact_punch_medium"), 0, .5, u(.7, .9), 0, 1500)))
     for i in range(4): save("flex_%d" % i, lay(.6, (r5("impact_tin_medium"), 0, .5, u(1.2, 1.6), 300, 5000), (r5("impact_wood_light"), 0, .8, u(1.1, 1.5), 200, 5000), (r5("impact_wood_light"), .055, .3, u(1.3, 1.7), 300, 5000), (r5("impact_wood_light"), .10, .14, u(1.4, 1.8), 300, 5000)))      # piquet souple : claque et vibre
     for i in range(3): save("net_%d" % i, lay(1.3, (r5("impact_soft_medium"), 0, .7, u(.6, .8), 0, 1500), *[(r5("impact_metal_light"), u(.02, .5), u(.03, .09), u(.5, .9), 700, 6000) for k in range(6)], (r5("footstep_grass"), .02, .6, u(.6, .8), 200, 5000), (spray(.9, 300), .05, .4, 1, 0, 0)))
-    for i in range(6): save("pole_%d" % i, lay(.35, (r5("footstep_snow"), 0, .7, u(1.2, 1.7), 200, 9000), (r5("impact_metal_light"), .004, .07, u(1.1, 1.5), 1500, 9000), (r5("impact_generic_light"), 0, .2, u(1.0, 1.4), 200, 4000)))
+    for i in range(6): save("pole_%d" % i, lay(.35, (dull(r5("footstep_snow"), .07), 0, .8, u(.95, 1.25), 120, 4200), (spray(.22, 420, (.012, .04), (.7, 1.2), 2.2, 300, 5000), .012, .35, 1, 0, 0)), peak=.6)      # bâton : une pointe qui s'enfonce dans la neige, aucun métal
     for i in range(3): save("jump_%d" % i, lay(.6, (spray(.45, 700, (.02, .06), (.7, 1.4), 1.3), 0, .8, 1, 200, 8000), (r5("footstep_snow"), 0, .5, u(.8, 1), 100, 6000)))
-    for i in range(3):      # sapin, piquet ou skieur frôlé : l'air qui passe
-        n = int(.55 * SR); a = band(bed(["vent_rafale", "vent_hiver1"], .55, .25, n_over=6), 250, 5000) * np.hanning(n) ** 2.2; save("whoosh_%d" % i, a)
+    for i in range(3):      # sapin, piquet ou skieur frôlé : aiguilles et poudre qui glissent, sans la rafale de vent (elle hurlait)
+        n = int(.55 * SR); a = band(cloud(NEIGE, .55, 1500, (.01, .035), (.7, 1.3), .4), 350, 5200) * np.hanning(n) ** 1.6; save("whoosh_%d" % i, a, peak=.7)
     hall = rng.standard_normal(int(2.6 * SR)) * np.exp(-np.linspace(0, 6.5, int(2.6 * SR))); hall = band(hall, 200, 2600); hall /= np.sqrt((hall ** 2).sum())
     def far(a, lo, hi, wet): a = np.concatenate([band(a, lo, hi), np.zeros(int(2.0 * SR))]); v = a + wet * fftconvolve(a, hall)[:len(a)]; e = np.arange(len(v)) / SR; return v * np.clip((e[-1] - e) / .8, 0, 1) * np.clip(e / .03, 0, 1)
     for i, (n, f) in enumerate((("corneille1", 1.22), ("corneille2", 1.12), ("corneille3", 1.3), ("corneille4", 1.18))):
