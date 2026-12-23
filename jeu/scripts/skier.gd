@@ -112,6 +112,7 @@ var _work := 0.0               # les jambes travaillent : virages récents 0..1
 var _out := 0.0                # temps passé hors des bosses
 var assis := {}                 # assis sur un télésiège : le siège (station.nacelle) ; {} sinon
 var assise := 0.0               # 0 debout .. 1 assis (pose)
+var _hisse := false            # en train de se hisser sur un bord de toit
 var _free := 0.0              # quelques instants sans obstacles pour sortir d'un blocage
 
 func _init(h: HeightField, m: Mask, f: Forest) -> void:
@@ -129,8 +130,12 @@ func _n() -> Vector3:
 		var g: Array = solids.ground(pos.x, pos.z, pos.y + 0.35)
 		if g[0] > hf.height(pos.x, pos.z) + 0.01:
 			on_rock = g[1]; mogul = 0.0; var e := 0.35; var lim := 0.6
-			var f := func(x: float, z: float) -> float: var q := _h(x, z); return g[0] if on_rock >= 2 and q < g[0] - 0.3 else clampf(q, g[0] - lim, g[0] + lim)       # au bord d'une dalle, la chute n'incline pas le skieur (toit, quai, table : pas du tout, sinon leur arête sert de tremplin)
-			return Vector3(f.call(pos.x - e, pos.z) - f.call(pos.x + e, pos.z), 2.0 * e, f.call(pos.x, pos.z - e) - f.call(pos.x, pos.z + e)).normalized()
+			var vide := on_rock >= 2 and solids.nom == "Quai"                     # quai : le vide d'à côté n'incline pas du tout (il faisait dévier)
+			for pas in 2:
+				var f := func(x: float, z: float) -> float: var q := _h(x, z); return g[0] if vide and q < g[0] - 0.3 else clampf(q, g[0] - lim, g[0] + lim)       # au bord d'une dalle, la chute n'incline pas le skieur
+				var n := Vector3(f.call(pos.x - e, pos.z) - f.call(pos.x + e, pos.z), 2.0 * e, f.call(pos.x, pos.z - e) - f.call(pos.x, pos.z + e)).normalized()
+				if vide or on_rock < 2 or vel.dot(n) >= 0.0: return n
+				vide = true                                                          # arête abordée de face (toit, table) : à plat, sinon elle sert de tremplin
 	mogul = hf.bumpy(pos.x, pos.z)
 	if mogul <= 0.02: return hf.normal(pos.x, pos.z)
 	return hf.base_normal(pos.x, pos.z).lerp(hf.normal(pos.x, pos.z, 0.9), 1.0 - 0.6 * mogul).normalized()      # les jambes avalent une partie de la bosse
@@ -163,7 +168,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	crash_t = 0.0
 	doll = null; rising = false; wobble = 0.0; safe = 0.0
 	lean = 0.0; skid = 0.0; compress = 0.0
-	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
+	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; _hisse = false; spin = 0.0; _need_release = false
 	flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; riding = false; pivot = false; _stand = false; switch = false; _sw0 = false; mogul_turns = 0; _work = 0.0; _toit = {}; _mou = 0.0
 	floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0; _lache(); assise = 0.0
 
@@ -823,9 +828,10 @@ func _collide(dt: float) -> void:
 func _murs() -> void:
 	if solids != null:
 		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
-		if h.size() > 0 and not grounded and vel.y > -9.0:             # arrivé un peu court : à moins d'un mètre sous le bord d'un toit, on se hisse dessus au lieu de taper dans le mur
+		if (h.size() > 0 or _hisse) and not grounded and vel.y > -9.0:             # arrivé un peu court : à moins d'un mètre sous le bord d'un toit, on se hisse dessus au lieu de taper dans le mur
 			var up: float = solids.ground(pos.x, pos.z, pos.y + 1.05)[0] - pos.y
-			if up > 0.3 and up < 1.05 and Vector2(pos.x, pos.z).distance_to(h[0]) < 3.0: pos.y += minf(up, 0.07); vel.y = maxf(vel.y, 1.5); return      # vite, mais sans élan : lentement, il traversait le bâtiment sous le toit
+			if up > 0.3 and up < 1.05 and (h.is_empty() or Vector2(pos.x, pos.z).distance_to(h[0]) < 3.0): _hisse = true; pos.y += minf(up, 0.07); vel.y = maxf(vel.y, 1.5); return      # vite, mais sans élan, et jusqu'en haut : lentement, il traversait le bâtiment sous le toit
+		_hisse = false
 		if h.size() > 0: _impact(h[1], Vector2(pos.x, pos.z).distance_to(h[0]), h[2], h.size() > 3 and h[3])
 
 ## choc contre un obstacle fixe : n = direction qui en éloigne. Seule compte la vitesse à laquelle on fonce DEDANS.
