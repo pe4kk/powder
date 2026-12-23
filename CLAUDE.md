@@ -52,6 +52,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Hors-piste** : poudreuse rapide et joueuse, très jolie ; quatre essences de sapins mélangées ; pentes raides bien raides.
 - **Pistes** : cassure nette entre piste et hors-piste, presque plates en largeur ; bosses un peu exigeantes, pas trop.
 - **Sons** : doux, avec crescendo et decrescendo selon la vitesse, y compris au freinage.
+  Retour du 2026-12-23 au soir : certains sons ne font « pas trop neige », sont trop bruyants et pas cohérents. Page d'écoute numérotée envoyée ; attendre les numéros qui le gênent avant de changer.
 - **Interface** : messages discrets. Pas de message « tremplin », pas de porte d'arrivée, rien qui mette le jeu en pause.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
@@ -143,6 +144,9 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 - Bas de Peisey-Vallandry coupés par le bord du terrain.
 - Six sommets pointus atteints seulement en cliquant sur le plan.
 - Page web « Les Arcs Ski » : c'est l'ancien prototype du 24 novembre, pas ce jeu.
+
+- Oublis trouvés en relisant ses messages (2026-12-23) : Fond Blanc et Bois de l'Ours confondus sur le plan (rien de vérifié) ; envol « chute sur un caillou, deuxième caillou, saut martelé » jamais rejoué exactement ;
+  « embellir tout » en Haute : seuls neige, sapins et lumière sont faits (pas bâtiments, rochers, ciel, skieur) ; endroits où la forêt paraît vide, à regarder avec lui ; idée du testeur « faire un jeu Roblox avec ? », jamais discutée ; les points ne débloquent plus que des masques.
 
 Questions posées à l'utilisateur, sans réponse : le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop
 punitive ou non, avis sur les sons, difficulté des médailles, plaisir de l'Aiguille Rouge et du Grand Col, télésiège jouable.
