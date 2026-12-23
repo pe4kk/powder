@@ -9,7 +9,7 @@ Le détail est dans git (`git log`).
 
 ## 2026-12-23 · Plan fluide et noms dès l'ouverture
 - Déplacer ou zoomer le plan coûte environ 1 ms de calcul par image (20 à 35 avant) : tracés et noms sont dessinés une fois sur deux feuilles qu'on fait glisser ; la montagne derrière n'est plus calculée.
-- Pistes et remontées nommées dès le zoom d'ouverture (112 pistes sur 137 à 3,4 m par pixel, 28 sur 137 à 6,4), pictogrammes plus petits de loin. Vérifié : `carte`, `plan` (aucun chevauchement), images. Pas essayé sur son PC.
+- Première ouverture plus proche (4,6 m par pixel, toute la largeur du domaine) : 94 pistes sur 137 et les remontées y sont nommées, contre 8 noms de secteurs avant ; les plus grandes pistes le sont même tout dézoomé. Pictogrammes plus petits de loin. Vérifié : `carte`, `plan` (aucun chevauchement), `clics`, souris, images. Pas essayé sur son PC.
 
 ## 2026-12-23 · Livraison des retours du testeur
 - Tous les lots ci-dessous réunis sur `main`. Vérifié sur la version finale : 21 contrôles, 4 descentes et 5 slaloms (une chute au bas de Mont-Blanc à 130 km/h, contre un bâtiment), images. Rien joué à la main.

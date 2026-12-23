@@ -1250,7 +1250,7 @@ func _toggle_map(on: bool) -> void:
 	skier._need_release = true
 	if on:
 		map_view.plan.prepare(); map_view.center = Vector2(skier.pos.x, skier.pos.z)
-		map_view.mpp = 14.0 if not _map_seen else 3.2; _map_seen = true      # la première fois, tout le domaine
+		map_view.mpp = 4.6 if not _map_seen else 3.2; _map_seen = true      # la première fois, toute la largeur du domaine, déjà nommée
 		map_view.player = skier.pos; map_view.player_yaw = skier.heading()
 		map_view._hover = map_view.get_local_mouse_position(); map_view._aim(); map_view.refresh()
 
