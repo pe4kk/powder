@@ -22,7 +22,7 @@ const LIST := [
 	["20m", 5, 0, "Saut de 20 m", "de la vitesse et une belle bosse"], ["35m", 5, 1, "Saut de 35 m", "schuss avant la lèvre"], ["50m", 5, 2, "Saut de 50 m", "là où la montagne plonge"], ["libre", 5, 1, "Figure en hors-piste", "sur un saut naturel, loin des pistes"],
 	["sapins3", 5, 0, "3 sapins frôlés", "à la suite, sans tomber"], ["sapins8", 5, 2, "8 sapins frôlés", "à la suite, sans tomber"], ["bosses8", 5, 0, "8 virages dans les bosses", "tourner en rythme, sans s'arrêter"], ["bosses25", 5, 2, "25 virages dans les bosses", "une longue série en cadence"], ["cinq", 5, 2, "Cinq figures", "cinq figures différentes dans la même descente"],
 	["Toit", 6, 0, "Toit", "se poser sur une maison, puis revenir sur la neige"], ["Toit à toit", 6, 2, "Toit à toit", "d'une maison à l'autre sans toucher la neige"], ["Gare", 6, 1, "Gare", "sur le toit d'une remontée"],
-	["Câble", 6, 1, "Câble", "glisser sur le câble d'une remontée"], ["Siège", 6, 2, "Siège", "se poser sur un siège qui descend"], ["Cabine", 6, 2, "Cabine", "se poser sur une cabine qui descend"]]
+	["Câble", 6, 1, "Câble", "glisser sur le câble d'une remontée"], ["Siège", 6, 2, "Siège", "se poser sur un siège qui descend"], ["Télésiège", 6, 1, "Télésiège", "s'asseoir sur un siège qui monte"], ["Cabine", 6, 2, "Cabine", "se poser sur une cabine qui descend"]]
 var done := {}                          # clef -> [nombre de fois, meilleur score]
 var points := 0
 var save := true
@@ -90,7 +90,7 @@ func rail(r: Dictionary, pts: int) -> PackedStringArray:
 	if nm.contains("swaps"): got.append("swap2")
 	elif nm.contains("swap"): got.append("swap")
 	if nm.contains(" in,"): got.append("in270" if int(nm.get_slice(" in,", 0)) >= 270 else "in180")
-	if nm in ["Toit", "Toit à toit", "Gare", "Câble", "Siège", "Cabine"]: got.append(nm)      # noms donnés par skier.gd (_leave, _sur_toit)
+	if nm in ["Toit", "Toit à toit", "Gare", "Câble", "Siège", "Télésiège", "Cabine"]: got.append(nm)      # noms donnés par skier.gd (_leave, _sur_toit)
 	if nm == "Toit à toit": got.append("Toit")
 	return _add(got, pts)
 
