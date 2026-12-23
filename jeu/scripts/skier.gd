@@ -22,6 +22,8 @@ var rail_side := 0.0             # angle des skis avec le rail : 0 droit, ±PI/2
 var rail_info := {}              # dernier rail : nom, points, longueur
 var _rail := {}
 var _rail_no := 0.0
+var _toit := {}                  # passage sur un ou plusieurs toits, compté une fois revenu sur la neige : nom, temps, longueur, nombre
+var _mou := 0.0                  # tombé d'un toit ou d'un câble : la neige pardonne une chute plus haute (m/s)
 var pivot := false               # posé à l'envers à bonne allure : les skis pivotent à plat, l'élan est gardé
 var mogul := 0.0              # champ de bosses sous les skis (0..1)
 var on_rock := 0               # matière sous les skis : 0 neige, 1 roche, 2 toit enneigé, 3 dessus d'un objet
@@ -113,7 +115,7 @@ func _n() -> Vector3:
 	if solids != null and solids.near(pos.x, pos.z):
 		var g: Array = solids.ground(pos.x, pos.z, pos.y + 0.35)
 		if g[0] > hf.height(pos.x, pos.z) + 0.01:
-			on_rock = g[1]; var e := 0.35; var lim := 0.6
+			on_rock = g[1]; mogul = 0.0; var e := 0.35; var lim := 0.6
 			var f := func(x: float, z: float) -> float: return clampf(_h(x, z), g[0] - lim, g[0] + lim)       # au bord d'une dalle, la chute n'incline pas le skieur
 			return Vector3(f.call(pos.x - e, pos.z) - f.call(pos.x + e, pos.z), 2.0 * e, f.call(pos.x, pos.z - e) - f.call(pos.x, pos.z + e)).normalized()
 	mogul = hf.bumpy(pos.x, pos.z)
@@ -140,12 +142,12 @@ func place(x: float, z: float, y_aw: float) -> void:
 	doll = null; rising = false; wobble = 0.0; safe = 0.0
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
-	flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; riding = false; pivot = false
+	flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; riding = false; pivot = false; _toit = {}; _mou = 0.0
 	floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
 func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.ZERO) -> void:
-	riding = false
+	riding = false; _toit = {}
 	_jolt = 0.0
 	if crash_t > 0.0: return
 	if v == Vector3.INF: v = vel
@@ -216,7 +218,7 @@ func step(dt: float, inp: Dictionary) -> void:
 
 	if grounded:
 		var n := _n()
-		normal = n
+		normal = n; _sur_toit(dt)
 		flip = 0.0; flip_way = 0; spin_v = 0.0; grab = maxf(0.0, grab - dt * 6.0)
 		var d := Vector3(sin(yaw), 0, cos(yaw))
 		d = (d - n * d.dot(n)).normalized()
@@ -332,7 +334,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		air_time += dt
 		pos += vel * dt
 		lean *= exp(-dt * 3.0)
-		if parc != null and _rail_no <= 0.0 and _catch(dt): return
+		if _rail_no <= 0.0 and (parc != null and _catch(dt, parc.rails_at(pos.x, pos.z)) or station != null and _cable(dt)): return
 		var ty := _h(pos.x, pos.z)
 		if pos.y <= ty:
 			pos.y = maxf(pos.y, ty - 0.3); var n := _n(); var hard := on_rock == 1 or on_rock == 3
@@ -353,8 +355,8 @@ func step(dt: float, inp: Dictionary) -> void:
 			if up_err > 1.15: _crash("Salto trop court !", vel, normal * 0.5); return
 			if absf(flip) > PI: _flips += TAU * signf(flip)
 			if up_err > 0.55: vel *= 0.82; _stagger(0.8)
-			if impact > (10.0 if hard else 15.0) or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
-				var f := vel; _crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > (10.0 if hard else 15.0) else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
+			if impact > (10.0 if hard else 15.0 + _mou) or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
+				var f := vel; _crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > (10.0 if hard else 15.0 + _mou) else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
@@ -409,8 +411,8 @@ func _on_ramp() -> bool:
 	return false
 
 ## en l'air près d'un rail : on y est guidé, puis on s'y pose
-func _catch(dt: float) -> bool:
-	for r in parc.rails_at(pos.x, pos.z):
+func _catch(dt: float, list: Array) -> bool:
+	for r in list:
 		var q := Vector2(pos.x, pos.z) - (r.o as Vector2); var u := q.dot(r.f); var v := q.dot(r.w); var hv := Vector2(vel.x, vel.z); var vf := hv.dot(r.f); var vw := hv.dot(r.w)
 		if vf < 2.0 or absf(vw) > vf * 0.7 or u > r.b - 0.4: continue
 		var top := Parc.rail_y(r, maxf(u, r.a)); var rel := pos.y - top
@@ -426,17 +428,41 @@ func _catch(dt: float) -> bool:
 		if absf(wrapf(flip, -PI, PI)) > 1.15: _crash("Salto trop court !", vel * 0.8, normal * 0.5); return true
 		var tr := trick()
 		if tr.flips > 0: jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": true, "trick": tr}; events.append("jumped")
-		rail = r; riding = true; rail_u = maxf(u, r.a); rail_v = vf * sqrt(1.0 + slope * slope); rail_side = wrapf(yaw - r.yaw, -PI, PI)
-		_rail = {"v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": roundi(absf(spin) / (PI / 2.0)) * 90 if tr.flips == 0 else 0, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "held": false}
-		if not r.box: _rail.way = -signf(spin) if absf(spin) > 0.5 else (float(_turn_sign) if _turn_sign != 0 else 1.0)      # rail fin : on glisse en travers, du côté où l'on tournait
-		flip = 0.0; flip_way = 0; big = false; eta = 1.0; compress = -0.35; _popped = false; _jump_held = false; _need_release = true; events.append("railon")
+		_grimpe(r, maxf(u, r.a), v, rel, vf * sqrt(1.0 + slope * slope), roundi(absf(spin) / (PI / 2.0)) * 90 if tr.flips == 0 else 0)
 		return true
 	return false
+
+func _grimpe(r: Dictionary, u: float, v: float, rel: float, sp: float, deg := 0) -> void:
+	rail = r; riding = true; rail_u = u; rail_v = sp; rail_side = wrapf(yaw - r.yaw, -PI, PI)
+	_rail = {"v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": deg, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "held": false}
+	if not r.box: _rail.way = -signf(spin) if absf(spin) > 0.5 else (float(_turn_sign) if _turn_sign != 0 else 1.0)      # rail fin : on glisse en travers, du côté où l'on tournait
+	flip = 0.0; flip_way = 0; big = false; eta = 1.0; compress = -0.35; _popped = false; _jump_held = false; _need_release = true; events.append("railon")
+
+## câbles et sièges des remontées : le câble se prend comme un rail ; un siège ou une cabine ne se prend que s'il y en a un sous les pieds
+func _cable(dt: float) -> bool:
+	var best := {}; var bv := 1.6                           # les deux câbles d'un téléski sont proches : on n'est guidé que vers le plus près
+	for r in station.cables.get(Vector2i(floori(pos.x / 8.0), floori(pos.z / 8.0)), []):
+		var q := Vector2(pos.x, pos.z) - (r.o as Vector2); var u := q.dot(r.f)
+		if u < r.a or u > r.b: continue
+		var rel := pos.y - Parc.rail_y(r, u)
+		if rel < -0.4 or rel > 2.5: continue
+		if not r.has("arc"):
+			if absf(q.dot(r.w)) < bv and Vector2(vel.x, vel.z).dot(r.f) > 0.0: bv = absf(q.dot(r.w)); best = r
+			continue
+		var hv := Vector2(vel.x, vel.z); var x := station.ecart(r, u)
+		if absf(q.dot(r.w)) > r.hw or absf(x) > 1.4 or rel > 0.35 or vel.y > 0.5 or absf(hv.dot(r.w)) > 7.0 or absf(hv.dot(r.f) - r.line.speed) > 14.0 or absf(wrapf(flip, -PI, PI)) > 1.15: continue
+		_grimpe(r, u - x, q.dot(r.w), rel, r.line.speed); return true
+	return not best.is_empty() and _catch(dt, [best])
 
 ## sur le rail : flèche tenue = skis en travers de ce côté, Espace = sauter, le bout du rail = envol
 func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 	var r := rail; var slope := (Parc.rail_y(r, minf(rail_u + 0.3, r.b)) - Parc.rail_y(r, rail_u - 0.3)) / (minf(rail_u + 0.3, r.b) - rail_u + 0.3); var c := 1.0 / sqrt(1.0 + slope * slope)
 	var across := absf(sin(rail_side)); rail_v += (-G * SLOPE_BOOST * slope * c - signf(rail_v) * G * (0.03 + 0.05 * across)) * dt
+	if r.has("line"):                                        # câble : l'air freine, et la vitesse tombe à l'approche de la gare du bas ; siège : il avance tout seul
+		if r.has("arc"): rail_v = r.line.speed; rail_u -= station.ecart(r, rail_u) * minf(1.0, dt * 8.0); steer = 0.0
+		else:
+			rail_v -= 0.0075 * rail_v * rail_v * dt
+			if r.end: rail_v = minf(rail_v, sqrt(16.0 + 12.0 * maxf(0.0, r.b - rail_u)))
 	rail_u += rail_v * c * dt; _rail.t += dt; grab = maxf(0.0, grab - dt * 6.0)
 	var left: float = (r.b - rail_u) / maxf(1.0, rail_v)
 	if absf(steer) > 0.3:
@@ -450,22 +476,37 @@ func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 	if across > 0.7: _rail.slide += dt
 	_rail.v *= exp(-dt / 0.07); _rail.y *= exp(-dt / 0.05)
 	var p := Parc.rail_at(r, rail_u); pos = p + Vector3(r.w.x, 0, r.w.y) * _rail.v + Vector3.UP * _rail.y
+	if r.has("line") and not r.has("arc"):                    # petit saut par-dessus la tête du pylône
+		var near := minf(rail_u if r.a == 0.0 else 9.0, r.b - rail_u if not r.next.is_empty() else 9.0); pos.y += 0.5 * smoothstep(3.0, 0.4, near)
 	var f3 := Vector3(r.f.x, slope, r.f.y).normalized(); vel = f3 * rail_v; yaw = r.yaw + rail_side; normal = Vector3(-slope * r.f.x, 1.0, -slope * r.f.y).normalized()
 	on_piste = 1.0; mogul = 0.0; on_rock = 0; lean *= exp(-dt * 10.0); skid = 0.0; carve = 0.0; air_time = 0.0
 	if not inp.jump: _need_release = false
 	if inp.jump and not _need_release: _jump_held = true; compress = minf(1.0, compress + dt * 3.5)
 	elif not _jump_held: compress *= exp(-dt * 6.0)
-	if rail_u >= r.b or rail_v < 0.8: _leave(_jump_held)
+	if rail_u >= r.b and r.has("next") and not r.next.is_empty() and not _jump_held: _pylone(r)
+	elif rail_u >= r.b or rail_v < 0.8: _leave(_jump_held)
 	elif _jump_held and not inp.jump: _leave(true)
+
+## d'un pylône au brin suivant, sans s'arrêter ; Espace tenu : on saute au pylône
+func _pylone(r: Dictionary) -> void:
+	var n: Dictionary = r.next; var q := Vector2(pos.x, pos.z) - (n.o as Vector2)
+	_rail.u0 -= r.b - n.a; _rail.v = q.dot(n.w); rail_u = n.a + rail_u - r.b; rail_side = wrapf(rail_side + r.yaw - n.yaw, -PI, PI); rail = n
+	_rail.y = Parc.rail_y(r, r.b) - Parc.rail_y(n, n.a); compress = maxf(compress, 0.25); events.append("metal")
 
 func _leave(pop: bool) -> void:
 	var L: float = rail_u - _rail.u0; var sl: bool = _rail.slide > 0.25; var name := ("Slide" if sl else "50-50") + (" sur box" if rail.box else " sur rail")
 	if _rail.swap > 0: name += " + swap" if _rail.swap == 1 else " + %d swaps" % _rail.swap
 	if _rail.deg >= 180: name = "%d in, " % _rail.deg + name
+	if rail.has("line"): name = rail.nom
 	rail_info = {"name": name, "len": L, "t": _rail.t, "pts": 60 + int(L * 12.0) + (100 + int(minf(_rail.slide, 1.5) * 100.0) if sl else 0) + 150 * int(_rail.swap) + (int(_rail.deg) if _rail.deg >= 180 else 0)}
-	riding = false; rail = {}; _rail_no = 0.35
+	if rail.has("line"): rail_info.pts = 200 + int(minf(L, 200.0) * 2.0)
+	riding = false; _rail_no = 0.35
 	if pop: _pop(normal); _need_release = true
+	var haut := rail.has("line")
+	if rail.has("arc"): _rail_no = 1.5; vel += Vector3(rail.f.x, 0, rail.f.y) * 3.5      # d'un siège, on s'élance vers l'avant, sans retomber dessus
+	rail = {}
 	var kept := _popped; _take_off(); _popped = kept
+	if haut: _mou = 8.0
 	if L > 2.5: events.append("railed")
 
 ## skis contre le flanc d'un rail : petit choc, on est repoussé, jamais de chute
@@ -508,7 +549,20 @@ func _pop(n: Vector3) -> void:
 	vel += n * (3.0 + 3.4 * clampf(compress, 0.0, 1.0)); pos.y += 0.05; compress = 0.0
 	_jump_held = false; _popped = true; events.append("jump")
 
+## glissade sur un toit : « Toit » (ou « Gare »), « Toit à toit » si l'on saute de l'un à l'autre ; comptée une fois reposé sur la neige
+func _sur_toit(dt: float) -> void:
+	if on_rock == 2:
+		if _toit.is_empty(): _toit = {"nom": solids.nom, "t": 0.0, "d": 0.0, "n": 1, "c": solids.lieu}
+		if _toit.c.distance_squared_to(solids.lieu) > 1.0 and air_time > 0.25: _toit.n += 1      # un autre toit, atteint en sautant
+		_toit.c = solids.lieu
+		_toit.t += dt; _toit.d += speed() * dt
+	elif not _toit.is_empty():
+		if _toit.t > 0.25 and _toit.d > 2.5:
+			rail_info = {"name": "Toit à toit" if _toit.n > 1 else _toit.nom, "len": _toit.d, "t": _toit.t, "pts": 150 * int(_toit.n) + int(minf(_toit.d, 40.0) * 5.0)}; events.append("railed")
+		_toit = {}
+
 func _take_off() -> void:
+	_mou = 6.0 if on_rock == 2 else 0.0
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
 	flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; eta = _air_left(); big = eta > 0.85
 
@@ -632,6 +686,9 @@ func _collide(dt: float) -> void:
 	if crash_t > 0.0: return
 	if solids != null:
 		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
+		if h.size() > 0 and not grounded and vel.y > -9.0:             # arrivé un peu court : à moins d'un mètre sous le bord d'un toit, on se hisse dessus au lieu de taper dans le mur
+			var up: float = solids.ground(pos.x, pos.z, pos.y + 1.05)[0] - pos.y
+			if up > 0.3 and up < 1.05: vel.y = maxf(vel.y, 4.5); return
 		if h.size() > 0: _impact(h[1], Vector2(pos.x, pos.z).distance_to(h[0]), h[2], h.size() > 3 and h[3])
 
 ## choc contre un obstacle fixe : n = direction qui en éloigne. Seule compte la vitesse à laquelle on fonce DEDANS.

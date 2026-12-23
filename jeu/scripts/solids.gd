@@ -46,14 +46,27 @@ func finish() -> void:
 	for k in boxes: _mark(k.x * 8.0 + 1.0, k.y * 8.0 + 1.0, k.x * 8.0 + 7.0, k.y * 8.0 + 7.0)
 
 ## boîte orientée : t = repère monde de l'objet, c = centre local (x, z), h = demi-tailles, y0..y1 = hauteurs locales
-func box(t: Transform3D, c: Vector2, h: Vector2, y0: float, y1: float, msg: String, soft := false, node: Node3D = null) -> void:
+func box(t: Transform3D, c: Vector2, h: Vector2, y0: float, y1: float, msg: String, soft := false, node: Node3D = null, prof := PackedVector2Array()) -> void:
 	var w := t * Vector3(c.x, 0, c.y); var r := h.length()
-	var b := {"c": Vector2(w.x, w.z), "ax": Vector2(t.basis.x.x, t.basis.x.z).normalized(), "h": h, "y0": t.origin.y + y0, "y1": t.origin.y + y1, "soft": soft, "msg": msg, "node": node}
+	var b := {"c": Vector2(w.x, w.z), "ax": Vector2(t.basis.x.x, t.basis.x.z).normalized(), "h": h, "y0": t.origin.y + y0, "y1": t.origin.y + y1, "soft": soft, "msg": msg, "node": node, "prof": prof}
 	for i in range(floori((w.x - r - 1.0) / 8.0), floori((w.x + r + 1.0) / 8.0) + 1):
 		for j in range(floori((w.z - r - 1.0) / 8.0), floori((w.z + r + 1.0) / 8.0) + 1):
 			var k := Vector2i(i, j)
 			if not boxes.has(k): boxes[k] = []
 			boxes[k].append(b)
+
+## toit enneigé d'un objet (gare, cabane, refuge) : prof = [écart à l'axe, hauteur locale] d'un bord à l'autre, z0..z1 = longueur locale. On s'y pose, on ne s'y cogne pas.
+func toit(t: Transform3D, prof: Array, z0: float, z1: float, nom := "Toit") -> void:
+	var y := PackedVector2Array(); for q in prof: y.append(Vector2(q[0], q[1] + t.origin.y))
+	var hx: float = maxf(absf(prof[0][0]), absf(prof[-1][0])); box(t, Vector2(0, (z0 + z1) * 0.5), Vector2(hx, (z1 - z0) * 0.5), 0.0, 0.0, nom, false, null, y)
+
+func _prof(b: Dictionary, x: float) -> float:
+	var p: PackedVector2Array = b.prof
+	for i in p.size() - 1: if x >= p[i].x and x <= p[i + 1].x: return lerpf(p[i].y, p[i + 1].y, (x - p[i].x) / maxf(0.001, p[i + 1].x - p[i].x))
+	return -INF
+
+var nom := ""                    # dernier toit trouvé par ground() : « Toit » ou « Gare », et son centre
+var lieu := Vector2.ZERO
 
 ## hauteur de la paroi rocheuse à la verticale d'un point (-INF s'il n'y en a pas)
 func cliff(x: float, z: float) -> float:
@@ -76,16 +89,21 @@ func ground(x: float, z: float, y: float, with_rocks := true) -> Array:
 		c = rocks.top(x, z, y)
 		if c > h: h = c; m = 1
 	c = station.roof(Vector2(x, z), y)
-	if c > h: h = c; m = 2
+	if c > h: h = c; m = 2; nom = "Toit"; lieu = station.toit_c
 	for b in boxes.get(_k(x, z), []):
 		var o := Vector2(x, z) - (b.c as Vector2)
+		if not b.prof.is_empty():
+			if absf(o.cross(b.ax)) >= b.h.y: continue
+			c = _prof(b, o.dot(b.ax))
+			if c < y and c > h: h = c; m = 2; nom = b.msg; lieu = b.c
+			continue
 		if b.node == null and b.y1 < y and b.y1 > h and absf(o.dot(b.ax)) < b.h.x and absf(o.cross(b.ax)) < b.h.y: h = b.y1; m = 3
 	return [h, m]
 
 ## boule de rayon r à la hauteur y0..y1 : [point corrigé, normale sortante, message, mou] ou []
 func wall(p: Vector2, r: float, y0: float, y1: float) -> Array:
 	for b in boxes.get(_k(p.x, p.y), []):
-		if y0 > b.y1 or y1 < b.y0 or (b.node != null and not b.node.is_visible_in_tree()): continue
+		if y0 > b.y1 or y1 < b.y0 or not b.prof.is_empty() or (b.node != null and not b.node.is_visible_in_tree()): continue
 		var ax: Vector2 = b.ax; var az := Vector2(-ax.y, ax.x); var o: Vector2 = p - b.c; var l := Vector2(o.dot(ax), o.dot(az)); var h: Vector2 = b.h
 		var q := l.clamp(-h, h); var e := l - q; var n: Vector2; var d := e.length()
 		if d >= r: continue

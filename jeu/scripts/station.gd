@@ -92,8 +92,10 @@ func _hard(nm: String, t: Transform3D, mi: Node3D) -> void:
 			solids.box(t, Vector2(0, -2.2), Vector2(1.27, 1.52), -0.3, 3.0, "Gare !")
 			for x in [-7.0, 7.0]: solids.box(t, Vector2(x, 5.75), Vector2(0.06, 2.8), -0.3, 1.0, "Barrière !")
 			solids.box(t, Vector2(-5.75, 5.6), Vector2(1.25, 0.08), -0.3, 1.15, "Portillon !", true)
-		"GareTram": solids.box(t, Vector2(0, 1.5), Vector2(8.7, 8.0), -7.0, 13.0, "Gare !"); solids.box(t, Vector2(11.8, 6.5), Vector2(3.3, 1.2), 2.0, 3.4, "Passerelle !")
-		"Cabane": solids.box(t, Vector2.ZERO, Vector2(1.55, 1.75), -0.5, 3.5, "Cabane !")
+			solids.box(t, Vector2(0, -1.0), Vector2(4.2, 7.8), 4.0, 5.5, "Gare !", true)      # la coque ; au-dessus, le toit porte
+			solids.toit(t, [[-4.68, 5.0], [-4.18, 6.25], [-2.45, 7.28], [2.45, 7.28], [4.18, 6.25], [4.68, 5.0]], -9.15, 7.15, "Gare")
+		"GareTram": solids.box(t, Vector2(0, 1.5), Vector2(8.7, 8.0), -7.0, 11.0, "Gare !"); solids.toit(t, [[-9.75, 12.0], [9.75, 14.0]], -7.55, 12.35, "Gare"); solids.box(t, Vector2(11.8, 6.5), Vector2(3.3, 1.2), 2.0, 3.4, "Passerelle !")
+		"Cabane": solids.box(t, Vector2.ZERO, Vector2(1.55, 1.75), -0.5, 3.1, "Cabane !"); solids.toit(t, [[-1.95, 3.51], [1.95, 3.51]], -2.05, 2.45)
 		"Depart", "Arrivee":
 			var w := 3.6 if nm == "Depart" else 7.1
 			for x in [-w, w]: solids.box(t, Vector2(x, 0), Vector2(0.45, 0.47), -0.3, 3.4, "Arche !", true, mi)
@@ -233,6 +235,45 @@ func _lift(l: Dictionary) -> void:
 	var turn: Array[Basis] = []      # orientation des sièges sur chaque tronçon
 	for i in path.size() - 1: var d := path[i + 1] - path[i]; turn.append(Basis(Vector3.UP, atan2(d.x, d.z)))
 	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram})
+	_brins(lines[-1], up.size(), 1.0 if drag else (12.5 if tram else 7.3), "" if drag or tram else ("Cabine" if cabin else "Siège"), 1.7 if six else 1.2)
+
+## chaque câble, entre deux pylônes, devient un rail comme ceux du snowpark (mêmes champs que Parc.rails), dans le sens de la descente ;
+## côté descente, un second rail plus bas suit les sièges (vides) ou le toit des cabines, qui avancent. bout = longueur couverte par la gare.
+var cables := {}                 # case de 8 m -> brins
+const ASSISE := {"Siège": -2.32, "Cabine": -1.33}      # hauteur où l'on se tient, sous le câble
+func _brins(l: Dictionary, nu: int, bout: float, porte: String, large: float) -> void:
+	var path: PackedVector3Array = l.path; var spans := (nu - 1) / 8
+	for side in 2:                                       # 0 brin montant, 1 brin descendant
+		var after := {}; var after2 := {}
+		for i in spans:                                  # depuis le bas : chaque brin connaît le suivant
+			var p := []
+			for s in 9: p.append(path[(i * 8 + 8 - s) if side == 0 else (nu + (nu - 1) - (i * 8 + 8 - s))])
+			var o := Vector2(p[0].x, p[0].z); var e := Vector2(p[8].x, p[8].z); var L := o.distance_to(e); var f := (e - o) / L; var pts := PackedVector2Array(); var seat := PackedVector2Array(); var arc := PackedFloat32Array(); var k0 := nu + (nu - 1) - (i * 8 + 8)
+			for s in 9: var u := (Vector2(p[s].x, p[s].z) - o).dot(f); pts.append(Vector2(u, p[s].y)); seat.append(Vector2(u, p[s].y + ASSISE.get(porte, 0.0))); arc.append(l.cum[k0 + s] if side == 1 else 0.0)
+			var a := bout if i == spans - 1 else 0.0; var b := L - (bout + 0.5 if i == 0 else 0.0)
+			if b - a < 6.0: after = {}; after2 = {}; continue
+			var r := {"o": o, "f": f, "w": Vector2(-f.y, f.x), "a": a, "b": b, "pts": pts, "hw": 0.03, "box": false, "yaw": atan2(f.x, f.y), "nom": "Câble", "len": L, "next": after, "line": l, "end": i == 0}
+			after = r; _ranger(r)
+			if side == 1 and porte != "":
+				r = r.duplicate(); r.pts = seat; r.nom = porte; r.next = after2; r.arc = arc; r.hw = large; r.box = true; after2 = r; _ranger(r)
+
+func _ranger(r: Dictionary) -> void:
+	var u: float = r.a - 2.0; var seen := {}
+	while u < r.b + 2.0:
+		for v in [-2.0, 2.0]:
+			var q: Vector2 = r.o + r.f * u + r.w * v; var k := Vector2i(floori(q.x / 8.0), floori(q.y / 8.0))
+			if seen.has(k): continue
+			seen[k] = true
+			if not cables.has(k): cables[k] = []
+			cables[k].append(r)
+		u += 3.0
+
+## écart (m, le long du câble) entre l'avancée u sur un brin et le siège le plus proche ; > 0 : le siège est derrière
+func ecart(r: Dictionary, u: float) -> float:
+	var i := 0
+	while i < 7 and r.pts[i + 1].x < u: i += 1
+	var s := lerpf(r.arc[i], r.arc[i + 1], (u - r.pts[i].x) / maxf(0.01, r.pts[i + 1].x - r.pts[i].x)); var step: float = r.line.len / r.line.n
+	return fposmod(s - _t * r.line.speed + step * 0.5, step) - step * 0.5
 
 func _outside(b: AABB, planes: Array[Plane]) -> bool:
 	for p in planes:
@@ -289,7 +330,10 @@ func update(dt: float, cam: Vector3) -> void:
 		for q in used.size(): l.mms[q].visible_instance_count = used[q]
 
 # ------------------------------------------------------------------ bâtiments
-func finish_near() -> void: WorkerThreadPool.wait_for_task_completion(_job2); _place(_near_shapes, 512.0, true); _near_shapes = []
+func finish_near() -> void:
+	WorkerThreadPool.wait_for_task_completion(_job2); _place(_near_shapes, 512.0, true); _near_shapes = []
+	for q in _stacks: solids.box(Transform3D(Basis(), q), Vector2.ZERO, Vector2(0.55, 0.55), -0.6, 1.95, "Cheminée !", true)
+var _stacks := PackedVector3Array()      # cheminées des toits où l'on peut se poser
 
 ## attend les bâtiments lointains et les pose (à la fin du chargement)
 func finish() -> void:
@@ -516,12 +560,13 @@ func _roof(h: Dictionary, p: Vector2) -> float:
 	var u: float = (p - h.c).dot(h.axis)
 	return 0.65 + (h.top + (h.ext - absf(u)) * h.k if h.gable else h.top - u * h.k)
 
+var toit_c := Vector2.ZERO        # centre du dernier toit trouvé par roof()
 ## toit enneigé sous la hauteur y (-INF s'il n'y en a pas)
 func roof(p: Vector2, y: float) -> float:
 	var out := -INF
 	for house in _polys.get(Vector2i(floori(p.x / 24.0), floori(p.y / 24.0)), []):
 		var h := _roof(house, p)
-		if h < y and h > out and Geometry2D.is_point_in_polygon(p, house.rp): out = h
+		if h < y and h > out and Geometry2D.is_point_in_polygon(p, house.rp): out = h; toit_c = house.c
 	return out
 
 # ------------------------------------------------------------------ balisage
