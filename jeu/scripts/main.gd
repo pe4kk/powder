@@ -1239,7 +1239,7 @@ func _menu(id: String) -> void:
 
 func _start_slalom() -> void:
 	station.props.reset()
-	slalom.begin(); _hint_t = 0.0; chrono.visible = false; crowd.quiet = true
+	slalom.begin(); _hint_t = 0.0; chrono.reset(); chrono.visible = false; _park.on = false; crowd.quiet = true
 	skier.place(slalom.start_pos.x, slalom.start_pos.z, slalom.start_yaw)
 	_snap_view(); tracks.reset(); wake.cut(); _msg_t = 0.0; hud_msg.text = ""
 
