@@ -559,7 +559,7 @@ func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 	if inp.jump and not _need_release: _jump_held = true; compress = minf(1.0, compress + dt * 3.5)
 	elif not _jump_held: compress *= exp(-dt * 6.0)
 	if rail_u >= r.b and r.has("next") and not r.next.is_empty() and not _jump_held: _pylone(r)
-	elif rail_u >= r.b or rail_v < 0.8: _leave(_jump_held)
+	elif rail_u >= r.b or rail_v < 0.8 or r.has("line") and hf.reach(pos.x, pos.z) > hf.half - EDGE - 3.0: _leave(_jump_held)      # bout du câble, arrêt, ou bord du domaine
 	elif _jump_held and not inp.jump: _leave(true)
 
 ## d'un pylône au brin suivant, sans s'arrêter ; Espace tenu : on saute au pylône
@@ -794,7 +794,7 @@ func _collide(dt: float) -> void:
 	if hf.reach(pos.x, pos.z) > lim:
 		pos.x = clampf(pos.x, hf.cx - lim, hf.cx + lim); pos.z = clampf(pos.z, hf.cz - lim, hf.cz + lim)
 		vel *= 0.3; events.append("edge")
-		pos.y = hf.height(pos.x, pos.z)
+		if grounded: pos.y = hf.height(pos.x, pos.z)            # en l'air (sauté d'un câble), on continue de tomber au lieu d'être posé d'un coup
 	if station != null: station.props.touch(self, dt)
 	if crash_t > 0.0 or _free > 0.0: return
 	# sapin : le tronc arrête, les branches basses freinent et secouent
