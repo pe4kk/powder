@@ -1216,7 +1216,7 @@ func _first_spot() -> Array: return [spawn, spawn_yaw, "Belvédère, puis Cachet
 
 func _menu(id: String) -> void:
 	match id:
-		"resume": menu.close(); skier._need_release = true
+		"resume": menu.close(); skier._need_release = true; skier._jump_held = false
 		"free": menu.close(); slalom.stop(); _restart()
 		"arc1600": menu.close(); slalom.stop(); home_spot = _first_spot(); _restart()
 		"aiguille":
@@ -1267,7 +1267,7 @@ func _steer_axis(dt: float) -> float:
 func _toggle_map(on: bool) -> void:
 	map_view.visible = on; get_viewport().disable_3d = on      # le plan couvre tout l'écran : inutile de calculer la montagne derrière
 	if not on and run.is_empty() and slalom.state == "off" and not args.has("plan"): _restart()
-	skier._need_release = true
+	skier._need_release = true; skier._jump_held = false      # Espace lâché pendant que le plan est ouvert : pas de saut au retour
 	if on:
 		map_view.plan.prepare(); map_view.center = Vector2(skier.pos.x, skier.pos.z)
 		map_view.mpp = 4.6 if not _map_seen else 3.2; _map_seen = true      # la première fois, toute la largeur du domaine, déjà nommée
