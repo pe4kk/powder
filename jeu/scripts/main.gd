@@ -1598,6 +1598,7 @@ func _where(p: Vector2) -> String:
 
 func _update_hud(dt: float) -> void:
 	var hide := menu.visible
+	if hide or map_view.visible: dt = 0.0      # un message ou le résultat du slalom ne s’efface pas pendant qu’il est caché
 	for c in [hud_badge, mini_map, hud_speed.get_parent().get_parent(), hud_msg]: c.visible = not hide
 	hud_speed.text = str(roundi(skier.speed() * 3.6))
 	hud_alt.text = "km/h   ·   %d m" % roundi(skier.pos.y)
