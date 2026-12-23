@@ -74,7 +74,10 @@ chronométrées, ton record et le temps à battre. Médailles : `tools/make_meda
 ## Agrandir le terrain
 
 Le terrain est cousu à partir de quatre zones de 4 km (`zones/A` à `D`). Pour une zone : `tools/fetch_zone.sh`, `build_zone.py`, `steepen`, `make_lowpoly_terrain`, `make_moguls`,
-`place_rocks`, `make_glades`, `make_jumps`, `make_village` ; puis pour l'ensemble `stitch.py zones data`, `make_itineraires.py data` (une seule fois après `stitch.py`), `place_monde.gd` (lieux et étoiles), `bake_sun.py data`, `bake_glow.py data`, `make_map.py` et les médailles.
+`place_rocks`, `make_glades`, `make_jumps`, `make_village` ; puis pour l'ensemble `stitch.py zones data`, `make_itineraires.py data` (une seule fois après `stitch.py`), `place_monde.gd` (lieux et étoiles), `make_asperites.py data` (après `make_parc.py` s'il est refait, voir plus bas), `bake_sun.py data`, `bake_glow.py data`, `make_map.py` et les médailles.
+
+Les petites formes des pistes viennent de `make_asperites.py data` : bosses de Crêtes et de Tuffes, aspérités (petits envols dès 50 km/h environ), rebords le long des pistes. Il lit le relief fini et complète
+`data/moguls.bin` ; relançable sans empiler (les bosses d'origine sont gardées dans `tools/bosses_base.bin`). À relancer si les pistes, les tremplins, les lignes de chrono ou le relief changent. Contrôle : `tests/banc.sh asperites`.
 
 Le snowpark se pose en dernier : `make_parc.py data` (une seule fois sur un terrain sans parc ; `--plan` montre les vols sans rien écrire), puis `make_map.py`. Les formes des sauts sont dans `data/parc.json`, lues par `scripts/parc.gd` pour l'image et pour la glisse. Contrôle : `tests/banc.sh parc`.
 

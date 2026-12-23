@@ -6,7 +6,7 @@ func _initialize() -> void:
 	m.set_process(false); var s: Skier = m.skier
 	for on in [true]:
 		if not on: m.core._bn = 0
-		for nm in ["225831772", "241935033", "819154052", "682829747", "50118203", "367871542", "822124228", "710263084"]:
+		for nm in ["225831772", "241935033", "819154052", "682829747", "50118203", "367871542", "822124228", "710263084", "220869858", "1557581191", "226708644"]:      # les trois derniers : Crêtes (deux tracés) et Tuffes
 			for vm in [35, 50, 65, 130]:
 				var p = null
 				for q in m.features.pistes:

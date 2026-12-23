@@ -26,30 +26,35 @@ func _init(path: String, size: int, half_size: float, center := Vector2.ZERO) ->
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RF, bytes)
 	texture = ImageTexture.create_from_image(img)
 
-# champs de bosses : relief ajouté à 1 m de résolution, valeurs aux mètres entiers comme les sommets du terrain affiché, seulement là où il y en a :
-# des pages de 128 m rangées dans une planche (data/moguls.bin, tools/stitch.py), et un index qui dit laquelle couvre chaque carré
+# petites formes de neige (bosses, aspérités et rebords des pistes) : relief ajouté à 1 m de résolution, valeurs aux mètres entiers comme les sommets
+# du terrain affiché, seulement là où il y en a : des pages de 64 m rangées dans une planche (data/moguls.bin, tools/make_asperites.py), et un index
+# sur 16 bits qui dit laquelle couvre chaque carré. Chaque page a 2 m de marge tout autour : l'image se lit sans jamais changer de page.
 const BUMP := 1.2                # hauteur codée par la valeur 255
-const PAGE := 128
+const PAGE := 64
+const SIDE := PAGE + 4
 var bumps: ImageTexture
 var bump_index: ImageTexture
+var bump_near: ImageTexture      # y a-t-il quelque chose par ici ? (carrés de 8 m)
 var _bd: PackedByteArray
 var _bw := 0                     # largeur de la planche
 var _bn := 0                     # pages par côté
-var _bp: PackedInt32Array        # page de chaque carré, ou -1
+var _bp: PackedInt32Array        # premier octet utile de la page de chaque carré, ou -1
 
 func add_bumps(path: String) -> void:
-	var f := FileAccess.open(path, FileAccess.READ); _bn = int(2.0 * half) / PAGE; _bp.resize(_bn * _bn); _bp.fill(-1); var idx := PackedByteArray(); idx.resize(_bn * _bn)
-	for i in f.get_32():
-		var k := f.get_16(); k += f.get_16() * _bn; _bp[k] = i; idx[k] = i + 1
-	var img := Image.new(); img.load_png_from_buffer(f.get_buffer(f.get_length() - f.get_position())); img.convert(Image.FORMAT_LA8)
-	_bw = img.get_width(); _bd = img.get_data(); bumps = ImageTexture.create_from_image(img); bump_index = ImageTexture.create_from_image(Image.create_from_data(_bn, _bn, false, Image.FORMAT_R8, idx))
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f.get_buffer(4).get_string_from_ascii() != "BOS2": push_error("moguls.bin : lancer tools/make_asperites.py"); return
+	_bn = int(2.0 * half) / PAGE; _bp.resize(_bn * _bn); _bp.fill(-1); var idx := PackedByteArray(); idx.resize(_bn * _bn * 2); var n_ := f.get_32(); var cols := f.get_32(); _bw = cols * SIDE
+	for i in n_:
+		var k := f.get_16(); k += f.get_16() * _bn; _bp[k] = ((i / cols * SIDE + 2) * _bw + i % cols * SIDE + 2) * 2; idx.encode_u16(k * 2, i + 1)
+	var img := Image.new(); img.load_png_from_buffer(f.get_buffer(f.get_32())); img.convert(Image.FORMAT_LA8); var near := Image.new(); near.load_png_from_buffer(f.get_buffer(f.get_32())); near.convert(Image.FORMAT_R8)
+	_bd = img.get_data(); bumps = ImageTexture.create_from_image(img); bump_near = ImageTexture.create_from_image(near); bump_index = ImageTexture.create_from_image(Image.create_from_data(_bn, _bn, false, Image.FORMAT_RG8, idx))
 
 func _bump(x: float, z: float, ch: int) -> float:
 	var fx := x - cx + half; var fz := z - cz + half
 	if _bn == 0 or fx < 0.0 or fz < 0.0 or fx >= 2.0 * half or fz >= 2.0 * half: return 0.0
 	var i := int(fx); var j := int(fz); var p := _bp[(j / PAGE) * _bn + i / PAGE]
 	if p < 0: return 0.0
-	var u := fx - i; var v := fz - j; var o := ((p / 16 * 130 + j % PAGE) * _bw + p % 16 * 130 + i % PAGE) * 2 + ch
+	var u := fx - i; var v := fz - j; var o := p + ((j % PAGE) * _bw + i % PAGE) * 2 + ch
 	return lerpf(lerpf(_bd[o], _bd[o + 2], u), lerpf(_bd[o + _bw * 2], _bd[o + _bw * 2 + 2], u), v) / 255.0
 
 ## hauteur de la bosse seule (m), et présence d'un champ de bosses (0..1)
