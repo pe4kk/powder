@@ -35,6 +35,7 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/objet.gdshader")
 	var g: Node3D = load("res://models/station.glb").instantiate()
 	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
+	if QUAIS: kit["Gare"] = _hausse(kit["Gare"])
 	g.free(); g = load("res://models/monde.glb").instantiate()
 	for mi in g.find_children("GareTram", "MeshInstance3D", true, false): kit["GareTram"] = mi.mesh
 	g.free()
@@ -94,7 +95,7 @@ func _hard(nm: String, t: Transform3D, mi: Node3D) -> void:
 			solids.box(t, Vector2(0, -2.2), Vector2(1.27, 1.52), -0.3, 3.0, "Gare !")
 			for x in [-7.0, 7.0]: solids.box(t, Vector2(x, 5.75), Vector2(0.06, 2.8), -0.3, 1.0, "Barrière !")
 			solids.box(t, Vector2(-5.75, 5.6), Vector2(1.25, 0.08), -0.3, 1.15, "Portillon !", true)
-			solids.box(t, Vector2(0, -1.0), Vector2(4.2, 7.8), 4.0, 5.5, "Gare !", true)      # la coque ; au-dessus, le toit porte
+			solids.box(t, Vector2(0, -1.0), Vector2(4.2, 7.8), 4.5, 5.5, "Gare !", true)      # la coque ; au-dessus, le toit porte ; dessous, on passe debout sur le quai
 			solids.toit(t, [[-4.68, 5.0], [-4.18, 6.25], [-2.45, 7.28], [2.45, 7.28], [4.18, 6.25], [4.68, 5.0]], -9.15, 7.15, "Gare")
 		"GareTram": solids.box(t, Vector2(0, 1.5), Vector2(8.7, 8.0), -7.0, 11.0, "Gare !"); solids.toit(t, [[-9.75, 12.0], [9.75, 14.0]], -7.55, 12.35, "Gare"); solids.box(t, Vector2(11.8, 6.5), Vector2(3.3, 1.2), 2.0, 3.4, "Passerelle !")
 		"Cabane": solids.box(t, Vector2.ZERO, Vector2(1.55, 1.75), -0.5, 3.1, "Cabane !"); solids.toit(t, [[-1.95, 3.51], [1.95, 3.51]], -2.05, 2.45)
@@ -179,9 +180,19 @@ func _lift(l: Dictionary) -> void:
 		for s in 8:
 			var u := s / 8.0
 			var c := p.lerp(q, u) - Vector3(0, 4.0 * u * (1.0 - u) * L * L * 0.00022, 0)
-			up.append(c + side); down.append(c - side)
+			down.append(c - side)
+			if QUAIS and not drag and not cabin and L > 16.0 and knots.size() > 2 and (i == 0 or i == knots.size() - 2):      # brin montant : à plat sous la gare, puis il rejoint sa pente ; les passagers ne traversent plus la coque
+				var J := clampf(L * 0.7, 12.0, 30.0); var e: float = [0.0, 7.5, lerpf(7.5, J, 0.25), lerpf(7.5, J, 0.5), lerpf(7.5, J, 0.75), J, lerpf(J, L, 0.33), lerpf(J, L, 0.67), L][s if i == 0 else 8 - s]      # distance à la gare
+				u = e / L if i == 0 else 1.0 - e / L; c = p.lerp(q, u) - Vector3(0, 4.0 * u * (1.0 - u) * L * L * 0.00022, 0); var y := lerpf(p.y if i == 0 else q.y, c.y, smoothstep(7.5, J, e))
+				c.y = maxf(y, minf(c.y, _ground(c.x + side.x, c.z + side.z) + 3.6))
+			up.append(c + side)
 	var ld := (knots[-1] - knots[-2]); ld.y = 0; ld = ld.normalized()
 	up.append(knots[-1] + Vector3(-ld.z, 0, ld.x) * gap); down.append(knots[-1] - Vector3(-ld.z, 0, ld.x) * gap)
+	if QUAIS and not drag and not cabin:                    # un pylône tout contre la gare tient le câble trop haut : sous la coque, le brin montant reste à 5 m
+		for k in [knots[0], knots[-1]]:
+			for q in up.size():
+				var c: Vector3 = up[q]; var e := Vector2(c.x - k.x, c.z - k.z).length(); if e > 25.0: continue
+				up[q].y = minf(c.y, maxf(k.y + maxf(0.0, e - 8.0) * 0.75, _ground(c.x, c.z) + 3.6))
 	var path := PackedVector3Array(up)
 	down.reverse(); path.append_array(PackedVector3Array(down)); path.append(path[0])
 	var cum := PackedFloat32Array(); cum.resize(path.size())
@@ -236,7 +247,8 @@ func _lift(l: Dictionary) -> void:
 	for q in path: box = box.expand(q)
 	var turn: Array[Basis] = []      # orientation des sièges sur chaque tronçon
 	for i in path.size() - 1: var d := path[i + 1] - path[i]; turn.append(Basis(Vector3.UP, atan2(d.x, d.z)))
-	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram})
+	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram, "places": 6 if six else 4})
+	if not drag and not cabin: _montee(lines[-1], up.size()); _quai(knots[0], knots[1], false, root); _quai(knots[-1], knots[-1] * 2.0 - knots[-2], true, root)
 	_brins(lines[-1], up.size(), 1.0 if drag else (12.5 if tram else 7.3), "" if drag or tram else ("Cabine" if cabin else "Siège"), 1.7 if six else 1.2)
 
 ## chaque câble, entre deux pylônes, devient un rail comme ceux du snowpark (mêmes champs que Parc.rails), dans le sens de la descente ;
@@ -277,6 +289,99 @@ func ecart(r: Dictionary, u: float) -> float:
 	var s := lerpf(r.arc[i], r.arc[i + 1], (u - r.pts[i].x) / maxf(0.01, r.pts[i + 1].x - r.pts[i].x)); var step: float = r.line.len / r.line.n
 	return fposmod(s - _t * r.line.speed + step * 0.5, step) - step * 0.5
 
+# ------------------------------------------------------------------ s'asseoir sur un siège qui monte (skier.gd : _assoir, _telesiege)
+var montants := {}               # case de 8 m -> portées montantes des télésièges
+var nacelle := {}                # le siège qui porte (ou vient de porter) le joueur : {l, i, x, s, a, v, yaw, T, libre}
+var avance := 0.0                # temps déjà écoulé dans l'image pour la physique, réglé par main.gd (les sièges, eux, bougent une fois par image)
+const PIEDS := Vector3(0, -2.70, 0.53)       # sous les skis d'un passager, dans le repère du siège (pieds sur le repose-pieds)
+const LIBRES := {4: [[0, 1, 2, 3], [2], [0, 3]], 6: [[0, 1, 2, 3, 4, 5], [3], [0, 4, 5]]}      # places libres : siège vide, occupé 1, occupé 2 (tools/make_station.py)
+
+func _montee(l: Dictionary, nu: int) -> void:
+	for i in (nu - 1) / 8:
+		var a: Vector3 = l.path[i * 8]; var b: Vector3 = l.path[i * 8 + 8] if i * 8 + 8 < nu - 1 else l.path[nu - 1]; var o := Vector2(a.x, a.z); var L := o.distance_to(Vector2(b.x, b.z)); var f := (Vector2(b.x, b.z) - o) / L
+		var r := {"l": l, "k": i * 8, "o": o, "f": f, "w": Vector2(f.y, -f.x), "len": L, "us": range(9).map(func(j): var q: Vector3 = l.path[i * 8 + j]; return (Vector2(q.x, q.z) - o).dot(f))}; var seen := {}; var u := -2.0
+		while u < L + 2.0:
+			for v in [-3.0, 0.0, 3.0]:
+				var q: Vector2 = o + f * u + r.w * v; var k := Vector2i(floori(q.x / 8.0), floori(q.y / 8.0))
+				if seen.has(k): continue
+				seen[k] = true
+				if not montants.has(k): montants[k] = []
+				montants[k].append(r)
+			u += 3.0
+
+## point du câble et tronçon à l'abscisse s
+func _sur(l: Dictionary, s: float) -> int: return clampi((l.cum as PackedFloat32Array).bsearch(s) - 1, 0, l.turn.size() - 1)
+func cable(l: Dictionary, s: float) -> Vector3: var k := _sur(l, s); return (l.path[k] as Vector3).lerp(l.path[k + 1], (s - l.cum[k]) / maxf(0.001, l.cum[k + 1] - l.cum[k]))
+## le même, arrondi sur 2,4 m : le siège passe un pylône sans cassure
+func _doux(l: Dictionary, s: float) -> Vector3:
+	var h := minf(1.2, minf(s, l.half - s)); if h <= 0.01: return cable(l, s)      # fenêtre symétrique, qui se referme en douceur aux deux bouts
+	var p := Vector3.ZERO
+	for i in 7: p += cable(l, s + (i - 3) * h / 3.0)
+	return p / 7.0
+## repère d'un siège : a = balancement d'avant en arrière
+func suspendu(l: Dictionary, s: float, yaw: float, a: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, a), _doux(l, s))
+func place_x(l: Dictionary, n: int) -> float: return (n - (l.places - 1) * 0.5) * 0.52
+func occupe(i: int) -> int: return 0 if i % 5 == 4 else 1 + i % 2
+## abscisse du siège i au plus près de s
+func abscisse(l: Dictionary, i: int, s: float) -> float: var e: float = _tm() * l.speed + i * l.len / l.n - s; return s + fposmod(e + l.len * 0.5, l.len) - l.len * 0.5
+func _tm() -> float: return _t + avance
+
+## siège montant le plus proche de p, avec sa place libre la plus proche : écarts dans le repère du siège (x de côté, z devant, y au-dessus des pieds d'un passager) ; {} si rien à moins de 4 m
+func siege_pres(p: Vector3) -> Dictionary:
+	for r in montants.get(Vector2i(floori(p.x / 8.0), floori(p.z / 8.0)), []):
+		var q := Vector2(p.x, p.z) - (r.o as Vector2); var u := q.dot(r.f); var x := q.dot(r.w)
+		if u < -0.5 or u > r.len + 0.5 or absf(x) > 3.0: continue
+		var l: Dictionary = r.l; var j := 0
+		while j < 7 and u > r.us[j + 1]: j += 1
+		var k: int = r.k + j; var s: float = l.cum[k] + maxf(0.0, u - r.us[j]) / (r.us[j + 1] - r.us[j]) * (l.cum[k + 1] - l.cum[k]); var step: float = l.len / l.n
+		var i := roundi((s - _tm() * l.speed) / step); var at: float = i * step + _tm() * l.speed; i = posmod(i, l.n)
+		if absf(at - s) > 4.0 or at < 0.0 or at > l.half - 14.0: continue
+		var best := INF; var px := 0.0
+		for n in LIBRES[l.places][occupe(i)]: var e := place_x(l, n); if absf(e - x) < absf(best): best = x - e; px = e
+		return {"l": l, "i": i, "s": at, "px": px, "x": best, "z": s - at - PIEDS.z, "y": p.y - cable(l, at).y - PIEDS.y, "f": r.f, "w": r.w}
+	return {}
+
+## quai de neige sous le câble, à l'embarquement (le siège arrive à hauteur de jambes) et au débarquement (il se lève, la rampe le rend à la piste)
+const QUAIS := true
+var quais := []                  # [centre, axe, demi-longueur] (contrôles)
+## la grande roue et le train de pneus remontent un peu sous la coque : on passe debout dessous
+func _hausse(m: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for f in m.get_surface_count():
+		var arr := m.surface_get_arrays(f); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in v.size(): if v[i].y > 3.1 and v[i].y < 3.99: v[i].y += 0.62
+		arr[Mesh.ARRAY_VERTEX] = v; out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); out.surface_set_material(f, m.surface_get_material(f))
+	return out
+func quai_pres(p: Vector2) -> float: return quais.reduce(func(d, q): return d if q[3] else minf(d, p.distance_to(q[0])), INF)      # quai d'embarquement le plus proche (m)
+func _quai(k: Vector3, vers: Vector3, haut: bool, root: Node3D) -> void:
+	if not QUAIS or hf.reach(k.x, k.z) > hf.half - Skier.EDGE - 12.0: return                    # au bord du domaine, on ne peut pas s'y rendre
+	var f := Vector2(vers.x - k.x, vers.z - k.z).normalized(); var w := Vector2(f.y, -f.x); var o := Vector2(k.x, k.z) - w * 2.9; var H := k.y - 5.0 + (1.72 if haut else 1.70)
+	var side := func(t: float) -> float: var q := o + f * t; return minf(minf(_ground(q.x + w.x * 1.3, q.y + w.y * 1.3), _ground(q.x - w.x * 1.3, q.y - w.y * 1.3)), _ground(q.x, q.y))
+	var pts := [Vector2(-3.0 if haut else -1.8, H), Vector2(1.2 if haut else 3.6, H)]
+	for e in [[-1.0, 0.9 if haut else 0.25], [1.0, 0.24 if haut else 0.42]]:            # pentes de l'arrière puis de l'avant, jusqu'à la neige
+		var t: float = pts[0].x if e[0] < 0.0 else pts[-1].x; var y := H; var sl: float = e[1]
+		for n in 40:
+			t += e[0] * 0.5; if n > 24: sl = minf(sl + 0.03, 0.6)
+			if e[0] < 0.0 and not haut and (n > 22 or n > 14 and mask.building(o.x + f.x * (t - 1.0), o.y + f.y * (t - 1.0)) > 0.2): sl = 1.2
+			y -= sl * 0.5; var q := Vector2(t, y)
+			if e[0] < 0.0: pts.push_front(q)
+			else: pts.append(q)
+			if y < side.call(t) - 0.05: break
+	var m: float = (pts[0].x + pts[-1].x) * 0.5; var c: Vector2 = o + f * m; var tr := Transform3D(Basis(Vector3(f.x, 0, f.y), Vector3.UP, Vector3(-f.y, 0, f.x)), Vector3(c.x, 0, c.y))
+	solids.toit(tr, pts.map(func(q): return [q.x - m, q.y]), -1.3, 1.3, "Quai"); quais.append([c, f, (pts[-1].x - pts[0].x) * 0.5, haut])
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var W := Vector3(w.x, 0, w.y); var P := func(q: Vector2, v: float) -> Vector3: var a := o + f * q.x + w * v; return Vector3(a.x, q.y, a.y)
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]; var b: Vector2 = pts[i + 1]; var n := Vector3(f.x, 0, f.y) * (a.y - b.y) + Vector3.UP * (b.x - a.x); var lo := Vector2(a.x, side.call(a.x) - 0.6); var hi := Vector2(b.x, side.call(b.x) - 0.6)
+		_quad(st, [P.call(a, -1.3), P.call(a, 1.3), P.call(b, 1.3), P.call(b, -1.3)], n.normalized(), [], Color(0.80, 0.84, 0.90))
+		var d := Vector2(0, -0.22)
+		for v in [-1.3, 1.3]:
+			if a.y > lo.y and b.y > hi.y: _quad(st, [P.call(a + d, v), P.call(b + d, v), P.call(hi, v), P.call(lo, v)], W * signf(v), [], Color(0.10, 0.075, 0.055))
+			_quad(st, [P.call(a, v), P.call(b, v), P.call(b + d, v), P.call(a + d, v)], W * signf(v), [], Color(0.80, 0.84, 0.90))
+		var top := minf(a.y, b.y) - 0.05
+		if i % 2 == 0: top = minf(top, (pts[mini(i + 2, pts.size() - 1)] as Vector2).y - 0.05); var e: Vector2 = pts[mini(i + 2, pts.size() - 1)]; solids.box(tr, Vector2((a.x + e.x) * 0.5 - m, 0), Vector2((e.x - a.x) * 0.5, 1.28), lo.y, top, "Quai !", true)
+	if not haut: _quad(st, [P.call(Vector2(1.4, H + 0.02), -1.2), P.call(Vector2(1.4, H + 0.02), 1.2), P.call(Vector2(1.55, H + 0.02), 1.2), P.call(Vector2(1.55, H + 0.02), -1.2)], Vector3.UP, [], Color(0.62, 0.03, 0.04))      # ligne d'attente
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.visibility_range_end = 900.0; root.add_child(mi)
+
 func _outside(b: AABB, planes: Array[Plane]) -> bool:
 	for p in planes:
 		if p.distance_to(b.get_support(-p.normal)) > 0.0: return true
@@ -284,7 +389,8 @@ func _outside(b: AABB, planes: Array[Plane]) -> bool:
 
 func update(dt: float, cam: Vector3) -> void:
 	_t += dt; var eye := get_viewport().get_camera_3d() if is_inside_tree() else null; var planes: Array[Plane] = eye.get_frustum() if eye != null else [] as Array[Plane]
-	lift_near = 1e9
+	lift_near = 1e9; avance = 0.0
+	if nacelle.get("libre", false): _calme(dt)
 	for l in lines:
 		var near: Vector3 = cam.clamp(l.box.position, l.box.end)
 		var dc := near.distance_to(cam)
@@ -313,13 +419,14 @@ func update(dt: float, cam: Vector3) -> void:
 		var s := fmod(_t * l.speed, l.len)
 		var k := cum.bsearch(s) - 1
 		var multi: bool = l.mms.size() > 1
-		var used := PackedInt32Array(); used.resize(l.mms.size())
+		var used := PackedInt32Array(); used.resize(l.mms.size()); var mine: int = nacelle.i if not nacelle.is_empty() and is_same(nacelle.l, l) else -1
 		for i in l.n:
 			while cum[k + 1] < s:
 				k += 1
 				if k >= cum.size() - 1: k = 0
 			var p := path[k].lerp(path[k + 1], (s - cum[k]) / maxf(0.001, cum[k + 1] - cum[k]))
 			var tr := Transform3D(turn[k], p)
+			if i == mine: tr = nacelle.T                # le siège du joueur : exactement là où il est assis, balancement compris
 			var v := 0
 			if multi:
 				# à la montée : sièges occupés ; à la descente : sièges vides
@@ -330,6 +437,17 @@ func update(dt: float, cam: Vector3) -> void:
 			s += step
 			if s >= l.len: s -= l.len; k = 0
 		for q in used.size(): l.mms[q].visible_instance_count = used[q]
+
+## balancement du siège, un pas : pendule amorti ; le cap rattrape celui du tronçon (aux pylônes, il ne saute pas)
+func balance(n: Dictionary, dt: float) -> void:
+	n.v += (-4.0 * n.a - 0.55 * n.v) * dt; n.a += n.v * dt; n.yaw += wrapf((n.l.turn[_sur(n.l, n.s)] as Basis).get_euler().y - n.yaw, -PI, PI) * minf(1.0, dt * 2.5)
+
+## le joueur vient de le quitter : il se balance encore un peu, puis redevient un siège comme les autres
+func _calme(dt: float) -> void:
+	var n := nacelle; n.s = fposmod(abscisse(n.l, n.i, n.s), n.l.len)
+	for i in 4: balance(n, dt * 0.25)
+	n.T = suspendu(n.l, n.s, n.yaw, n.a); n.t += dt
+	if n.t > 2.0 and (n.t > 12.0 or absf(n.a) + absf(n.v) < 0.004): nacelle = {}
 
 # ------------------------------------------------------------------ bâtiments
 func finish_near() -> void:

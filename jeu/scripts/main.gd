@@ -464,7 +464,7 @@ func _process(dt: float) -> void:
 			acc += dt
 			while acc >= STEP:
 				_p0 = [skier.pos, skier.yaw, skier.lean, skier.flip]
-				skier.step(STEP, inp); slalom.step(STEP, skier); acc -= STEP
+				station.avance = dt - acc + STEP; skier.step(STEP, inp); slalom.step(STEP, skier); acc -= STEP
 			_track_run(dt)
 		_sync_view(acc / STEP if not hold else 1.0)
 		if not frozen:
@@ -489,6 +489,9 @@ func _process(dt: float) -> void:
 			if ev == "jump": audio.play("jump", _loud(0.8))
 			if ev == "jumped": _jumped(skier.jump_info)
 			if ev == "railon": audio.play("metal", _loud(0.45), 1.15); _puff(0.12)
+			if ev == "assis":
+				audio.play("land", 0.22)
+				if not _tele_hint: _tele_hint = true; _tell("Espace : descendre du siège", 3.0)
 			if ev == "railed": _railed(skier.rail_info)
 			if ev == "metal": audio.play("metal", _loud(0.7))
 			if ev == "land": _puff(0.5)
@@ -772,13 +775,15 @@ func _sync_view(u: float) -> void:
 	if _p0.is_empty() or u >= 1.0 or (_p0[0] as Vector3).distance_to(skier.pos) > 3.0: v_pos = skier.pos; v_yaw = skier.yaw; v_lean = skier.lean; v_flip = skier.flip
 	else: v_pos = (_p0[0] as Vector3).lerp(skier.pos, u); v_yaw = lerp_angle(_p0[1], skier.yaw, u); v_lean = lerpf(_p0[2], skier.lean, u); v_flip = lerp_angle(_p0[3], skier.flip, u)
 
+var _tour := 0.6                 # angle de la caméra autour du siège
+var _tele_hint := false          # « Espace : descendre », une fois par partie
 func _update_body(dt: float) -> void:
-	var goal := skier.normal
-	if not skier.grounded and not skier.riding and skier.speed() > 3.0:                  # en l'air : skis dans le sens du vol
+	var goal := skier.normal; var assis := not skier.assis.is_empty(); var tenu := skier.grounded or skier.riding or assis
+	if not tenu and skier.speed() > 3.0:                  # en l'air : skis dans le sens du vol
 		var vd := skier.vel.normalized()
 		goal = (Vector3.UP - vd * vd.y).normalized().slerp(skier.normal, 0.25)
-	_up = goal if dt >= 0.99 else _up.slerp(goal, 1.0 - exp(-dt * (18.0 if skier.grounded or skier.riding else 7.0))).normalized()
-	_air = move_toward(_air, 0.0 if skier.grounded or skier.riding else 1.0, dt * (4.0 if not skier.riding else 9.0))
+	_up = goal if dt >= 0.99 else _up.slerp(goal, 1.0 - exp(-dt * (18.0 if tenu else 7.0))).normalized()
+	_air = move_toward(_air, 0.0 if tenu else 1.0, dt * (4.0 if not skier.riding else 9.0))
 	var up := _up
 	var vlean := -v_lean if skier.switch else v_lean              # en arrière, la gauche du corps est la droite de la course
 	var yaw := v_yaw - signf(v_lean) * skier.over * 0.24        # en dérapage, les skis se mettent un peu en travers
@@ -787,12 +792,13 @@ func _update_body(dt: float) -> void:
 	var left := up.cross(fwd)
 	var b := Basis(left, up, fwd)
 	var p := v_pos
-	body.global_transform = Transform3D(b, p)
+	body.global_transform = Transform3D(b, p); body.tr_sit = smoothstep(0.0, 1.0, skier.assise)
+	if assis: var q := skier.pose_assise(_vu); station.nacelle.T = q[0]; body.global_transform = Transform3D(q[2], q[1]); _up = (q[2] as Basis).y
 	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (1.2 * skier.crash_t if skier.rising else 0.0) + skier.wobble * 0.3
 	# bosses : les genoux montent sur la crête et se déplient dans le creux, le buste reste calme
 	var mog := core.bumpy(p.x, p.z) if skier.grounded and skier.crash_t <= 0.0 else 0.0
 	ct += (core.bump(p.x, p.z) - 0.26) * 1.7 * mog
-	var w_air := 0.0 if skier.grounded or skier.riding else 1.0
+	var w_air := 0.0 if tenu else 1.0
 	if skier.riding: ct += 0.30
 	var ph := absf(skier.flip) / TAU; var fw := w_air if skier.flip_way != 0 or ph > 0.02 else 0.0; var land := w_air * (1.0 - smoothstep(0.16, 0.46, skier.eta)) if skier.big else 0.0
 	var arch := fw * (1.0 - smoothstep(0.05, 0.20, ph)) * (1.0 if skier.flip_way < 0 else 0.35); var grp := fw * smoothstep(0.07, 0.24, ph) * (1.0 - smoothstep(0.66, 0.90, ph)); var open := maxf(land, fw * smoothstep(0.74, 0.94, ph)) * (1.0 - skier.grab)
@@ -899,9 +905,18 @@ func _update_camera(dt: float, snap: bool) -> void:
 		cam_pos = eye
 		camera.position = eye
 		var gz := fwd.rotated(Vector3.UP, look_off.x)
-		camera.look_at(eye + gz * 10.0 - upv * (5.1 - look_off.y * 9.0), (Vector3.UP * 0.6 * (1.0 - smoothstep(0.0, 0.5, absf(wrapf(v_flip, -PI, PI)))) + upv * 0.4 + tilt).normalized())
+		camera.look_at(eye + gz * 10.0 - upv * (5.1 - 2.3 * body.tr_sit - look_off.y * 9.0), (Vector3.UP * 0.6 * (1.0 - smoothstep(0.0, 0.5, absf(wrapf(v_flip, -PI, PI)))) + upv * 0.4 + tilt).normalized())
 		camera.fov = lerpf(camera.fov, 86.0 + minf(8.0, sp * 0.25), 1.0 if snap else minf(1.0, dt * 2.0))
 		return
+	elif not skier.assis.is_empty():                              # sur le siège : du côté opposé aux pylônes ; de trois quarts arrière, ou de trois quarts avant quand des passagers le cacheraient, droit derrière et basse près des gares, pour passer sous la coque avec lui
+		var sg := skier.assis; var gare := maxf(1.0 - smoothstep(4.0, 16.0, sg.s), smoothstep(sg.l.half - 22.0, sg.l.half - 11.0, sg.s)); var but := 0.3 if sg.s > sg.l.half - 34.0 or sg.s < 8.0 else (2.25 if station.occupe(sg.i) > 0 and sg.x > -0.7 * (sg.l.places - 1) * 0.5 else 1.12)
+		if sg.t < 0.1: _tour = 0.3
+		_tour = but if snap else _tour + (but - _tour) * minf(1.0, dt * 0.9)
+		var fs := Vector3(sin(skier.assis.yaw), 0, cos(skier.assis.yaw)); var out := (-fs).rotated(Vector3.UP, _tour + look_off.x); var d := (3.9 if cam_mode == 0 else 9.0) * cam_zoom; var up := lerpf(2.0 if cam_mode == 0 else 3.6, 1.5, gare) + look_off.y * -3.0; d = lerpf(d, minf(d, 3.6), gare)
+		for q in [1.0, 0.8, 0.62, 0.5]:                            # un sapin de la lisière : on se rapproche
+			target = p + out * d * q + Vector3(0, up, 0); var tr := forest.nearest(target.x, target.z, 4.0)
+			if tr.i < 0 or tr.d > 1.0 + forest.hs[tr.i] * 0.13 or target.y > core.height(target.x, target.z) + forest.hs[tr.i] + 0.5: break
+		target.y = maxf(target.y, core.height(target.x, target.z) + 1.3); look = p + fs * (0.45 + 0.9 * cos(_tour)) + Vector3(0, 0.62, 0); _steep = lerpf(_steep, 0.0, minf(1.0, dt * 2.0))
 	else:
 		var fast := smoothstep(10.0, 26.0, sp)               # plus ça va vite, plus la caméra descend
 		var far: Array = [[0.62, 0.70], [0.80, 0.85], [1.0, 1.0]][clampi(int(args.get("camd", menu.opts.get("cam", 0))), 0, 2)]; var dist := ((6.6 - 0.5 * fast) * float(far[0]) if cam_mode == 0 else 16.0) * cam_zoom
@@ -921,6 +936,8 @@ func _update_camera(dt: float, snap: bool) -> void:
 		_steep = st if snap else lerpf(_steep, st, 1.0 - exp(-2.2 * dt))
 		height += _steep * 2.6
 		target.y = maxf(p.y + height + look_off.y * -3.0, core.height(target.x, target.z) + 1.3)
+		var ciel := minf(solids.plafond(p.x, p.z, p.y + 1.2), solids.plafond(target.x, target.z, p.y + 1.2)) - 1.1      # sous la coque d'une gare : la caméra se baisse au lieu d'entrer dedans
+		if ciel < target.y: target.y = maxf(ciel, core.height(target.x, target.z) + 1.3)
 		look = p + back * 5.0 + Vector3(0, 1.0 + look_off.y * 3.0 - _steep * 6.5, 0)
 	var k := 1.0 if snap else minf(1.0, dt * (30.0 if cam_mode == 2 else 6.0))
 	k = 1.0 if snap else 1.0 - exp(-6.0 * dt)
@@ -1182,7 +1199,8 @@ func _lift_here() -> void:
 		if lifts[i].has("line"): continue
 		var d: float = p.distance_to(lifts[i].bottom)
 		if d < bd: bd = d; _at_lift = i
-	if _at_lift >= 0: _tell("E : prendre la remontée   ·   %s   ·   %d m" % [lifts[_at_lift].name, core.height(lifts[_at_lift].top.x, lifts[_at_lift].top.y)], 0.3)
+	if not skier.assis.is_empty(): return
+	if _at_lift >= 0: _tell("E : prendre la remontée   ·   %s   ·   %d m" % [lifts[_at_lift].name, core.height(lifts[_at_lift].top.x, lifts[_at_lift].top.y)] + ("" if _tele_hint or station.quai_pres(p) > 34.0 else "   ·   ou monte sur le quai et attends un siège"), 0.3)
 func _ride() -> void:
 	if _at_lift < 0 or _fade.color.a > 0.0: return
 	var i := _at_lift; var tw := create_tween(); audio.play("go", 0.2)
