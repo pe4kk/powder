@@ -1,2 +1,5 @@
 exports/
 __pycache__/
+
+# copies de travail temporaires des sous-agents
+.claude/worktrees/
