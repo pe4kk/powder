@@ -3,6 +3,10 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Livraison des retours du testeur
+- Tous les lots ci-dessous réunis sur `main`. Vérifié sur la version finale : 21 contrôles, 4 descentes et 5 slaloms (une chute au bas de Mont-Blanc à 130 km/h, contre un bâtiment), images. Rien joué à la main.
+- Aspérités : 2 à 5 petits envols de plus par kilomètre selon la piste ; aucun sur la ligne testée de Cachette et de Saint-Jacques.
+
 ## 2026-12-23 · Toutes les tenues libres
 - Les 14 tenues sont ouvertes dès le départ (`Monde.FREE_WEAR`), à sa demande ; les annonces de tenues gagnées sont coupées, les masques se gagnent toujours. Vérifié : lancement, `collection`.
 
