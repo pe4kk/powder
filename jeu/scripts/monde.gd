@@ -40,9 +40,9 @@ func _init(h: HeightField, st: Station) -> void:
 	g.free()
 	kit["Ratelier"] = station.kit["Ratelier"]
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monde.json")); var i := 0
-	if FileAccess.file_exists(SAVE):
-		var o = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if o is Dictionary: found = o.get("lieux", {}); taken = o.get("etoiles", {})
+	var o := GameMenu.lire(SAVE)
+	if o.get("lieux") is Dictionary: found = o.lieux
+	if o.get("etoiles") is Dictionary: taken = o.etoiles
 	for l in d.lieux:
 		i += 1
 		if l.k != "decor":
@@ -167,7 +167,6 @@ func _hop(b: Dictionary, dt: float) -> void:
 func flush() -> void:
 	_dirty = 0.0
 	if not save: return
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"lieux": found, "etoiles": taken}))
+	GameMenu.ecrire(SAVE, {"lieux": found, "etoiles": taken})
 func _exit_tree() -> void:
 	if _dirty > 0.0: flush()

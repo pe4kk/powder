@@ -66,6 +66,7 @@ func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 		resized.connect(refresh)
 		_top = Control.new(); _top.mouse_filter = Control.MOUSE_FILTER_IGNORE; _top.set_anchors_preset(Control.PRESET_FULL_RECT); _top.draw.connect(_draw_top); add_child(_top)
 
+func _notification(what: int) -> void: if what == NOTIFICATION_VISIBILITY_CHANGED: _drag = false
 func _exit_tree() -> void: if plan != null: plan.stop()
 
 ## la même chose que la molette, au clavier (+ −, Page haut et bas) et à la manette (gâchettes)
@@ -82,7 +83,7 @@ func _process(dt: float) -> void:
 
 func _zoom(closer: bool, at: Vector2) -> void:
 	var before := screen_to_world(at); mpp = clampf(mpp * (0.87 if closer else 1.15), 0.4, minf(14.0, 2.0 * half / maxf(size.y - BAR, 1.0))); center += before - screen_to_world(at)
-	_shift(); _aim()
+	_shift(); _aim(); _drag_from = _hover; _drag_center = center      # zoom pendant qu'on fait glisser : on repart d'ici, sans saut
 
 ## la carte remplit toujours l'écran
 func _frame() -> void:
@@ -288,17 +289,18 @@ func _gui_input(e: InputEvent) -> void:
 			if mb.pressed:
 				_drag = true; _moved = false; _drag_from = mb.position; _drag_center = center
 			else:
-				_drag = false
-				if not _moved:
+				var held := _drag and visible; _drag = false      # plan fermé bouton enfoncé : Godot envoie un faux relâcher, qui ne choisit rien
+				if held and not _moved and mb.position.y > BAR:      # le bandeau du haut cache la carte : rien à choisir dessous
 					var i := _dot(mb.position)
 					var rc := _race(mb.position)
-					if not rc.is_empty() and mb.position.y > BAR: race.emit(rc.line)
+					if not rc.is_empty(): race.emit(rc.line)
 					elif i >= 0: teleport.emit(i)
-					elif mb.position.y > BAR: teleport_at.emit(screen_to_world(mb.position))
+					else: teleport_at.emit(screen_to_world(mb.position))
 	elif e is InputEventMouseMotion and not _drag:
 		_hover = (e as InputEventMouseMotion).position; _aim(); _top.queue_redraw()
 	elif e is InputEventMouseMotion:
 		var mm := e as InputEventMouseMotion
+		if not mm.button_mask & MOUSE_BUTTON_MASK_LEFT: _drag = false; _hover = mm.position; _aim(); _top.queue_redraw(); return      # bouton lâché ailleurs, ou plan fermé entre-temps
 		if mm.position.distance_to(_drag_from) > 4.0: _moved = true
 		center = _drag_center - (mm.position - _drag_from) * mpp; _hover = mm.position
 		_on = {}; _shift()

@@ -29,12 +29,9 @@ var save := true
 var _timer: Timer
 
 func _init() -> void:
-	if FileAccess.file_exists(SAVE):
-		var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if j is Dictionary:
-			points = int(j.get("points", 0)); var f = j.get("figures", {})
-			if f is Dictionary:
-				for e in LIST: if f.get(e[0]) is Array and f[e[0]].size() == 2: done[e[0]] = [int(f[e[0]][0]), int(f[e[0]][1])]
+	var j := GameMenu.lire(SAVE); points = maxi(0, int(GameMenu.nombre(j.get("points")))); var f = j.get("figures", {})
+	if f is Dictionary:
+		for e in LIST: if f.get(e[0]) is Array and f[e[0]].size() == 2: done[e[0]] = [int(GameMenu.nombre(f[e[0]][0], 1.0)), int(GameMenu.nombre(f[e[0]][1]))]
 	_timer = Timer.new(); _timer.one_shot = true; _timer.wait_time = 6.0; _timer.timeout.connect(flush); add_child(_timer)
 
 func count(fam := -1) -> Vector2i:      # (réussies, en tout)
@@ -113,8 +110,7 @@ func _later() -> void:
 func flush() -> void:
 	_timer.stop()
 	if not save: return
-	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"points": points, "figures": done})); f.close(); DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+	GameMenu.ecrire(SAVE, {"points": points, "figures": done})
 func _exit_tree() -> void:
 	if not _timer.is_stopped(): flush()
 

@@ -37,9 +37,8 @@ func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Fon
 	var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/ghost.gdshader")
 	for i in 2:
 		var g := MeshInstance3D.new(); g.mesh = Crowd.model(); g.material_override = gm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false; add_child(g); _ghosts.append(g)
-	if FileAccess.file_exists(SAVE):
-		var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if j is Dictionary: best = j
+	var j := GameMenu.lire(SAVE)
+	for nm in j: if j[nm] is Dictionary and bon(j[nm]): best[nm] = j[nm]
 	var by := {}
 	for p in features["pistes"]:
 		if p.get("area", false) or str(p["name"]) == "" or p["diff"] == "park": continue
@@ -127,6 +126,11 @@ func card(l: Dictionary) -> String:
 	var b := float(best.get(l.name, {}).get("time", 0.0)); var g := target(l.name); var t: String = l.name
 	if b > 0.0: var m := medal(l.name, b); t += "   record " + GameMenu.fmt(b) + ("  (%s)" % m if m != "" else "")
 	return t + ("   à battre : %s %s" % [g[0], GameMenu.fmt(g[1])] if not g.is_empty() else "")
+
+## record lisible : un temps, et s'ils y sont, des écarts et un fantôme bien formés (sinon il est ignoré, au lieu de casser la course)
+static func bon(r: Dictionary) -> bool:
+	var num := func(x): return x is float or x is int
+	return GameMenu.nombre(r.get("time")) > 0.0 and r.get("splits", []) is Array and r.get("splits", []).all(num) and r.get("ghost", []) is Array and r.get("ghost", []).all(func(a): return a is Array and a.size() == 5 and a.all(num))
 
 ## tronçons du même nom mis bout à bout (la plus longue descente), puis place des deux lignes
 func _line(nm: String, segs: Array, spawns: Array, autre := []) -> Dictionary:
@@ -307,10 +311,7 @@ func _done(r: Dictionary, run: Dictionary) -> void:
 		best[nm] = {"time": r.time, "splits": r.splits, "ghost": r.rec}
 		if save:
 			_flush(); var copy := best.duplicate()      # les records eux-mêmes ne sont jamais modifiés, seulement remplacés
-			_writing = WorkerThreadPool.add_task(func():      # 20 ms de mise en forme et d'écriture : hors de l'image
-				var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-				if f == null: return
-				f.store_string(JSON.stringify(copy)); f.close(); DirAccess.rename_absolute(SAVE + ".tmp", SAVE))      # d'un coup : une coupure pendant l'écriture ne vide pas les records
+			_writing = WorkerThreadPool.add_task(func(): GameMenu.ecrire(SAVE, copy))      # 20 ms de mise en forme et d'écriture : hors de l'image
 
 var _writing := -1
 func _flush() -> void:
