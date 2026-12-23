@@ -24,6 +24,7 @@ func _init(h: HeightField) -> void:
 	for q in j.demi: demi.append(q)
 	for m in j.modules:
 		var f := Vector2(sin(m.yaw), cos(m.yaw)); var P: Array = m.P; var e := {"o": Vector2(m.x, m.z), "f": f, "w": Vector2(-f.y, f.x), "u0": float(P[0][0]), "u1": float(P[-1][0]), "wk": float(m.wk), "wl": float(m.wl), "gap": float(m.get("gap", 0.0)), "P": P, "kind": m.kind, "ligne": m.ligne, "yaw": float(m.yaw), "s": float(m.s), "nom": str(m.get("nom", "")), "bord": float(m.get("bord", BORD)), "fg": float(m.fl[0]) if m.has("fl") else FLANC, "fd": float(m.fl[1]) if m.has("fl") else FLANC, "net": m.kind != "doux"}
+		if not m.has("rail"): _raccord(e)
 		var y := PackedFloat32Array(); var k := 0; var n := int((e.u1 - e.u0) / PAS) + 1
 		for i in n:
 			var u: float = e.u0 + i * PAS
@@ -34,6 +35,12 @@ func _init(h: HeightField) -> void:
 			var pts := PackedVector2Array(); for q in m.rail: pts.append(Vector2(q[0], q[1]))
 			var r := {"o": e.o, "f": f, "w": e.w, "a": pts[0].x, "b": pts[-1].x, "pts": pts, "hw": float(m.w), "box": m.kind == "box", "yaw": float(m.yaw), "len": float(m.len), "ligne": m.ligne, "h": float(m.h)}
 			rails.append(r); _index(_gr, r, -7.0, r.b, 1.6)
+
+## le bout d'une réception qui s'arrête au-dessus de la neige est prolongé en pente douce jusqu'à elle : ni marche, ni vide sous la forme
+func _raccord(e: Dictionary) -> void:
+	var g := func(u: float) -> float: return range(-4, 5).map(func(i): var q: Vector2 = e.o + e.f * u + e.w * _large(e, u) * i / 4.0; return hf.base(q.x, q.y)).min()
+	var d: float = e.P[-1][1] - g.call(e.u1)
+	if d > 0.06: var u: float = e.u1 + clampf(d * 9.0, 2.0, 8.0); e.P.append([u, g.call(u) - 0.05]); e.u1 = u
 
 func _index(g: Dictionary, e: Dictionary, a: float, b: float, r: float) -> void:
 	var u := a
