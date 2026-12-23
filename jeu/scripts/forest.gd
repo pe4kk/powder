@@ -1,7 +1,15 @@
 ## Forêt : 48 600 sapins aux positions réelles (relevé IGN : MNS − MNT), à facettes (tools/make_nature.py) ;
-## trois niveaux de détail par carré de 128 m, plus deux niveaux très détaillés autour du skieur (tools/make_sapins.py).
+## quatre niveaux de détail par carré (de près : tools/make_sapins.py ; de loin : scripts/sapin_loin.gd), plus deux niveaux très détaillés autour du skieur.
 class_name Forest
 extends Node3D
+
+## Forêt au loin : 0 comme relevée, 1 un peu plus dense, 2 nettement plus dense. Ne change rien à moins de 300 m : ni les arbres qu'on touche, ni leur collision.
+const DENSE := 1
+const EXTRA := [0, 1, 2]            # sapins d'appoint essayés autour de chaque vrai sapin (voir _fill)
+const LARGE := [0.0, 0.16, 0.34]    # élargissement des silhouettes au plus loin
+const SHADE := [0.0, 0.38, 0.66]    # ombre du sous-bois au loin (sous_bois, dans terrain.gdshader)
+var woods: ImageTexture             # voir _init
+static var dense := DENSE           # --foret=0..2 : pour comparer
 
 var xs := PackedFloat32Array()
 var zs := PackedFloat32Array()
@@ -44,6 +52,7 @@ void vertex() {
 }"""
 
 func _init(path: String, hf: HeightField, mask: Mask) -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--foret="): dense = clampi(int(a.get_slice("=", 1)), 0, 2)
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	raw.append_array(FileAccess.get_file_as_bytes("res://data/groves.f32").to_float32_array())      # bosquets d'altitude (tools/place_rocks.py)
 	count = raw.size() / 3
@@ -54,7 +63,13 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 		var k := Vector2i(floori(xs[i] / GCELL), floori(zs[i] / GCELL))
 		if not _grid.has(k): _grid[k] = PackedInt32Array()
 		_grid[k].append(i)
-	_hf = hf
+	_hf = hf; _mask = mask
+	# sapins par carré de 32 m, étalés sur quatre carrés : l'ombre du sous-bois au loin (terrain.gdshader) suit les vrais arbres, pas le masque
+	var wood := PackedFloat32Array(); wood.resize(256 * 256)
+	for i in count:
+		var fx := clampf((xs[i] - hf.cx + hf.half) / 32.0 - 0.5, 0.0, 254.0); var fz := clampf((zs[i] - hf.cz + hf.half) / 32.0 - 0.5, 0.0, 254.0); var c := int(fx); var j := int(fz); fx -= c; fz -= j; var o := j * 256 + c
+		wood[o] += (1.0 - fx) * (1.0 - fz); wood[o + 1] += fx * (1.0 - fz); wood[o + 256] += (1.0 - fx) * fz; wood[o + 257] += fx * fz
+	woods = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_RF, wood.to_byte_array()))
 
 ## sapin le plus « pénétré » autour d'un point
 func nearest(x: float, z: float, r: float) -> Dictionary:
@@ -93,7 +108,10 @@ func sunlit(p: Vector3, sun: Vector3) -> float:
 ## change la famille d'arbres sans rien reconstruire (trois niveaux de détail x quatre espèces, puis les deux niveaux de près)
 func restyle(meshes: Array) -> void:
 	_meshes = meshes
-	for l in 2: _fuse(meshes.slice(SP * (l + 1), SP * (l + 2)), _far_mesh[l], _far_mat[l])
+	var real := meshes.size() > SP * 3      # familles d'origine : elles gardent leurs modèles
+	for l in 3:
+		_fuse(SapinLoin.models(l) if real else meshes.slice(SP * mini(l + 1, 2), SP * mini(l + 2, 3)), _far_mesh[l], _far_mat[l])
+		_far_mat[l].set_shader_parameter("w_near", W_NEAR if real else Vector4.ONE); _far_mat[l].set_shader_parameter("large", LARGE[dense])
 	for t in _open.values():
 		for e in t.groups: e.mm.mesh = meshes[e.sp]
 	_detail = meshes.size() > SP * 3
@@ -121,7 +139,7 @@ func _fuse(four: Array, out: ArrayMesh, mat: ShaderMaterial) -> void:
 			t[q] = nr[i].x; t[q + 1] = nr[i].y; t[q + 2] = nr[i].z
 	mat.set_shader_parameter("table", ImageTexture.create_from_image(Image.create_from_data(n, SP * 2, false, Image.FORMAT_RGBAF, t.to_byte_array())))
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); var p := PackedVector3Array(); p.resize(n); arr[Mesh.ARRAY_VERTEX] = p
-	out.clear_surfaces(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); out.custom_aabb = box
+	out.clear_surfaces(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); var side := box.size * Vector3(0.25, 0.0, 0.25); out.custom_aabb = AABB(box.position - side, box.size + side * 2.0)      # place pour l'élargissement
 
 ## place, forme et teinte d'un sapin
 func _tree_xf(id: int) -> Transform3D:
@@ -336,6 +354,7 @@ var _near_mi := []
 var _near_ids: Array[PackedInt32Array] = []
 var _near_was: Array[PackedInt32Array] = []
 var _plain: ShaderMaterial
+var _far_all := []                  # [multimesh de loin, nombre de vrais sapins]
 var _far_mesh: Array[ArrayMesh] = []
 var _far_mat: Array[ShaderMaterial] = []
 var _eye_mats := []
@@ -353,7 +372,7 @@ var _last_dir := Vector3.ZERO
 var _last_fov := 0.0
 var _last_sun := Vector3.ZERO
 func build(base: Material, meshes: Array) -> void:
-	_mat = base.duplicate(); _mat.shader = load("res://shaders/sapin.gdshader")
+	_mat = base.duplicate(); _mat.shader = load("res://shaders/sapin.gdshader"); _mat.set_shader_parameter("ample", 0.14 if dense > 0 else 0.0)
 	_fade = _mat.duplicate(); var sh := Shader.new(); sh.code = _mat.shader.code.replace("void fragment() {", FADE); _fade.shader = sh
 	_plain = _mat.duplicate(); var sp := Shader.new(); sp.code = _mat.shader.code.replace("if (v_h >= v_show.x || v_h < v_show.y) VERTEX = vec3(0.0);", ""); _plain.shader = sp
 	_eye_mats = [_fade]
@@ -368,31 +387,41 @@ func build(base: Material, meshes: Array) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q in [1, 2, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 			_near.append(mm); _near_mi.append(mi); _near_ids.append(PackedInt32Array()); _near_was.append(PackedInt32Array())
 	var far := ShaderMaterial.new(); far.shader = load("res://shaders/sapin_loin.gdshader"); far.set_shader_parameter("sun_core", base.get_shader_parameter("sun_core"))
-	for l in 2: _far_mesh.append(ArrayMesh.new()); _far_mat.append(far.duplicate())
-	_meshes = meshes; _layout(); restyle(meshes)
-	# très loin : carrés de 256 m, quatre fois moins d'appels de dessin ; un niveau s'affiche quand le suivant se cache : ni trou ni doublon
-	var fours := {}
+	for l in 3: _far_mesh.append(ArrayMesh.new()); _far_mat.append(far.duplicate())
+	_meshes = meshes; _layout(); _fill(); restyle(meshes)
+	# très loin : carrés de 256 m, puis fond par carrés de 512 m : bien moins d'appels de dessin ; un niveau s'affiche quand le suivant se cache : ni trou ni doublon
+	var big := {}
+	for l in [2, 1]:
+		for k: Vector2i in _tiles:
+			var t: Dictionary = _tiles[k]; var g := Vector3i(k.x >> l, k.y >> l, l)
+			if not big.has(g): big[g] = Vector2i(t.a, t.b)
+			else: big[g] = Vector2i(mini(big[g].x, t.a), maxi(big[g].y, t.b))
+	for g: Vector3i in big: big[g] = _far_group(big[g].x, big[g].y, g.z, 560.0 if g.z == 1 else BACK, BACK + SIDE * 2.0 if g.z == 1 else 3200.0)
+	for g: Vector3i in big:
+		if g.z == 1: RenderingServer.instance_set_visibility_parent(big[g].get_instance(), big[Vector3i(g.x >> 1, g.y >> 1, 2)].get_instance())
 	for k: Vector2i in _tiles:
-		var t: Dictionary = _tiles[k]; var g := Vector2i(k.x >> 1, k.y >> 1)
-		if not fours.has(g): fours[g] = Vector2i(t.a, t.b)
-		else: fours[g].y = t.b
-	for g in fours: fours[g] = _far_group(fours[g].x, fours[g].y, 1, 560.0, 3200.0)
-	for k: Vector2i in _tiles:
-		var t: Dictionary = _tiles[k]; t.far = fours[Vector2i(k.x >> 1, k.y >> 1)]
+		var t: Dictionary = _tiles[k]; t.far = big[Vector3i(k.x >> 1, k.y >> 1, 1)]; t.back = big[Vector3i(k.x >> 2, k.y >> 2, 2)]
 		t.mi = _far_group(t.a, t.b, 0, SHOW0, 560.0 + SIDE); RenderingServer.instance_set_visibility_parent(t.mi.get_instance(), t.far.get_instance())
 
+const BACK := 1400.0                # début du niveau « fond »
+const W_NEAR := Vector4(0.68, 0.74, 1.00, 0.60)      # largeur du niveau « loin » à 200 m, là où il relève la « tuile », plus ajourée
 const SIDE := 100.0                 # écart entre le centre d'un carré de 128 m et celui du carré de 256 m qui le remplace, avec de la marge
 ## distances des niveaux de détail, en mètres (qualité) : très détaillé, moyen, tuile, loin, très loin ; puis ombres simplifiées
 func reach(d: Array) -> void:
 	if d[0] == R1 and d[1] == R2 and d[2] == SHOW0 and d[5] == RS: return
 	R1 = d[0]; R2 = d[1]; SHOW0 = d[2]; RS = d[5]
-	for t in _tiles.values(): t.mi.visibility_range_begin = d[2]; t.mi.visibility_range_end = d[3] + SIDE; t.far.visibility_range_begin = d[3]; t.far.visibility_range_end = d[4]
+	var back: float = BACK * d[3] / 560.0
+	for t in _tiles.values(): t.mi.visibility_range_begin = d[2]; t.mi.visibility_range_end = d[3] + SIDE; t.far.visibility_range_begin = d[3]; t.far.visibility_range_end = back + SIDE * 2.0; t.back.visibility_range_begin = back; t.back.visibility_range_end = d[4]
+	for m in _far_mat: m.set_shader_parameter("r_tile", SHOW0)
+	var bare: bool = d[0] == 0.0      # « Très légère » : des silhouettes plus larges, mais aucun sapin d'appoint
+	for n in _far_all: n[0].visible_instance_count = n[1] if bare else -1
 	_near_mat[0].set_shader_parameter("r_out", R1); _near_mat[1].set_shader_parameter("r_in", R1); _near_mat[1].set_shader_parameter("r_out", R2); cast_mat.set_shader_parameter("r_out", R2)
 	restyle(_meshes)
 
 ## arbres a..b, toutes espèces, en un seul groupe
 func _far_group(a: int, b: int, l: int, from: float, to: float) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _far_mesh[l]; mm.instance_count = b - a; mm.buffer = _buf.slice(a * 16, b * 16)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _far_mesh[l]; var fa := _add_at[a]; var fb := _add_at[b]; mm.instance_count = b - a + fb - fa
+	var buf := _buf.slice(a * 16, b * 16); buf.append_array(_add.slice(fa * 16, fb * 16)); mm.buffer = buf; _far_all.append([mm, b - a])
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _far_mat[l]; mi.visibility_range_begin = from; mi.visibility_range_end = to
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 	return mi
@@ -441,3 +470,57 @@ func _layout() -> void:
 		t.runs.append(PackedInt32Array([g & 3, r, count, roundi(t.k.x * TILE - half + hf.cx + ((g >> 2) & 3) * SUB), roundi(t.k.y * TILE - half + hf.cz + ((g >> 4) & 3) * SUB)])); last = g
 const CACHE := "user://foret.bin"
 const LAYOUT := 2                   # à augmenter si ce calcul change
+
+# --- sapins d'appoint : purement visuels, dessinés seulement par les niveaux de loin (sapin_loin.gdshader les fait pousser entre 305 et 715 m de l'œil)
+var _mask: Mask
+var _add := PackedFloat32Array()    # même forme que _buf, rangés comme leurs voisins
+var _add_at := PackedInt32Array()   # rang d'un vrai sapin -> nombre d'appoints avant lui
+const ADD_CACHE := "user://foret_loin.bin"
+const ADD_LAYOUT := 3               # à augmenter si ce calcul change
+
+## Le relevé compte 47 sapins par hectare en pleine forêt : la neige se voit entre eux. On resserre donc les groupes, autour des vrais sapins seulement :
+## clairières et lisières gardent leur dessin. Rien sur une piste, un couloir, un itinéraire, un saut, sous une remontée ou contre un bâtiment.
+func _fill() -> void:
+	_add_at.resize(count + 1); _add_at.fill(0)
+	if EXTRA[dense] == 0: return
+	var key := "%d %d %d %d %d" % [ADD_LAYOUT, dense, count, hash(_buf), hash(_mask.px)]; var f := FileAccess.open(ADD_CACHE, FileAccess.READ)
+	if f != null and f.get_pascal_string() == key:
+		var n := f.get_32(); _add_at = f.get_buffer((count + 1) * 4).to_int32_array(); _add = f.get_buffer(n * 64).to_float32_array()
+		if _add_at.size() == count + 1 and _add.size() == n * 16: return
+	var keep := _paths(); var n := 0; _add_at.resize(count + 1); _add.resize(count * EXTRA[dense] * 16)
+	for r in count:
+		_add_at[r] = n; var o := r * 16; var x := _buf[o + 3]; var z := _buf[o + 11]; var h := _buf[o + 5]
+		for k in EXTRA[dense]:
+			var u := fposmod(r * 0.754877666 + k * 0.381966 + 0.13, 1.0); var v := fposmod(r * 0.569840296 + k * 0.618034 + 0.71, 1.0); var w := fposmod(r * 0.6180339887 + k * 0.29 + 0.37, 1.0)
+			var a := u * TAU; var d: float = 3.6 + (3.4 + 1.6 * k) * v; var px: float = x + cos(a) * d; var pz: float = z + sin(a) * d
+			var c := _mask.forest(px, pz)
+			if c < 0.55 or w > smoothstep(0.50, 0.98, c) * (0.80 + 0.35 * sin(px * 0.017 + 2.0 * sin(pz * 0.011)) * sin(pz * 0.019)): continue      # moins vers les lisières, et par taches
+			var free := not keep.has(Vector2i(floori(px / 6.0), floori(pz / 6.0)))
+			for q in 4 if free else 0:
+				var ax: float = px + [7.0, -7.0, 0.0, 0.0][q]; var az: float = pz + [0.0, 0.0, 7.0, -7.0][q]
+				if _mask.piste(ax, az) > 0.02 or _mask.building(ax, az) > 0.05: free = false; break
+			if not free or _mask.piste(px, pz) > 0.02 or _mask.building(px, pz) > 0.02: continue
+			var tall := h * (0.62 + 0.42 * fposmod(w * 7.3 + u * 3.1, 1.0)); var wide := tall * 0.56 * (0.90 + 0.28 * v); var p := n * 16; var b := a * 5.0; var sp := int(v * 97.0) % 3      # ni plus ni moins de mélèzes : l'appoint reste sombre
+			_add[p] = cos(b) * wide; _add[p + 1] = 0.0; _add[p + 2] = sin(b) * wide; _add[p + 3] = px; _add[p + 4] = 0.0; _add[p + 5] = tall; _add[p + 6] = 0.0; _add[p + 7] = _hf.base(px, pz) - 0.5
+			_add[p + 8] = -sin(b) * wide; _add[p + 9] = 0.0; _add[p + 10] = cos(b) * wide; _add[p + 11] = pz
+			_add[p + 12] = (0.80 + 0.30 * u + 2.0 * (1 + int(w * 41.0) % 7)) * (-1.0 if sp & 1 else 1.0); _add[p + 13] = _buf[o + 13]; _add[p + 14] = _buf[o + 14]; _add[p + 15] = (0.95 + 0.1 * v) * (-1.0 if sp & 2 else 1.0); n += 1
+	_add_at[count] = n; _add.resize(n * 16)
+	f = FileAccess.open(ADD_CACHE, FileAccess.WRITE)
+	if f != null: f.store_pascal_string(key); f.store_32(n); f.store_buffer(_add_at.to_byte_array()); f.store_buffer(_add.to_byte_array()); f.close()
+
+## carrés de 6 m à laisser vides : couloirs, itinéraires, remontées, sauts (les pistes et leurs abords se lisent dans le masque)
+func _paths() -> Dictionary:
+	var out := {}; var lines := []; var read := func(p: String): return JSON.parse_string(FileAccess.get_file_as_string("res://data/" + p))
+	for q in read.call("couloirs.json") + read.call("itineraires.json"): lines.append([q.pts, 10.0])
+	var fe: Dictionary = read.call("features.json")
+	for q in fe.lifts + fe.funiculars: lines.append([q.pts, 8.0])
+	for q in read.call("sauts.json") + read.call("kickers.json"): lines.append([[[q.x, q.z], [q.x + sin(q.yaw) * 30.0, q.z + cos(q.yaw) * 30.0]], 9.0])
+	for l in lines:
+		var pts: Array = l[0]; var w: float = l[1]; var s := ceili(w / 6.0)
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1]); var b := Vector2(pts[i + 1][0], pts[i + 1][1]); var m := maxi(1, ceili(a.distance_to(b) / 5.0))
+			for j in m + 1:
+				var p := a.lerp(b, float(j) / m); var k := Vector2i(floori(p.x / 6.0), floori(p.y / 6.0))
+				for y in range(-s, s + 1): for x in range(-s, s + 1):
+					if (Vector2(k.x + x + 0.5, k.y + y + 0.5) * 6.0).distance_to(p) < w + 4.0: out[k + Vector2i(x, y)] = true
+	return out

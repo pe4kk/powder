@@ -24,6 +24,8 @@ uniform sampler2D mid_forest : filter_linear_mipmap, repeat_disable;
 uniform sampler2D groom : filter_linear, repeat_disable;              // R distance signée à l'axe de piste, G validité
 uniform sampler2D core_tint : filter_nearest, repeat_disable;         // une teinte par facette
 uniform sampler2D mid_tint : filter_nearest, repeat_disable;
+uniform float sous_bois = 0.38;       // forêt au loin : ombre que les sapins font sur la neige, là où les ombres portées ne sont plus calculées (Forest.SHADE)
+uniform sampler2D woods : filter_linear, repeat_disable;       // vrais sapins par carré de 32 m (Forest)
 uniform vec3 snow_sun : source_color = vec3(0.945, 0.95, 0.965);
 uniform vec3 snow_cool : source_color = vec3(0.86, 0.905, 0.965);
 uniform vec3 rock_dark : source_color = vec3(0.36, 0.355, 0.385);
@@ -68,6 +70,7 @@ vec2 mogul_uv(vec2 p) {
 varying vec4 v_air;      // calculés par sommet, car ils varient lentement : air, pente, nuance lente et grands pans, gauchissement des facettes
 varying vec3 v_nrm;
 varying vec4 v_big;
+varying float v_bois;    // part de sous-bois sombre, d'après les vrais sapins et la distance
 void vertex() {
 	float s = level_info.x, e = level_info.y;
 	vec2 c = MODEL_MATRIX[3].xz;
@@ -92,6 +95,7 @@ void vertex() {
 	float o = max(s, 2.0); bool ici = core_reach(w.xz) < core_half - 4.0; float fm = ici ? 38.0 : (max(abs(w.x), abs(w.z)) < mid_half - 100.0 ? 440.0 : 1200.0);
 	v_nrm = vec3(H(w.xz - vec2(o, 0.0)) - H(w.xz + vec2(o, 0.0)), 2.0 * o, H(w.xz - vec2(0.0, o)) - H(w.xz + vec2(0.0, o)));
 	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * (ici ? 14.0 : fm * 0.475));
+	v_bois = ici ? sous_bois * smoothstep(0.6, 4.6, textureLod(woods, core_uv(w.xz), 0.0).r) * smoothstep(260.0, 900.0, cd) * (0.72 + 0.4 * v_big.x) : 0.0;
 	v_air = air_objet(v_world, CAMERA_POSITION_WORLD); }
 }
 
@@ -111,7 +115,7 @@ void fragment() {
 	float dist = length(CAMERA_POSITION_WORLD - p), m8 = max(abs(p.x), abs(p.z)), mc = core_reach(p.xz);
 	bool in_core = mc < core_half - 4.0, in_mid = m8 < mid_half - 100.0; vec2 cu = core_uv(p.xz), mu = (p.xz + mid_half) / (2.0 * mid_half), nid;
 	vec4 m = in_core ? texture(core_mask, cu) : vec4(0.0);
-	float piste = smoothstep(0.40, 0.60, m.r), id, pan = 0.0, slope, mog = 0.0, bshade = 0.0, forest = 0.0, ground = 0.0, rock = 0.0; vec2 brel = vec2(0.0);
+	float piste = smoothstep(0.40, 0.60, m.r), id, pan = 0.0, slope, mog = 0.0, bshade = 0.0, ombre = 0.0, forest = 0.0, ground = 0.0, rock = 0.0; vec2 brel = vec2(0.0);
 	vec3 n = normalize(v_nrm), nw, vis;
 	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
 	if (in_core) {
@@ -137,7 +141,8 @@ void fragment() {
 				n = normalize(n + vec3(tf.x, 0.0, tf.y) * 0.17 * fine); pan += tf.x * 0.8 * fine;
 			}
 		}
-		forest = m.g * smoothstep(2900.0, 3300.0, dist);
+		forest = m.g * smoothstep(2150.0, 2400.0, dist);      // relève des vrais sapins, qui s'arrêtent à 2 400 m dans cette version
+		ombre = v_bois * smoothstep(0.30, 0.70, m.g);
 	} else {
 		vis = in_mid ? texture(sun_mid, mu).rgb : texture(sun_far, (p.xz + far_half) / (2.0 * far_half)).rgb;
 		vec3 nf = facette(p.xz, v_big.zw, in_mid ? 110.0 : 300.0, false, nid); id = hash12(nid); slope = 1.0 - nf.y; n = normalize(mix(n, nf, 0.78));
@@ -164,6 +169,7 @@ void fragment() {
 	}
 	if (!(in_core && dist < 2300.0) && abs(mc - core_half) >= 60.0) rock = step(in_core ? 0.325 : 0.235, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
 	alb = mix(alb, mix(rock_dark, rock_light, id) * (0.90 + 0.16 * step(0.42, fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3))), rock);
+	alb *= 1.0 - vec3(1.0, 0.86, 0.70) * ombre * (1.0 - rock);      // sous-bois
 	if (forest > 0.02) {
 		float cover = smoothstep(0.38, 0.52, forest + (vnoise(p.xz / 60.0) - 0.5) * 0.6);
 		if (!in_core && mc - core_half < 2600.0) {      // juste après le dernier vrai sapin : la même forêt, dessinée arbre par arbre
@@ -327,6 +333,7 @@ void fragment() {
 	// --- forêts lointaines et fond de vallée
 	float forest = in_core ? m.g * smoothstep(2900.0, 3300.0, dist) : texture(mid_forest, (p.xz + mid_half) / (2.0 * mid_half)).r * (1.0 - smoothstep(mid_half - 600.0, mid_half, m8));
 	if (!in_core) forest = max(forest, 0.10 * (1.0 - smoothstep(1100.0, 2600.0, mc - core_half)) * (1.0 - smoothstep(1700.0, 1950.0, p.y)));
+	if (in_core) alb *= 1.0 - vec3(1.0, 0.86, 0.70) * v_bois * smoothstep(0.30, 0.70, m.g) * (1.0 - rock);      // sous-bois
 	if (forest > 0.02) {
 		// masses pleines à lisière déchiquetée, percées de clairières
 		float e = vnoise(p.xz / 85.0) * 0.55 + vnoise(p.xz / 26.0) * 0.25 + mix(vnoise(p.xz / 4.0), 0.5, smoothstep(2500.0, 7000.0, dist)) * 0.20;
