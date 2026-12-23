@@ -190,9 +190,10 @@ func _stagger(k: float) -> void:
 func _fall(dt: float, inp: Dictionary) -> void:
 	grounded = true; skid = minf(1.0, speed() / 8.0); carve = 0.0; tuck = 0.0; brake = 0.0; push = 0.0; compress = 0.0; over = 0.0
 	if not rising:
-		doll.step(dt, self)
+		var y0 := pos.y; doll.step(dt, self)
 		vel = doll.vel; pos = Vector3(doll.com.x, 0, doll.com.z)
-		pos.y = doll.com.y - 0.3; var g := _h(pos.x, pos.z); pos.y = maxf(g, doll.com.y - 0.95); normal = hf.normal(pos.x, pos.z)
+		pos.y = doll.com.y - 0.3; var g := _h(pos.x, pos.z)
+		_bas = lerpf(_bas, clampf(doll.com.y - g, 0.1, 0.95), 1.0 - exp(-12.0 * dt)) if doll.t > 0.02 else doll.com.y - y0; pos.y = doll.com.y - _bas; normal = hf.normal(pos.x, pos.z)
 		if station != null: station.props.touch(self, dt)
 		_thud_ref = maxf(0.0, _thud_ref - 8.0 * dt)
 		if doll.thud > 3.0 + _thud_ref and doll.t > 0.15: thud = doll.thud; events.append("thud"); _thud_ref = _thud_ref * 0.5 + thud * 1.2
@@ -201,19 +202,47 @@ func _fall(dt: float, inp: Dictionary) -> void:
 		var key: bool = inp.jump or inp.push > 0.5
 		if not key: _skip = true
 		var hurry: bool = _skip and key and doll.t > 0.9 and vel.length() < 9.0
-		if doll.calm > 0.3 or hurry or (doll.t > 4.5 and vel.length() < 4.0) or doll.t > 7.0:
-			rising = true; pos.y = g; vel = Vector3.ZERO; lean = 0.0; yaw = _way_out(); safe = 1.2; events.append("rise")
+		var pose: bool = doll.down > 1 or doll.t > 15.0             # on ne se relève pas en plein vol
+		if pose and (doll.calm > 0.3 or hurry or (doll.t > 4.5 and vel.length() < 4.0) or (doll.t > 7.0 and vel.length() < 9.0) or doll.t > 10.0):
+			rising = true; pos.y = g; _debout = _place_libre(); vel = Vector3.ZERO; lean = 0.0; yaw = _way_out(); safe = 1.2; events.append("rise")
 		return
+	if _debout != Vector3.INF: pos = pos.move_toward(_debout, dt * maxf(2.0, 2.5 * pos.distance_to(_debout)))
 	crash_t -= dt * (1.5 if inp.push > 0.5 or inp.jump else 1.0)
 	if crash_t <= 0.0:
 		crash_t = 0.0; doll = null; rising = false; _jump_held = false; _need_release = inp.jump; _stuck = 0.0; _edge_loss = 0.0
+		if _debout == Vector3.INF: _free = 2.5                     # aucune place autour : quelques instants sans obstacle pour en sortir
+		else: pos = _debout
+
+## où se remettre debout : ici, sinon la place libre la plus proche (ni dans un rocher, un mur ou un tronc, ni sous un toit bas) ; INF : aucune
+var _ancre := Vector3.ZERO
+var _ancre_t := 0.0
+var _debout := Vector3.INF
+var _bas := 0.95               # hauteur du corps au-dessus de ses pieds pendant la chute, lissée : la caméra ne saute pas quand il passe sur un rocher
+func _place_libre() -> Vector3:
+	for r: float in [0.0, 0.4, 0.8, 1.2, 1.7, 2.3, 3.0, 4.0, 5.5]:
+		for k in (1 if r == 0.0 else 12):
+			var o := Vector2.from_angle(atan2(normal.z, normal.x) + (k + 1) / 2 * (1 if k % 2 == 0 else -1) * TAU / 12.0) * r; var x := pos.x + o.x; var z := pos.z + o.y      # vers l'aval d'abord
+			var y := _h(x, z)
+			if absf(y - pos.y) > 0.6 + r or not _tient(x, y, z): continue
+			var ok := true                                     # jamais de l'autre côté d'un mur
+			if solids != null:
+				for u in ceili(r / 0.5): var q := Vector2(pos.x, pos.z) + o * ((u + 0.5) / ceilf(r / 0.5)); ok = ok and (u == 0 or solids.wall(q, 0.05, maxf(y, pos.y) + 0.5, maxf(y, pos.y) + 1.5).is_empty())
+			if ok: return Vector3(x, y, z)
+	return Vector3.INF
+
+func _tient(x: float, y: float, z: float) -> bool:
+	var tr := forest.nearest(x, z, 3.0)
+	if tr.i >= 0 and tr.d < tr.rad + 0.25: return false
+	if rocks != null:
+		for up in [0.68, 1.25]: if rocks.probe(Vector3(x, y + up, z), 0.34).length() > 0.02: return false
+	return solids == null or solids.wall(Vector2(x, z), 0.45, y + 0.3, y + 1.8).is_empty() and solids.plafond(x, z, y + 0.5) > y + 1.9 and solids.cliff(x, z) < y + 0.4
 
 ## se relève tourné vers la pente, ou vers le passage libre le plus proche
 func _way_out() -> float:
 	var base := atan2(normal.x, normal.z) if normal.y < 0.998 else yaw
-	for o in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]:
+	for o in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5, PI]:
 		var ok := true
-		for d in [1.5, 3.0, 5.0]:
+		for d in [1.5, 3.0, 5.0, 7.5]:
 			var x: float = pos.x + sin(base + o) * d; var z: float = pos.z + cos(base + o) * d
 			if forest.nearest(x, z, 3.0).d < 1.5 or (rocks != null and rocks.probe(Vector3(x, hf.height(x, z) + 0.6, z), 0.7) != Vector3.ZERO) or (solids != null and solids.wall(Vector2(x, z), 0.8, pos.y - 1.0, pos.y + 1.5).size() > 0): ok = false
 		if ok: return base + o
@@ -417,11 +446,10 @@ func step(dt: float, inp: Dictionary) -> void:
 	_free = maxf(0.0, _free - dt)
 	if inp.push > 0.0 and grounded and speed() < 0.8: _stuck += dt
 	else: _stuck = maxf(0.0, _stuck - dt * 0.5)
-	if _stuck > 1.5:
-		_stuck = 0.0; _free = 2.5
-		var dn := Vector3(normal.x, 0, normal.z)
-		if dn.length() > 0.03:
-			switch = false; yaw = atan2(dn.x, dn.z); vel += dn.normalized() * 3.0
+	if inp.push < 0.5 or inp.brake > 0.3 or pos.distance_to(_ancre) > 1.5: _ancre = pos; _ancre_t = 0.0      # il pousse, rebondit, saute, et ne quitte pas ce mètre carré : coincé aussi
+	else: _ancre_t += dt
+	if _stuck > 1.5 or _ancre_t > 2.5:
+		_stuck = 0.0; _ancre_t = 0.0; _free = 2.5; switch = false; yaw = _way_out(); vel += Vector3(sin(yaw), 0, cos(yaw)) * 3.0
 	_branch = maxf(0.0, _branch - dt)
 	_collide(dt)
 	if parc != null and grounded and crash_t <= 0.0: _graze()
@@ -798,7 +826,9 @@ func _collide(dt: float) -> void:
 			var m := e.length(); var f := Vector2(e.x, e.z)
 			if m < 0.001: continue
 			if f.length() < 0.55 * m:
-				if e.y > 0.0: pos.y += minf(m, 0.12); vel.y = maxf(vel.y, 0.0)       # tombé dans un creux entre deux blocs : on remonte dessus
+				if e.y > 0.0:
+					if vel.length() < 1.0: pos.y += minf(m, 0.12); vel.y = maxf(vel.y, 0.0)       # tombé dans un creux entre deux blocs : on remonte dessus
+					else: pos += e * (minf(m, 0.12) / m); vel -= e * (minf(0.0, vel.dot(e)) / (m * m))      # en vol : le corps glisse sur la face, l'élan ne le fait plus monter comme un ascenseur
 				continue
 			_impact(f.normalized(), m * m / f.length(), "Rocher !", false, f.length() / m); break
 	if crash_t > 0.0: return
