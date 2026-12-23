@@ -1,0 +1,115 @@
+# Powder : mémoire du projet
+
+Jeu de ski 3D aux **Arcs** (Savoie), fait avec Godot. Ce fichier est chargé au début de chaque
+conversation Claude Code ouverte sur ce dépôt. Projet personnel : l'utilisateur oriente et teste, Claude construit.
+
+## Tenir la mémoire à jour (obligatoire, plusieurs conversations travaillent en parallèle)
+
+Trois fichiers, trois rôles :
+
+| Fichier | Contenu | Quand l'écrire |
+|---|---|---|
+| `CLAUDE.md` (ici) | ce qui est vrai maintenant : règles, décisions, technique, reste à faire | dès qu'une décision, une règle ou l'architecture change |
+| `memoire/chantiers.md` | qui travaille sur quoi **en ce moment** | au début et à la fin de chaque chantier |
+| `memoire/journal.md` | une entrée courte par travail terminé, la plus récente en haut | dans le **même commit** que le travail |
+
+1. **Au début** : lire ces trois fichiers dans leur version de `origin/main` (un script de démarrage affiche les deux derniers).
+2. **Avant de coder** : inscrire son chantier dans `memoire/chantiers.md`, avec les fichiers touchés, et pousser tout de suite.
+   Si un autre chantier touche les mêmes fichiers, le dire à l'utilisateur avant de commencer.
+3. **À chaque demande ou remarque de l'utilisateur** qui vaut pour la suite : l'écrire ici aussitôt, sous forme de règle.
+4. **À la fin** : entrée dans le journal, chantier retiré, `CLAUDE.md` corrigé si besoin, commit, push. La session est
+   éphémère : ce qui n'est pas poussé est perdu.
+5. Remplacer ce qui est périmé au lieu d'empiler. Ne jamais écrire de secret ni d'information personnelle : le dépôt est public.
+
+Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` a changé sans que le journal ait suivi.
+
+## Git
+
+- L'utilisateur joue depuis **`main`** (GitHub Desktop → Pull origin → F5). Tout travail terminé et testé finit sur `main`.
+- Avant de pousser : `git fetch origin main && git merge --no-edit origin/main`, relancer les tests si `jeu/` a changé, puis
+  `git push origin HEAD:main`. Jamais de push forcé.
+- **Fichiers binaires** (`jeu/data/`, `jeu/models/`, `jeu/sounds/`) : impossibles à fusionner. Une seule conversation à la fois y
+  touche, annoncée dans `memoire/chantiers.md`. En cas de conflit, garder une version entière puis relancer les outils qui la produisent.
+- Le dépôt pèse déjà 500 Mo : ne commiter les grosses données qu'en version finale, pas à chaque essai.
+- Pas de pull request sauf demande.
+
+## Parler à l'utilisateur
+
+- En français, mots simples, sans jargon. Il dicte souvent : interpréter les mots mal transcrits.
+- Pour un choix visuel, montrer des images à comparer (côte à côte, étiquetées), pas seulement décrire.
+- Dire franchement ce qui n'a pas été testé ou ce qui marche moins bien.
+- Rappeler après chaque livraison : fermer Godot, **Pull origin**, rouvrir, **F5**.
+- Son PC : Windows, Godot 4.7, RTX 4060 Ti, écran QHD, clavier AZERTY, GitHub Desktop.
+
+## Ce qu'il veut (décisions)
+
+- **Direction** : « A et un peu de B », une belle balade, avec du défi chronométré facultatif. Monde ouvert, intéressant à explorer partout.
+- **Style** : « un peu » celui de *Lonely Mountains: Snow Riders*, avec nos propres modèles (Blender bienvenu). Rochers pointus,
+  formes nettes, rien de « mou », moderne et pas cartoon.
+- **Priorités** : la descente et le skieur avant la station. La montagne très réaliste. Tout très optimisé.
+- **Skieur** : tout en noir par défaut, très beau, très réaliste ; caméra proche, mais plutôt haute (demandé plusieurs fois).
+- **Chutes** : indulgentes mais logiques. Il a trouvé qu'on tombait beaucoup trop.
+- **Hors-piste** : poudreuse rapide et joueuse, très jolie ; quatre essences de sapins mélangées ; pentes raides bien raides.
+- **Pistes** : cassure nette entre piste et hors-piste, presque plates en largeur ; bosses un peu exigeantes, pas trop.
+- **Sons** : doux, avec crescendo et decrescendo selon la vitesse, y compris au freinage.
+- **Interface** : messages discrets. Pas de message « tremplin », pas de porte d'arrivée, rien qui mette le jeu en pause.
+- **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
+- **Snowpark** : à sa vraie place, trois lignes, ralentis sur les grosses figures.
+- **Refusé pour l'instant** : le mode photo.
+- **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
+
+## Organisation du dépôt
+
+- `jeu/` : le jeu (projet Godot, à ouvrir par `jeu/project.godot`). Sa notice complète : `jeu/README.md`.
+  - `scripts/main.gd` (scène, caméra, interface, boucle), `skier.gd` (glisse, sauts, figures, rails), `skier_body.gd` (corps et tenue),
+    `ragdoll.gd` (chutes), `heightfield.gd` (relief), `mask.gd` (piste, forêt, bâtiments), `terrain.gd`, `forest.gd`, `rocks.gd`,
+    `station.gd`, `crowd.gd` (autres skieurs), `chrono.gd`, `slalom.gd`, `monde.gd` (lieux et étoiles), `parc.gd` (snowpark),
+    `map_view.gd` (plan), `menu.gd` (menus et réglages), `mood.gd` (lumières), `ski_audio.gd`, `bench.gd` (test de fluidité).
+  - `data/` : terrain et objets, produits par `tools/`. `tests/` : contrôles automatiques.
+- `prototype-web/` : tout premier prototype dans le navigateur (novembre 2026). Abandonné, gardé car `jeu/tools/prepare.py` lit ses données.
+- `memoire/` : chantiers et journal.
+
+## Technique
+
+- Godot **4.5.1** dans les sessions cloud, GDScript, rendu Forward+. X = est, Z = sud, Y = haut, cap = atan2(x, z). Physique à 1/120 s, interpolée.
+- Relief : `core_low_0..3.f32` = quatre quarts (NO, NE, SO, SE) d'une grille de 4096² à 2 m, x et z de −2048 à 6144.
+  `core_mask_low.png` : R piste, G forêt, B Mont-Blanc, A bâtiments. **Son import doit garder `fix_alpha_border=false`**, sinon les valeurs changent autour des bâtiments.
+- Relief affiché = relief de la physique. Toute forme ajoutée passe par `HeightField.height()`.
+- Dans le code, lire les images par `load()` : en version exportée, les `.png` d'origine n'existent plus.
+- Dossier des records : il porte encore l'ancien nom, « Les Arcs Ski » (`custom_user_dir_name` dans `project.godot`). **Ne pas le changer** : les records seraient perdus.
+- Le snowpark se pose en dernier sur le terrain (`tools/make_parc.py`, une seule fois).
+- Après une chute filmée en mode test (`--choc`), Godot peut planter en quittant : connu, sans effet en jeu.
+
+### Commandes (depuis `jeu/`)
+
+```bash
+godot --headless --path . --import                                   # après tout nouvel asset, ou au premier lancement
+godot --headless --path . --quit-after 20 2>&1 | grep -A3 "SCRIPT ERR\|SHADER ERR"   # le jeu compile-t-il ?
+tests/banc.sh parc        # aussi : poudre bosses clics couloirs defauts departs sortie tremplins charge, monde i/2, chrono i/4, humain i/3
+tests/parcours.sh         # 4 descentes et 5 slaloms en pilote automatique
+. tests/env.sh; ecran -- --shot=/tmp/x.png --sim=25 --route=Belvédère,Cachette --vmax=70     # image du jeu
+tools/exporter.sh         # versions Windows à envoyer (dossier exports/, non versionné)
+```
+
+Si `godot` manque, `export GODOT=/chemin/vers/Godot_v4.5.1-stable_linux.x86_64`. Pas de carte graphique dans le cloud : une image prend
+environ une minute, deux rendus en même temps au plus. Blender s'utilise par `pip install bpy`.
+
+### Envoyer le jeu à des amis
+
+`tools/exporter.sh` fabrique deux zips, sans rien à installer :
+- `Powder-windows.zip` : PC avec carte graphique.
+- `Powder-pc-leger.zip` : PC sans carte graphique. Même jeu, plus un `override.cfg` qui choisit le rendu simplifié de Godot ;
+  la qualité démarre alors sur « Légère ». Mesuré sans carte graphique, même vue : Haute 2,7 s par image, Légère 0,9 s, cette version 0,5 s.
+
+Jamais essayé sur un vrai PC Windows par Claude. Un ami sans carte graphique teste (2026-12-23) : attendre son résultat de
+Réglages → « Tester la fluidité ». Si c'est trop lent : ajouter un niveau « Très légère » (moins de sapins et de rochers, sans ombres).
+
+## Reste à faire
+
+- Vie dans Arc 1950 : boutiques, passants, terrasses (prochaine étape proposée).
+- Bas de Peisey-Vallandry coupés par le bord du terrain ; noms qui se chevauchent sur le plan général.
+- Six sommets pointus atteints seulement en cliquant sur le plan.
+- Page web « Les Arcs Ski » : c'est l'ancien prototype du 24 novembre, pas ce jeu.
+
+Questions posées à l'utilisateur, sans réponse : résultat du test de fluidité sur son PC, largeur des couloirs, poudreuse trop
+punitive ou non, avis sur les sons, difficulté des médailles, plaisir de l'Aiguille Rouge et du Grand Col, télésiège jouable.

@@ -1,8 +1,10 @@
-; Les Arcs — Arc 1600, piste Mont-Blanc (Godot 4.5)
+; Powder — ski libre aux Arcs (Godot 4.5)
 config_version=5
 
 [application]
-config/name="Les Arcs Ski"
+config/name="Powder"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Les Arcs Ski"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.5", "Forward Plus")
 

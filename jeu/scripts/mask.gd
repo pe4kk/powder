@@ -10,7 +10,7 @@ var cz := 0.0
 
 func _init(path: String, hf: HeightField) -> void:
 	half = hf.half; cx = hf.cx; cz = hf.cz
-	var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+	var img := (load(path) as Texture2D).get_image()      # par load() : dans le jeu exporté, le .png d'origine n'existe plus (import sans « fix_alpha_border », sinon les valeurs changent)
 	img.convert(Image.FORMAT_RGBA8)
 	n = img.get_width()
 	px = img.get_data()

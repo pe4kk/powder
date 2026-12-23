@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prépare les données du jeu Godot à partir de celles du jeu web (arcs-ski/public/data)
+"""Prépare les données du jeu Godot à partir de celles du jeu web (prototype-web/public/data)
 et du relief Copernicus GLO-30 pour les massifs lointains.
 
 Sorties (data/) :
@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WEB = os.path.join(ROOT, '..', 'arcs-ski', 'public', 'data')
+WEB = os.path.join(ROOT, '..', 'prototype-web', 'public', 'data')
 OUT = os.path.join(ROOT, 'data')
 DEM_DIR = sys.argv[1] if len(sys.argv) > 1 else None
 

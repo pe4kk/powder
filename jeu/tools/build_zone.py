@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Une zone du domaine (carré de 4 096 m) à partir du relief IGN et d'OpenStreetMap, au format attendu par steepen.py, make_lowpoly_terrain.py, etc.
 Usage : build_zone.py ZONE/raw DOSSIER_OSM ox oz ZONE      (ox, oz : centre de la zone dans le repère du jeu)
-raw : core_mnt.bil et core_mns.bil (tools/fetch_zone.sh). Même recette que arcs-ski/tools/build_data.py et prepare.py, repère local à la zone.
+raw : core_mnt.bil et core_mns.bil (tools/fetch_zone.sh). Même recette que prototype-web/tools/build_data.py et prepare.py, repère local à la zone.
 Sorties : core_h.f32, trees.f32, core_mask.png, groom.f32, features.json"""
 import glob, json, os, sys, xml.etree.ElementTree as ET, numpy as np
 from math import *

@@ -1,0 +1,25 @@
+# Journal
+
+La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
+Le détail est dans git (`git log`).
+
+## 2026-12-23 · Naissance du dépôt « powder »
+- Jeu repris de `random-stuff` avec tout son historique (`arcs-godot` → `jeu`, `arcs-ski` → `prototype-web`), renommé Powder.
+- Versions Windows exportables (`jeu/tools/exporter.sh`), dont une pour PC sans carte graphique.
+- Mémoire partagée entre conversations : `CLAUDE.md`, chantiers, journal, rappels automatiques.
+- Vérifié : tests parc, defauts, clics, poudre sans erreur ; accueil et station en image. Pas essayé sur un vrai Windows.
+
+## 2026-12-23 · Snowpark
+- Trois lignes (bleue, rouge, noire), rails et box, score de passage, ralenti sur les grosses figures.
+
+## 2026-12-23 · Skieur, monde ouvert, terrain agrandi
+- Skieur refait en noir (tissu simulé dans Blender), sac à dos, quatre masques, caméra plus proche.
+- 119 lieux, 624 étoiles, 8 itinéraires hors-piste, remontées utilisables, carnet.
+- Terrain porté à 8 × 8 km : Aiguille Rouge, Arc 2000, Villaroger, haut d'Arc 1800.
+
+## 2026-12-21 et 22 · Style, glisse, chrono
+- Style à facettes, quatre lumières, forêts à quatre essences, sons refaits, collisions et chutes, bosses, couloirs, figures,
+  poudreuse, chrono avec médailles et fantômes, deux tours d'optimisation.
+
+## 2026-11-22 au 24 · Débuts
+- Prototype dans le navigateur, puis passage à Godot.

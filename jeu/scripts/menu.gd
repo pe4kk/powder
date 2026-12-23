@@ -31,6 +31,7 @@ func _init(font: Font, font_bold: Font) -> void:
 	var gt := GradientTexture2D.new(); gt.gradient = g; gt.width = 256; gt.height = 4; _shade.texture = gt; add_child(_shade)
 	_box = VBoxContainer.new(); _box.set_anchors_preset(Control.PRESET_LEFT_WIDE); _box.offset_left = 90; _box.offset_right = 610; _box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_box.add_theme_constant_override("separation", 14); add_child(_box)
+	if RenderingServer.get_current_rendering_method() != "forward_plus": opts.quality = 0      # version PC léger (tools/exporter.sh) : démarre en qualité légère
 	if FileAccess.file_exists(OPTS):
 		var j = JSON.parse_string(FileAccess.get_file_as_string(OPTS))
 		if j is Dictionary: opts.merge(j, true)
@@ -59,7 +60,7 @@ func open(p: String, data := {}) -> void:
 	match p:
 		"home":
 			_from = p
-			_crest(); var tl := label("LES ARCS", 176, Color.WHITE, bold); tl.autowrap_mode = TextServer.AUTOWRAP_OFF; tl.add_theme_constant_override("line_spacing", -40); label("de Peisey à l'Aiguille Rouge · " + ["plein soleil", "fin d'après-midi", "dernière descente", "au-dessus des nuages"][int(opts.mood)], 34, Color(1, 1, 1, 0.8))
+			_crest(); var tl := label("POWDER", 176, Color.WHITE, bold); tl.autowrap_mode = TextServer.AUTOWRAP_OFF; tl.add_theme_constant_override("line_spacing", -40); label("Les Arcs · " + ["plein soleil", "fin d'après-midi", "dernière descente", "au-dessus des nuages"][int(opts.mood)], 34, Color(1, 1, 1, 0.8))
 			_gap(26)
 			first = button("Descente libre · Arc 1600", "arc1600"); button("Aiguille Rouge · 3 226 m, la grande descente", "aiguille"); button("Slalom chronométré · Cachette", "slalom"); button("Choisir mon départ sur le plan", "map"); button("Carnet de découvertes", "carnet"); button("Réglages", "options"); button("Quitter", "quit")
 			if data.get("best", 0.0) > 0.0: _gap(10); label("Record du slalom : " + fmt(data.best), 26, ACCENT)

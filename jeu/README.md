@@ -1,4 +1,4 @@
-# Les Arcs Ski (Godot, style à facettes)
+# Powder (ski aux Arcs, Godot)
 
 Ski libre et slalom chronométré aux **Arcs** (Arc 1600, 1800, 1950, 2000, Villaroger et l'Aiguille Rouge à 3 226 m ; 8 × 8 km) : vrai relief IGN taillé en facettes, pistes, remontées et bâtiments aux
 positions réelles, 116 000 sapins relevés un par un, montagnes jusqu'au Mont Blanc. Le relief affiché est aussi celui de la physique.
@@ -7,9 +7,8 @@ positions réelles, 116 000 sapins relevés un par un, montagnes jusqu'au Mont B
 
 1. Télécharge **Godot 4.5.1 ou plus récent** (version standard, pas « .NET ») : https://godotengine.org/download/archive/4.5.1-stable/
    C'est un seul fichier à dézipper, aucune installation.
-2. Récupère le dossier `arcs-godot` du dépôt (branche `claude/peaceful-mendel-tc9l3w`) :
-   sur GitHub, bouton **Code → Download ZIP**, puis dézippe.
-3. Lance Godot → **Importer** → choisis `arcs-godot/project.godot` → **Importer et modifier**.
+2. Récupère le dépôt `powder` : GitHub Desktop → **File → Clone repository**, ou sur GitHub **Code → Download ZIP**, puis dézippe.
+3. Lance Godot → **Importer** → choisis `jeu/project.godot` → **Importer et modifier**.
    La première ouverture importe les fichiers (1 minute).
 4. Appuie sur **F5** (ou le bouton ▶ en haut à droite) pour jouer.
 
