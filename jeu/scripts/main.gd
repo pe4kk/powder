@@ -264,7 +264,7 @@ func _ready() -> void:
 		_side_view()
 		if args.has("turn"):       # pose de virage imposée
 			skier.lean = float(args["turn"]); _sync_view(1.0); _update_body(1.0)
-	station.finish(); station.update(0.0, camera.position)
+	station.finish(); aisance.reach([station]); station.update(0.0, camera.position); aisance.split(chrono)
 	terrain.update(camera.position)
 	if args.has("page"): menu.open(args["page"], {"start": home_spot[3], "vmax": 84, "dist": 3150.0, "drop": 512, "jumps": 5, "best_jump": 17, "falls": 0, "time": 71.42, "medal": "ARGENT", "record": true, "old": 73.0, "best": 71.42, "missed": 0})
 	elif args.has("plan"): _toggle_map(true); map_view.move_sel(Vector2.LEFT)
@@ -391,7 +391,7 @@ func _quality(q: int) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	if q == _q: return
-	_q = q; terrain.light(q == 0)
+	_q = q; terrain.setup([96, 128, 160, 192][q], q == 0)
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats, tracks.material)
 	var vp := get_viewport(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q < 3 and full else Viewport.SCALING_3D_MODE_BILINEAR
@@ -403,10 +403,11 @@ func _quality(q: int) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q]
 	sun.directional_shadow_max_distance = [50.0, 180.0, 350.0, 600.0][q]
-	env.ssao_enabled = q > 2      # à lui seul un tiers du rendu du terrain
+	env.ssao_enabled = q > 2; RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 1, 40.0, 160.0)      # la moitié de son prix d'avant ; il ne se voit que de près
+	sun.directional_shadow_blend_splits = q > 2
 	env.glow_enabled = q > 1
-	forest.reach([110.0, 160.0, 200.0, 200.0][q], [300.0, 450.0, 560.0, 560.0][q], [2400.0, 3000.0, 3200.0, 3200.0][q], q == 0)
-	aisance.reach([station, monde, rocks, parc, crowd]); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [60.0, 110.0, 160.0, 160.0][q]
+	forest.reach([[0.0, 26.0, 100.0, 280.0, 2400.0], [14.0, 45.0, 150.0, 420.0, 3000.0], [24.0, 60.0, 200.0, 560.0, 3200.0], [24.0, 60.0, 200.0, 560.0, 3200.0]][q])
+	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [60.0, 110.0, 160.0, 160.0][q]
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q]))
 
 func _unhandled_input(e: InputEvent) -> void:

@@ -72,10 +72,30 @@ func _move(s: int) -> void:
 ## distances d'affichage du décor, raccourcies aux niveaux légers ; les valeurs d'origine sont gardées avec chaque objet
 func reach(roots: Array) -> void:
 	for r: Node in roots:
-		for g: GeometryInstance3D in r.find_children("*", "GeometryInstance3D", true, false):
+		for g: GeometryInstance3D in r.find_children("*", "GeometryInstance3D", true, false) if not r is GeometryInstance3D else [r]:
 			if g is Label3D: continue
 			if not g.has_meta("fin"): g.set_meta("fin", Vector2(g.visibility_range_begin, g.visibility_range_end))
 			var v: Vector2 = g.get_meta("fin"); g.visibility_range_begin = _cut(v.x); g.visibility_range_end = _cut(v.y)
 			if v.y == 0.0 and g is MeshInstance3D and r is Station and g.get_aabb().size.x > 300.0: g.visibility_range_end = VALLEY[level]
 
 func _cut(v: float) -> float: return v * (NEAR[level] if v <= 1500.0 else FAR[level])
+
+## un maillage étendu à tout le domaine (portes des chronos) était dessiné en entier à chaque image : on le coupe en carrés de 512 m, éliminés hors champ
+func split(r: Node) -> void:
+	for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", false, false):
+		if mi.mesh == null or mi.mesh.get_surface_count() != 1 or mi.mesh.get_aabb().get_longest_axis_size() < 2000.0: continue
+		var a := mi.mesh.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var idx = a[Mesh.ARRAY_INDEX]; var cells := {}
+		if idx == null or idx.is_empty(): idx = PackedInt32Array(range(v.size()))
+		for i in range(0, idx.size(), 3):
+			var p := v[idx[i]]; var c := Vector2i(floori(p.x / 512.0), floori(p.z / 512.0))
+			if not cells.has(c): cells[c] = PackedInt32Array()
+			var o: PackedInt32Array = cells[c]; o.append(idx[i]); o.append(idx[i + 1]); o.append(idx[i + 2]); cells[c] = o
+		for c in cells:
+			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for i in cells[c]:
+				if a[Mesh.ARRAY_COLOR]: st.set_color(a[Mesh.ARRAY_COLOR][i])
+				if a[Mesh.ARRAY_NORMAL]: st.set_normal(a[Mesh.ARRAY_NORMAL][i])
+				if a[Mesh.ARRAY_TEX_UV]: st.set_uv(a[Mesh.ARRAY_TEX_UV][i])
+				st.add_vertex(v[i])
+			var part := MeshInstance3D.new(); part.mesh = st.commit(); part.material_override = mi.material_override; part.cast_shadow = mi.cast_shadow; part.visibility_range_end = 2500.0; mi.add_child(part)
+		mi.mesh = null

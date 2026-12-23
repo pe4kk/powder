@@ -625,8 +625,11 @@ func _marks(pistes: Array) -> void:
 
 ## peinture sur la neige : trois chevrons bleus sur l'élan des tremplins, bande orange sur la lèvre
 func _paint(built: Array) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cells := {}      # par carrés de 512 m : un seul maillage pour tout le domaine était dessiné en entier à chaque image
 	for k in built:
+		var cell := Vector2i(floori(k.x / 512.0), floori(k.z / 512.0))
+		if not cells.has(cell): cells[cell] = SurfaceTool.new(); cells[cell].begin(Mesh.PRIMITIVE_TRIANGLES)
+		var st: SurfaceTool = cells[cell]
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x); var o := Vector2(k.x, k.z); var hw := float(k.get("l", 3.4)) + 0.4
 		var strip := func(a: Vector2, b: Vector2, th: float, col: Color, rise := 0.0) -> void:       # bande de a à b (latéral, avance), épaisseur th le long de la piste
 			for i in 14:
@@ -638,7 +641,7 @@ func _paint(built: Array) -> void:
 		strip.call(Vector2(-hw, -1.3), Vector2(hw, -1.3), 0.95, Color(1.0, 0.30, 0.01), 0.14)      # inclinée vers l'arrivant : elle se voit de loin
 		for s in [-3.4, -6.6, -9.8]:
 			strip.call(Vector2(-1.7, s - 2.1), Vector2(0.0, s), 0.46, Color(0.16, 0.33, 0.66)); strip.call(Vector2(0.0, s), Vector2(1.7, s - 2.1), 0.46, Color(0.16, 0.33, 0.66))
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	for c in cells: var mi := MeshInstance3D.new(); mi.mesh = cells[c].commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 1600.0; add_child(mi)
 
 ## jeunes sapins le long des pistes : le bord défile, on sent la vitesse (trop petits pour gêner, pas de collision)
 var _young := []

@@ -159,7 +159,7 @@ void fragment() {
 		float ts = 1.2 / (2.0 * core_half); vec2 gr = vec2(texture(core_mask, cu + vec2(ts, 0.0)).r - m.r, texture(core_mask, cu + vec2(0.0, ts)).r - m.r); float gl = length(gr);
 		if (gl > 0.01) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * smoothstep(0.10, 0.22, m.r) * (1.0 - smoothstep(0.50, 0.52, m.r)) * (m.r < 0.36 ? -0.42 : 0.42) * (1.0 - smoothstep(100.0, 300.0, dist)));
 	}
-	if (!(in_core && dist < 3300.0) && abs(mc - core_half) >= 60.0) rock = step(in_core ? 0.325 : 0.235, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
+	if (!(in_core && dist < 2300.0) && abs(mc - core_half) >= 60.0) rock = step(in_core ? 0.325 : 0.235, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
 	alb = mix(alb, mix(rock_dark, rock_light, id) * (0.90 + 0.16 * step(0.42, fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3))), rock);
 	if (forest > 0.02) {
 		float cover = smoothstep(0.38, 0.52, forest + (vnoise(p.xz / 60.0) - 0.5) * 0.6);

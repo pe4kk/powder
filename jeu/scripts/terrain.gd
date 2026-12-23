@@ -4,7 +4,7 @@ class_name Terrain
 extends Node3D
 
 const LEVELS := 10
-var N := 192              # mailles par côté et par niveau (moitié moins en « Très légère » : quatre fois moins de triangles)
+var N := 192              # mailles par côté et par niveau, multiple de 8 (moitié moins : quatre fois moins de triangles)
 const BASE := 1.0         # taille de maille du niveau 0 (m)
 
 var material: ShaderMaterial
@@ -26,10 +26,10 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 	_h = [core, mid, far]
 	_rings()
 
-## version légère (qualité « Très légère ») : maillage deux fois moins fin, matériau allégé (LEGER dans terrain.gdshader), aucune ombre portée par le terrain
-func light(on: bool) -> void:
-	if on == _light: return
-	_light = on; N = 96 if on else 192; Q = N / 4
+## finesse du maillage (qualité) ; on : version légère, matériau allégé (LEGER dans terrain.gdshader) et aucune ombre portée par le terrain
+func setup(n: int, on: bool) -> void:
+	if on == _light and n == N: return
+	_light = on; N = n; Q = N / 4
 	var sh: Shader = load("res://shaders/terrain.gdshader")
 	if on: var l := Shader.new(); l.code = sh.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEGER"); sh = l
 	material.shader = sh
@@ -60,7 +60,7 @@ func _rings() -> void:
 					elif bi in [1, 2]: r = r.grow_side(SIDE_BOTTOM, 3) if bj == 0 else r.grow_side(SIDE_TOP, 3)
 				var mi := MeshInstance3D.new()
 				mi.mesh = _block(r); mi.material_override = mats[l % mats.size()]
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 4 and not _light else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 3 and not _light else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
 				blocks.append([mi, r, Rect2i(), Vector2.ZERO])
 		rings.append(blocks); _tiles.append({})

@@ -20,11 +20,11 @@ var _near := []                     # par espèce : cinq multimesh autour du ski
 var _near_mat := []
 var cast_mat: ShaderMaterial
 var _detail := true                 # la famille choisie a des modèles de près
-const R1 := 24.0
-const R2 := 60.0
+var R1 := 24.0                      # modèle très détaillé en deçà, moyen jusqu'à R2 (0 : pas de très détaillé)
+var R2 := 60.0
 const SP := 4
 const CAP := 256
-const RS := 999.0                   # au-delà, l'ombre d'un arbre de près viendrait du modèle « tuile » (32 : deux fois moins de triangles d'ombre, mais le dessin des ombres change un peu)
+const RS := 34.0                    # au-delà, l'ombre d'un arbre de près vient du modèle « tuile » : deux fois moins de triangles d'ombre
 var sun: DirectionalLight3D
 const FADE := """uniform vec3 eye;
 uniform vec3 focus;
@@ -96,7 +96,7 @@ func restyle(meshes: Array) -> void:
 	for l in 2: _fuse(meshes.slice(SP * (l + 1), SP * (l + 2)), _far_mesh[l], _far_mat[l])
 	for t in _open.values():
 		for e in t.groups: e.mm.mesh = meshes[e.sp]
-	_detail = meshes.size() > SP * 3 and not _light
+	_detail = meshes.size() > SP * 3
 	for i in SP:
 		for q in 5:
 			if _detail:
@@ -134,7 +134,7 @@ func _tree_xf(id: int) -> Transform3D:
 ## Un arbre hors champ dont l'ombre ne peut pas entrer dans l'image n'est pas envoyé du tout.
 func _pick(eye: Vector3, dir: Vector3) -> void:
 	if _more or Vector2(eye.x - _at.x, eye.z - _at.y).length_squared() > 36.0: _stream(eye)
-	var far := R2 + 7.0; var far2 := far * far; var near2 := (R1 + 6.0) * (R1 + 6.0); var cast2 := RS * RS; var half := _hf.half
+	var far := R2 + 7.0; var far2 := far * far; var near2 := (R1 + 6.0) * (R1 + 6.0) if R1 > 0.0 else -1.0; var cast2 := RS * RS; var half := _hf.half
 	# champ de vision vu de dessus, élargi de 15° et de M mètres : f.q > -M et |r.q| < T f.q + M
 	const M := 9.0
 	var flat := Vector2(dir.x, dir.z); var c := flat.length(); var f := flat / maxf(c, 0.001); var tv := 1.0; var th := 1.8; var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -324,8 +324,7 @@ func see_through(eye: Vector3, focus: Vector3) -> void:
 const NONE := {"groups": []}
 const TILE := 128.0
 const SUB := 64.0                   # le niveau « tuile » est découpé plus fin : moins d'arbres hors champ et dans les passes d'ombre
-var SHOW0 := 200.0                   # portée du niveau « tuile », puis des deux niveaux de loin (voir reach)
-var _light := false
+var SHOW0 := 200.0                   # portée du niveau « tuile » (voir reach)
 const REACH := 14.0                 # demi-largeur d'un grand arbre, avec de la marge
 var _buf := PackedFloat32Array()    # 16 nombres par sapin (repère, teinte), rangés par carré de 512 m, de 128 m, de SUB, puis par espèce
 var _px := PackedFloat32Array()
@@ -371,18 +370,25 @@ func build(base: Material, meshes: Array) -> void:
 	var far := ShaderMaterial.new(); far.shader = load("res://shaders/sapin_loin.gdshader"); far.set_shader_parameter("sun_core", base.get_shader_parameter("sun_core"))
 	for l in 2: _far_mesh.append(ArrayMesh.new()); _far_mat.append(far.duplicate())
 	_meshes = meshes; _layout(); restyle(meshes)
-	for k in _tiles:
-		var t: Dictionary = _tiles[k]
-		t.mi = _far_group(t.a, t.b, 0, SHOW0, 560.0)
-		var far_mi := _far_group(t.a, t.b, 1, 560.0, 3200.0); t.far = far_mi
-		RenderingServer.instance_set_visibility_parent(t.mi.get_instance(), far_mi.get_instance())      # un niveau s'affiche quand le suivant se cache : ni trou ni doublon
+	# très loin : carrés de 256 m, quatre fois moins d'appels de dessin ; un niveau s'affiche quand le suivant se cache : ni trou ni doublon
+	var fours := {}
+	for k: Vector2i in _tiles:
+		var t: Dictionary = _tiles[k]; var g := Vector2i(k.x >> 1, k.y >> 1)
+		if not fours.has(g): fours[g] = Vector2i(t.a, t.b)
+		else: fours[g].y = t.b
+	for g in fours: fours[g] = _far_group(fours[g].x, fours[g].y, 1, 560.0, 3200.0)
+	for k: Vector2i in _tiles:
+		var t: Dictionary = _tiles[k]; t.far = fours[Vector2i(k.x >> 1, k.y >> 1)]
+		t.mi = _far_group(t.a, t.b, 0, SHOW0, 560.0 + SIDE); RenderingServer.instance_set_visibility_parent(t.mi.get_instance(), t.far.get_instance())
 
-## distances des niveaux de détail (qualité) ; light : pas de modèles très détaillés autour du skieur
-func reach(tile: float, far: float, end: float, light: bool) -> void:
-	SHOW0 = tile
-	for t in _tiles.values(): t.mi.visibility_range_begin = tile; t.mi.visibility_range_end = far; t.far.visibility_range_begin = far; t.far.visibility_range_end = end
-	if light != _light: _light = light; restyle(_meshes)
-	_more = true; _last_eye = Vector3(1e6, 0, 0)
+const SIDE := 100.0                 # écart entre le centre d'un carré de 128 m et celui du carré de 256 m qui le remplace, avec de la marge
+## distances des niveaux de détail, en mètres (qualité) : très détaillé, moyen, tuile, loin, très loin
+func reach(d: Array) -> void:
+	if d[0] == R1 and d[1] == R2 and d[2] == SHOW0: return
+	R1 = d[0]; R2 = d[1]; SHOW0 = d[2]
+	for t in _tiles.values(): t.mi.visibility_range_begin = d[2]; t.mi.visibility_range_end = d[3] + SIDE; t.far.visibility_range_begin = d[3]; t.far.visibility_range_end = d[4]
+	_near_mat[0].set_shader_parameter("r_out", R1); _near_mat[1].set_shader_parameter("r_in", R1); _near_mat[1].set_shader_parameter("r_out", R2); cast_mat.set_shader_parameter("r_out", R2)
+	restyle(_meshes)
 
 ## arbres a..b, toutes espèces, en un seul groupe
 func _far_group(a: int, b: int, l: int, from: float, to: float) -> MultiMeshInstance3D:
@@ -390,6 +396,9 @@ func _far_group(a: int, b: int, l: int, from: float, to: float) -> MultiMeshInst
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _far_mat[l]; mi.visibility_range_begin = from; mi.visibility_range_end = to
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 	return mi
+
+## rang d'un carré de 128 m dans celui de 512 m : par quatre voisins, pour que le niveau « très loin » les dessine ensemble
+func _nest(t: Vector2i) -> int: return (t.y & 2) * 4 + (t.x & 2) * 2 + (t.y & 1) * 2 + (t.x & 1)
 
 ## range les sapins par carrés et calcule une fois pour toutes leur place et leur teinte (gardé dans user:// : 0,6 s au premier lancement seulement)
 func _layout() -> void:
@@ -406,7 +415,7 @@ func _layout() -> void:
 			var w0 := 0.29; var w1 := w0 + 0.31 - 0.08 * up; var w2 := w1 + 0.14 + 0.18 * up; var w3 := w2 + 0.10 + 0.26 * spot
 			var q := float((i * 2654435761) % 1000) / 1000.0 * w3; var sp := 0 if q < w0 else (1 if q < w1 else (2 if q < w2 else 3))
 			var t := _tile_of(x, z); var ux := clampi(floori((x - hf.cx + half - t.x * TILE) / SUB), 0, m - 1); var uz := clampi(floori((z - hf.cz + half - t.y * TILE) / SUB), 0, m - 1)
-			order[i] = ((((((t.y / 4) * 1024 + t.x / 4) * 16 + (t.y % 4) * 4 + t.x % 4) * 16 + uz * 4 + ux) * 4 + sp) << 24) + i
+			order[i] = ((((((t.y / 4) * 1024 + t.x / 4) * 16 + _nest(t)) * 16 + uz * 4 + ux) * 4 + sp) << 24) + i
 		order.sort(); _buf.resize(count * 16)
 		for r in count:
 			var id := order[r] & 0xffffff; var sp := (order[r] >> 24) & 3; var x := xs[id]; var z := zs[id]; var h := hs[id]; var o := r * 16
@@ -427,8 +436,8 @@ func _layout() -> void:
 		if last >= 0: t.runs[-1][2] = r
 		if g >> 6 != last >> 6 or last < 0:
 			if last >= 0: t.b = r
-			var q := g >> 6; var k := Vector2i(((q >> 4) & 1023) * 4 + (q & 3), (q >> 14) * 4 + ((q >> 2) & 3)); t = {"a": r, "b": count, "runs": [], "mi": null, "on": true, "top": -INF}; _tiles[k] = t; t.k = k
+			var q := g >> 6; var k := Vector2i(((q >> 4) & 1023) * 4 + ((q >> 1) & 2) + (q & 1), (q >> 14) * 4 + ((q >> 2) & 2) + ((q >> 1) & 1)); t = {"a": r, "b": count, "runs": [], "mi": null, "on": true, "top": -INF}; _tiles[k] = t; t.k = k
 		t.top = maxf(t.top, tall)
 		t.runs.append(PackedInt32Array([g & 3, r, count, roundi(t.k.x * TILE - half + hf.cx + ((g >> 2) & 3) * SUB), roundi(t.k.y * TILE - half + hf.cz + ((g >> 4) & 3) * SUB)])); last = g
 const CACHE := "user://foret.bin"
-const LAYOUT := 1                   # à augmenter si ce calcul change
+const LAYOUT := 2                   # à augmenter si ce calcul change

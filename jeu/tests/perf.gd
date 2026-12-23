@@ -1,6 +1,6 @@
 extends SceneTree
 # perf.gd (avec image) : temps de dessin, triangles et appels, à quatre endroits, vue figée. Réglages : --qualite=0..3 --n=images --sans=a,b (mesure aussi sans chaque famille)
-#   . tests/env.sh; ecran --rendering-method mobile --fixed-fps 30 -s tests/perf.gd -- --sim=0 --qualite=0
+#   . tests/env.sh; ecran --rendering-method mobile --fixed-fps 30 -s tests/perf.gd -- --sim=0.01 --perf=1 --qualite=0
 const PLACES := [["piste", 377.0, 807.0, -1.75], ["forêt dense", 154.0, -1345.0, 0.0], ["station", -560.0, -560.0, -2.6], ["poudreuse", 690.0, 390.0, -1.0]]
 var m: Node
 func _initialize() -> void:
@@ -9,6 +9,7 @@ func _initialize() -> void:
 	var n := int(m.args.get("n", "7")); var r := root.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(r, true)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); var only := String(m.args.get("lieux", "0,1,2,3")).split(",")
 	print("PERF %s, qualité %d, échelle %.2f, %s" % [RenderingServer.get_current_rendering_method(), q, root.scaling_3d_scale, root.size])
+	m._depart(Vector3(154.0, 0, -1345.0), 0.0); for i in 6: await process_frame      # premières images : préparation des shaders, hors mesure
 	for k in only:
 		var p: Array = PLACES[int(k)]; m.set_process(true); m._depart(Vector3(p[1], 0, p[2]), p[3])
 		root.disable_3d = true; for i in 24: await process_frame
@@ -17,7 +18,8 @@ func _initialize() -> void:
 		if m.args.has("image"): root.get_texture().get_image().save_png("%s_%s.png" % [m.args.image, k])
 		for g in String(m.args.get("sans", "")).split(",", false):
 			var back := _hide(g); await process_frame; var a := await _measure(n, r); back.call(); _row("   sans " + g, a, o[0])
-			quit()
+	var i := RenderingServer; print("PERF fini ; mémoire : textures %d Mo, total carte %d Mo, processeur %d Mo" % [i.get_rendering_info(i.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, i.get_rendering_info(i.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, OS.get_static_memory_usage() / 1048576])
+	quit()
 
 func _row(t: String, o: Array, ref: float) -> void:
 	print("PERF %-20s %7.1f ms%s   image %4d k tri %4d appels, ombres %4d k tri %4d appels, processeur %.2f ms" % [t, o[0], "  (%+.1f)" % (o[0] - ref) if ref > 0.0 else "", o[2] / 1000, o[3], o[4] / 1000, o[5], o[1]])

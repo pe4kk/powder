@@ -95,4 +95,8 @@ Le snowpark se pose en dernier : `make_parc.py data` (une seule fois sur un terr
 - Capture : `godot --path . -- --shot=out.png --sim=25 --route=Belvédère,Cachette --vmax=70` (`--mood=0|1|2` : ambiance ; `--profil=1 --frames=999` : triangles par famille d'objets ; `--mesure=1 --frames=999` : temps de rendu, `--sans=rochers` pour masquer une famille).
 - Essai du slalom par le pilote automatique : `godot --headless --path . -- --sim=300 --log=1 --slalom=1 --vmax=65`.
 
-**Tester la fluidité** (Réglages) : le jeu descend seul à cinq endroits, synchro verticale coupée, et donne images par seconde, pire centième, temps de la carte et du processeur (`scripts/bench.gd`).
+**Tester la fluidité** (Réglages) : le jeu descend seul à cinq endroits, synchro verticale coupée, et donne images par seconde, pire centième, temps de la carte et du processeur (`scripts/bench.gd`). Le rapport donne aussi la qualité et le nombre de pixels calculés.
+
+**Qualité** (Réglages, ou `--qualite=0..3`) : Très légère (d'office sur une puce intégrée et dans la version PC léger), Légère, Moyenne, Haute. Tout ce qui change est dans `main.gd:_quality` et `scripts/aisance.gd` : nombre de pixels au plus, distances d'affichage, ombres, finesse du terrain, particules. Aux deux premiers niveaux, la résolution de la 3D baisse toute seule sous 42 images/s et remonte quand ça va mieux. « Très légère » a sa version du shader de terrain (`LEGER` dans `terrain.gdshader`) : changer l'un sans l'autre fait diverger les couleurs.
+**Limite d'images par seconde** : Écran (synchro verticale), 30 à 144, Sans limite.
+Mesures : `tests/banc.sh cpu` (temps processeur, fonction par fonction), et avec image `. tests/env.sh; ecran --rendering-method mobile --fixed-fps 30 -s tests/perf.gd -- --sim=0.01 --perf=1 --qualite=0 --sans=ombres,terrain` (coût de chaque famille ; insensible aux autres programmes de la machine).
