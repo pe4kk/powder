@@ -1226,7 +1226,7 @@ func _menu(id: String) -> void:
 		"restart": menu.close(); _restart()
 		"map":
 			var home := menu._from == "home"; menu.close()
-			if home: _restart(true)                          # l’affiche avait tourné le skieur : plan refermé sans choisir, il part face à la pente
+			if home: _restart(true)                          # l'affiche avait tourné le skieur : plan refermé sans choisir, il part face à la pente
 			_toggle_map(true)
 		"options": menu.stars = monde.total_stars().x; menu.open("options")
 		"carnet", "figures": menu.open(id)
@@ -1598,7 +1598,7 @@ func _where(p: Vector2) -> String:
 
 func _update_hud(dt: float) -> void:
 	var hide := menu.visible
-	if hide or map_view.visible: dt = 0.0      # un message ou le résultat du slalom ne s’efface pas pendant qu’il est caché
+	if hide or map_view.visible: dt = 0.0      # un message ou le résultat du slalom ne s'efface pas pendant qu'il est caché
 	for c in [hud_badge, mini_map, hud_speed.get_parent().get_parent(), hud_msg]: c.visible = not hide
 	hud_speed.text = str(roundi(skier.speed() * 3.6))
 	hud_alt.text = "km/h   ·   %d m" % roundi(skier.pos.y)
