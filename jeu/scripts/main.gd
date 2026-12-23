@@ -766,7 +766,7 @@ var _vu := 1.0
 var _pitch := 0.0
 var _lift := 0.0                 # skis posés sur les crêtes : ils ne traversent pas la bosse
 func _bump() -> void:
-	if skier.crash_t > 0.0: return
+	if skier.crash_t > 0.0 or not skier.assis.is_empty(): return      # assis sur un siège, personne ne le bouscule
 	var dv := crowd.bump(skier.pos, skier.vel)
 	if dv != Vector3.ZERO: skier.bumped(dv); audio.play("land", 0.6)
 
