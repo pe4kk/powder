@@ -8,7 +8,7 @@ const PENALTY := 2.0
 const MAX_MISSED := 3                   # au-delà, pas de médaille
 const FINISH := 13.0                    # demi-largeur de la ligne d'arrivée
 const WIDTH := 4.0                      # demi-largeur d'une porte
-const MEDALS := [["OR", 88.0], ["ARGENT", 94.0], ["BRONZE", 105.0]]
+const MEDALS := [["OR", 85.0], ["ARGENT", 88.5], ["BRONZE", 95.0]]      # le robot sans faute (--slalom=1 --vmax=60 à 82) fait 93,6 à 85,4 s
 var gates: Array = []                   # {c, d, col}
 var save := true                        # faux pendant les essais automatiques
 var state := "off"                      # off, count, run, done
