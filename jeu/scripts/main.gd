@@ -406,7 +406,7 @@ func _quality(q: int) -> void:
 	env.ssao_enabled = q > 2; RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 1, 40.0, 160.0)      # la moitié de son prix d'avant ; il ne se voit que de près
 	sun.directional_shadow_blend_splits = q > 2
 	env.glow_enabled = q > 1
-	forest.reach([[0.0, 26.0, 100.0, 280.0, 2400.0], [14.0, 45.0, 150.0, 420.0, 3000.0], [24.0, 60.0, 200.0, 560.0, 3200.0], [24.0, 60.0, 200.0, 560.0, 3200.0]][q])
+	forest.reach([[0.0, 26.0, 100.0, 280.0, 2400.0, 26.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]][q])
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [60.0, 110.0, 160.0, 160.0][q]
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q]))
 

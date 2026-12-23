@@ -24,7 +24,7 @@ var R1 := 24.0                      # modèle très détaillé en deçà, moyen 
 var R2 := 60.0
 const SP := 4
 const CAP := 256
-const RS := 34.0                    # au-delà, l'ombre d'un arbre de près vient du modèle « tuile » : deux fois moins de triangles d'ombre
+var RS := 999.0                    # au-delà, l'ombre d'un arbre de près vient du modèle « tuile », moins ajouré (qualité, voir reach)
 var sun: DirectionalLight3D
 const FADE := """uniform vec3 eye;
 uniform vec3 focus;
@@ -382,10 +382,10 @@ func build(base: Material, meshes: Array) -> void:
 		t.mi = _far_group(t.a, t.b, 0, SHOW0, 560.0 + SIDE); RenderingServer.instance_set_visibility_parent(t.mi.get_instance(), t.far.get_instance())
 
 const SIDE := 100.0                 # écart entre le centre d'un carré de 128 m et celui du carré de 256 m qui le remplace, avec de la marge
-## distances des niveaux de détail, en mètres (qualité) : très détaillé, moyen, tuile, loin, très loin
+## distances des niveaux de détail, en mètres (qualité) : très détaillé, moyen, tuile, loin, très loin ; puis ombres simplifiées
 func reach(d: Array) -> void:
-	if d[0] == R1 and d[1] == R2 and d[2] == SHOW0: return
-	R1 = d[0]; R2 = d[1]; SHOW0 = d[2]
+	if d[0] == R1 and d[1] == R2 and d[2] == SHOW0 and d[5] == RS: return
+	R1 = d[0]; R2 = d[1]; SHOW0 = d[2]; RS = d[5]
 	for t in _tiles.values(): t.mi.visibility_range_begin = d[2]; t.mi.visibility_range_end = d[3] + SIDE; t.far.visibility_range_begin = d[3]; t.far.visibility_range_end = d[4]
 	_near_mat[0].set_shader_parameter("r_out", R1); _near_mat[1].set_shader_parameter("r_in", R1); _near_mat[1].set_shader_parameter("r_out", R2); cast_mat.set_shader_parameter("r_out", R2)
 	restyle(_meshes)

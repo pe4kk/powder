@@ -460,6 +460,7 @@ func _place(shapes: Array, chunk: float, solid: bool) -> void:
 	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/building.gdshader"); wm.set_shader_parameter("flat_deck", 0.0 if solid else 1.0)
 	for s in shapes:
 		var o := Vector3((s[0].x + 0.5) * chunk, 0, (s[0].y + 0.5) * chunk)
+		if not solid: s[2] = _tops(s[2])
 		for e in [[s[1], wm], [s[2], mat]]:
 			var mi := MeshInstance3D.new(); mi.mesh = ArrayMesh.new(); mi.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0]); mi.material_override = e[1]; mi.position = o
 			mi.visibility_range_end = 4000.0 if solid else 0.0
@@ -467,6 +468,16 @@ func _place(shapes: Array, chunk: float, solid: bool) -> void:
 			add_child(mi)
 		if s[3].is_empty() or s[3][Mesh.ARRAY_VERTEX] == null or s[3][Mesh.ARRAY_VERTEX].is_empty(): continue
 		var bm := MeshInstance3D.new(); bm.mesh = ArrayMesh.new(); bm.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[3]); bm.material_override = mat; bm.position = o; bm.visibility_range_end = 1500.0; add_child(bm)
+
+## villages de la vallée, toujours vus d'en haut et de loin : seules les faces tournées vers le ciel sont gardées
+static func _tops(a: Array) -> Array:
+	if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null: return a
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var old := PackedInt32Array(); var keep := PackedInt32Array(); if a[Mesh.ARRAY_INDEX] != null: old = a[Mesh.ARRAY_INDEX]
+	for i in range(0, old.size() if not old.is_empty() else n.size(), 3):
+		var j := i if old.is_empty() else old[i]
+		if n[j].y > 0.15: for k in 3: keep.append(i + k if old.is_empty() else old[i + k])
+	if not keep.is_empty(): a[Mesh.ARRAY_INDEX] = keep
+	return a
 
 static func _area(p: PackedVector2Array) -> float:
 	var a := 0.0
