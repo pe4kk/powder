@@ -20,7 +20,7 @@ var _cpu := 0.0              # nos scripts seuls, chronométrés du premier au d
 var _draw := 0.0             # préparation du dessin par le processeur
 var _top: Array[Node] = []
 
-## Performance.TIME_PROCESS ne convient pas : c'est l'image la plus lente de la dernière seconde, attente de la carte comprise.
+## Performance.TIME_PROCESS ne convient pas : c'est l'image la plus lente de la dernière seconde, pas une moyenne (vérifié avec une attente connue).
 class Top extends Node:
 	var at := 0
 	func _process(_dt: float) -> void: at = Time.get_ticks_usec()
