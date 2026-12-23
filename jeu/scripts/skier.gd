@@ -823,7 +823,7 @@ func _murs() -> void:
 		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
 		if h.size() > 0 and not grounded and vel.y > -9.0:             # arrivé un peu court : à moins d'un mètre sous le bord d'un toit, on se hisse dessus au lieu de taper dans le mur
 			var up: float = solids.ground(pos.x, pos.z, pos.y + 1.05)[0] - pos.y
-			if up > 0.3 and up < 1.05: vel.y = maxf(vel.y, 4.5); return
+			if up > 0.3 and up < 1.05 and Vector2(pos.x, pos.z).distance_to(h[0]) < 3.0: pos.y += minf(up, 0.07); vel.y = maxf(vel.y, 1.5); return      # vite, mais sans élan : lentement, il traversait le bâtiment sous le toit
 		if h.size() > 0: _impact(h[1], Vector2(pos.x, pos.z).distance_to(h[0]), h[2], h.size() > 3 and h[3])
 
 ## choc contre un obstacle fixe : n = direction qui en éloigne. Seule compte la vitesse à laquelle on fonce DEDANS.
