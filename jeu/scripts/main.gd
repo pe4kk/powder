@@ -1426,12 +1426,11 @@ func _feats() -> String:
 		var md := chrono.medal(l.name, chrono.best[l.name].time); n += 1
 		if md != "": g[md] += 1
 	var t := "Parcours chronométrés : %d / %d     or %d   argent %d   bronze %d" % [n, chrono.lines.size(), g.or, g.argent, g.bronze]
-	var e := PackedStringArray()
-	if feats.style > 0: e.append("%d points cette fois" % feats.style)
+	var fc := figures.count(); t += "\nFigures : %d / %d" % [fc.x, fc.y] + ("     %s points cette fois" % Figures.spaced(feats.style) if feats.style > 0 else ""); var e := PackedStringArray()
 	if feats.jump > 5.0: e.append("plus long saut %d m" % roundi(feats.jump))
 	if feats.trick != "": e.append("%s +%d" % [feats.trick, feats.pts])
 	if feats.near > 0: e.append("%d sapins frôlés à la suite" % feats.near)
-	return t + ("\n" + "\n".join(e) if e.size() else "")
+	return t + ("\n" + "   ·   ".join(e) if e.size() else "")
 
 var lips := PackedVector2Array()          # lèvres des tremplins et des sauts naturels
 func _jumped(j: Dictionary) -> void:
@@ -1504,7 +1503,7 @@ func _index_pistes() -> void:
 				if not _piste_grid.has(key): _piste_grid[key] = []
 				_piste_grid[key].append([a, b, p["name"], p["diff"]])
 
-func _piste_at(x: float, z: float) -> Array:
+func _piste_at(x: float, z: float, keep := "") -> Array:      # keep : nom déjà affiché, gardé tant que l'autre piste n'est pas nettement plus proche
 	var best := []
 	var bd := 26.0
 	var q := Vector2(x, z)
@@ -1512,6 +1511,7 @@ func _piste_at(x: float, z: float) -> Array:
 		for j in range(-1, 2):
 			for seg in _piste_grid.get(Vector2i(floori(x / 32.0) + i, floori(z / 32.0) + j), []):
 				var d := Geometry2D.get_closest_point_to_segment(q, seg[0], seg[1]).distance_to(q)
+				if seg[2] == keep: d -= 4.0
 				if d < bd: bd = d; best = seg
 	return best
 
@@ -1535,7 +1535,7 @@ func _update_hud(dt: float) -> void:
 	for c in [hud_badge, mini_map, hud_speed.get_parent().get_parent(), hud_msg]: c.visible = not hide
 	hud_speed.text = str(roundi(skier.speed() * 3.6))
 	hud_alt.text = "km/h   ·   %d m" % roundi(skier.pos.y)
-	var ps := _piste_at(skier.pos.x, skier.pos.z)
+	var ps := _piste_at(skier.pos.x, skier.pos.z, hud_piste.text)
 	var sb: StyleBoxFlat = hud_badge.get_theme_stylebox("panel"); var tone: Color
 	if ps.size() > 0 and str(ps[2]) != "":
 		var dinfo: Array = DIFF.get(ps[3], ["", Color.GRAY])

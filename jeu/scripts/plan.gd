@@ -152,7 +152,7 @@ func _layout(m: float) -> Dictionary:
 			for c in chains:
 				if seen.has(c.n + str(c.col)) or vague.has(c.n + str(c.col)) or (c.kind == "foret" and m > CLOSE): continue
 				var mid: Vector2 = c.p[c.p.size() / 2]
-				if _flat(c.n, mid, 20, c.col, c.kind, _around(c.n, 20, 11.0)): seen[c.n + str(c.col)] = true
+				if _flat(c.n, mid, 20, c.col, c.kind, _around(c.n, 20, 11.0).filter(func(o): return not _foreign(mid + (o - Vector2(0, 7)) * m, hash(c.n)))): seen[c.n + str(c.col)] = true
 	if m < MIDDLE:
 		for d in dots:
 			var nm: String = d[1]; var forest := nm.begins_with("Forêt")
@@ -178,6 +178,18 @@ func _grid() -> void:
 		for q in chains[i].p:
 			var k := Vector2i((q / 12.0).floor()); var id: int = hash(chains[i].n)
 			_near[k] = id if not _near.has(k) or _near[k] == id else -1
+
+## une autre piste passe-t-elle plus près de ce point que celle-ci ?
+func _foreign(q: Vector2, id: int) -> bool:
+	var own := 1e9; var other := 1e9; var e := ceili(60.0 * _m / 12.0); var o := Vector2i((q / 12.0).floor())
+	for x in range(-e, e + 1):
+		for y in range(-e, e + 1):
+			var k := Vector2i(x, y)
+			if not _near.has(o + k): continue
+			var d := Vector2(k).length_squared()
+			if _near[o + k] == id: own = minf(own, d)
+			else: other = minf(other, d)
+	return other < own
 
 func _key(q: Vector2) -> Vector2i: return Vector2i((q / (_m * CELL)).floor())
 func _block(q: Vector2, px: float) -> void:
@@ -206,6 +218,24 @@ func _pt(p: PackedVector2Array, s: float) -> Vector2:
 	var x := clampf(s / 6.0, 0.0, p.size() - 1.001); var i := int(x); return p[i].lerp(p[i + 1], x - i)
 
 ## nom écrit le long du tracé, au-dessus ou au-dessous, là où il est à peu près droit et où il n'y a personne
+func _aside(p: PackedVector2Array, off: float) -> PackedVector2Array:      # la même ligne, décalée de off mètres : les lettres se suivent dessus, pas sur la piste
+	var out := PackedVector2Array(); var n := p.size() - 1
+	for i in n + 1:
+		var t := (p[mini(i + 1, n)] - p[maxi(i - 1, 0)]).normalized(); out.append(p[i] + Vector2(t.y, -t.x) * off)
+	return out
+
+func _length(p: PackedVector2Array) -> float:
+	var l := 0.0
+	for i in p.size() - 1: l += p[i].distance_to(p[i + 1])
+	return l
+
+func _at(p: PackedVector2Array, s: float) -> Vector2:      # point à s mètres du début, prolongé tout droit aux deux bouts
+	for i in p.size() - 1:
+		var d := p[i].distance_to(p[i + 1])
+		if s <= d or i == p.size() - 2: return p[i].lerp(p[i + 1], s / maxf(d, 0.01))
+		s -= d
+	return p[0]
+
 func _along(c: Dictionary, fs: int, where: float, reach: float) -> int:      # 0 : pas de place, 1 : écrit, 2 : ambigu
 	var w := _width(c.n, fs); var l: float = w * _m; var p: PackedVector2Array = c.p; var total: float = (p.size() - 1) * 6.0; var id: int = hash(c.n)
 	if total < l + 8.0 * _m: return 0
@@ -225,7 +255,8 @@ func _along(c: Dictionary, fs: int, where: float, reach: float) -> int:      # 0
 		for side in [1.0, -1.0]:
 			var sc: float = turn * 0.6 + absf(j) * 0.12 + (0.0 if side > 0.0 else 0.08)
 			if sc >= bs: continue
-			var ok := true
+			var ok := true; var arc := _aside(pts, float(side) * (-1.0 if flip else 1.0) * (lw + 1.0 + fs * 0.4) * _m); var al := _length(arc)
+			if al < l * 0.9: continue                                           # au creux d'un virage : les lettres se monteraient dessus
 			for i in n + 1:
 				var t := (pts[mini(i + 1, n)] - pts[maxi(i - 1, 0)]).normalized() * (-1.0 if flip else 1.0); var up: Vector2 = Vector2(t.y, -t.x) * float(side)
 				for r in [lw + 1.0, lw + 1.0 + fs * 0.42, lw + 1.0 + fs * 0.85]:
@@ -251,9 +282,10 @@ func _along(c: Dictionary, fs: int, where: float, reach: float) -> int:      # 0
 		for r in [lw - 2.0, lw + 1.0 + fs * 0.42, lw + 2.0 + fs * 0.85]:
 			for u in ([0.0] if i > 0 and i < n else [0.0, (6.0 if (i == 0) == flip else -6.0)]): _occ[_key(best[3][i] + (up * r + t * u) * _m)] = true
 			if i < n: _occ[_key(best[3][i].lerp(best[3][i + 1], 0.5) + up * r * _m)] = true
+	var mid_off := (lw + 1.0 + fs * 0.4) * side; var arc := _aside(best[3], mid_off * (-1.0 if flip else 1.0) * _m); var al := _length(arc); var fit := minf(_m, al / w)
 	for k in c.n.length():
-		var x1 := _width(c.n.substr(0, k + 1), fs); var s: float = best[0] + ((x + x1) / 2.0 - w / 2.0) * _m * (-1.0 if flip else 1.0)
-		var q := (_pt(p, s - soft) + _pt(p, s) + _pt(p, s + soft)) / 3.0; var d := (_pt(p, s + soft) - _pt(p, s - soft)).normalized() * (-1.0 if flip else 1.0)
+		var x1 := _width(c.n.substr(0, k + 1), fs); var s: float = al / 2.0 + ((x + x1) / 2.0 - w / 2.0) * fit * (-1.0 if flip else 1.0)
+		var d := (_at(arc, s + soft) - _at(arc, s - soft)).normalized() * (-1.0 if flip else 1.0); var q := _at(arc, s) - Vector2(d.y, -d.x) * mid_off * _m
 		glyphs.append([c.n[k], q, d.angle(), Vector2(-(x1 - x) / 2.0, -off)]); box = box.expand(q); x = x1
 	_out.append({"t": glyphs, "fs": fs, "col": c.col, "kind": c.kind, "n": c.n, "at": best[3][n / 2], "side": side, "box": box.grow((fs + 12.0) * _m)}); return 1
 

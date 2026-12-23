@@ -69,7 +69,7 @@ func open(p: String, data := {}) -> void:
 			if data.get("best", 0.0) > 0.0: _gap(10); label("Record du slalom : " + fmt(data.best), 26, ACCENT)
 		"pause":
 			_from = p
-			label("Pause", 76, Color.WHITE, bold); _gap(16)
+			label("Pause", 76, Color.WHITE, bold); _gap(4)
 			_rank()
 			if data.has("feats"): label(data.feats, 23, ACCENT); _gap(4)
 			first = button("Reprendre", "resume")
@@ -90,7 +90,7 @@ func open(p: String, data := {}) -> void:
 			_gap(8); label("Le point d'or de la petite carte montre le lieu inconnu le plus proche. Les étoiles débloquent des tenues (Réglages).", 23, Color(1, 1, 1, 0.72)); _gap(8)
 			var fc := figures.count() if figures else Vector2i.ZERO; first = button("Collection de figures :  %d / %d" % [fc.x, fc.y], "figures"); button("Retour", "back")
 		"figures":
-			_box.add_theme_constant_override("separation", 10); label("Figures", 76, Color.WHITE, bold); _rank(); _gap(8)
+			_box.add_theme_constant_override("separation", 10); var all := figures.count(); label("Figures  %d / %d" % [all.x, all.y], 76, Color.WHITE, bold); _rank(); _gap(8)
 			_sheet = Control.new(); _sheet.set_anchors_preset(Control.PRESET_FULL_RECT); _sheet.offset_left = 690; _sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE; _sheet.draw.connect(_draw_figures); add_child(_sheet)
 			for i in Figures.FAMILIES.size():
 				var c := figures.count(i); var b := button("%s :  %d / %d" % [Figures.FAMILIES[i], c.x, c.y], "")
