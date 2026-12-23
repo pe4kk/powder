@@ -312,8 +312,9 @@ func step(dt: float, inp: Dictionary) -> void:
 		vel += a * dt
 		# rampe de roche : l'élan qui bute contre la face se paie, même si les skis montent dessus
 		_jolt *= exp(-dt / 0.05)
-		if on_rock == 1: _jolt += maxf(0.0, -vel.dot(n) - jolt_free)
+		if on_rock == 1 or on_rock == 2: _jolt += maxf(0.0, -vel.dot(n) - jolt_free)
 		vel -= n * vel.dot(n)
+		if _jolt > jolt_max and safe <= 0.0 and on_rock == 2: _crash("Quai !" if solids.nom == "Quai" else "Bâtiment !", Vector3(vel.x, minf(vel.y, 1.5), vel.z) * 0.7); return      # talus d'un quai pris trop vite : une chute, pas une catapulte
 		if _jolt > jolt_max and safe <= 0.0: _crash("Rocher !", vel * 0.8 + n * 0.8, Vector3.ZERO, -vel * 0.25); return
 		if _jolt > 2.4 and wobble < 0.2: vel *= 1.0 - 0.05 * _jolt; _stagger(_jolt / 6.0); events.append("bump")
 		if on_rock == 1 or on_rock == 3: sk = maxf(sk, 0.7)
@@ -835,7 +836,7 @@ func _impact(n: Vector2, depth: float, msg: String, soft := false, facing := 1.0
 	var before := vel
 	vel += u * c * 1.08                                   # la part de vitesse dirigée vers l'obstacle est perdue, le reste continue
 	c *= facing                                             # une face inclinée dévie plus qu'elle n'arrête
-	if c > (9.5 if soft else 6.5) and safe <= 0.0: _crash(msg, before * 0.92); return
+	if c > (9.5 if soft else 6.5) and safe <= 0.0: before *= 0.92; before.y = minf(before.y, 5.0); _crash(msg, before); return      # un obstacle arrête, il ne lance pas vers le ciel
 	vel *= 1.0 - minf(0.35, c * 0.05)
 	if c > 1.8: _stagger(c / 6.5); events.append("bump")
 

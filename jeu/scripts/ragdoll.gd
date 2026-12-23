@@ -28,6 +28,7 @@ var released := false
 var free := []                             # skis déchaussés : [position, vitesse, cap, rotation du cap, penché]
 var hf: HeightField
 var _rest := 0                             # points posés sur un rocher
+var _dur := false                          # porte sur autre chose que la neige pendant ce pas
 var _so: Solids = null                     # surfaces dures autour, s'il y en a
 var _links := []                           # [a, b, min, max]
 
@@ -74,7 +75,7 @@ func release() -> void:
 			else: l[2] = d; l[3] = d
 
 func step(dt: float, world: Skier = null) -> void:
-	t += dt; _rest = 0
+	t += dt; _rest = 0; _dur = false
 	_so = world.solids if world != null and world.solids != null and world.solids.near(com.x, com.z) else null
 	for i in COUNT: prev[i] = p[i]
 	var n := hf.normal(com.x, com.z, 1.2)
@@ -116,6 +117,10 @@ func step(dt: float, world: Skier = null) -> void:
 	if v3.length() > top:
 		var extra := v3 * (1.0 - top / v3.length()); v3 -= extra
 		for i in COUNT: q[i] += extra
+	if _dur:                                                          # contre un bord de toit ou de quai, l'élan ne se change pas en montée : à peine plus que la pente de ce qui le porte
+		var h3 := Vector2(v3.x, v3.z); var u3 := h3.normalized() * 0.4; var o3 := c2 / wt; var a3 := _so.ground(o3.x - u3.x, o3.z - u3.y, o3.y + 0.45, false); var b3 := _so.ground(o3.x + u3.x, o3.z + u3.y, o3.y + 0.45, false)
+		var most := maxf(mean.y, h3.length() * (clampf((b3[0] - a3[0]) / 0.8, 0.0, 0.3) if a3[1] > 0 and b3[1] > 0 else 0.0) + 1.5 * dt)
+		if v3.y > most: var up := v3.y - most; v3.y = most; for i in COUNT: q[i].y += up
 	com = c2 / wt; vel = v3 / dt
 	calm = calm + dt if vel.length() < 1.3 and down > 2 else 0.0
 	for f in free: _slide_ski(f, dt)
@@ -140,6 +145,7 @@ func _ground(n: Vector3, dt: float, last: bool) -> void:
 	for i in COUNT:
 		var d := (p[i].y - _floor(p[i])) * n.y - RAD[i]
 		if d < 0.0:
+			if _so != null and p[i].y + RAD[i] > hf.height(p[i].x, p[i].z) + 0.5: _dur = true
 			if last: thud = maxf(thud, -(p[i] - q[i]).dot(n) / dt if i < ELB else 0.0)
 			var c := minf(-d, 0.12)                       # sous le bord d'un toit : on remonte peu à peu
 			q[i] += n * maxf(0.0, c - maxf(0.0, -(p[i] - q[i]).dot(n)) - 0.015)      # remettre un point à la surface n'est pas de l'élan : sans ça, 60 cm de correction valent 250 km/h
