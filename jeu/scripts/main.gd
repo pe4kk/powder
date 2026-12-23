@@ -1222,7 +1222,10 @@ func _menu(id: String) -> void:
 			for l in chrono.lines: if l.name == "Aiguille Rouge": _start_race(l); break
 		"slalom": menu.close(); _start_slalom()
 		"restart": menu.close(); _restart()
-		"map": menu.close(); _toggle_map(true)
+		"map":
+			var home := menu._from == "home"; menu.close()
+			if home: _restart(true)                          # l’affiche avait tourné le skieur : plan refermé sans choisir, il part face à la pente
+			_toggle_map(true)
 		"options": menu.stars = monde.total_stars().x; menu.open("options")
 		"carnet", "figures": menu.open(id)
 		"bench": slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0; bench.start()
