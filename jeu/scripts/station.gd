@@ -546,6 +546,7 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 			var cp := c + Vector2(-axis.y, axis.x) * (ci - 0.5) * minf(9.0, ext * 0.5) + axis * minf(1.6, ext * 0.25)
 			if not Geometry2D.is_point_in_polygon(cp, poly): continue
 			var cy: float = rz.call(cp) + 0.4; var hw := 0.55
+			if solid: _stacks.append(Vector3(cp.x, cy, cp.y))
 			var cc := [Vector2(-hw, -hw), Vector2(hw, -hw), Vector2(hw, hw), Vector2(-hw, hw)]
 			for q4 in 4:
 				var ca: Vector2 = cp + cc[q4]; var cb: Vector2 = cp + cc[(q4 + 1) % 4]; var nn: Vector2 = (cc[q4] + cc[(q4 + 1) % 4]).normalized()
