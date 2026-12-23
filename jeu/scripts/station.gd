@@ -378,6 +378,7 @@ func _tm() -> float: return _t + avance
 
 ## siège montant le plus proche de p, avec sa place libre la plus proche : écarts dans le repère du siège (x de côté, z devant, y au-dessus des pieds d'un passager) ; {} si rien à moins de 4 m
 func siege_pres(p: Vector3) -> Dictionary:
+	var out := {}; var top := INF                              # deux lignes peuvent se croiser ou partir côte à côte : le siège le plus proche des deux
 	for r in montants.get(Vector2i(floori(p.x / 8.0), floori(p.z / 8.0)), []):
 		var q := Vector2(p.x, p.z) - (r.o as Vector2); var u := q.dot(r.f); var x := q.dot(r.w)
 		if u < -0.5 or u > r.len + 0.5 or absf(x) > 3.0: continue
@@ -388,8 +389,10 @@ func siege_pres(p: Vector3) -> Dictionary:
 		if absf(at - s) > 4.0 or at < 0.0 or at > l.half - 14.0: continue
 		var best := INF; var px := 0.0
 		for n in LIBRES[l.places][occupe(i)]: var e := place_x(l, n); if absf(e - x) < absf(best): best = x - e; px = e
-		return {"l": l, "i": i, "s": at, "px": px, "x": best, "z": s - at - PIEDS.z, "y": p.y - cable(l, at).y - PIEDS.y, "f": r.f, "w": r.w}
-	return {}
+		var y := p.y - cable(l, at).y - PIEDS.y
+		if absf(best) + absf(y) >= top: continue
+		top = absf(best) + absf(y); out = {"l": l, "i": i, "s": at, "px": px, "x": best, "z": s - at - PIEDS.z, "y": y, "f": r.f, "w": r.w}
+	return out
 
 ## quai de neige sous le câble, à l'embarquement (le siège arrive à hauteur de jambes) et au débarquement (il se lève, la rampe le rend à la piste)
 const QUAIS := true
