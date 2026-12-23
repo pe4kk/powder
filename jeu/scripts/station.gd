@@ -36,6 +36,7 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	var g: Node3D = load("res://models/station.glb").instantiate()
 	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
 	if QUAIS: kit["Gare"] = _hausse(kit["Gare"])
+	kit["DepartTK"] = _bout(true); kit["ArriveeTK"] = _bout(false)
 	g.free(); g = load("res://models/monde.glb").instantiate()
 	for mi in g.find_children("GareTram", "MeshInstance3D", true, false): kit["GareTram"] = mi.mesh
 	g.free()
@@ -116,6 +117,10 @@ func _lift(l: Dictionary) -> void:
 		if hf.inside(q[0], q[1], 30.0): pts.append(Vector2(q[0], q[1]))
 	if pts.size() < 2 or pts[0].distance_to(pts[-1]) < 60.0: return
 	if _ground(pts[0].x, pts[0].y) > _ground(pts[-1].x, pts[-1].y): pts.reverse()
+	if l["type"] in ["drag_lift", "t-bar", "platter"]:                      # un bout de téléski tombé dans un bâtiment (Premiers Virages) : ramené devant la façade
+		for e in [0, -1]:
+			var d := (pts[1] - pts[0]).normalized() if e == 0 else (pts[-2] - pts[-1]).normalized(); var k := 0
+			while k < 20 and [-4.0, -2.0, 0.0, 1.5].any(func(u): var q: Vector2 = pts[e] + d * u; return mask.building(q.x, q.y) > 0.1): pts[e] += d; k += 1
 	var a := pts[0]
 	var b := pts[-1]
 	var type: String = l["type"]
@@ -156,19 +161,6 @@ func _lift(l: Dictionary) -> void:
 	var root := Node3D.new(); add_child(root)
 	var futs := []; var heads := []; var pads := []
 	var grey := Color(0.30, 0.33, 0.36)
-	for i in range(1, knots.size() - 1):
-		var k := knots[i]
-		var d := (knots[i + 1] - knots[i - 1]); d.y = 0; d = d.normalized()
-		var gy := _ground(k.x, k.z)
-		futs.append([Transform3D(Basis().scaled(Vector3(1, k.y - gy + 1.0, 1)), Vector3(k.x, gy - 1.0, k.z)), grey])
-		heads.append([Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), k + Vector3(0, 0.45, 0)), grey])
-		var key := Vector2i(floori(k.x / 16.0), floori(k.z / 16.0))
-		if not pylons.has(key): pylons[key] = []
-		pylons[key].append(Vector2(k.x, k.z))
-		if maxf(maxf(mask.piste(k.x - 4.0, k.z), mask.piste(k.x + 4.0, k.z)), maxf(mask.piste(k.x, k.z - 4.0), mask.piste(k.x, k.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(k.x, gy, k.z)), Color(0.75, 0.05, 0.04)])
-	if futs.size() > 0:
-		_many("Fut", futs, 3000.0, root); _many("TetePerche" if drag else "Tete", heads, 2200.0, root)
-	if pads.size() > 0: _many("Matelas", pads, 900.0, root)
 	# boucle du câble : montée à droite, descente à gauche, flèche entre pylônes
 	var up: Array[Vector3] = []
 	var down: Array[Vector3] = []
@@ -193,8 +185,33 @@ func _lift(l: Dictionary) -> void:
 			for q in up.size():
 				var c: Vector3 = up[q]; var e := Vector2(c.x - k.x, c.z - k.z).length(); if e > 25.0: continue
 				up[q].y = minf(c.y, maxf(k.y + maxf(0.0, e - 8.0) * 0.75, _ground(c.x, c.z) + 3.6))
-	var path := PackedVector3Array(up)
-	down.reverse(); path.append_array(PackedVector3Array(down)); path.append(path[0])
+	for i in range(1, knots.size() - 1):
+		var k := knots[i]
+		var d := (knots[i + 1] - knots[i - 1]); d.y = 0; d = d.normalized()
+		var gy := _ground(k.x, k.z)
+		futs.append([Transform3D(Basis().scaled(Vector3(1, k.y - gy + 1.0, 1)), Vector3(k.x, gy - 1.0, k.z)), grey])
+		heads.append([Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), k + Vector3(0, 0.45, 0)), grey])
+		var key := Vector2i(floori(k.x / 16.0), floori(k.z / 16.0))
+		if not pylons.has(key): pylons[key] = []
+		pylons[key].append(Vector2(k.x, k.z))
+		if maxf(maxf(mask.piste(k.x - 4.0, k.z), mask.piste(k.x + 4.0, k.z)), maxf(mask.piste(k.x, k.z - 4.0), mask.piste(k.x, k.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(k.x, gy, k.z)), Color(0.75, 0.05, 0.04)])
+	if drag:                                                 # aux deux bouts, un mât porte la poulie de retour ; il est derrière elle, hors du passage des perches
+		for e in 2:
+			var k := knots[0] if e == 0 else knots[-1]; var o := knots[1] if e == 0 else knots[-2]; var d := (o - k); d.y = 0; d = d.normalized(); var q := k - d * MAT; var gy := _ground(q.x, q.z)
+			futs.append([Transform3D(Basis().scaled(Vector3(1, k.y + 0.75 - gy + 1.0, 1)), Vector3(q.x, gy - 1.0, q.z)), grey])
+			_many("DepartTK" if e == 0 else "ArriveeTK", [[Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), k), Color(0.45, 0.035, 0.03)]], 1800.0, root)
+			var key := Vector2i(floori(q.x / 16.0), floori(q.z / 16.0))
+			if not pylons.has(key): pylons[key] = []
+			pylons[key].append(Vector2(q.x, q.z)); if hf.parc != null: hf.parc.poses[Vector2(q.x, q.z)] = true
+			if maxf(maxf(mask.piste(q.x - 4.0, q.z), mask.piste(q.x + 4.0, q.z)), maxf(mask.piste(q.x, q.z - 4.0), mask.piste(q.x, q.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(q.x, gy, q.z)), Color(0.75, 0.05, 0.04)])
+	if futs.size() > 0:
+		_many("Fut", futs, 3000.0, root); _many("TetePerche" if drag else "Tete", heads, 2200.0, root)
+	if pads.size() > 0: _many("Matelas", pads, 900.0, root)
+	var path := PackedVector3Array(up); down.reverse()
+	if drag: path.append_array(_tour_poulie(up[-1], down[0], ld))
+	var n1 := path.size(); path.append_array(PackedVector3Array(down))
+	if drag: var fd := (knots[0] - knots[1]); fd.y = 0; path.append_array(_tour_poulie(down[-1], up[0], fd.normalized()))
+	path.append(path[0])
 	var cum := PackedFloat32Array(); cum.resize(path.size())
 	for i in range(1, path.size()): cum[i] = cum[i - 1] + path[i].distance_to(path[i - 1])
 	var rb := PackedVector3Array(); var rt := PackedVector3Array(); var ru := PackedVector2Array()      # ruban tourné vers l'œil, jamais plus fin qu'un pixel (shaders/cable.gdshader)
@@ -216,7 +233,11 @@ func _lift(l: Dictionary) -> void:
 		var gy := _ground(k.x, k.z)
 		if drag:
 			var sd := 4.0 if mask.piste(k.x + d.z * 4.0, k.z - d.x * 4.0) <= mask.piste(k.x - d.z * 4.0, k.z + d.x * 4.0) else -4.0      # du côté où l'on ne skie pas
-			if mask.piste(k.x + d.z * sd, k.z - d.x * sd) < 0.6: _many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy - 0.2, k.z) + Vector3(d.z, 0, -d.x) * sd), tint]], 1500.0, root)
+			var at := Vector3(d.z, 0, -d.x) * sd; var ok := mask.piste(k.x + at.x, k.z + at.z) < 0.6
+			for ec in [6.5, 9.0]:                                  # au départ il en faut une : plus loin sur le côté, sinon juste derrière le mât, où elle ne gêne pas plus que lui
+				for sg in [1.0, -1.0]: if e == 0 and not ok: at = Vector3(d.z, 0, -d.x) * ec * sg; ok = mask.piste(k.x + at.x, k.z + at.z) < 0.6
+			if e == 0 and not ok: at = -d * (MAT + 3.6); ok = true
+			if ok: _many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x + at.x, minf(gy, _ground(k.x + at.x, k.z + at.z)) - 0.2, k.z + at.z)), tint]], 1500.0, root)
 		elif tram:
 			_many("GareTram", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy, k.z)), Color(0.45, 0.035, 0.03)]], 4000.0, root)
 			_text(String(l["name"]).to_upper(), Vector3(k.x, gy + 1.9, k.z) + d * 9.88, yaw, 0.012, 350.0, Color(1, 1, 1))
@@ -249,20 +270,41 @@ func _lift(l: Dictionary) -> void:
 	for i in path.size() - 1: var d := path[i + 1] - path[i]; turn.append(Basis(Vector3.UP, atan2(d.x, d.z)))
 	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram, "places": 6 if six else 4})
 	if not drag and not cabin: _montee(lines[-1], up.size()); _quai(knots[0], knots[1], false, root); _quai(knots[-1], knots[-1] * 2.0 - knots[-2], true, root)
-	_brins(lines[-1], up.size(), 1.0 if drag else (12.5 if tram else 7.3), "" if drag or tram else ("Cabine" if cabin else "Siège"), 1.7 if six else 1.2)
+	_brins(lines[-1], up.size(), 1.0 if drag else (12.5 if tram else 7.3), "" if drag or tram else ("Cabine" if cabin else "Siège"), 1.7 if six else 1.2, n1)
+
+## bout d'un téléski : le câble fait le tour d'une poulie couchée, tenue par une potence ; au départ, le moteur est au-dessus du mât. Origine : au milieu de la poulie, +Z vers la ligne
+const MAT := 2.1                 # du centre de la poulie au mât
+func _tour_poulie(a: Vector3, b: Vector3, dehors: Vector3) -> PackedVector3Array:
+	var c := (a + b) * 0.5; var out := PackedVector3Array(); for i in range(1, 6): out.append(c + (a - c) * cos(i * PI / 6.0) + dehors * (a.distance_to(b) * 0.5) * sin(i * PI / 6.0))
+	return out
+func _bout(moteur: bool) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var acier := Color(0.42, 0.44, 0.47); var noir := Color(0.06, 0.065, 0.075); var teinte := Color(1, 0, 1); var neige := Color(0.80, 0.84, 0.90)
+	var add := func(m: PrimitiveMesh, t: Transform3D, col: Color) -> void:
+		var a := m.get_mesh_arrays(); st.set_color(col)
+		for i in a[Mesh.ARRAY_INDEX]: st.set_normal((t.basis * a[Mesh.ARRAY_NORMAL][i]).normalized()); st.add_vertex(t * a[Mesh.ARRAY_VERTEX][i])
+	var box := func(c: Vector3, h: Vector3, col: Color, b := Basis()) -> void: var m := BoxMesh.new(); m.size = h; add.call(m, Transform3D(b, c), col)
+	var rod := func(c: Vector3, r: float, h: float, col: Color) -> void: var m := CylinderMesh.new(); m.top_radius = r; m.bottom_radius = r; m.height = h; m.radial_segments = 14; m.rings = 0; add.call(m, Transform3D(Basis(), c), col)
+	var jante := TorusMesh.new(); jante.inner_radius = 0.90; jante.outer_radius = 1.09; jante.rings = 24; jante.ring_segments = 6; add.call(jante, Transform3D(Basis(), Vector3.ZERO), noir)
+	for i in 3: box.call(Vector3.ZERO, Vector3(1.9, 0.07, 0.13), acier, Basis(Vector3.UP, i * PI / 3.0))
+	rod.call(Vector3(0, 0.02, 0), 0.20, 0.26, teinte); rod.call(Vector3(0, 0.28, 0), 0.09, 0.50, acier)
+	box.call(Vector3(0, 0.55, -0.80), Vector3(0.30, 0.30, 3.1), teinte); box.call(Vector3(0, 0.735, -0.80), Vector3(0.28, 0.08, 3.0), neige)
+	box.call(Vector3(0, -0.05, -1.62), Vector3(0.14, 0.14, 1.45), acier, Basis(Vector3.RIGHT, -0.86))       # jambe de force
+	if moteur: box.call(Vector3(0, 1.10, -1.75), Vector3(0.95, 0.80, 1.55), teinte); box.call(Vector3(0, 1.56, -1.75), Vector3(1.05, 0.14, 1.65), neige); box.call(Vector3(0.49, 1.12, -1.75), Vector3(0.03, 0.45, 1.1), noir); box.call(Vector3(-0.49, 1.12, -1.75), Vector3(0.03, 0.45, 1.1), noir)
+	else: box.call(Vector3(0, -0.55, -2.62), Vector3(0.62, 1.1, 0.42), acier); rod.call(Vector3(0, 0.25, -2.55), 0.03, 0.6, noir); rod.call(Vector3(0, 0.0, -2.1), 0.42, 0.10, acier)      # contrepoids derrière le mât
+	return st.commit()
 
 ## chaque câble, entre deux pylônes, devient un rail comme ceux du snowpark (mêmes champs que Parc.rails), dans le sens de la descente ;
 ## côté descente, un second rail plus bas suit les sièges (vides) ou le toit des cabines, qui avancent. bout = longueur couverte par la gare.
 var cables := {}                 # case de 8 m -> brins
 const ASSISE := {"Siège": -2.32, "Cabine": -1.33}      # hauteur où l'on se tient, sous le câble
-func _brins(l: Dictionary, nu: int, bout: float, porte: String, large: float) -> void:
+func _brins(l: Dictionary, nu: int, bout: float, porte: String, large: float, n1: int) -> void:      # n1 : premier point du brin descendant
 	var path: PackedVector3Array = l.path; var spans := (nu - 1) / 8
 	for side in 2:                                       # 0 brin montant, 1 brin descendant
 		var after := {}; var after2 := {}
 		for i in spans:                                  # depuis le bas : chaque brin connaît le suivant
 			var p := []
-			for s in 9: p.append(path[(i * 8 + 8 - s) if side == 0 else (nu + (nu - 1) - (i * 8 + 8 - s))])
-			var o := Vector2(p[0].x, p[0].z); var e := Vector2(p[8].x, p[8].z); var L := o.distance_to(e); var f := (e - o) / L; var pts := PackedVector2Array(); var seat := PackedVector2Array(); var arc := PackedFloat32Array(); var k0 := nu + (nu - 1) - (i * 8 + 8)
+			for s in 9: p.append(path[(i * 8 + 8 - s) if side == 0 else (n1 + (nu - 1) - (i * 8 + 8 - s))])
+			var o := Vector2(p[0].x, p[0].z); var e := Vector2(p[8].x, p[8].z); var L := o.distance_to(e); var f := (e - o) / L; var pts := PackedVector2Array(); var seat := PackedVector2Array(); var arc := PackedFloat32Array(); var k0 := n1 + (nu - 1) - (i * 8 + 8)
 			for s in 9: var u := (Vector2(p[s].x, p[s].z) - o).dot(f); pts.append(Vector2(u, p[s].y)); seat.append(Vector2(u, p[s].y + ASSISE.get(porte, 0.0))); arc.append(l.cum[k0 + s] if side == 1 else 0.0)
 			var a := bout if i == spans - 1 else 0.0; var b := L - (bout + 0.5 if i == 0 else 0.0)
 			if b - a < 6.0: after = {}; after2 = {}; continue
