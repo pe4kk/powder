@@ -3,6 +3,10 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Livraison : snowpark, télésièges montants, forêt au loin
+- Les trois lots réunis sur `main`. Vérifié sur la version finale : 29 contrôles, 4 descentes et 5 slaloms automatiques (seule chute : le bâtiment en bas de Mont-Blanc à 130 km/h, déjà connue), images. Ombres de montagne et fond du plan recalculés pour le snowpark. Rien joué à la main.
+- À reprendre par la chasse aux bugs : bord du quai de Mont-Blanc (-630, -631) qui fait dévier de 22° un skieur parti collé à lui.
+
 ## 2026-12-23 · Snowpark : plus d'élan, sauts plus hauts, six modules
 - Deux plongeons raides pour prendre de la vitesse, lèvres plus hautes sur les neuf tables (1,4–3,7 m → 2,7–4,1 m), réceptions qui amortissent. Entre les premiers sauts et les rails : Rouleaux et Baleine (bleue), Hip et Dôme (rouge), Step-up et Spine (noire). `make_parc.py` est maintenant relançable.
 - Robot sans Espace : premiers sauts 3 à 8 km/h plus vite ; temps en l'air par descente en hausse sur la bleue et la rouge, stable ou en hausse sur la noire ; 0 chute sur 18 descentes (2 avant). Troisièmes sauts : pas de gain, et jusqu'à 4 km/h de moins.
@@ -11,12 +15,12 @@ Le détail est dans git (`git log`).
 ## 2026-12-23 · Forêt au loin plus large et plus dense
 - Sapins lointains redessinés (`sapin_loin.gd`), élargis peu à peu avec la distance ; 66 000 sapins d'appoint visibles seulement au-delà de 305 m, jamais sur une piste ; ombre de sous-bois au loin. `Forest.DENSE` : 1 « un peu » (choisi), 2 « nettement », 0 sans. Pas d'appoint en Très légère.
 - Coût mesuré en rendu logiciel (±5 %) : Haute −4 à +1 %, Très légère −1 à −7 %. Premier lancement : environ 2 s de plus, une seule fois.
-- Vérifié après fusion : `clics`, `couloirs`, `defauts`, `charge`, images côte à côte. Pas vu en mouvement, ni sur une vraie carte graphique. Pas encore sur `main` : livré avec le snowpark et les télésièges.
+- Vérifié après fusion : `clics`, `couloirs`, `defauts`, `charge`, images côte à côte. Pas vu en mouvement, ni sur une vraie carte graphique.
 
 ## 2026-12-23 · S'asseoir sur les télésièges qui montent
 - On s'assoit en sautant sur un siège (à moins d'un mètre de côté ; presque sûr jusqu'à 30 km/h, environ 7 fois sur 10 à 50 en visant bien, quasi impossible à 60) ou en attendant sur un quai de neige sous la gare. Espace pour descendre, sortie toute seule en haut. Quais ajoutés sans qu'il l'ait demandé : `QUAIS := false` dans `station.gd` les retire. Figure « Télésiège » (49 en tout).
 - Vérifié après fusion : `telesiege` (22 quais sur 22 à l'arrêt, 21 montées sur 23 finies proprement), `toits`, `sortie`, `parc`, `arriere`, `collection`. Pas essayé au clavier, fluidité pas mesurée.
-- Reste : en haut de la ligne 3 un choc, en haut de la ligne 22 une chute contre un bâtiment si on ne touche à rien ; quai de six lignes dur à atteindre par l'arrière ; câble un peu trop bas sous certains pylônes. Pas encore sur `main` : livré avec le snowpark et la forêt.
+- Reste : en haut de la ligne 3 un choc, en haut de la ligne 22 une chute contre un bâtiment si on ne touche à rien ; quai de six lignes dur à atteindre par l'arrière ; câble un peu trop bas sous certains pylônes.
 
 ## 2026-12-23 · Plus d'envol après une chute contre un bâtiment
 - Signalé par l'utilisateur (250 km/h vers le ciel), reproduit à 199 km/h près de Combettes : pendant une chute, un corps passé sous le bord d'un toit était remonté d'un coup, et cette correction comptait comme de la vitesse. Remontée progressive, et une chute ne peut plus accélérer que par la pesanteur (`ragdoll.gd`).

@@ -5,5 +5,5 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 
 | Depuis | Chantier | Fichiers touchés (binaires compris) | Où ça en est |
 |---|---|---|---|
-| 2026-12-23 | Snowpark (vitesse, bosses plus hautes, modules), télésièges montants où s'asseoir, forêt lointaine plus dense, tenues assorties | `parc.gd`, `tools/make_parc.py`, relief et masque (binaires), `station.gd`, `skier.gd`, `forest.gd`, `skier_body.gd` | les trois lots réunis sur `claude/friendly-johnson-vmutxm`, vérification complète en cours avant `main` ; puis les tenues |
-| 2026-12-23 | Collisions : envol à 250 km/h après une chute contre un bâtiment, puis chasse à tous les bugs par des agents dans la nuit | `ragdoll.gd`, `skier.gd`, `solids.gd`, `tests/envol.gd` | envol corrigé et livré ; chasse prévue après la fusion du snowpark, des télésièges et de la forêt |
+| 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, après la chasse aux bugs |
+| 2026-12-23 | Collisions : envol à 250 km/h après une chute contre un bâtiment, puis chasse à tous les bugs par des agents dans la nuit | `ragdoll.gd`, `skier.gd`, `solids.gd`, `tests/envol.gd` | envol corrigé et livré ; chasse par domaines lancée le soir du 2026-12-23 |
