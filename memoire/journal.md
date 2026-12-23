@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Glisse et terrain (retours du testeur)
+- Ski en arrière après un 180, sans retour automatique (`skier.switch`, `heading()`). Plus de virage tout seul (flottement et recalage à la réception retirés). Pas de 360 ni de salto sans vitesse ni vrai saut.
+- Bosses : tout schuss, on tombe environ tous les 100 m ; en cadence, zéro chute et la descente la plus rapide. Séries de virages récompensées (points, collection).
+- Terrain : bosses sur Crêtes et Tuffes, aspérités, 49 km de rebords, tremplins plus discrets (`tools/make_asperites.py`, nouveau format de `moguls.bin`).
+- Vérifié : `arriere`, `parc`, `toits`, `collection`, images fixes. Pas essayé au clavier. Sauter en tenant la flèche d'un virage fait un 180 : à faire tester.
+
 ## 2026-12-23 · Toits, câbles et sièges
 - On se pose sur les maisons, les gares, les câbles, les sièges et cabines qui descendent (mécanisme des rails du snowpark), et on en ressort. Six figures de plus dans la collection.
 - Atteignables par un vrai saut : 363 maisons sur 1498, 72 tronçons de câble sur 920. Pas fait : sièges montants, perches de téléski.
