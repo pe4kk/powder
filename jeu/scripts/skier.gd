@@ -110,6 +110,7 @@ var mogul_turns := 0           # virages enchaînés en cadence dans les bosses
 var mogul_run := 0             # nombre de virages de la dernière série terminée (événement « moguls »)
 var _work := 0.0               # les jambes travaillent : virages récents 0..1
 var _out := 0.0                # temps passé hors des bosses
+var boule := 0.0               # ramassé sur le grab après un tour et demi, ou un premier salto : il tourne de plus en plus vite 0..1
 var _demi := -1                 # demi-tours comptés à la réception (-1 : en l'air) : le nom dit toujours comme on est vraiment posé
 var _travers := false           # quitté un rail ou un box skis en travers
 var assis := {}                 # assis sur un télésiège : le siège (station.nacelle) ; {} sinon
@@ -555,15 +556,15 @@ func _leave(pop: bool) -> void:
 	if _rail.swap > 0: name += " + swap" if _rail.swap == 1 else " + %d swaps" % _rail.swap
 	if _rail.deg >= 180: name = "%d in, " % _rail.deg + name
 	if rail.has("line"): name = rail.nom
-	rail_info = {"name": name, "len": L, "t": _rail.t, "pts": 60 + int(L * 12.0) + (100 + int(minf(_rail.slide, 1.5) * 100.0) if sl else 0) + 150 * int(_rail.swap) + (int(_rail.deg) if _rail.deg >= 180 else 0)}
+	rail_info = {"name": name, "lieu": str(rail.get("nom", "")), "len": L, "t": _rail.t, "pts": 60 + int(L * 12.0) + (100 + int(minf(_rail.slide, 1.5) * 100.0) if sl else 0) + 150 * int(_rail.swap) + (int(_rail.deg) if _rail.deg >= 180 else 0)}
 	if rail.has("line"): rail_info.pts = 200 + int(minf(L, 200.0) * 2.0)
 	elif _rail.sw: rail_info.name = "Switch " + rail_info.name; rail_info.pts += 50
-	switch = cos(rail_side) < 0.0; riding = false; _rail_no = 0.35
+	switch = cos(rail_side) < 0.0; riding = false; _rail_no = 0.35; var tv := absf(sin(rail_side)) > 0.7 and not rail.has("line")
 	if pop: _pop(normal); _need_release = true
 	var haut := rail.has("line")
 	if rail.has("arc"): _rail_no = 1.5; vel += Vector3(rail.f.x, 0, rail.f.y) * 3.5      # d'un siège, on s'élance vers l'avant, sans retomber dessus
 	rail = {}
-	var kept := _popped; _take_off(); _popped = kept
+	var kept := _popped; _take_off(); _popped = kept; _travers = tv
 	if haut: _mou = 8.0
 	if L > 2.5: events.append("railed")
 
@@ -678,7 +679,7 @@ func _sur_toit(dt: float) -> void:
 func _take_off() -> void:
 	_mou = 6.0 if on_rock == 2 else 0.0
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
-	flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
+	flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; boule = 0.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
 
 ## ce qu'on peut faire de ce saut : la rotation vient de la vitesse (ou d'un vrai vide), le salto d'une vraie prise d'air
 func _measure() -> void:
@@ -712,11 +713,12 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 	if flip_way != 0:
 		var a := absf(flip); var left := TAU - a; var same := hold and signf(f) == float(flip_way)
 		var need := left / maxf(0.12, eta - 0.16)
-		var w := clampf(need, 5.4, 8.8)
+		var w := lerpf(clampf(need, 5.4, 8.8), 8.8, boule if same else 0.0)
 		if not same:
 			if a < 0.9: w = -7.0                                             # simple tape : il revient, rien de grave
 			else: w = clampf(need, 3.2, 6.2)                                 # touche lâchée : il s'ouvre et tourne moins vite
-		w *= lerpf(0.45, 1.0, smoothstep(0.0, 0.6, a))                     # il se lance, puis se groupe
+		if _flips == 0.0: w *= lerpf(0.45, 1.0, smoothstep(0.0, 0.6, a))   # il se lance, puis se groupe
+		if w > 0.0: w = maxf(w * (1.0 - CORK * smoothstep(0.3, 1.2, absf(spin))), minf(w, need))      # salto et vrille ensemble : plus lent, sauf s'il ne restait plus le temps de finir
 		var a2 := maxf(0.0, a + w * dt)
 		if a2 >= TAU:
 			_flips += TAU * flip_way
@@ -730,6 +732,7 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 		grab_kind = _grab_n % 4 if flip_way == 0 else [1, 0][_grab_n % 2]
 		if absf(spin_v) > 2.0 and flip_way == 0: grab_kind = [1, 2, 0][_grab_n % 3]
 		_grab_n += 1; grab = 0.03; events.append("grab")
+	boule = move_toward(boule, 1.0 if grab > 0.6 and (absf(spin) > 3.0 * PI or absf(_flips) >= TAU) else 0.0, dt * 2.5)
 	grab = move_toward(grab, 1.0 if want else 0.0, dt * (6.5 if want else 7.5))
 	if grab > 0.6: grabs[grab_kind] = grabs.get(grab_kind, 0.0) + dt
 
@@ -738,6 +741,7 @@ func _spin(dt: float, steer: float) -> float:
 	var off := wrapf((atan2(vel.x, vel.z) if Vector2(vel.x, vel.z).length() > 1.0 else yaw - spin) - yaw, -PI, PI)
 	if absf(off) > PI / 2.0: off = wrapf(off - PI, -PI, PI)
 	var goal := 0.0; var top := lerpf(3.3, 7.6, _elan)               # sans vitesse, on tourne lentement : un 180 au plus
+	top *= (1.0 + 0.35 * boule) * (1.0 - (CORK if flip_way != 0 or _flips != 0.0 else 0.0))
 	if absf(steer) < 0.12: _fresh.s = true
 	meant = meant or (big and absf(steer) >= 0.12 and (_popped or _fresh.has("s"))) or (_popped and absf(steer) > 0.5 and air_time > 0.08)      # rotation voulue : saut préparé, ou flèche appuyée en l'air
 	if absf(steer) >= 0.12:
@@ -754,15 +758,17 @@ func _spin(dt: float, steer: float) -> float:
 	spin_v = move_toward(spin_v, goal, dt * (34.0 if absf(steer) >= 0.12 else 60.0))
 	return spin_v * dt
 
+const CORK := 0.15                    # salto et vrille ensemble : part de vitesse perdue
 const GRABS := ["Safety", "Mute", "Tail", "Truck Driver"]
 ## nom et points de la figure qui vient de se poser
 func trick() -> Dictionary:
 	var deg := (_demi if _demi >= 0 else roundi(absf(spin) / PI)) * 180; var fl := roundi(absf(_flips) / TAU); var name := ""; var pts := 0
 	if fl > 0:
-		name = ("" if fl == 1 else ("Double " if fl == 2 else "Triple ")) + ("Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
-		if deg >= 360: name = ("" if fl == 1 else ("Double " if fl == 2 else "Triple ")) + "Cork %d" % deg
+		name = ["", "", "Double ", "Triple ", "Quad ", "Quintuple "][mini(fl, 5)] + ("Cork %d" % deg if deg >= 360 else "Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
+	elif _travers:                                           # sorti d'un rail skis en travers : les quarts de tour comptent, à partir de 270
+		deg = 180 * int(absf(spin) / PI) + 90; name = "%d out" % deg if deg >= 270 else ""; deg = deg if deg >= 270 else 0
 	elif deg > 0: name = str(deg)
-	if deg > 0: pts += deg + maxi(0, deg - 360) / 2
+	if deg > 0: pts += deg + maxi(0, deg - 360) / 2 + maxi(0, deg - 900)
 	if fl > 0 and deg == 180: name += " 180"
 	var g := []
 	for k in grabs:
