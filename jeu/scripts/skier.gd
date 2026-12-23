@@ -616,7 +616,8 @@ func _telesiege(dt: float, inp: Dictionary) -> void:
 	if n.k >= 0 and k != n.k: n.v += 0.06; events.append("metal")                                # galets d'un pylône
 	n.k = k; station.balance(n, dt)
 	n.dv += (-81.0 * n.d - 18.0 * n.dv) * dt; n.d += n.dv * dt; n.dy *= exp(-dt / 0.11)          # de sa place à lui à celle du siège, sans à-coup
-	pos = pose_assise(1.0)[1]; yaw = n.yaw + n.dy; vel = (station.cable(n.l, n.s + 0.5) - station.cable(n.l, n.s)).normalized() * float(n.l.speed)
+	if n.s > n.l.half - 6.0 and not n.has("sortie"): n.sortie = _sortie(pos, n.yaw)
+	pos = pose_assise(1.0)[1]; yaw = n.yaw + n.dy + n.get("sortie", 0.0) * smoothstep(n.l.half - 4.5, n.l.half - 1.2, n.s); vel = (station.cable(n.l, n.s + 0.5) - station.cable(n.l, n.s)).normalized() * float(n.l.speed)
 	normal = Vector3.UP; lean *= exp(-dt * 8.0); air_time = 0.0; tuck = 0.0; brake = 0.0; push = 0.0; mogul = 0.0; deep *= exp(-dt * 3.0)
 	if not inp.jump: _need_release = false
 	if inp.jump and not _need_release: _jump_held = true; compress = minf(1.0, compress + dt * 2.5)
@@ -627,14 +628,28 @@ func _telesiege(dt: float, inp: Dictionary) -> void:
 ## repère du corps et position des skis sur le siège ; u : entre deux pas de physique
 func pose_assise(u: float) -> Array:
 	var n := assis; var T := station.suspendu(n.l, lerpf(n.s0, n.s, u), lerp_angle(n.yaw0, n.yaw, u), lerpf(n.a0, n.a, u))
-	return [T, T * (Station.PIEDS + Vector3(n.x, 0, 0)) + (n.d0 as Vector3).lerp(n.d, u), T.basis * Basis(Vector3.UP, lerpf(n.dy0, n.dy, u))]
+	return [T, T * (Station.PIEDS + Vector3(n.x, 0, 0)) + (n.d0 as Vector3).lerp(n.d, u), T.basis * Basis(Vector3.UP, lerpf(n.dy0, n.dy, u) + n.get("sortie", 0.0) * smoothstep(n.l.half - 4.5, n.l.half - 1.2, lerpf(n.s0, n.s, u)))]
+
+## en haut : écart de cap (0 si le passage est libre tout droit) pour quitter le siège vers un passage dégagé sur 55 m
+func _sortie(p: Vector3, cap: float) -> float:
+	var best := 0.0; var far := 0.0
+	for o: float in [0.0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36, 0.48, -0.48]:
+		var d := 6.0
+		while d < 62.0:
+			var x := p.x + sin(cap + o) * d; var z := p.z + cos(cap + o) * d; var y := hf.height(x, z); var large := 0.9 + 0.02 * d; var g := solids.ground(x, z, y + 2.2) if solids != null else [0.0, 0]
+			if g[1] == 2: y = g[0]                          # encore sur la rampe du quai
+			if solids != null and solids.wall(Vector2(x, z), large, y + 0.35, y + 1.6).size() > 0 or forest.nearest(x, z, 4.0).d < large + 0.5 or rocks != null and rocks.probe(Vector3(x, y + 0.7, z), 0.8) != Vector3.ZERO: break
+			d += 1.0
+		if d > far + 4.0: far = d; best = o
+		if d >= 62.0: break
+	return best
 
 func _descend(saut: bool) -> void:
-	var n := assis; var L: float = n.s - n.de; var f := Vector3(sin(n.yaw), 0, cos(n.yaw)); var c := compress
+	var n := assis; var L: float = n.s - n.de; var cap: float = n.yaw + (0.0 if saut else n.get("sortie", 0.0)); var f := Vector3(sin(cap), 0, cos(cap)); var c := compress
 	rail_info = {"name": "Télésiège", "len": L, "t": n.t, "pts": 250}
 	_lache(); n.v -= 0.30 if saut else 0.12; _jump_held = false; _need_release = true; compress = 0.0
-	vel = Vector3(vel.x, 0, vel.z) + f * (1.5 if saut else 0.6) + Vector3.UP * ((2.4 + 1.8 * c) if saut else 0.0)
-	_take_off(); _popped = saut; _pop_v = 0.0; _mou = 1.0; _rail_no = 1.5; yaw = n.yaw
+	vel = (Vector3(vel.x, 0, vel.z) if saut else f * Vector2(vel.x, vel.z).length()) + f * (1.5 if saut else 0.6) + Vector3.UP * ((2.4 + 1.8 * c) if saut else 0.0)
+	_take_off(); _popped = saut; _pop_v = 0.0; _mou = 1.0; _rail_no = 1.5; yaw = cap
 	if saut: events.append("jump")
 	if L > 60.0: events.append("railed")
 
