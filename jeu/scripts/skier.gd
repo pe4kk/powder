@@ -623,7 +623,7 @@ func _graze() -> void:
 		if u < r.a or u > r.b or absf(v) > lim: continue
 		var up := Parc.rail_y(r, u) - pos.y
 		if up < 0.12 or up > 1.4: continue
-		var sg := 1.0 if v >= 0.0 else -1.0; var w3 := Vector3(r.w.x, 0, r.w.y); var vw := vel.dot(w3) * sg; pos += w3 * sg * (lim - absf(v))
+		var sg := 1.0 if v >= 0.0 else -1.0; var w3 := Vector3(r.w.x, 0, r.w.y); var vw := vel.dot(w3) * sg; pos += w3 * sg * minf(lim - absf(v), 0.05)      # écarté peu à peu, pas d'un coup
 		if vw < 0.0:
 			vel -= w3 * sg * vw * 1.15
 			if vw < -1.8: vel *= 0.92; _stagger(minf(0.8, -vw / 9.0)); events.append("metal")
@@ -642,11 +642,12 @@ func _lifts_off(sp: float) -> bool:
 		if hf.bump(pos.x + vel.x * nx, pos.z + vel.z * nx) > hf.bump(pos.x, pos.z) - 0.2: return false
 		vel.y += minf(1.6, (sp - 15.0) * 0.25); return true
 	var h0 := _h(pos.x, pos.z)
+	if h0 > pos.y + 0.1: return false                   # une marche ou le dos d'une lèvre : on la monte, elle ne lance pas en l'air
 	var b := 1.2 / sp
 	var vy := maxf(vel.y, (h0 - (hf.height(pos.x - vel.x * b, pos.z - vel.z * b) if on_rock == 0 else INF)) / b)
 	for u in [0.05, 0.11, 0.2]:
 		if h0 + vy * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
-	vel.y = vy
+	vel.y = vy; if vel.length() > sp: vel *= sp / vel.length()      # la pente dévie l'élan, elle n'en donne pas : sinon le flanc d'une table lance à chaque pas un peu plus fort
 	return true
 
 func _ground_soon(u: float) -> bool:
