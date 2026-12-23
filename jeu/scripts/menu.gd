@@ -3,6 +3,7 @@ class_name GameMenu
 extends Control
 
 signal action(id: String)
+signal chez(id: int)                    # se retrouver à côté d'un ami
 const ACCENT := Color(1.0, 0.48, 0.12)
 const INK := Color(0.045, 0.085, 0.14)
 var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": true, "mood": 1, "trees": 0, "trees_v": 0, "cam": 0, "slow": 1, "bag": 1, "lens": 0}
@@ -12,6 +13,7 @@ var bold: Font
 var _box: VBoxContainer
 var _shade: TextureRect
 var stars := 0                          # étoiles déjà ramassées (tenues)
+var reseau: Reseau
 var carnet: Callable                    # () -> [[secteur, lieux, étoiles], …]
 var figures: Figures                    # la collection, les points et le rang
 var _fam := 0                           # famille affichée
@@ -72,7 +74,7 @@ func open(p: String, data := {}) -> void:
 			_from = p
 			_crest(); var tl := label("POWDER", 176, Color.WHITE, bold); tl.autowrap_mode = TextServer.AUTOWRAP_OFF; tl.add_theme_constant_override("line_spacing", -40); label("Les Arcs · " + ["plein soleil", "fin d'après-midi", "dernière descente", "au-dessus des nuages"][int(opts.mood)], 34, Color(1, 1, 1, 0.8))
 			_gap(26)
-			first = button("Descente libre · Arc 1600", "arc1600"); button("Aiguille Rouge · 3 226 m, la grande descente", "aiguille"); button("Slalom chronométré · Cachette", "slalom"); button("Choisir mon départ sur le plan", "map"); button("Carnet de découvertes", "carnet"); button("Réglages", "options"); button("Quitter", "quit")
+			first = button("Descente libre · Arc 1600", "arc1600"); button("Aiguille Rouge · 3 226 m, la grande descente", "aiguille"); button("Slalom chronométré · Cachette", "slalom"); button("Choisir mon départ sur le plan", "map"); button("Skier à plusieurs", "amis"); button("Carnet de découvertes", "carnet"); button("Réglages", "options"); button("Quitter", "quit")
 			if data.get("best", 0.0) > 0.0: _gap(10); label("Record du slalom : " + fmt(data.best), 26, ACCENT)
 		"pause":
 			_from = p
@@ -82,7 +84,7 @@ func open(p: String, data := {}) -> void:
 			first = button("Reprendre", "resume")
 			button("Refaire le slalom" if data.get("slalom", false) else "Recommencer · " + str(data.get("start", "")), "restart")
 			button("Descente libre" if data.get("slalom", false) else "Slalom chronométré · Cachette", "free" if data.get("slalom", false) else "slalom")
-			button("Changer de départ (plan)", "map"); button("Carnet de découvertes", "carnet"); button("Réglages", "options"); button("Écran d'accueil", "home")
+			button("Changer de départ (plan)", "map"); button("Skier à plusieurs", "amis"); button("Carnet de découvertes", "carnet"); button("Réglages", "options"); button("Écran d'accueil", "home")
 			_gap(12); label("←→ tourner   ↑ schuss   ↓ freiner   Espace saut\nC caméra   clic droit : regarder   molette : zoom\nEn l'air :  ←→ rotation   ↓ backflip   ↑ frontflip   Espace grab\nR recommencer d'en haut   T revenir sur la piste\nM plan   N son   F11 fenêtre", 23, Color(1, 1, 1, 0.72))
 		"carnet":
 			label("Carnet", 76, Color.WHITE, bold); _gap(6)
@@ -111,10 +113,41 @@ func open(p: String, data := {}) -> void:
 			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés (détaillés)", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés (anciens)"], "trees"); _cycle("Qualité", Aisance.NAMES, "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Limite d'images par seconde", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else str(c)), "cap"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
 			_cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis"); _cycle("Sac à dos", ["Non", "Oui"], "bag"); _cycle("Masque", range(SkierBody.LENS.size()).map(func(i): return SkierBody.LENS[i][0] if lens_ok(i) else "%s (%s)" % [SkierBody.LENS[i][0], "%d figures et exploits" % SkierBody.LENS[i][3] if SkierBody.LENS[i][3] > 0 else "rang " + str(Figures.RANKS[SkierBody.LENS[i][4]][0])]), "lens"); _cycle("Caméra", ["Proche du skieur", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses de caméra", ["Non", "Oui"], "shake"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow")
 			button("Tester la fluidité (40 s)", "bench"); _gap(12); button("Retour", "back")
+		"amis": first = _page_amis()
 		"bench":
 			result = data.get("text", ""); label("Fluidité", 76, Color.WHITE, bold); label(result, 23, Color(1, 1, 1, 0.9)); _gap(8)
 			first = button("Copier le résultat", "copy"); first.pressed.connect(func(): first.text = "Copié"); button("Refaire le test", "bench"); button("Retour", "back")
-	if first: first.grab_focus.call_deferred()
+	if first: (func(): if is_instance_valid(first) and first.is_inside_tree(): first.grab_focus()).call_deferred()
+
+func ecrit() -> bool: return visible and is_inside_tree() and get_viewport().gui_get_focus_owner() is LineEdit
+
+func _saisie(t: String, key: String, vide: String, n: int, id := "") -> LineEdit:
+	label(t, 23, Color(1, 1, 1, 0.72)); var e := LineEdit.new(); e.text = str(opts.get(key, "")); e.placeholder_text = vide; e.max_length = n; e.custom_minimum_size = Vector2(520, 58); e.context_menu_enabled = false; _box.add_child(e)
+	e.text_changed.connect(func(v): opts[key] = v); e.focus_exited.connect(func(): ecrire(OPTS, opts))
+	e.text_submitted.connect(func(_v): e.release_focus(); ecrire(OPTS, opts); if id != "": action.emit(id))
+	return e
+
+## skier à plusieurs : inviter donne un code de huit signes, qu'un ami tape chez lui
+func _page_amis() -> Button:
+	var b: Button; label("Skier à plusieurs", 76, Color.WHITE, bold); _gap(4)
+	match reseau.etat:
+		"seul":
+			_saisie("Ton nom, vu par les autres", "nom", "Skieur", 16); _gap(6)
+			b = button("Inviter des amis", "inviter"); _gap(10)
+			_saisie("Ou le code donné par un ami", "code", "ABCD-EFGH", 12, "rejoindre"); button("Rejoindre", "rejoindre")
+		"ouvre": label("Ouverture du passage dans ta box, quelques secondes…", 28)
+		"rejoint": label("Connexion…", 28)
+		"invite":
+			label("Donne ce code à tes amis :" if reseau.code != "" else "Code pour un ami sur le même wifi :", 28); label(reseau.code if reseau.code != "" else reseau.code_maison, 92, ACCENT, bold)
+			b = button("Copier le code", "code"); b.pressed.connect(func(): b.text = "Copié")
+			label(("Sur le même wifi, c'est plutôt " + reseau.code_maison + ". Le code contient ton adresse Internet : seulement à des amis.") if reseau.code != "" else "", 21, Color(1, 1, 1, 0.65))
+	if reseau.souci != "": label(reseau.souci, 26, Color(1.0, 0.80, 0.35))
+	if reseau.etat in ["invite", "ami"]:
+		_gap(6); label("Avec toi" if reseau.ensemble() else "Personne n'est encore là.", 28)
+		for a: Reseau.Ami in reseau.amis.values(): var c := button("Retrouver " + a.nom, ""); var id := a.id; c.pressed.connect(func(): close(); chez.emit(id)); if b == null: b = c
+	_gap(8)
+	if reseau.actif(): button("Quitter la partie à plusieurs", "separer")
+	var r := button("Retour", "back"); return b if b != null else r
 
 ## tenues et masques gagnés : étoiles, collection ou rang
 func wear_ok(i: int) -> bool: var w: Array = Monde.WEAR[i]; return Monde.FREE_WEAR or stars >= int(w[1]) and (w.size() < 3 or (figures != null and figures.rank() >= int(w[2])))

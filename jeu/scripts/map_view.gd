@@ -26,6 +26,8 @@ var center := Vector2.ZERO       # monde (x, z) au centre de la vue
 var mpp := 3.0                   # mètres par pixel écran
 var player := Vector3.ZERO
 var player_yaw := 0.0
+var amis: Array = []                   # skieurs de la même partie : [position, cap, nom]
+func voir_amis() -> void: if _top != null: _top.queue_redraw()
 var lifts: Array = []            # [{name, top: Vector2, bottom: Vector2}]
 var _drag := false
 var _drag_from := Vector2.ZERO
@@ -224,6 +226,11 @@ func refresh() -> void:
 
 ## joueur : flèche orientée
 func _arrow(ci: CanvasItem) -> void:
+	for a in amis:
+		var o := world_to_screen(a[0]); var u := Vector2(sin(a[1]), cos(a[1])); var v := Vector2(-u.y, u.x); var m := 8.0 if mini else 11.0
+		if mini and o.distance_to(size / 2.0) > size.x / 2.0 - 9.0: o = size / 2.0 + (o - size / 2.0).limit_length(size.x / 2.0 - 9.0); ci.draw_circle(o, 6.0, Color.WHITE, true, -1.0, true); ci.draw_circle(o, 4.2, Color(0.05, 0.50, 0.42), true, -1.0, true); continue
+		ci.draw_circle(o, m * 1.6, Color(1, 1, 1, 0.85), true, -1.0, true); ci.draw_colored_polygon(PackedVector2Array([o + u * m * 1.3, o - u * m * 0.8 + v * m * 0.8, o - u * m * 0.4, o - u * m * 0.8 - v * m * 0.8]), Color(0.05, 0.50, 0.42))
+		if not mini: var w := font.get_string_size(a[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x; ci.draw_string_outline(font, o + Vector2(-w / 2.0, -m * 2.0), a[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.WHITE); ci.draw_string(font, o + Vector2(-w / 2.0, -m * 2.0), a[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.03, 0.36, 0.30))
 	var pp := world_to_screen(Vector2(player.x, player.z)); var f := Vector2(sin(player_yaw), cos(player_yaw)); var sd := Vector2(-f.y, f.x); var k := 9.0 if mini else 12.0
 	if not mini: ci.draw_circle(pp, k * 1.9, Color(1, 1, 1, 0.85))
 	ci.draw_colored_polygon(PackedVector2Array([pp + f * k * 1.4, pp - f * k * 0.8 + sd * k * 0.8, pp - f * k * 0.4, pp - f * k * 0.8 - sd * k * 0.8]), Color(0.95, 0.15, 0.1))

@@ -452,6 +452,13 @@ func _outside(b: AABB, planes: Array[Plane]) -> bool:
 		if p.distance_to(b.get_support(-p.normal)) > 0.0: return true
 	return false
 
+## à plusieurs : l'horloge de celui qui invite, pour que les sièges soient au même endroit chez tout le monde. Assis, on la rejoint tout doucement.
+func regler(h: float) -> void:
+	if absf(h - _t) < 0.03: return
+	if absf(h - _t) < 1.5 or not nacelle.is_empty(): _t += clampf(h - _t, -0.04, 0.04); return
+	_t = h
+	for l in lines: l.t = -1.0
+
 func update(dt: float, cam: Vector3) -> void:
 	_t += dt; var eye := get_viewport().get_camera_3d() if is_inside_tree() else null; var planes: Array[Plane] = eye.get_frustum() if eye != null else [] as Array[Plane]
 	lift_near = 1e9; avance = 0.0

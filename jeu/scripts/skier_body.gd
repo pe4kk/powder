@@ -24,7 +24,9 @@ const WEAR := [[Color(0.108, 0.113, 0.128), Color(0.100, 0.105, 0.119), Color(0.
 	[Color(0.85, 0.62, 0.04), Color(0.06, 0.07, 0.10), Color(0.06, 0.07, 0.10)], [Color(0.42, 0.68, 0.82), Color(0.70, 0.75, 0.80), Color(0.03, 0.14, 0.36)], [Color(0.85, 0.24, 0.03), Color(0.24, 0.03, 0.05), Color(0.95, 0.68, 0.10)], [Color(0.80, 0.50, 0.10), Color(0.06, 0.05, 0.05), Color(0.97, 0.86, 0.55)],
 	[Color(0.20, 0.25, 0.31), Color(0.09, 0.10, 0.12), Color(0.45, 0.53, 0.60)], [Color(0.30, 0.03, 0.07), Color(0.07, 0.06, 0.07), Color(0.62, 0.46, 0.30)], [Color(0.46, 0.29, 0.15), Color(0.13, 0.09, 0.06), Color(0.80, 0.70, 0.54)], [Color(0.20, 0.09, 0.36), Color(0.05, 0.04, 0.10), Color(0.95, 0.38, 0.16)], [Color(0.82, 0.10, 0.05), Color(0.70, 0.08, 0.05), Color(0.95, 0.80, 0.08)], [Color(0.82, 0.83, 0.85), Color(0.09, 0.09, 0.10), Color(0.78, 0.56, 0.16)]]
 var _wear := {}
+var worn := 0
 func wear(i: int) -> void:
+	worn = i
 	for nm in _wear:
 		if nm in ["Gants", "Cagoule"]: continue
 		var up: bool = nm != "Pantalon" and nm != "Sac"

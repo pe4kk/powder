@@ -436,6 +436,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_zoom = clampf(cam_zoom * 1.1, 0.5, 2.5)
 
 func _process(dt: float) -> void:
+	var vrai := dt
 	dt = minf(dt, 0.08)      # au-dessous de 12 images par seconde seulement, le temps ralentit
 	# ralenti : léger, et seulement sur les grosses figures lancées dans le snowpark ; jamais ailleurs sur la montagne
 	var act := 0.0 if skier.grounded or skier.crash_t > 0.0 or not skier.big else clampf(maxf(absf(skier.spin_v) / 5.0, maxf(1.0 if skier.flip_way != 0 else 0.0, skier.grab)), 0.0, 1.0)
@@ -455,7 +456,7 @@ func _process(dt: float) -> void:
 			if Input.is_action_just_pressed("quit") or Input.is_action_just_pressed("map"): bench.stop(); _apply_options(); _restart(true); menu.open("options")
 		elif Input.is_action_just_pressed("quit") or ((menu.visible or map_view.visible) and Input.is_action_just_pressed("ui_cancel")):
 			if map_view.visible: _toggle_map(false)
-			elif menu.page in ["options", "bench", "carnet", "figures", "exploits"]: _menu("back")
+			elif menu.page in ["options", "bench", "carnet", "figures", "exploits", "amis"]: _menu("back")
 			elif menu.page == "pause": _menu("resume")
 			elif not menu.visible: _open_pause()
 		if Input.is_action_just_pressed("map") and not menu.visible and not bench.on: _toggle_map(not map_view.visible)
@@ -487,7 +488,7 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("fullscreen"):
 			var w := get_window()
 			w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN else Window.MODE_FULLSCREEN
-		if Input.is_action_just_pressed("mute"):
+		if Input.is_action_just_pressed("mute") and not menu.ecrit():
 			audio.toggle_mute(); _message("Son coupé" if audio.muted else "Son activé", 1.2)
 		for ev in skier.events:
 			if ev == "crash":
@@ -541,6 +542,7 @@ func _process(dt: float) -> void:
 	(flakes.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("vel", skier.vel)
 	_shade(dt)
 	flakes.amount_ratio = 0.15 + 0.85 * fs
+	_ensemble(vrai)
 	var hi := roundf(smoothstep(2100.0, 3150.0, v_pos.y) * 24.0) / 24.0      # par paliers : le ciel n'est repeint que lorsqu'il change
 	if hi != _high: _high = hi; sky_mat.set_shader_parameter("high", hi)
 	terrain.update(camera.position)
@@ -1164,7 +1166,7 @@ func _build_ui() -> void:
 	if args.has("shot"): plan.wait()
 	map_view.closed.connect(func(): _toggle_map(false))
 	ui.add_child(map_view)
-	menu = GameMenu.new(font, font_bold); menu.figures = figures; menu.action.connect(_menu); ui.add_child(menu)
+	menu = GameMenu.new(font, font_bold); menu.figures = figures; menu.action.connect(_menu); ui.add_child(menu); _brancher_reseau()
 	slalom.finished.connect(func(r):
 		var t := ""; var g := Slalom.next_goal(r.time, r.missed)
 		if r.medal != "": t = "Médaille d'or !" if r.medal == "OR" else "Médaille d'argent" if r.medal == "ARGENT" else "Médaille de bronze"
@@ -1249,7 +1251,9 @@ func _menu(id: String) -> void:
 			if home: _restart(true)                          # l'affiche avait tourné le skieur : plan refermé sans choisir, il part face à la pente
 			_toggle_map(true)
 		"options": menu.stars = monde.total_stars().x; menu.open("options")
-		"carnet", "figures", "exploits": menu.open(id)
+		"carnet", "figures", "exploits", "amis": menu.open(id)
+		"inviter", "rejoindre", "separer": _amis(id)
+		"code": DisplayServer.clipboard_set(reseau.code if reseau.code != "" else reseau.code_maison)
 		"bench": slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0; bench.start()
 		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
 		"back": menu.open("options") if menu.page == "bench" else menu.open("carnet") if menu.page in ["figures", "exploits"] else menu.open(menu._from, {"start": home_spot[3], "feats": _feats(), "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
@@ -1262,6 +1266,47 @@ func _start_slalom() -> void:
 	slalom.begin(); _hint_t = 0.0; chrono.reset(); chrono.visible = false; _park.on = false; crowd.quiet = true
 	skier.place(slalom.start_pos.x, slalom.start_pos.z, slalom.start_yaw)
 	_snap_view(); tracks.reset(); wake.cut(); _msg_t = 0.0; hud_msg.text = ""
+
+## skier à plusieurs : inviter, rejoindre, se séparer (menu « Skier à plusieurs »), et à chaque image les autres skieurs
+var reseau: Reseau
+var _dits: Array = []                   # nouvelles des autres, l'une après l'autre
+func _brancher_reseau() -> void:
+	reseau = Reseau.new(); reseau.police = font_bold; add_child(reseau); menu.reseau = reseau; menu.chez.connect(_retrouver)
+	reseau.horloge = func(): return station._t
+	reseau.regle = func(h: float): station.regler(h)
+	reseau.annonce.connect(func(t: String): _dits.append(t); if _dits.size() > 4: _dits.pop_front())
+	reseau.change.connect(func(): if menu.visible and menu.page == "amis" and not menu.ecrit(): menu.open("amis"))
+
+func _amis(id: String) -> void:
+	_se_presenter()
+	match id:
+		"inviter": reseau.inviter()
+		"rejoindre": reseau.rejoindre(str(menu.opts.get("code", "")))
+		"separer": reseau.quitter()
+	if menu.page == "amis": menu.open("amis")
+
+func _se_presenter() -> void:
+	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, int(menu.opts.get("skis", 0)), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1))])
+
+func _ensemble(dt: float) -> void:
+	reseau.update(dt)
+	if _find_t < 0.6 and not _dits.is_empty() and not menu.visible: _tell(_dits.pop_front(), 3.0)
+	if not reseau.ensemble():
+		if not map_view.amis.is_empty(): map_view.amis = []; mini_map.amis = []; map_view.voir_amis(); mini_map.queue_redraw()
+		return
+	if not bench.on: reseau.envoyer(dt, body, Vector3.ZERO if menu.visible or map_view.visible else skier.vel)
+	reseau.montrer(camera.global_position)
+	var l := []
+	for a: Reseau.Ami in reseau.amis.values(): if not a.poses.is_empty(): l.append([Vector2(a.pos.x, a.pos.z), a.cap, a.nom])
+	map_view.amis = l; mini_map.amis = l
+	if map_view.visible: map_view.voir_amis()
+	elif frames % 6 == 0: mini_map.queue_redraw()
+
+## se retrouver à côté d'un ami : juste derrière lui, tourné comme lui
+func _retrouver(id: int) -> void:
+	if not reseau.amis.has(id): return
+	var a: Reseau.Ami = reseau.amis[id]; if a.poses.is_empty(): return
+	_spawn_at(Vector2(a.pos.x, a.pos.z) - Vector2(sin(a.cap), cos(a.cap)) * 5.0); _message("", 0.0)
 
 ## téléportation : corps et caméra replacés d'un coup
 func _snap_view() -> void:
@@ -1568,6 +1613,7 @@ func _score(nm: String, p: int, more := "") -> int:
 		run.style = run.get("style", 0) + pts
 		if pts > int(run.get("best_pts", 0)): run.best_pts = pts; run.best_trick = nm
 	_message("%s%s   +%d" % [nm, more, pts], 2.4)
+	if pts >= 150: reseau.nouvelle(nm)
 	if pts >= 500: audio.play("gate", 0.35)
 	return pts
 
