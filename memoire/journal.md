@@ -3,6 +3,10 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Plus d'envol après une chute contre un bâtiment
+- Signalé par l'utilisateur (250 km/h vers le ciel), reproduit à 199 km/h près de Combettes : pendant une chute, un corps passé sous le bord d'un toit était remonté d'un coup, et cette correction comptait comme de la vitesse. Remontée progressive, et une chute ne peut plus accélérer que par la pesanteur (`ragdoll.gd`).
+- Vérifié avec `tests/envol.gd` : 608 essais dans ce coin, 0 envol (3 sur 424 avant) ; 1584 essais autour de 198 autres endroits, 0 envol. Chutes ordinaires inchangées (glisse médiane à 50 cm près). La plupart des bâtiments restent à essayer pendant la chasse aux bugs.
+
 ## 2026-12-23 · Plan fluide et noms dès l'ouverture
 - Déplacer ou zoomer le plan coûte environ 1 ms de calcul par image (20 à 35 avant) : tracés et noms sont dessinés une fois sur deux feuilles qu'on fait glisser ; la montagne derrière n'est plus calculée.
 - Pistes et remontées nommées dès le zoom d'ouverture (112 pistes sur 137 à 3,4 m par pixel, 28 sur 137 à 6,4), pictogrammes plus petits de loin. Vérifié : `carte`, `plan` (aucun chevauchement), images. Pas essayé sur son PC.

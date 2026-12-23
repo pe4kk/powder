@@ -112,7 +112,11 @@ func step(dt: float, world: Skier = null) -> void:
 		for i in COUNT: q[i] += cut
 	var c2 := Vector3.ZERO; var v2 := Vector3.ZERO
 	for i in COUNT: var m := 1.0 / INV[i]; c2 += p[i] * m; v2 += (p[i] - q[i]) * m
-	com = c2 / wt; vel = v2 / wt / dt
+	var top := mean.length() + 12.0 * dt * dt; var v3 := v2 / wt      # seule la pesanteur accélère une chute : ni un mur, ni un toit, ni une articulation
+	if v3.length() > top:
+		var extra := v3 * (1.0 - top / v3.length()); v3 -= extra
+		for i in COUNT: q[i] += extra
+	com = c2 / wt; vel = v3 / dt
 	calm = calm + dt if vel.length() < 1.3 and down > 2 else 0.0
 	for f in free: _slide_ski(f, dt)
 
@@ -137,7 +141,9 @@ func _ground(n: Vector3, dt: float, last: bool) -> void:
 		var d := (p[i].y - _floor(p[i])) * n.y - RAD[i]
 		if d < 0.0:
 			if last: thud = maxf(thud, -(p[i] - q[i]).dot(n) / dt if i < ELB else 0.0)
-			p[i] -= n * d
+			var c := minf(-d, 0.12)                       # sous le bord d'un toit : on remonte peu à peu
+			q[i] += n * maxf(0.0, c - maxf(0.0, -(p[i] - q[i]).dot(n)) - 0.015)      # remettre un point à la surface n'est pas de l'élan : sans ça, 60 cm de correction valent 250 km/h
+			p[i] += n * c
 
 ## obstacles (tronc, rocher, mur) : le corps bute dessus, il ne rebondit pas comme un ressort
 func _solids(world: Skier, dt: float) -> void:

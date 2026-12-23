@@ -68,7 +68,7 @@ Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie
 
 **M**, puis molette (ou + et −, ou les gâchettes). Le plan se précise en trois temps : les secteurs, les grandes pistes, puis tous les noms, écrits le long des tracés. Tout près, les flèches donnent le sens
 de la descente. Passer la souris sur une piste l'allume d'un bout à l'autre et donne son nom, sa couleur et sa longueur. « TS », « TC », « TPH », « TK » : télésiège, télécabine, téléphérique, téléski.
-Le fond est `data/map.jpg` (`tools/make_map.py`) ; pistes et noms sont placés par `scripts/plan.gd`. Contrôle : `tests/banc.sh plan` (chevauchements, noms ambigus).
+Le fond est `data/map.jpg` (`tools/make_map.py`) ; pistes et noms sont placés par `scripts/plan.gd`. Contrôles : `tests/banc.sh plan` (chevauchements, noms ambigus), `tests/banc.sh carte` (temps par image quand on glisse, survole ou zoome).
 
 ## Snowpark
 
@@ -97,6 +97,8 @@ record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s
 chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py`
 (l'or vaut la meilleure descente de deux robots ; marche à suivre en tête du fichier ; compter 3 à 5 min par quart pour le robot rapide,
 environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
+Collisions : `DUREE=200 tests/banc.sh envol [i/n] [--pres=x,z,rayon] [--graine=1] [--duree=60]` (skieurs lancés contre les bâtiments et les gares ; signale vitesses, hauteurs et positions impossibles).
+
 Glisse : `tests/banc.sh tout_droit` (cap sans toucher à rien), `bosses_droit` (tout droit, freiné, en cadence), `elan` (figures selon vitesse et pente), `arriere` (ski en arrière).
 
 ## Agrandir le terrain
