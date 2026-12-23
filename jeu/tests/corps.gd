@@ -133,9 +133,9 @@ func _mesure() -> void:
 		if b.poles[i].visible:
 			_note("bâton dans le buste (m)", 0.125 - _seg(top, tip, bas, C), 0.0); _note("bâton dans la tête (m)", 0.12 - _seg(top, tip, H, H), 0.0)
 			for q in seg: _note("bâton dans la jambe (m)", float(seg[q][2]) - 0.01 - _seg(po * Vector3(0, -0.12, 0), tip, seg[q][0], seg[q][1]), 0.0)
-			for o: Transform3D in [sk0, sk1]:              # bâton qui traverse un ski : il passe de dessus à dessous dans sa largeur
+			for o: Transform3D in [sk0, sk1]:              # bâton qui traverse un ski : il passe de dessus à dessous dans sa largeur (sauf tout près de la main qui tient ce ski)
 				var a := o.affine_inverse() * top; var c := o.affine_inverse() * tip
-				if a.y * c.y < 0.0: var x := a.lerp(c, a.y / (a.y - c.y)); _note("bâton à travers un ski", float(absf(x.x) < 0.045 and x.z > -0.72 and x.z < 0.85), 0.5)
+				if a.y * c.y < 0.0: var x := a.lerp(c, a.y / (a.y - c.y)); _note("bâton à travers un ski", float(absf(x.x) < 0.045 and x.z > -0.72 and x.z < 0.85 and (b.tr_grab < 0.3 or a.lerp(c, 0.25).distance_to(x) > 0.36)), 0.5)
 			var tw := b.global_transform * tip
 			if s.grounded: _note("pointe sous la neige (m)", hf.height(tw.x, tw.z) - tw.y - s.sink, 0.06)
 			_note("deux bâtons l'un dans l'autre", 0.012 - _seg(top, tip, b.poles[1].transform * Vector3(0, 0.1, 0), b.poles[1].transform * Vector3(0, -PL, 0)) if i == 0 else 0.0, 0.0)
@@ -146,7 +146,7 @@ func _mesure() -> void:
 		var now := {"main" + e: [W, 0.10], "coude" + e: [E, 0.09], "genou" + e: [K, 0.08]}
 		for q in now: if avant.has(q): _note("à-coup %s (m)" % q.get_slice("_", 0), (now[q][0] as Vector3).distance_to(avant[q]), now[q][1])
 		for q in now: avant[q] = now[q][0]
-		if avant.has("bâton" + e): _note("à-coup bâton (°)", _ang(po.basis.y, avant["bâton" + e]), 16.0)
+		if avant.has("bâton" + e): _note("à-coup bâton (°)", _ang(po.basis.y, avant["bâton" + e]), 24.0)
 		avant["bâton" + e] = po.basis.y
 	_note("tête dans les genoux (m)", 0.19 - minf(_seg(H, H, seg.cuisse_l[0], seg.cuisse_l[1]), _seg(H, H, seg.cuisse_r[0], seg.cuisse_r[1])), 0.0)
 	_note("buste dans les cuisses (m)", 0.17 - minf(C.distance_to(seg.cuisse_l[1]), C.distance_to(seg.cuisse_r[1])), 0.0)

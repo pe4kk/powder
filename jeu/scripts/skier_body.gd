@@ -229,7 +229,7 @@ const GRAB := [
 	{"fold": 0.45, "roll": 0.42, "yaw": -0.10, "ski": [[Vector3(0.03, 0.36, 0.02), -0.12, 0.22, -0.42], [Vector3(0.05, 0.27, 0.04), -0.02, 0.22, -0.30]], "hand": [[0, 0, Vector3(-0.075, 0.05, -0.02)]], "pointe": Vector3(0.42, 0.10, -0.90)},
 	{"fold": 0.62, "roll": 0.10, "yaw": -0.60, "ski": [[Vector3(0.06, 0.40, 0.06), -0.34, 0.34, -0.20], [Vector3(-0.03, 0.27, 0.0), 0.04, -0.26, 0.10]], "hand": [[1, 0, Vector3(-0.02, 0.05, 0.30)]], "pointe": Vector3(0.62, 0.55, 0.65)},
 	{"fold": -0.10, "roll": 0.18, "yaw": -0.62, "ski": [[Vector3(-0.02, 0.44, -0.20), 1.02, 0.0, -0.10], [Vector3(0.02, 0.06, 0.12), -0.16, 0.05, 0.0]], "bassin": 0.12, "hand": [[0, 0, Vector3(-0.02, 0.05, -0.56)]], "pointe": Vector3(0.80, -0.10, -0.60)},
-	{"fold": 0.80, "roll": 0.0, "yaw": 0.0, "ski": [[Vector3(-0.02, 0.36, 0.40), -0.98, 0.0, 0.0], [Vector3(0.02, 0.36, 0.40), -0.98, 0.0, 0.0]], "hand": [[0, 0, Vector3(0, 0.05, 0.60)], [1, 1, Vector3(0, 0.05, 0.60)]], "pointe": Vector3(0.85, 0.15, 0.50)}]
+	{"fold": 0.60, "roll": 0.0, "yaw": 0.0, "ski": [[Vector3(-0.02, 0.36, 0.40), -0.98, 0.0, 0.0], [Vector3(0.02, 0.36, 0.40), -0.98, 0.0, 0.0]], "hand": [[0, 0, Vector3(0, 0.05, 0.60)], [1, 1, Vector3(0, 0.05, 0.60)]], "pointe": Vector3(0.85, 0.15, 0.50)}]
 
 ## coude d'un bras plié entre l'épaule et le poignet
 func _elbow(sh: Vector3, wr: Vector3, away: Vector3) -> Vector3:
@@ -261,7 +261,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	var fold: float = 0.18 + a * 0.12 + tuck * 0.85 + tr_tuck * 0.62 - tr_arch * 0.62 - tr_open * 0.10
 	fold -= 0.22 * tr_back
 	if tr_back > 0.001: hips_t.basis = hips_t.basis * Basis(Vector3.UP, tr_side * 0.22 * tr_back)
-	var torso_t := hips_t * Transform3D(Basis(Vector3.UP, tr_side * 0.70 * tr_back + tr_spin * 0.55 * (1.0 - 0.6 * gw) + float(gk.yaw) * gw) * _rx(lerpf(fold, minf(maxf(fold * 0.5, 0.0), 0.32) + float(gk.fold), gw)) * _rz(-lean * 0.55 + float(gk.roll) * gw), Vector3.ZERO)
+	var torso_t := hips_t * Transform3D(Basis(Vector3.UP, tr_side * 0.70 * tr_back + tr_spin * 0.55 * (1.0 - 0.6 * gw) + float(gk.yaw) * gw) * _rx(lerpf(fold, minf(maxf(fold * 0.5, 0.0), 0.18) + float(gk.fold), gw)) * _rz(-lean * 0.55 + float(gk.roll) * gw), Vector3.ZERO)
 	var sw := tr_sit; var look := 0.42 * sin(t * 0.37) + 0.18 * sin(t * 0.83 + 1.0)
 	if sw > 0.0:                          # il s'assoit : le bassin part en arrière et descend, le buste se redresse contre le dossier
 		hips_t = hips_t.interpolate_with(Transform3D(_rx(-0.12), BASSIN), sw)
@@ -397,6 +397,7 @@ var _tenu := [0.0, 0.0]              # la main suit le manche (0..1)
 var _dec: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # creux du poing par rapport au poignet
 var _cy := 0.0                       # poussée : 0..0.4 bras qui reviennent, puis appui
 var _pl0 := [0.0, 0.0]
+var _fait := [false, false]
 
 ## poussée des deux bâtons : retour rapide des bras, puis appui dont la durée suit la vitesse
 func _cadence(k: float) -> float:
@@ -407,6 +408,7 @@ func _cadence(k: float) -> float:
 ## une pointe plantée : [place de la main, sens du bâton, poids] ; elle se plante devant, reste fixe pendant que le corps passe, puis se lève
 func _pointe(s: int, sg: float, pl: float, W: Vector3, pousse: float, ok: bool) -> Array:
 	var monte: bool = pl > _pl0[s]; _pl0[s] = pl
+	if pl < 0.05: _fait[s] = false                   # une seule touche par virage
 	if neige == null or pas > 0.5 or not ok or not au_sol: _fixe[s] = null; _tenu[s] = 0.0; return []
 	var inv := global_transform.affine_inverse(); var F := W + _dec[s]
 	if _fixe[s] != null:
@@ -418,13 +420,18 @@ func _pointe(s: int, sg: float, pl: float, W: Vector3, pousse: float, ok: bool) 
 	_tenu[s] = 0.0
 	var but := Vector3.ZERO; var planter := false
 	if pousse > 0.3: but = Vector3(sg * 0.10, -0.96, 0.10 if _cy < 0.4 else -0.10) if _cy > 0.12 else Vector3(sg * 0.22, -0.45, -0.85); planter = _cy >= 0.4 and _cy < 0.6
-	elif pl > 0.12 and monte: but = Vector3(sg * 0.24, -0.92, 0.36); planter = pl > 0.75
+	elif pl > 0.05 and not _fait[s] and (monte or pl > 0.6): 
+		var o := global_transform * (F + Vector3(sg * 0.2, 0, 0.5)); var c := clampf((o.y - neige.height(o.x, o.z)) / LONG, 0.55, 0.94)      # plus la main est basse, plus la pointe part devant
+		but = Vector3(sg * 0.24, -c, sqrt(maxf(0.01, 0.94 - c * c))).normalized(); planter = pl > 0.5
 	if but == Vector3.ZERO: return []
+	var k := 0.0
+	if pousse <= 0.3:                                # la main descend jusqu'à ce que la pointe touche, même penché de l'autre côté
+		var t := global_transform * (F + but * LONG); t.y -= clampf(t.y - neige.height(t.x, t.z), 0.0, 0.5); W = inv * t - but * LONG - _dec[s]; k = smoothstep(0.05, 0.7, pl)
 	if planter:
-		if _axe[s].angle_to(but) > 0.35: return [W, but, 0.0]      # le bâton n'est pas encore devant
+		if _axe[s].angle_to(but) > 0.35: return [W, but, k]      # le bâton n'est pas encore devant
 		var tip := global_transform * (F + _axe[s] * LONG); var g := neige.height(tip.x, tip.z)
-		if tip.y < g + 0.22: tip.y = g - 0.03; _fixe[s] = tip
-	return [W, but, 0.0]
+		if tip.y < g + 0.22: tip.y = g - 0.03; _fixe[s] = tip; _tenu[s] = k; _fait[s] = true
+	return [W, but, k]
 
 ## place les bâtons : jamais dans la neige, à travers un ski ou le corps, et jamais d'un coup sec
 func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
@@ -438,9 +445,9 @@ func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
 				if bad == Vector3.ZERO: break
 				d = (d + bad.normalized() * 0.10 + Vector3(sg * 0.05, 0, 0)).normalized()
 			if _axe[s] != Vector3.ZERO and pas < 0.5:
-				var g := _axe[s].angle_to(d); var most := 13.0 * pas
+				var g := _axe[s].angle_to(d); var most := (9.0 if vise[s].z > 0.2 else 13.0) * pas
 				if g > most: d = _axe[s].slerp(d, most / g).normalized()
-			d = _hors_neige(F, d)
+			d = _hors_neige(F, d, Vector3(sg * 0.06, 0.07, 0.06) if vise[s].z > d.z + 0.1 else Vector3(0, 0.07, -0.02))      # il passe devant en contournant par le côté
 		_axe[s] = d
 		var y := -d; var x := Vector3.RIGHT - y * y.x; x = x.normalized(); poles[s].transform = Transform3D(Basis(x, y, x.cross(y)), W)
 		_grip(s, 1.0 - 0.6 * gw if held.has(s) else 1.0); _dec[s] = poles[s].transform.origin - W
@@ -462,12 +469,12 @@ func _gene(F: Vector3, d: Vector3, seg: Array) -> Vector3:
 			if absf(x.x) < 0.085 and x.z > -0.80 and x.z < 0.92: return k.transform.basis.x * (signf(F.x) if absf(x.x) < 0.03 else signf(x.x)) + k.transform.basis.y * 0.5
 	return Vector3.ZERO
 
-func _hors_neige(F: Vector3, d: Vector3) -> Vector3:
+func _hors_neige(F: Vector3, d: Vector3, par: Vector3) -> Vector3:
 	if neige == null: return d
 	for i in 14:
 		var p := global_transform * (F + d * LONG)
 		if p.y > neige.height(p.x, p.z) + 0.06: break
-		d = (d + Vector3(0, 0.07, -0.02)).normalized()
+		d = (d + par).normalized()
 	return d
 
 ## jambe s (0 droite, 1 gauche) : de la hanche à la chaussure du ski st, genou vers kp
