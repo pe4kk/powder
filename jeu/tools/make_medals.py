@@ -1,13 +1,45 @@
 #!/usr/bin/env python3
 """Temps d'or, d'argent et de bronze et course d'exemple -> data/chronos.json
-usage : tests/banc.sh humain 0/3 tenu,souple 2 --ecrire=X/hum_0.json ; 1/3 ... ; 2/3 ... ; puis make_medals.py X
-Le robot joue au clavier comme un humain (réaction 0,2 s, visée imparfaite) ; or = sa meilleure descente + 4 %, argent + 20 %, bronze + 50 % (+ 90 % en forêt)."""
+
+À refaire dès que la glisse, les bosses, le relief ou les tracés changent, depuis jeu/ (X = un dossier vide) :
+  for i in 0 1 2 3; do DUREE=2400 tests/banc.sh humain $i/4 tenu,souple 2 --ecrire=X/hum_$i.json; done
+  for i in 0 1 2 3; do DUREE=2400 tests/banc.sh chrono $i/4 --schuss --ecrire=X/schuss; done
+  python3 tools/make_medals.py X            # --essai : montre sans rien écrire
+Les huit parts sont indépendantes : on peut en lancer plusieurs à la fois (environ 1,5 Go chacune ; durées dans jeu/README.md).
+
+Deux robots donnent la référence de chaque parcours :
+- « humain » (tests/humain.gd) joue au clavier, avec 0,2 s de réaction et une visée imparfaite ; meilleure de ses 4 descentes ;
+- « rapide » (tests/chrono.gd --schuss) corrige 60 fois par seconde et freine juste avant les courbes : aucun humain n'est aussi régulier, d'où ses + 4 %.
+Sur les pistes, la référence est le meilleur des deux ; en forêt et sur les itinéraires, « humain » seul (« rapide » y fonce dans les sapins).
+  or     = la référence : un robot l'a fait, il faut donc une très belle descente, mais elle existe    (avant : + 4 % du seul « humain »)
+  argent = or + 10 %, bronze = or + 25 %                                                               (avant : + 15 % et + 44 %)
+  forêt et itinéraires : or = référence + 3 %, argent + 15 %, bronze + 45 % : une seule faute y coûte déjà cher"""
 import json, sys, os, glob
-X = sys.argv[1]; R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = {}; out = {}
-for f in sorted(glob.glob(X + '/hum_[0-9].json')): D.update(json.load(open(f)))
-for k, r in D.items():
-    ok = [x for m in ('souple', 'tenu') for x in r.get(m, []) if x['ok']]
-    if not ok: print('??', k); continue
-    b = min(x['t'] for x in ok); g = min(ok, key=lambda x: (x['falls'], x['t']))      # exemple : la plus propre
-    out[k] = {'or': round(b * 1.04, 1), 'argent': round(b * 1.2, 1), 'bronze': round(b * (1.9 if k.startswith('Forêt') else 1.5), 1), 'ghost': g['ghost']}
-json.dump(out, open(f'{R}/data/chronos.json', 'w'), separators=(',', ':'), ensure_ascii=False); print(len(out), 'parcours')
+FAST = 1.04
+PISTE = (1.00, 1.10, 1.25)              # or (× référence), argent et bronze (× or)
+LIBRE = (1.03, 1.15, 1.45)
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WILD = {g['nom'] for g in json.load(open(f'{R}/data/itineraires.json'))}
+
+def medals(name, human, fast=None):
+    """human, fast : meilleurs temps des robots (None si aucun n'est arrivé en bas)"""
+    libre = name.startswith('Forêt ') or name in WILD
+    ref = min([t for t in (human, None if libre and human else fast and fast * FAST) if t])
+    k = LIBRE if libre else PISTE; g = round(ref * k[0], 1)
+    return {'or': g, 'argent': round(g * k[1], 1), 'bronze': round(g * k[2], 1)}
+
+if __name__ == '__main__':
+    X = sys.argv[1]; D = {}; F = {}; out = {}; old = json.load(open(f'{R}/data/chronos.json'))
+    for f in sorted(glob.glob(X + '/hum_[0-9].json')): D.update(json.load(open(f)))
+    for f in sorted(glob.glob(X + '/schuss_[0-9].json')): F.update(json.load(open(f)))
+    for k, r in D.items():
+        ok = [x for m in r.values() for x in m if x['ok']]; fast = F.get(k, {}).get('t')
+        if not ok and not fast: print('??', k, ': aucun robot en bas, ancienne valeur gardée'); out[k] = old.get(k); continue
+        g = min(ok, key=lambda x: (x['falls'], x['t'])) if ok else F[k]                                        # exemple : la plus propre
+        out[k] = {**medals(k, min(x['t'] for x in ok) if ok else None, fast), 'ghost': g['ghost']}
+        print(f"{k:30s} humain {min([x['t'] for x in ok], default=0):6.1f}  rapide {fast or 0:6.1f}  or {out[k]['or']:6.1f} (avant {old.get(k, {}).get('or', 0):6.1f})  argent {out[k]['argent']:6.1f}  bronze {out[k]['bronze']:6.1f}")
+    out = {k: v for k, v in out.items() if v}
+    miss = set(old) - set(out)
+    if miss: print('manquent :', sorted(miss))
+    if '--essai' not in sys.argv: json.dump(out, open(f'{R}/data/chronos.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+    print(len(out), 'parcours')

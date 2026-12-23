@@ -94,8 +94,10 @@ func _hard(nm: String, t: Transform3D, mi: Node3D) -> void:
 			solids.box(t, Vector2(0, -2.2), Vector2(1.27, 1.52), -0.3, 3.0, "Gare !")
 			for x in [-7.0, 7.0]: solids.box(t, Vector2(x, 5.75), Vector2(0.06, 2.8), -0.3, 1.0, "Barrière !")
 			solids.box(t, Vector2(-5.75, 5.6), Vector2(1.25, 0.08), -0.3, 1.15, "Portillon !", true)
-		"GareTram": solids.box(t, Vector2(0, 1.5), Vector2(8.7, 8.0), -7.0, 13.0, "Gare !"); solids.box(t, Vector2(11.8, 6.5), Vector2(3.3, 1.2), 2.0, 3.4, "Passerelle !")
-		"Cabane": solids.box(t, Vector2.ZERO, Vector2(1.55, 1.75), -0.5, 3.5, "Cabane !")
+			solids.box(t, Vector2(0, -1.0), Vector2(4.2, 7.8), 4.0, 5.5, "Gare !", true)      # la coque ; au-dessus, le toit porte
+			solids.toit(t, [[-4.68, 5.0], [-4.18, 6.25], [-2.45, 7.28], [2.45, 7.28], [4.18, 6.25], [4.68, 5.0]], -9.15, 7.15, "Gare")
+		"GareTram": solids.box(t, Vector2(0, 1.5), Vector2(8.7, 8.0), -7.0, 11.0, "Gare !"); solids.toit(t, [[-9.75, 12.0], [9.75, 14.0]], -7.55, 12.35, "Gare"); solids.box(t, Vector2(11.8, 6.5), Vector2(3.3, 1.2), 2.0, 3.4, "Passerelle !")
+		"Cabane": solids.box(t, Vector2.ZERO, Vector2(1.55, 1.75), -0.5, 3.1, "Cabane !"); solids.toit(t, [[-1.95, 3.51], [1.95, 3.51]], -2.05, 2.45)
 		"Depart", "Arrivee":
 			var w := 3.6 if nm == "Depart" else 7.1
 			for x in [-w, w]: solids.box(t, Vector2(x, 0), Vector2(0.45, 0.47), -0.3, 3.4, "Arche !", true, mi)
@@ -235,6 +237,45 @@ func _lift(l: Dictionary) -> void:
 	var turn: Array[Basis] = []      # orientation des sièges sur chaque tronçon
 	for i in path.size() - 1: var d := path[i + 1] - path[i]; turn.append(Basis(Vector3.UP, atan2(d.x, d.z)))
 	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram})
+	_brins(lines[-1], up.size(), 1.0 if drag else (12.5 if tram else 7.3), "" if drag or tram else ("Cabine" if cabin else "Siège"), 1.7 if six else 1.2)
+
+## chaque câble, entre deux pylônes, devient un rail comme ceux du snowpark (mêmes champs que Parc.rails), dans le sens de la descente ;
+## côté descente, un second rail plus bas suit les sièges (vides) ou le toit des cabines, qui avancent. bout = longueur couverte par la gare.
+var cables := {}                 # case de 8 m -> brins
+const ASSISE := {"Siège": -2.32, "Cabine": -1.33}      # hauteur où l'on se tient, sous le câble
+func _brins(l: Dictionary, nu: int, bout: float, porte: String, large: float) -> void:
+	var path: PackedVector3Array = l.path; var spans := (nu - 1) / 8
+	for side in 2:                                       # 0 brin montant, 1 brin descendant
+		var after := {}; var after2 := {}
+		for i in spans:                                  # depuis le bas : chaque brin connaît le suivant
+			var p := []
+			for s in 9: p.append(path[(i * 8 + 8 - s) if side == 0 else (nu + (nu - 1) - (i * 8 + 8 - s))])
+			var o := Vector2(p[0].x, p[0].z); var e := Vector2(p[8].x, p[8].z); var L := o.distance_to(e); var f := (e - o) / L; var pts := PackedVector2Array(); var seat := PackedVector2Array(); var arc := PackedFloat32Array(); var k0 := nu + (nu - 1) - (i * 8 + 8)
+			for s in 9: var u := (Vector2(p[s].x, p[s].z) - o).dot(f); pts.append(Vector2(u, p[s].y)); seat.append(Vector2(u, p[s].y + ASSISE.get(porte, 0.0))); arc.append(l.cum[k0 + s] if side == 1 else 0.0)
+			var a := bout if i == spans - 1 else 0.0; var b := L - (bout + 0.5 if i == 0 else 0.0)
+			if b - a < 6.0: after = {}; after2 = {}; continue
+			var r := {"o": o, "f": f, "w": Vector2(-f.y, f.x), "a": a, "b": b, "pts": pts, "hw": 0.03, "box": false, "yaw": atan2(f.x, f.y), "nom": "Câble", "len": L, "next": after, "line": l, "end": i == 0}
+			after = r; _ranger(r)
+			if side == 1 and porte != "":
+				r = r.duplicate(); r.pts = seat; r.nom = porte; r.next = after2; r.arc = arc; r.hw = large; r.box = true; after2 = r; _ranger(r)
+
+func _ranger(r: Dictionary) -> void:
+	var u: float = r.a - 2.0; var seen := {}
+	while u < r.b + 2.0:
+		for v in [-2.0, 2.0]:
+			var q: Vector2 = r.o + r.f * u + r.w * v; var k := Vector2i(floori(q.x / 8.0), floori(q.y / 8.0))
+			if seen.has(k): continue
+			seen[k] = true
+			if not cables.has(k): cables[k] = []
+			cables[k].append(r)
+		u += 3.0
+
+## écart (m, le long du câble) entre l'avancée u sur un brin et le siège le plus proche ; > 0 : le siège est derrière
+func ecart(r: Dictionary, u: float) -> float:
+	var i := 0
+	while i < 7 and r.pts[i + 1].x < u: i += 1
+	var s := lerpf(r.arc[i], r.arc[i + 1], (u - r.pts[i].x) / maxf(0.01, r.pts[i + 1].x - r.pts[i].x)); var step: float = r.line.len / r.line.n
+	return fposmod(s - _t * r.line.speed + step * 0.5, step) - step * 0.5
 
 func _outside(b: AABB, planes: Array[Plane]) -> bool:
 	for p in planes:
@@ -291,7 +332,10 @@ func update(dt: float, cam: Vector3) -> void:
 		for q in used.size(): l.mms[q].visible_instance_count = used[q]
 
 # ------------------------------------------------------------------ bâtiments
-func finish_near() -> void: WorkerThreadPool.wait_for_task_completion(_job2); _place(_near_shapes, 512.0, true); _near_shapes = []
+func finish_near() -> void:
+	WorkerThreadPool.wait_for_task_completion(_job2); _place(_near_shapes, 512.0, true); _near_shapes = []
+	for q in _stacks: solids.box(Transform3D(Basis(), q), Vector2.ZERO, Vector2(0.55, 0.55), -0.6, 1.95, "Cheminée !", true)
+var _stacks := PackedVector3Array()      # cheminées des toits où l'on peut se poser
 
 ## attend les bâtiments lointains et les pose (à la fin du chargement)
 func finish() -> void:
@@ -529,12 +573,13 @@ func _roof(h: Dictionary, p: Vector2) -> float:
 	var u: float = (p - h.c).dot(h.axis)
 	return 0.65 + (h.top + (h.ext - absf(u)) * h.k if h.gable else h.top - u * h.k)
 
+var toit_c := Vector2.ZERO        # centre du dernier toit trouvé par roof()
 ## toit enneigé sous la hauteur y (-INF s'il n'y en a pas)
 func roof(p: Vector2, y: float) -> float:
 	var out := -INF
 	for house in _polys.get(Vector2i(floori(p.x / 24.0), floori(p.y / 24.0)), []):
 		var h := _roof(house, p)
-		if h < y and h > out and Geometry2D.is_point_in_polygon(p, house.rp): out = h
+		if h < y and h > out and Geometry2D.is_point_in_polygon(p, house.rp): out = h; toit_c = house.c
 	return out
 
 # ------------------------------------------------------------------ balisage
@@ -593,7 +638,7 @@ func _marks(pistes: Array) -> void:
 					var g := Vector2i(floori(q.x / 11.0), floori(q.y / 11.0))
 					if used.has(g) or mask.building(q.x, q.y) > 0.2 or crossing.call(q): continue
 					used[g] = true
-					var pos := Vector3(q.x, _ground(q.x, q.y), q.y)
+					var pos := Vector3(q.x, _ground(q.x, q.y) - hf.bump(q.x, q.y) * 0.5, q.y)      # planté dans le rebord : de loin, où le terrain ne le montre plus, il ne flotte pas
 					if side > 0.0 and count % 7 == 1 and String(p["name"]) != "":
 						var yaw := atan2(-d.x, -d.y)                       # face au skieur qui descend
 						put.call("Disque", Transform3D(Basis(Vector3.UP, yaw), pos), col)
@@ -616,14 +661,14 @@ func _marks(pistes: Array) -> void:
 			put.call("Poteau", Transform3D(Basis(), pos), col)
 			put.call("Fleche", Transform3D(Basis(Vector3.UP, face).scaled_local(Vector3(1.25, 1.35, 1)), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.11), col)
 			_text(String(p["name"]), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.17, face, 0.0036, 130.0, Color.WHITE)
-	# tremplins : deux fanions à la lèvre, deux au début de l'élan
+	# tremplins : deux petits fanions à la lèvre, sans plus
 	var jumps: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json"))
 	var built: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")) + jumps.filter(func(k): return k.lieu == "piste")
 	for k in built:
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x)
-		for e in [[-0.3, 1.0], [-0.3, -1.0], [-13.0, 1.0], [-13.0, -1.0]]:
+		for e in [[-0.3, 1.0], [-0.3, -1.0]]:
 			var q: Vector2 = Vector2(k.x, k.z) + f * e[0] + w * e[1] * (float(k.get("l", 4.2)) + 0.7)
-			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if e[1] < 0.0 else 0.0)).scaled(Vector3.ONE * 1.6), Vector3(q.x, _ground(q.x, q.y), q.y)), col0)
+			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if e[1] < 0.0 else 0.0)).scaled(Vector3.ONE * 1.3), Vector3(q.x, _ground(q.x, q.y), q.y)), col0)
 	# sauts naturels hors-piste (tools/make_jumps.py) : juste deux petits fanions orange à la lèvre, rien de peint
 	for k in jumps:
 		if k.lieu == "piste" or k.lieu == "vagues": continue
@@ -634,7 +679,7 @@ func _marks(pistes: Array) -> void:
 	_paint(built)
 	for k in sets: _many(k[0], sets[k], 850.0 if k[0] != "JalonG" and k[0] != "JalonD" else 650.0, self, false)
 
-## peinture sur la neige : trois chevrons bleus sur l'élan des tremplins, bande orange sur la lèvre
+## peinture sur la neige, discrète : un fin trait orange sur la lèvre des tremplins, un chevron bleu pâle sur l'élan
 func _paint(built: Array) -> void:
 	var cells := {}      # par carrés de 512 m : un seul maillage pour tout le domaine était dessiné en entier à chaque image
 	for k in built:
@@ -649,9 +694,9 @@ func _paint(built: Array) -> void:
 					var c: Vector2 = a.lerp(b, e[0] / 14.0); var q: Vector2 = o + w * c.x + f * (c.y + e[1])
 					v.append(Vector3(q.x, _ground(q.x, q.y) + 0.09 + (rise if e[1] > 0.0 else 0.0), q.y))
 				_quad(st, v, Vector3.UP, [], col)
-		strip.call(Vector2(-hw, -1.3), Vector2(hw, -1.3), 0.95, Color(1.0, 0.30, 0.01), 0.14)      # inclinée vers l'arrivant : elle se voit de loin
-		for s in [-3.4, -6.6, -9.8]:
-			strip.call(Vector2(-1.7, s - 2.1), Vector2(0.0, s), 0.46, Color(0.16, 0.33, 0.66)); strip.call(Vector2(0.0, s), Vector2(1.7, s - 2.1), 0.46, Color(0.16, 0.33, 0.66))
+		strip.call(Vector2(-hw, -1.3), Vector2(hw, -1.3), 0.60, Color(1.0, 0.44, 0.14), 0.12)      # inclinée vers l'arrivant : elle se voit de loin
+		for s in [-4.4]:
+			strip.call(Vector2(-1.7, s - 2.1), Vector2(0.0, s), 0.34, Color(0.42, 0.56, 0.80)); strip.call(Vector2(0.0, s), Vector2(1.7, s - 2.1), 0.34, Color(0.42, 0.56, 0.80))
 	for c in cells: var mi := MeshInstance3D.new(); mi.mesh = cells[c].commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 1600.0; add_child(mi)
 
 ## jeunes sapins le long des pistes : le bord défile, on sent la vitesse (trop petits pour gêner, pas de collision)

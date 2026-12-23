@@ -13,6 +13,8 @@ var _box: VBoxContainer
 var _shade: TextureRect
 var stars := 0                          # étoiles déjà ramassées (tenues)
 var carnet: Callable                    # () -> [[secteur, lieux, étoiles], …]
+var figures: Figures                    # la collection, les points et le rang
+var _fam := 0                           # famille affichée
 var _from := "home"
 const OPTS := "user://options.json"
 
@@ -61,7 +63,8 @@ func open(p: String, data := {}) -> void:
 	page = p; visible = true;
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
 	var first: Button
-	_box.add_theme_constant_override("separation", 14)
+	_box.add_theme_constant_override("separation", 14); _shade.anchor_right = 0.95 if p == "figures" else 0.55
+	if is_instance_valid(_sheet): _sheet.queue_free()
 	match p:
 		"home":
 			_from = p
@@ -71,8 +74,9 @@ func open(p: String, data := {}) -> void:
 			if data.get("best", 0.0) > 0.0: _gap(10); label("Record du slalom : " + fmt(data.best), 26, ACCENT)
 		"pause":
 			_from = p
-			label("Pause", 76, Color.WHITE, bold); _gap(16)
-			if data.has("feats"): label(data.feats, 24, ACCENT); _gap(8)
+			label("Pause", 76, Color.WHITE, bold); _gap(4)
+			_rank()
+			if data.has("feats"): label(data.feats, 23, ACCENT); _gap(4)
 			first = button("Reprendre", "resume")
 			button("Refaire le slalom" if data.get("slalom", false) else "Recommencer · " + str(data.get("start", "")), "restart")
 			button("Descente libre" if data.get("slalom", false) else "Slalom chronométré · Cachette", "free" if data.get("slalom", false) else "slalom")
@@ -89,16 +93,58 @@ func open(p: String, data := {}) -> void:
 					if str(r[0]) == "Tout le domaine": l.add_theme_font_override("font", bold)
 					if i > 0: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			_gap(8); label("Le point d'or de la petite carte montre le lieu inconnu le plus proche. Les étoiles débloquent des tenues (Réglages).", 23, Color(1, 1, 1, 0.72)); _gap(8)
-			first = button("Retour", "back")
+			var fc := figures.count() if figures else Vector2i.ZERO; first = button("Collection de figures :  %d / %d" % [fc.x, fc.y], "figures"); button("Retour", "back")
+		"figures":
+			_box.add_theme_constant_override("separation", 10); var all := figures.count(); label("Figures  %d / %d" % [all.x, all.y], 76, Color.WHITE, bold); _rank(); _gap(8)
+			_sheet = Control.new(); _sheet.set_anchors_preset(Control.PRESET_FULL_RECT); _sheet.offset_left = 690; _sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE; _sheet.draw.connect(_draw_figures); add_child(_sheet)
+			for i in Figures.FAMILIES.size():
+				var c := figures.count(i); var b := button("%s :  %d / %d" % [Figures.FAMILIES[i], c.x, c.y], "")
+				b.focus_entered.connect(func(): _fam = i; _sheet.queue_redraw()); b.mouse_entered.connect(b.grab_focus)
+				if c.x == c.y: b.add_theme_color_override("font_color", Color(1.0, 0.80, 0.35))
+				if i == _fam: first = b
+			_gap(8); button("Retour", "back")
 		"options":
 			_box.add_theme_constant_override("separation", 6); label("Réglages", 76, Color.WHITE, bold); _gap(8)
 			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés (détaillés)", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés (anciens)"], "trees"); _cycle("Qualité", Aisance.NAMES, "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Limite d'images par seconde", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else str(c)), "cap"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
-			_cycle("Tenue", Monde.WEAR.map(func(w): return w[0] if stars >= int(w[1]) else "%s (%d étoiles)" % w), "wear"); _cycle("Sac à dos", ["Non", "Oui"], "bag"); _cycle("Masque", SkierBody.LENS.map(func(l): return l[0]), "lens"); _cycle("Caméra", ["Proche du skieur", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses de caméra", ["Non", "Oui"], "shake"); _cycle("Ralenti des grosses figures", ["Non", "Oui"], "slow")
+			_cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Sac à dos", ["Non", "Oui"], "bag"); _cycle("Masque", range(SkierBody.LENS.size()).map(func(i): return SkierBody.LENS[i][0] if lens_ok(i) else "%s (%s)" % [SkierBody.LENS[i][0], "%d figures" % SkierBody.LENS[i][3] if SkierBody.LENS[i][3] > 0 else "rang " + str(Figures.RANKS[SkierBody.LENS[i][4]][0])]), "lens"); _cycle("Caméra", ["Proche du skieur", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses de caméra", ["Non", "Oui"], "shake"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow")
 			button("Tester la fluidité (40 s)", "bench"); _gap(12); button("Retour", "back")
 		"bench":
 			result = data.get("text", ""); label("Fluidité", 76, Color.WHITE, bold); label(result, 23, Color(1, 1, 1, 0.9)); _gap(8)
 			first = button("Copier le résultat", "copy"); button("Refaire le test", "bench"); button("Retour", "back")
 	if first: first.grab_focus.call_deferred()
+
+## tenues et masques gagnés : étoiles, collection ou rang
+func wear_ok(i: int) -> bool: var w: Array = Monde.WEAR[i]; return stars >= int(w[1]) and (w.size() < 3 or (figures != null and figures.rank() >= int(w[2])))
+func lens_ok(i: int) -> bool: var l: Array = SkierBody.LENS[i]; return l.size() < 5 or (figures != null and figures.count().x >= int(l[3]) and figures.rank() >= int(l[4]))
+
+## rang, points et barre jusqu'au suivant
+func _rank() -> void:
+	if figures == null: return
+	var i := figures.rank(); var last := i == Figures.RANKS.size() - 1; var a: int = Figures.RANKS[i][1]; var b: int = a if last else Figures.RANKS[i + 1][1]
+	var c := Control.new(); c.custom_minimum_size = Vector2(520, 76); _box.add_child(c)
+	c.draw.connect(func():
+		c.draw_string(bold, Vector2(0, 28), Figures.RANKS[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color.WHITE); c.draw_string(theme.default_font, Vector2(220, 28), Figures.spaced(figures.points) + " points", HORIZONTAL_ALIGNMENT_RIGHT, 300, 26, Color(1, 1, 1, 0.85))
+		c.draw_rect(Rect2(0, 39, 520, 6), Color(1, 1, 1, 0.18)); c.draw_rect(Rect2(0, 39, 520.0 * (1.0 if last else float(figures.points - a) / (b - a)), 6), ACCENT)
+		c.draw_string(theme.default_font, Vector2(0, 70), "Dernier rang atteint" if last else "%s à %s points : %s" % [Figures.RANKS[i + 1][0], Figures.spaced(b), Figures.RANKS[i + 1][2]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1, 0.72)))
+
+## les figures d'une famille : à gauche une pastille pleine si c'est fait, à droite le meilleur score et le nombre de fois
+var _sheet: Control
+func _draw_figures() -> void:
+	var l := Figures.LIST.filter(func(e): return e[1] == _fam); var f := theme.default_font; var w := minf(_sheet.size.x - 60.0, 760.0); var h := 76.0; var y := (_sheet.size.y - h * l.size()) / 2.0 + 10.0
+	_sheet.draw_string(bold, Vector2(0, y - 26.0), Figures.FAMILIES[_fam], HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color.WHITE)
+	for e in l:
+		var ok: bool = figures.done.has(e[0]); var c := Vector2(15, y + h * 0.5 - 2.0)
+		_sheet.draw_line(Vector2(0, y), Vector2(w, y), Color(1, 1, 1, 0.14), 1.5)
+		if ok: _sheet.draw_circle(c, 13.0, ACCENT, true, -1.0, true); _sheet.draw_polyline(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(-1.5, 5), c + Vector2(6.5, -5)]), Color.WHITE, 3.0, true)
+		else: _sheet.draw_arc(c, 12.0, 0, TAU, 32, Color(1, 1, 1, 0.45), 2.0, true)
+		_sheet.draw_string(bold, Vector2(48, y + 33), e[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE if ok else Color(1, 1, 1, 0.72))
+		var lv: String = Figures.LEVELS[e[2]]; _sheet.draw_string(bold, Vector2(48, y + 60), lv, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, [Color(0.45, 0.88, 0.55), Color(0.50, 0.75, 1.0), Color(1.0, 0.52, 0.45)][e[2]])
+		_sheet.draw_string(f, Vector2(48 + bold.get_string_size(lv, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 14, y + 60), e[4], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(1, 1, 1, 0.70))
+		if ok:
+			var d: Array = figures.done[e[0]]
+			if d[1] > 0: _sheet.draw_string(bold, Vector2(w - 260, y + 33), Figures.spaced(d[1]) + " points", HORIZONTAL_ALIGNMENT_RIGHT, 260, 28, Color(1.0, 0.80, 0.35))
+			_sheet.draw_string(f, Vector2(w - 260, y + 60), "%d fois" % d[0], HORIZONTAL_ALIGNMENT_RIGHT, 260, 21, Color(1, 1, 1, 0.70))
+		y += h
 
 ## la crête des Arcs, au trait, au-dessus du titre
 func _crest() -> void:

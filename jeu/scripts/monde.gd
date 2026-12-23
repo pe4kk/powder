@@ -5,11 +5,13 @@ extends Node3D
 const SAVE := "user://monde.json"
 const REACH := {"lieu": 45.0, "village": 120.0, "restaurant": 55.0, "sommet": 48.0, "col": 40.0, "trouvaille": 30.0, "secret": 26.0}
 const FAR := {"Bouquetin": 420.0, "Chamois": 420.0, "Renard": 260.0, "Lievre": 200.0, "Cairn": 700.0, "Panneau": 420.0, "Feu": 520.0, "Ratelier": 300.0, "Panorama": 700.0, "Igloo": 1100.0, "Tipi": 1500.0, "Croix": 1600.0, "Dameuse": 1300.0}      # au-delà : 2400 m
-const HARD := {"Horloge": [[0, 0, 1.8, 1.8, 12.0]], "Chapelle": [[0, -0.6, 2.1, 3.2, 5.0], [0, 3.0, 0.9, 0.9, 8.0]], "Refuge": [[0, 0, 3.2, 2.4, 4.4]], "Alpage": [[0, 0, 2.6, 2.1, 2.9]], "Igloo": [[0, 0, 1.6, 1.7, 1.5]], "Croix": [[0, 0, 0.3, 0.3, 4.4]], "Cairn": [[0, 0, 0.75, 0.7, 1.5]], "Panorama": [[0, 0, 0.7, 0.7, 1.05]], "ArcheGlace": [[-6.0, 0, 1.5, 1.3, 4.0], [6.0, 0, 1.5, 1.3, 4.0]], "ArcheRoche": [[-7.4, 0, 2.0, 1.8, 5.0], [7.4, 0, 2.0, 1.8, 5.0]],
+const HARD := {"Horloge": [[0, 0, 1.8, 1.8, 12.0]], "Chapelle": [[0, -0.6, 2.1, 3.2, 5.0], [0, 3.0, 0.9, 0.9, 8.0]], "Refuge": [[0, 0, 3.2, 2.4, 3.1]], "Alpage": [[0, 0, 2.6, 2.1, 2.5]], "Igloo": [[0, 0, 1.6, 1.7, 1.5]], "Croix": [[0, 0, 0.3, 0.3, 4.4]], "Cairn": [[0, 0, 0.75, 0.7, 1.5]], "Panorama": [[0, 0, 0.7, 0.7, 1.05]], "ArcheGlace": [[-6.0, 0, 1.5, 1.3, 4.0], [6.0, 0, 1.5, 1.3, 4.0]], "ArcheRoche": [[-7.4, 0, 2.0, 1.8, 5.0], [7.4, 0, 2.0, 1.8, 5.0]],
 	"Cristaux": [[0, 0, 1.7, 1.7, 3.0]], "Dameuse": [[0, 0.3, 1.9, 3.2, 2.9]], "VieuxPylone": [[0, 0, 0.9, 0.9, 8.0]], "Tipi": [[0, 0, 1.8, 1.8, 2.6]], "Yeti": [[0, 0, 1.4, 1.5, 3.4]], "Panneau": [[0, 0, 0.12, 0.12, 2.4]], "Feu": [[-1.9, 0, 0.22, 0.9, 0.5], [1.9, 0, 0.22, 0.9, 0.5]]}
+const TOITS := {"Refuge": [[[-3.5, 3.34], [-0.45, 5.46], [0.45, 5.46], [3.5, 3.34]], 3.0], "Alpage": [[[-2.9, 2.5], [0.0, 3.96], [2.9, 2.5]], 2.45]}      # profil du toit et demi-longueur (tools/make_monde.py)
 const HIT := {"Horloge": "Horloge !", "Chapelle": "Chapelle !", "Refuge": "Refuge !", "Alpage": "Chalet !", "Igloo": "Igloo !", "ArcheGlace": "Glace !", "Cristaux": "Glace !", "ArcheRoche": "Rocher !", "Dameuse": "Dameuse !", "Tipi": "Tipi !", "Yeti": "Yéti !", "VieuxPylone": "Pylône !"}
 const TINT := [Color(0.55, 0.05, 0.05), Color(0.03, 0.16, 0.36), Color(0.62, 0.30, 0.03), Color(0.04, 0.26, 0.17)]
-const WEAR := [["Noir", 0], ["Rouge", 0], ["Nuit", 15], ["Sapin", 40], ["Citron", 80], ["Glacier", 130], ["Braise", 190], ["Or", 260]]      # tenues : nom, étoiles à ramasser
+const WEAR := [["Noir", 0], ["Rouge", 0], ["Nuit", 15], ["Sapin", 40], ["Citron", 80], ["Glacier", 130], ["Braise", 190], ["Or", 260],
+	["Ardoise", 0, 1], ["Bordeaux", 0, 3], ["Chamois", 0, 5], ["Crépuscule", 0, 6], ["Pisteur", 0, 7], ["Légende", 0, 9]]      # tenues : nom, étoiles à ramasser, ou rang à atteindre (scripts/figures.gd)
 signal discovered(place: Dictionary, n: int, total: int)
 signal star(n: int, total: int, row: int)
 var hf: HeightField
@@ -71,6 +73,7 @@ func _put(nm: String, mesh: Mesh, list: Array, seed_: int) -> void:
 	for i in list.size():
 		var t: Transform3D = ts[i]; mm.set_instance_transform(i, Transform3D(t.basis, t.origin - c)); mm.set_instance_custom_data(i, TINT[(seed_ + i) % 4])
 		for e in HARD.get(base, []): station.solids.box(Transform3D(t.basis.orthonormalized(), t.origin), Vector2(e[0], e[1]) * list[i][4], Vector2(e[2], e[3]) * list[i][4], -0.6, e[4] * list[i][4], HIT.get(base, "Attention !"))
+		if TOITS.has(base): station.solids.toit(Transform3D(t.basis.orthonormalized(), t.origin), TOITS[base][0].map(func(q): return [q[0] * list[i][4], q[1] * list[i][4]]), -TOITS[base][1] * list[i][4], TOITS[base][1] * list[i][4])
 		if base in ["Bouquetin", "Chamois", "Renard", "Lievre"]:
 			var k := Vector2i(floori(t.origin.x / 64.0), floori(t.origin.z / 64.0))
 			if not _beasts.has(k): _beasts[k] = []

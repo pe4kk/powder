@@ -1,4 +1,4 @@
-## Chrono par piste : une ligne verte peinte en haut, un damier en bas. Rien n'arrête le jeu : le panneau dit quelle piste est chronométrée.
+## Chrono par piste : une fine ligne verte peinte en haut ; en bas, un damier qu'on ne voit que si le chrono de cette piste tourne. Rien n'arrête le jeu : le panneau dit quelle piste est chronométrée.
 class_name Chrono
 extends Node3D
 
@@ -21,11 +21,16 @@ var shown := {}                         # ce que le panneau affiche : {title, ti
 var _hold := 0.0
 var _prev := Vector2.INF
 var hf: HeightField
+var _st: Station
+var _font: Font
+var _ends := {}                         # piste -> son arrivée (damier, deux fanions, panneau), construite la première fois qu'on s'élance
+var _last := ""                         # arrivée qu'on vient de franchir : visible encore un instant
+var _last_t := 0.0
 var mask: Mask
 var sounds: Array[String] = []
 
 func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Font, spawns: Array, glades: Array, wild := []) -> void:
-	hf = h; mask = m
+	hf = h; mask = m; _st = st; _font = font
 	var gj = JSON.parse_string(FileAccess.get_file_as_string("res://data/chronos.json")) if FileAccess.file_exists("res://data/chronos.json") else null
 	if gj is Dictionary: guide = gj
 	var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/ghost.gdshader")
@@ -49,24 +54,40 @@ func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Fon
 		if l.is_empty(): continue
 		var nm: String = l.name
 		lines.append(l)
-		paint(tool, hf, l.a, false); paint(tool, hf, l.b, true)
-		for e in [[l.a, Color(0.05, 0.62, 0.22), "DÉPART CHRONO\n" + nm], [l.b, Color(0.03, 0.03, 0.04), "ARRIVÉE\n" + nm]]:
-			var d: Vector2 = e[0][1]; var side := Vector2(-d.y, d.x); var face := atan2(-d.x, -d.y)
-			for sd in [-1.0, 1.0]:
-				var q: Vector2 = e[0][0] + side * sd * (float(e[0][2]) + 0.8)
-				flags.append([Transform3D(Basis(Vector3.UP, face + (PI if sd < 0.0 else 0.0)).scaled(Vector3.ONE * 1.6), Vector3(q.x, hf.height(q.x, q.y), q.y)), e[1]])
-			var t := Label3D.new(); t.text = e[2]; t.font = font; t.font_size = 64; t.pixel_size = 0.011; t.outline_size = 10; t.modulate = Color.WHITE; t.outline_modulate = e[1]; t.visibility_range_end = 65.0; t.double_sided = false
-			var o: Vector2 = e[0][0] + side * (float(e[0][2]) + 1.6); t.position = Vector3(o.x, hf.height(o.x, o.y) + 2.7, o.y); t.rotation.y = face; add_child(t)
+		paint(tool, hf, l.a, false)
+		_sign(self, l.a, "DÉPART CHRONO\n" + nm, Color(0.05, 0.50, 0.20), 46.0, 0.8)
 	st._many("Fanion", flags, 420.0, self, false)
 	var mi := MeshInstance3D.new(); mi.mesh = tool.commit(); mi.material_override = st.mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
-## bande peinte en travers de la piste : verte au départ, damier à l'arrivée
+## petit panneau à droite d'une ligne, tourné vers ceux qui arrivent
+func _sign(to: Node3D, e: Array, text: String, edge: Color, far: float, big := 1.0) -> void:
+	var d: Vector2 = e[1]; var o: Vector2 = e[0] + Vector2(-d.y, d.x) * (float(e[2]) + 1.6)
+	var t := Label3D.new(); t.text = text; t.font = _font; t.font_size = 64; t.pixel_size = 0.011 * big; t.outline_size = 10; t.modulate = Color.WHITE; t.outline_modulate = edge; t.visibility_range_end = far; t.double_sided = false
+	t.position = Vector3(o.x, hf.height(o.x, o.y) + 2.7 * big, o.y); t.rotation.y = atan2(-d.x, -d.y); to.add_child(t)
+
+func _end_of(l: Dictionary) -> Node3D:
+	if _ends.has(l.name): return _ends[l.name]
+	var n := Node3D.new(); n.visible = false; add_child(n); _ends[l.name] = n; var tool := SurfaceTool.new(); tool.begin(Mesh.PRIMITIVE_TRIANGLES); paint(tool, hf, l.b, true); var flags := []
+	var d: Vector2 = l.b[1]; var ink := Color(0.03, 0.03, 0.04)
+	for sd in [-1.0, 1.0]:
+		var q: Vector2 = l.b[0] + Vector2(-d.y, d.x) * sd * (float(l.b[2]) + 0.8)
+		flags.append([Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y) + (PI if sd < 0.0 else 0.0)).scaled(Vector3.ONE * 1.6), Vector3(q.x, hf.height(q.x, q.y), q.y)), ink])
+	_st._many("Fanion", flags, 420.0, n, false); _sign(n, l.b, "ARRIVÉE\n" + str(l.name), ink, 65.0)
+	var mi := MeshInstance3D.new(); mi.mesh = tool.commit(); mi.material_override = _st.mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(mi); return n
+
+## seules les arrivées des chronos en cours se voient ; appelé quand un chrono part ou s'arrête, jamais à chaque image
+func _show_ends() -> void:
+	var on := {_last: true}
+	for r in live: on[r.line.name] = true; _end_of(r.line)
+	for k in _ends: _ends[k].visible = on.has(k)
+
+## bande peinte en travers de la piste : verte et fine au départ, damier à l'arrivée
 static func paint(tool: SurfaceTool, h: HeightField, e: Array, finish: bool) -> void:
 	var o: Vector2 = e[0]; var f: Vector2 = e[1]; var w := Vector2(-f.y, f.x); var n := maxi(8, roundi(float(e[2]) * 2.0 / 0.8)); var step := float(e[2]) * 2.0 / n
 	for r in (2 if finish else 1):
-		var th := 0.8 if finish else 1.4
+		var th := 0.8 if finish else 0.55
 		for i in n:
-			var col := Color(0.04, 0.62, 0.22) if not finish else (Color(0.02, 0.02, 0.025) if (i + r) % 2 == 0 else Color(0.95, 0.95, 0.97)); var v := []
+			var col := Color(0.10, 0.60, 0.30) if not finish else (Color(0.02, 0.02, 0.025) if (i + r) % 2 == 0 else Color(0.95, 0.95, 0.97)); var v := []
 			for c in [[i, 0.0], [i + 1, 0.0], [i + 1, th], [i, th]]:
 				var q: Vector2 = o + w * (c[0] * step - float(e[2])) + f * (r * th + c[1]); v.append(Vector3(q.x, h.height(q.x, q.y) + 0.07, q.y))
 			for k in [0, 2, 1, 0, 3, 2]: tool.set_color(col); tool.set_normal(Vector3.UP); tool.add_vertex(v[k])
@@ -188,7 +209,7 @@ func _gate(p: PackedVector2Array, k: int) -> Array:
 ## téléportation : on repart de zéro
 func reset() -> void:
 	retry = {}; for g in _ghosts: g.visible = false
-	live.clear(); _prev = Vector2.INF; _hold = 0.0; shown = {}
+	live.clear(); _prev = Vector2.INF; _hold = 0.0; shown = {}; _last = ""; _show_ends()
 
 func _cross(g: Array, p: Vector2) -> float:                                    # fraction du pas où la ligne est franchie, ou -1
 	var a: float = (_prev - g[0]).dot(g[1]); var b: float = (p - g[0]).dot(g[1])
@@ -199,13 +220,16 @@ func _cross(g: Array, p: Vector2) -> float:                                    #
 func step(dt: float, sk: Skier, run: Dictionary) -> void:
 	var p := Vector2(sk.pos.x, sk.pos.z); _hold = maxf(0.0, _hold - dt)
 	if _prev == Vector2.INF: _prev = p; return
+	if _last_t > 0.0:
+		_last_t -= dt
+		if _last_t <= 0.0: _last = ""; _show_ends()
 	var fell := sk.crash_t > 0.0 and not _down; _down = sk.crash_t > 0.0
 	if fell:
 		for r in live: r.time += FALL; r.falls += 1; r.fall_t = 2.5
 	for r in live.duplicate():
 		var l: Dictionary = r.line; var u := _cross(l.b, p) if r.k > l.s1 - 12 else -1.0
 		r.vmax = maxf(r.vmax, sk.speed() * 3.6)
-		if u >= 0.0: r.time += dt * u; live.erase(r); _done(r, run); continue
+		if u >= 0.0: r.time += dt * u; live.erase(r); _done(r, run); _last = l.name; _last_t = 5.0; _show_ends(); continue
 		r.time += dt
 		var bd := INF; var bk: int = r.k
 		for k in range(maxi(0, r.k - 6), mini(l.p.size(), r.k + (40 if l.has("free") else 14))):
@@ -217,15 +241,15 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 			r.splits.append(r.time); var b: Dictionary = best.get(l.name, {}); var i: int = r.splits.size() - 1
 			if b.has("splits") and i < b.splits.size(): r.gap = r.time - float(b.splits[i]); r.gap_t = 3.0
 		r.gap_t = maxf(0.0, r.gap_t - dt); r.fall_t = maxf(0.0, r.fall_t - dt)
-		if r.time >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(sk.lean, 0.01)])
+		if r.time >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(-sk.lean if sk.switch else sk.lean, 0.01)])
 		if r.away > 2.5 or (r.k >= l.p.size() - 1 and bd > 25.0):
-			live.erase(r)
+			live.erase(r); _show_ends()
 			if live.is_empty() and r.time > 6.0: shown = {"title": l.name, "time": -1.0, "info": "Chrono arrêté : tu as quitté la piste", "k": -1.0, "diff": l.diff, "hot": 0}; _hold = 3.0
 	for l in lines:
 		if absf(l.a[0].x - p.x) > 40.0 or absf(l.a[0].y - p.y) > 40.0 or _cross(l.a, p) < 0.0: continue
 		live = live.filter(func(r): return r.line != l)
 		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
-		_hold = 0.0; retry = {}; sounds.append("go")
+		_hold = 0.0; retry = {}; sounds.append("go"); _show_ends()
 	_prev = p; _ghost_step(p)
 	if _hold > 0.0: return
 	retry = {}
