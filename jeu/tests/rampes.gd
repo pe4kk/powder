@@ -9,13 +9,15 @@ func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.set_physics_process(false); m.menu.close(); s = m.skier; hf = m.core
 	var a := OS.get_cmdline_user_args()
 	if a.has("controle"): _controle(); quit(); return
+	var fils := []
 	var part := a[0].split("/"); var out := []; var t0 := Time.get_ticks_msec()
 	var but := []; var seen := {}
 	for k in m.station._polys: for h in m.station._polys[k]: if not seen.has(h.c): seen[h.c] = true; but.append(["toit", h.c, h.rp])
 	if a.has("remontees"): but.clear()
-	for q in m.station.gares: but.append(["gare", q, PackedVector2Array([q + Vector2(-7, -7), q + Vector2(7, -7), q + Vector2(7, 7), q + Vector2(-7, 7)])])
-	var fils := []
-	for k in m.station.cables: for r in m.station.cables[k]: if not r.has("arc") and not seen.has(r): seen[r] = true; fils.append(r)
+	if a.has("toits"): fils.clear()
+	else: for q in m.station.gares: but.append(["gare", q, PackedVector2Array([q + Vector2(-7, -7), q + Vector2(7, -7), q + Vector2(7, 7), q + Vector2(-7, 7)])])
+
+	if not a.has("toits"): for k in m.station.cables: for r in m.station.cables[k]: if not r.has("arc") and not seen.has(r): seen[r] = true; fils.append(r)
 	for i in but.size(): if i % int(part[1]) == int(part[0]): _toit(but[i], out)
 	var n := out.size()
 	for i in fils.size(): if i % int(part[1]) == int(part[0]): _fil(fils[i], out)
@@ -31,18 +33,18 @@ func _libre(p: Vector2, arbre: float) -> bool:
 var non := {}
 var genre := ""
 func _non(r: String) -> Dictionary: non[genre + " " + r] = non.get(genre + " " + r, 0) + 1; return {}
-func _place(lip: Vector2, d: Vector2, y: float) -> Dictionary:
+func _place(lip: Vector2, d: Vector2, y: float, pente_r := 0.36) -> Dictionary:
 	var g := hf.height(lip.x, lip.y); var h := y - g; var w := Vector2(-d.y, d.x)
-	if h < 0.9 or h > 3.4: return _non("trop bas" if h < 0.9 else "trop haut")
+	if h < 0.9 or h > (3.4 if genre == "toit" else 5.6): return _non("trop bas" if h < 0.9 else "trop haut")
 	if m.mask.piste(lip.x, lip.y) > 0.6 and genre == "toit": return _non("sur une piste")
-	var E := 28.0 if genre == "toit" else 18.0; var hb := hf.height(lip.x - d.x * E, lip.y - d.y * E); var pente := (hb - g) / E
+	var L := clampf(2.0 * h / pente_r, 12.0, 26.0); var E := maxf(L + 6.0, 28.0 if genre == "toit" else 18.0); var hb := hf.height(lip.x - d.x * E, lip.y - d.y * E); var pente := (hb - g) / E
 	if pente < (0.07 if genre == "toit" else 0.02) or pente > 0.5: return _non("pente")
 	for u: float in [0.0, 5.0, 10.0, 15.0, E]:
 		var p := lip - d * u
 		if u > 0.0 and hf.height(p.x, p.y) < g - 0.5: return _non("creux")
 		for v: float in [-3.0, 0.0, 3.0]: if not _libre(p + w * v, 1.6): return _non("encombré")
 	if hf.bumpy(lip.x, lip.y) > 0.05 or (hf.parc_box as Rect2).grow(20.0).has_point(lip): return _non("bosses ou parc")
-	return {"x": snappedf(lip.x, 0.1), "z": snappedf(lip.y, 0.1), "y": snappedf(y, 0.01), "cap": snappedf(atan2(d.x, d.y), 0.001), "pente": 0.36, "l": 2.4, "L": 12.0, "h": snappedf(h, 0.01)}
+	return {"x": snappedf(lip.x, 0.1), "z": snappedf(lip.y, 0.1), "y": snappedf(y, 0.01), "cap": snappedf(atan2(d.x, d.y), 0.001), "pente": pente_r, "l": 2.4 if h < 3.4 else 3.0, "L": snappedf(L, 0.1), "h": snappedf(h, 0.01)}
 
 func _pres_piste(p: Vector2) -> float:
 	for r in [0.0, 6.0, 12.0, 20.0, 30.0, 45.0]:
@@ -53,8 +55,8 @@ func _pres_piste(p: Vector2) -> float:
 func _note(f: Dictionary, fil: bool, dit := false) -> int:
 	var d := Vector2(sin(f.cap), cos(f.cap)); var w := Vector2(-d.y, d.x); var ok := 0; var log := []
 	for v: float in VIT:
-		for e: float in [-0.9, 0.6]:
-			var p := Vector2(f.x, f.z) - d * 13.0 + w * e; s.place(p.x, p.y, f.cap); s.vel = Vector3(d.x, 0, d.y) * v / 3.6; s.events.clear(); var pose := -1.0; var res := "raté"; var vol := false
+		for e: float in PackedFloat32Array([-0.55, 0.4] if fil else [-0.9, 0.6]):
+			var p: Vector2 = Vector2(f.x, f.z) - d * (float(f.L) + 1.5) + w * e; s.place(p.x, p.y, f.cap); s.vel = Vector3(d.x, 0, d.y) * v / 3.6; s.events.clear(); var pose := -1.0; var res := "raté"; var vol := false
 			for i in 120 * 6:
 				s.step(DT, _inp()); vol = vol or not s.grounded
 				if s.events.has("crash"): res = "chute " + s.crash_msg; break
@@ -69,10 +71,10 @@ func _note(f: Dictionary, fil: bool, dit := false) -> int:
 
 func _garde(cand: Array, genre: String, out: Array) -> void:
 	cand.sort_custom(func(a, b): return a[0] < b[0]); var best := {}
-	for c in cand.slice(0, 5):
+	for c in cand.slice(0, 9 if genre == "cable" else 5):
 		var f: Dictionary = c[1]; f.genre = genre; var av := hf.rampe(f); f.note = _note(f, genre == "cable"); for k in av: hf.data[k] = av[k]
 		non[genre + " note %d" % f.note] = non.get(genre + " note %d" % f.note, 0) + 1
-		if f.note >= 6 and (best.is_empty() or f.note > best.note): best = f
+		if f.note >= 5 and (best.is_empty() or f.note > best.note): best = f
 		if not best.is_empty() and best.note == 8: break
 	if not best.is_empty(): best.piste = _pres_piste(Vector2(best.x, best.z)); out.append(best)
 
@@ -100,10 +102,10 @@ func _fil(r: Dictionary, out: Array) -> void:
 	genre = "cable"; var cand := []; var u: float = r.a + 1.0; var d := Vector2(r.f)
 	while u < r.b - 12.0:
 		var q := Parc.rail_at(r, u); var p := Vector2(q.x, q.z); u += 5.0
-		if q.y - hf.height(p.x, p.y) > 5.8 or q.y - hf.height(p.x, p.y) < 1.2: non["cable hauteur"] = non.get("cable hauteur", 0) + 1; continue
-		var f := _place(p - d * 4.0, d, q.y - 0.5)
-		if f.is_empty(): f = _place(p - d * 4.0, d, q.y - 1.0)
-		if not f.is_empty(): cand.append([absf(f.h - 2.0) + _pres_piste(p) * 0.03, f])
+		if q.y - hf.height(p.x, p.y) > 7.0 or q.y - hf.height(p.x, p.y) < 1.2: non["cable hauteur"] = non.get("cable hauteur", 0) + 1; continue
+		for v: Array in [[3.0, -0.3, 0.28], [2.5, 0.2, 0.20], [4.0, -0.7, 0.36]]:
+			var f := _place(p - d * v[0], d, q.y + v[1], v[2])
+			if not f.is_empty(): cand.append([absf(f.h - 2.0) + _pres_piste(p) * 0.03, f])
 	_garde(cand, "cable", out)
 
 func _controle() -> void:
