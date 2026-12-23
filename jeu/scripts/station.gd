@@ -21,6 +21,8 @@ var solids: Solids
 var labels: Array[Label3D] = []
 var edges: Array = []            # points au bord des pistes (jeunes sapins)
 var lift_near := 1e9             # distance de la caméra au pylône ou à la gare la plus proche (bruit de poulies)
+var close := 160.0               # sièges détaillés, avec leurs passagers, en deçà de cette distance
+var lazy := 1.0                  # sièges du loin déplacés moins souvent (qualité)
 var _t := 0.0
 var _job := -1
 var _far := []
@@ -255,7 +257,7 @@ func update(dt: float, cam: Vector3) -> void:
 		# câble entier hors champ, et assez loin pour que ses sièges ne projettent pas d'ombre : rien à déplacer (remis en place dès qu'il revient)
 		if vis and dc > 165.0 and l.mms.size() > 1 and _outside(l.far_box, planes): l.t = -1.0; continue
 		# au loin, on ne déplace les sièges que lorsqu'ils ont avancé de près d'un pixel
-		if not vis or (dc > 260.0 and l.t >= 0.0 and _t - l.t < dc * 0.00013): continue
+		if not vis or (dc > 260.0 and l.t >= 0.0 and _t - l.t < dc * 0.00013 * lazy): continue
 		l.t = _t
 		var path: PackedVector3Array = l.path
 		var cum: PackedFloat32Array = l.cum; var turn: Array[Basis] = l.turn
@@ -281,7 +283,7 @@ func update(dt: float, cam: Vector3) -> void:
 			if multi:
 				# à la montée : sièges occupés ; à la descente : sièges vides
 				var full: bool = s < l.half and i % 5 != 4
-				if p.distance_squared_to(cam) < 160.0 * 160.0: v = (3 + i % 2) if full else 2
+				if p.distance_squared_to(cam) < close * close: v = (3 + i % 2) if full else 2
 				else: v = 1 if full else 0
 			l.mms[v].set_instance_transform(used[v], tr); used[v] += 1
 			s += step

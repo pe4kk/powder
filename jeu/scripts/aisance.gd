@@ -1,0 +1,81 @@
+## Aisance : ce qui s'adapte à la puissance du PC. Nombre de pixels calculés, résolution qui suit la fluidité, distance d'affichage du décor, limite d'images par seconde.
+class_name Aisance
+extends Node
+
+const NAMES := ["Très légère", "Légère", "Moyenne", "Haute"]
+const CAPS := [0, 30, 60, 90, 120, 144, -1]      # 0 : celle de l'écran (synchro verticale) ; -1 : sans limite
+const SCALE := [1.0, 0.67, 0.85, 1.0]            # part de la définition de l'écran, au plus
+const PIXELS := [0.52e6, 1.3e6, 1e9, 1e9]        # et nombre de pixels calculés, au plus : un écran plus grand ne coûte pas plus cher
+const LOW := [0.77, 0.77]                        # résolution dynamique (deux premiers niveaux) : bornes, en part de la valeur de départ
+const HIGH := [1.25, 1.0]
+const GOAL := 42.0                               # images par seconde sous lesquelles la résolution baisse
+const NEAR := [0.55, 0.8, 1.0, 1.0]              # petits objets (affichés à moins de 1 500 m)
+const FAR := [0.7, 0.9, 1.0, 1.0]                # grands
+const VALLEY := [5000.0, 6500.0, 0.0, 0.0]        # immeubles de la vallée, un ou deux pixels à cette distance (0 : toujours)
+var level := 3
+var k := 1.0                 # résolution dynamique : facteur en cours
+var cap := 0
+var hold: Callable           # () -> bool : menu ou plan ouvert, on ne mesure pas
+var _t := 0.0
+var _n := 0
+var _g := 0.0                # temps de la carte graphique sur la même période
+var _good := 0.0
+var _wait := 0.0
+var _shut := {}              # palier qui n'a pas tenu -> secondes avant de le réessayer
+var _step := 0
+var _size := Vector2i.ZERO
+
+## niveau de qualité choisi (0 à 3)
+func setup(l: int) -> void:
+	level = l; _step = 0; k = 1.0; _shut.clear(); _wait = 3.0; _good = 0.0; _t = 0.0; _n = 0; _fit()
+
+func _fit() -> void:
+	var w := get_window().size; _size = w; var vp := get_viewport()
+	vp.scaling_3d_scale = clampf(minf(SCALE[level], sqrt(PIXELS[level] / maxf(1.0, float(w.x) * w.y))) * k, 0.25, 1.0)
+
+## images par seconde : synchro de l'écran, valeur choisie, ou aucune limite
+func limit(c: int) -> void:
+	cap = c; Engine.max_fps = maxi(0, c)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if c == 0 else DisplayServer.VSYNC_DISABLED if c < 0 else DisplayServer.VSYNC_MAILBOX)
+
+## description pour le test de fluidité
+func label() -> String:
+	var w := Vector2(get_window().size) * get_viewport().scaling_3d_scale
+	return "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [NAMES[level], roundi(w.x), roundi(w.y), roundi(get_viewport().scaling_3d_scale * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_method())]
+
+## Sous 42 images/s pendant plus d'une seconde (ou sous la limite choisie, si elle est plus basse), les pixels baissent d'un palier ; ils remontent après six secondes à l'aise.
+## Un palier qui n'a pas tenu n'est retenté qu'une minute plus tard : pas de va-et-vient. Rien ne baisse quand c'est le processeur qui peine.
+func _process(dt: float) -> void:
+	if get_window().size != _size: _fit()
+	if level > 1 or dt > 0.25 or (hold.is_valid() and hold.call()): _t = 0.0; _n = 0; _g = 0.0; return
+	for s in _shut: _shut[s] -= dt
+	if _wait > 0.0: _wait -= dt; return
+	var vp := get_viewport().get_viewport_rid()
+	if _n == 0: RenderingServer.viewport_set_measure_render_time(vp, true)
+	_t += dt; _n += 1; _g += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	if _t < 1.2: return
+	var ms := 1000.0 * _t / _n; var gpu := _g / _n; _t = 0.0; _n = 0; _g = 0.0; var rate := DisplayServer.screen_get_refresh_rate(); var top := rate if rate > 1.0 else 60.0
+	if cap > 0: top = minf(top, cap)
+	if cap < 0: top = 75.0
+	var goal := minf(GOAL, top * 0.9)
+	if ms > 1000.0 / goal:
+		_good = 0.0
+		if (gpu <= 0.0 or gpu > ms * 0.55) and k * 0.92 > LOW[level]: _shut[_step] = 60.0; _move(_step - 1)
+	elif ms < 1000.0 / minf(top * 0.95, GOAL * 1.3):
+		_good += 1.2
+		if _good > 6.0 and k / 0.92 < HIGH[level] + 0.001 and _shut.get(_step + 1, 0.0) <= 0.0: _good = 0.0; _move(_step + 1)
+	else: _good = 0.0
+
+func _move(s: int) -> void:
+	_step = s; k = pow(0.92, -s); _wait = 0.6; _fit()
+
+## distances d'affichage du décor, raccourcies aux niveaux légers ; les valeurs d'origine sont gardées avec chaque objet
+func reach(roots: Array) -> void:
+	for r: Node in roots:
+		for g: GeometryInstance3D in r.find_children("*", "GeometryInstance3D", true, false):
+			if g is Label3D: continue
+			if not g.has_meta("fin"): g.set_meta("fin", Vector2(g.visibility_range_begin, g.visibility_range_end))
+			var v: Vector2 = g.get_meta("fin"); g.visibility_range_begin = _cut(v.x); g.visibility_range_end = _cut(v.y)
+			if v.y == 0.0 and g is MeshInstance3D and r is Station and g.get_aabb().size.x > 300.0: g.visibility_range_end = VALLEY[level]
+
+func _cut(v: float) -> float: return v * (NEAR[level] if v <= 1500.0 else FAR[level])

@@ -4,11 +4,14 @@ class_name Terrain
 extends Node3D
 
 const LEVELS := 10
-const N := 192            # mailles par côté et par niveau
+var N := 192              # mailles par côté et par niveau (moitié moins en « Très légère » : quatre fois moins de triangles)
 const BASE := 1.0         # taille de maille du niveau 0 (m)
 
 var material: ShaderMaterial
-const Q := N / 4          # côté d'un bloc
+var Q := N / 4            # côté d'un bloc
+var mats: Array[ShaderMaterial] = []      # un matériau par niveau (voir _ordered), ou un seul pour tous
+var _tex := {}
+var _light := false
 const STRIP := 8
 var rings: Array = []     # par niveau : [[MeshInstance3D, Rect2i], …]
 var _last: Array[Vector2] = []
@@ -18,13 +21,31 @@ var _h: Array = []
 func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionary) -> void:
 	material = ShaderMaterial.new()
 	material.shader = load("res://shaders/terrain.gdshader")
-	material.set_shader_parameter("core_h", core.texture)
-	material.set_shader_parameter("mid_h", mid.texture)
-	material.set_shader_parameter("far_h", far.texture)
-	material.set_shader_parameter("mid_half", mid.half)
-	material.set_shader_parameter("far_half", far.half)
-	for k in tex: material.set_shader_parameter(k, tex[k])
+	_tex = {"core_h": core.texture, "mid_h": mid.texture, "far_h": far.texture, "mid_half": mid.half, "far_half": far.half}; _tex.merge(tex)
+	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	_h = [core, mid, far]
+	_rings()
+
+## version légère (qualité « Très légère ») : maillage deux fois moins fin, matériau allégé (LEGER dans terrain.gdshader), aucune ombre portée par le terrain
+func light(on: bool) -> void:
+	if on == _light: return
+	_light = on; N = 96 if on else 192; Q = N / 4
+	var sh: Shader = load("res://shaders/terrain.gdshader")
+	if on: var l := Shader.new(); l.code = sh.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEGER"); sh = l
+	material.shader = sh
+	for k in _tex: material.set_shader_parameter(k, _tex[k])
+	for r in rings: for b in r: b[0].queue_free()
+	rings = []; _tiles = []; _last = []; _cache = {}; _rings()
+
+## Hors du rendu complet, rien ne trie les objets opaques du plus proche au plus lointain : le sol, le plus cher à calculer, était peint d'abord, puis recouvert
+## par les arbres. Avec un ordre par niveau, il passe après tout le reste, et du plus près au plus loin : mêmes images, moins de pixels calculés pour rien.
+func _ordered() -> bool: return RenderingServer.get_current_rendering_method() != "forward_plus"
+
+func _rings() -> void:
+	mats = [material]
+	if _ordered():
+		mats = []
+		for l in LEVELS: var m: ShaderMaterial = material.duplicate(); m.render_priority = 1 + l; mats.append(m)
 	# chaque anneau = 4 × 4 blocs (les 4 du centre retirés : couverts par le niveau plus fin), éliminés hors champ un par un
 	for l in LEVELS:
 		var blocks := []
@@ -38,8 +59,8 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 					if bj in [1, 2]: r = r.grow_side(SIDE_RIGHT, 3) if bi == 0 else r.grow_side(SIDE_LEFT, 3)
 					elif bi in [1, 2]: r = r.grow_side(SIDE_BOTTOM, 3) if bj == 0 else r.grow_side(SIDE_TOP, 3)
 				var mi := MeshInstance3D.new()
-				mi.mesh = _block(r); mi.material_override = material
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.mesh = _block(r); mi.material_override = mats[l % mats.size()]
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 4 and not _light else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
 				blocks.append([mi, r, Rect2i(), Vector2.ZERO])
 		rings.append(blocks); _tiles.append({})

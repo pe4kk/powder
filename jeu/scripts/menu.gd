@@ -31,10 +31,15 @@ func _init(font: Font, font_bold: Font) -> void:
 	var gt := GradientTexture2D.new(); gt.gradient = g; gt.width = 256; gt.height = 4; _shade.texture = gt; add_child(_shade)
 	_box = VBoxContainer.new(); _box.set_anchors_preset(Control.PRESET_LEFT_WIDE); _box.offset_left = 90; _box.offset_right = 610; _box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_box.add_theme_constant_override("separation", 14); add_child(_box)
-	if RenderingServer.get_current_rendering_method() != "forward_plus": opts.quality = 0      # version PC léger (tools/exporter.sh) : démarre en qualité légère
+	# qualité : -1 très légère, 0 légère, 1 moyenne, 2 haute (les réglages déjà enregistrés gardent leur sens)
+	var weak := RenderingServer.get_current_rendering_method() in ["mobile", "gl_compatibility"]; var chip := RenderingServer.get_video_adapter_type()      # version PC léger (tools/exporter.sh), ou puce intégrée au processeur
+	if weak or chip == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or (chip == RenderingDevice.DEVICE_TYPE_CPU and OS.get_cmdline_user_args().is_empty()): opts.quality = -1
 	if FileAccess.file_exists(OPTS):
 		var j = JSON.parse_string(FileAccess.get_file_as_string(OPTS))
 		if j is Dictionary: opts.merge(j, true)
+	if int(opts.get("quality_v", 0)) < 1:      # la version PC léger d'avant enregistrait « Légère », sa plus basse qualité
+		opts.quality_v = 1
+		if weak and int(opts.quality) == 0: opts.quality = -1
 	if int(opts.trees_v) < 1: opts.trees_v = 1; opts.trees = 0      # les arbres variés remplacent une fois l'ancien choix
 	visible = false
 
@@ -87,7 +92,7 @@ func open(p: String, data := {}) -> void:
 			first = button("Retour", "back")
 		"options":
 			_box.add_theme_constant_override("separation", 6); label("Réglages", 76, Color.WHITE, bold); _gap(8)
-			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés (détaillés)", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés (anciens)"], "trees"); _cycle("Qualité", ["Légère", "Moyenne", "Haute"], "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
+			first = _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés (détaillés)", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés (anciens)"], "trees"); _cycle("Qualité", Aisance.NAMES, "quality"); _cycle("Images par seconde", ["Masquées", "Affichées"], "fps"); _cycle("Limite d'images par seconde", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else str(c)), "cap"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _cycle("Sensibilité des virages", ["Douce", "Normale", "Vive"], "sens")
 			_cycle("Tenue", Monde.WEAR.map(func(w): return w[0] if stars >= int(w[1]) else "%s (%d étoiles)" % w), "wear"); _cycle("Sac à dos", ["Non", "Oui"], "bag"); _cycle("Masque", SkierBody.LENS.map(func(l): return l[0]), "lens"); _cycle("Caméra", ["Proche du skieur", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses de caméra", ["Non", "Oui"], "shake"); _cycle("Ralenti des grosses figures", ["Non", "Oui"], "slow")
 			button("Tester la fluidité (40 s)", "bench"); _gap(12); button("Retour", "back")
 		"bench":
@@ -120,7 +125,8 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"trees": return clampi(int(opts.trees), 0, 5)
 			"volume": return roundi(opts.volume * 5.0)
 			"sens": return [0.75, 1.0, 1.3].find(snappedf(opts.sens, 0.01)) if [0.75, 1.0, 1.3].has(snappedf(opts.sens, 0.01)) else 1
-		return int(opts.quality)
+			"cap": return maxi(0, Aisance.CAPS.find(int(opts.get("cap", 0))))
+		return clampi(int(opts.quality) + 1, 0, 3)
 	var show := func(): b.text = "%s :  %s" % [t, names[idx.call()]]
 	show.call()
 	b.pressed.connect(func():
@@ -137,7 +143,8 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"wear": opts.wear = i
 			"volume": opts.volume = i / 5.0
 			"sens": opts.sens = [0.75, 1.0, 1.3][i]
-			_: opts.quality = i
+			"cap": opts.cap = Aisance.CAPS[i]
+			_: opts.quality = i - 1
 		show.call()
 		var f := FileAccess.open(OPTS, FileAccess.WRITE)
 		if f: f.store_string(JSON.stringify(opts))

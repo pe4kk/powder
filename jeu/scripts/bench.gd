@@ -18,15 +18,19 @@ var _gpu := 0.0
 var _cpu := 0.0
 var _rows := []
 var _vsync := DisplayServer.VSYNC_ENABLED
+var _max := 0                 # limite d'images par seconde du joueur, rendue à la fin
+var aisance: Aisance
+var _label := ""
 
 func start() -> void:
 	_vsync = DisplayServer.window_get_vsync_mode(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_max = Engine.max_fps; Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	on = true; _rows = []; place = -1; _next()
 
 func stop() -> void:
 	if not on: return
-	on = false; DisplayServer.window_set_vsync_mode(_vsync); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
+	on = false; _label = aisance.label() if aisance != null else ""; DisplayServer.window_set_vsync_mode(_vsync); Engine.max_fps = _max; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 
 func _next() -> void:
 	place += 1; _t = 0.0; _prev = 0; _frames = PackedFloat32Array(); _gpu = 0.0; _cpu = 0.0
@@ -48,7 +52,7 @@ func _process(_dt: float) -> void:
 	if _t < WARM: return
 	var vp := get_viewport().get_viewport_rid()
 	_frames.append(d); _gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp); _cpu += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
-	if _t >= WARM + LAST: _rows.append(measure(PLACES[place][0], _frames, _gpu / _frames.size(), _cpu / _frames.size())); _next()
+	if _t >= WARM + LAST: _rows.append(measure(PLACES[place][0], _frames, _gpu / _frames.size(), _cpu / _frames.size())); _rows[-1]["px"] = roundi(get_viewport().scaling_3d_scale * 100.0); _next()
 
 ## moyenne, et moyenne du centième le plus lent (« 1 % bas »)
 static func measure(name: String, ms: PackedFloat32Array, gpu: float, cpu: float) -> Dictionary:
@@ -60,5 +64,6 @@ static func measure(name: String, ms: PackedFloat32Array, gpu: float, cpu: float
 
 func report() -> String:
 	var w := get_window().size; var t := "%s · %d × %d\n" % [RenderingServer.get_video_adapter_name(), w.x, w.y]
-	for r in _rows: t += "\n%s : %d images/s, au pire %d\n   carte %.1f ms · processeur %.1f ms · pic %.0f ms\n" % [r.name, r.fps, r.low, r.gpu, r.cpu, r.max]
+	if _label != "": t += _label + "\n"
+	for r in _rows: t += "\n%s : %d images/s, au pire %d\n   carte %.1f ms · processeur %.1f ms · pic %.0f ms · 3D à %d %%\n" % [r.name, r.fps, r.low, r.gpu, r.cpu, r.max, r.get("px", 100)]
 	return t

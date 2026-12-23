@@ -96,7 +96,7 @@ func restyle(meshes: Array) -> void:
 	for l in 2: _fuse(meshes.slice(SP * (l + 1), SP * (l + 2)), _far_mesh[l], _far_mat[l])
 	for t in _open.values():
 		for e in t.groups: e.mm.mesh = meshes[e.sp]
-	_detail = meshes.size() > SP * 3
+	_detail = meshes.size() > SP * 3 and not _light
 	for i in SP:
 		for q in 5:
 			if _detail:
@@ -324,7 +324,8 @@ func see_through(eye: Vector3, focus: Vector3) -> void:
 const NONE := {"groups": []}
 const TILE := 128.0
 const SUB := 64.0                   # le niveau « tuile » est découpé plus fin : moins d'arbres hors champ et dans les passes d'ombre
-const SHOW0 := 200.0
+var SHOW0 := 200.0                   # portée du niveau « tuile », puis des deux niveaux de loin (voir reach)
+var _light := false
 const REACH := 14.0                 # demi-largeur d'un grand arbre, avec de la marge
 var _buf := PackedFloat32Array()    # 16 nombres par sapin (repère, teinte), rangés par carré de 512 m, de 128 m, de SUB, puis par espèce
 var _px := PackedFloat32Array()
@@ -373,8 +374,15 @@ func build(base: Material, meshes: Array) -> void:
 	for k in _tiles:
 		var t: Dictionary = _tiles[k]
 		t.mi = _far_group(t.a, t.b, 0, SHOW0, 560.0)
-		var far_mi := _far_group(t.a, t.b, 1, 560.0, 3200.0)
+		var far_mi := _far_group(t.a, t.b, 1, 560.0, 3200.0); t.far = far_mi
 		RenderingServer.instance_set_visibility_parent(t.mi.get_instance(), far_mi.get_instance())      # un niveau s'affiche quand le suivant se cache : ni trou ni doublon
+
+## distances des niveaux de détail (qualité) ; light : pas de modèles très détaillés autour du skieur
+func reach(tile: float, far: float, end: float, light: bool) -> void:
+	SHOW0 = tile
+	for t in _tiles.values(): t.mi.visibility_range_begin = tile; t.mi.visibility_range_end = far; t.far.visibility_range_begin = far; t.far.visibility_range_end = end
+	if light != _light: _light = light; restyle(_meshes)
+	_more = true; _last_eye = Vector3(1e6, 0, 0)
 
 ## arbres a..b, toutes espèces, en un seul groupe
 func _far_group(a: int, b: int, l: int, from: float, to: float) -> MultiMeshInstance3D:
