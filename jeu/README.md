@@ -44,9 +44,23 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 - **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
 - Le point doré de la petite carte montre le lieu inconnu le plus proche ; sur le plan (M), un « ? » marque chaque lieu à trouver.
 - Menu → **Carnet de découvertes** : le compte par secteur. Les étoiles débloquent des **tenues** (Réglages → Tenue).
-- Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir).
+- Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir, et cinq autres à gagner).
 - Au pied d'une remontée, **E** (manette : RB) t'emmène en haut.
 - **8 itinéraires hors-piste** chronométrés, balisés de fanions orange : Face est de l'Aiguille Rouge, Grand Col – La Gurraz, Combe du Mont de la Gurraz, Glacier de Turia, Col d'Entreporte, Combe des Frettes, Bois de Planchamp, Forêt de Pierre Grosse.
+
+## Figures, points et rangs
+
+Menu → Carnet de découvertes → **Collection de figures** : 40 figures à réussir, en six familles et trois difficultés, avec ton meilleur score et le nombre de fois. Une nouvelle
+s'annonce d'une ligne en bas de l'écran. 12 et 25 figures débloquent les masques « Aurore » et « Magma ».
+
+Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** ; chaque rang débloque une tenue ou un masque
+(`RANKS`, dans `scripts/figures.gd`). Répéter la même figure, ou sauter sur place, rapporte de moins en moins. Contrôle : `tests/banc.sh collection`.
+
+## Plan
+
+**M**, puis molette (ou + et −, ou les gâchettes). Le plan se précise en trois temps : les secteurs, les grandes pistes, puis tous les noms, écrits le long des tracés. Tout près, les flèches donnent le sens
+de la descente. Passer la souris sur une piste l'allume d'un bout à l'autre et donne son nom, sa couleur et sa longueur. « TS », « TC », « TPH », « TK » : télésiège, télécabine, téléphérique, téléski.
+Le fond est `data/map.jpg` (`tools/make_map.py`) ; pistes et noms sont placés par `scripts/plan.gd`. Contrôle : `tests/banc.sh plan` (chevauchements, noms ambigus).
 
 ## Snowpark
 
@@ -65,11 +79,13 @@ Frôler trois sapins ou plus à la suite rapporte des points de style. Le menu �
 
 ## Chrono
 
-Chaque piste a une ligne verte peinte en haut et un damier en bas. Le chrono part et s'arrête tout seul ; le panneau en haut à
+Chaque piste a une fine ligne verte peinte en haut. Le damier, les fanions et le panneau d'arrivée n'apparaissent que pour la piste dont le chrono tourne. Le chrono part et s'arrête tout seul ; le panneau en haut à
 droite dit quelle piste est chronométrée, avec le record. Le jeu ne se met jamais en pause. Quitter la piste arrête le chrono.
 Les 44 couloirs en forêt sont chronométrés aussi (fanions verts). Bronze, argent ou or par parcours, fantôme bleu de ton
 record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s. R pendant la course ou juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
-chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py` ; défauts à ne pas revoir : `tests/defauts.gd`.
+chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py`
+(l'or vaut la meilleure descente de deux robots ; marche à suivre en tête du fichier ; compter 3 à 5 min par quart pour le robot rapide,
+environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
 
 ## Agrandir le terrain
 
