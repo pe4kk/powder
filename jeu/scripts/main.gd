@@ -440,8 +440,8 @@ func _process(dt: float) -> void:
 			for e in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
 				if Input.is_action_just_pressed(e[0]): map_view.move_sel(e[1])
 			if Input.is_action_just_pressed("ui_accept") and map_view.sel >= 0: _spawn_at_lift(map_view.sel)
-		if Input.is_action_just_pressed("lift") and not menu.visible and not map_view.visible: _ride()
-		if Input.is_action_just_pressed("replace") and skier.crash_t <= 0.0 and skier.grounded and not menu.visible and not map_view.visible and slalom.state != "count": _replace_here()
+		if Input.is_action_just_pressed("lift") and not menu.visible and not map_view.visible and slalom.state == "off" and not bench.on: _ride()
+		if Input.is_action_just_pressed("replace") and skier.crash_t <= 0.0 and skier.grounded and not menu.visible and not map_view.visible and slalom.state != "count" and not bench.on: _replace_here()
 		if bench.on:
 			if Input.is_action_just_pressed("quit") or Input.is_action_just_pressed("map"): bench.stop(); _apply_options(); _restart(true); menu.open("options")
 		elif Input.is_action_just_pressed("quit") or (menu.visible and Input.is_action_just_pressed("ui_cancel")):
@@ -1204,7 +1204,8 @@ func _lift_here() -> void:
 func _ride() -> void:
 	if _at_lift < 0 or _fade.color.a > 0.0: return
 	var i := _at_lift; var tw := create_tween(); audio.play("go", 0.2)
-	tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): _spawn_at_lift(i)); tw.tween_interval(0.12); tw.tween_property(_fade, "color:a", 0.0, 0.55)
+	tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): if not menu.visible and not map_view.visible and slalom.state == "off" and not bench.on: _spawn_at_lift(i));      # Échap ou M pendant le fondu : on reste
+	tw.tween_interval(0.12); tw.tween_property(_fade, "color:a", 0.0, 0.55)
 var _fade: ColorRect
 
 func _open_pause() -> void:
