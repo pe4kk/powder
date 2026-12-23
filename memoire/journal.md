@@ -3,6 +3,10 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Médailles recalées
+- Les 152 parcours refaits par les deux robots sur la nouvelle glisse et les nouvelles bosses : or −7 %, argent −12 %, bronze −20 % (médianes, hors forêt). Records du joueur gardés.
+- Pas essayé par un humain. Le robot rapide ne finit pas toujours Crêtes et Varet (il rate un point et veut remonter) : sans effet en jeu.
+
 ## 2026-12-23 · Glisse et terrain (retours du testeur)
 - Ski en arrière après un 180, sans retour automatique (`skier.switch`, `heading()`). Plus de virage tout seul (flottement et recalage à la réception retirés). Pas de 360 ni de salto sans vitesse ni vrai saut.
 - Bosses : tout schuss, on tombe environ tous les 100 m ; en cadence, zéro chute et la descente la plus rapide. Séries de virages récompensées (points, collection).
