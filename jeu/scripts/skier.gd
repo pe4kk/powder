@@ -361,12 +361,12 @@ func step(dt: float, inp: Dictionary) -> void:
 		if _rail_no <= 0.0 and (parc != null and _catch(dt, parc.rails_at(pos.x, pos.z)) or station != null and _cable(dt)): return
 		var ty := _h(pos.x, pos.z)
 		if pos.y <= ty:
-			pos.y = maxf(pos.y, ty - 0.3); var n := _n(); var hard := on_rock == 1 or on_rock == 3
+			var y0 := pos.y; pos.y = maxf(pos.y, ty - 0.3); var n := _n(); var hard := on_rock == 1 or on_rock == 3
 			normal = n
 			var vn := vel.dot(n)
 			var impact := maxf(0.0, -vn)
 			vel -= n * vn
-			pos.y = minf(ty, pos.y + 0.12)
+			pos.y = minf(ty, minf(pos.y + 0.12, y0 + 0.3))              # arrivé loin sous le bord d'une paroi : le reste se monte en douceur
 			grounded = true; _popped = false; _jump_held = false
 			compress = -minf(1.0, impact / 9.0)
 			var d := Vector3(sin(yaw), 0, cos(yaw))
@@ -643,7 +643,7 @@ func _lifts_off(sp: float) -> bool:
 		vel.y += minf(1.6, (sp - 15.0) * 0.25); return true
 	var h0 := _h(pos.x, pos.z)
 	var b := 1.2 / sp
-	var vy := maxf(vel.y, (h0 - (hf.height(pos.x - vel.x * b, pos.z - vel.z * b) if on_rock == 0 else INF)) / b)
+	var vy := maxf(vel.y, (hf.height(pos.x, pos.z) - hf.height(pos.x - vel.x * b, pos.z - vel.z * b)) / b) if on_rock == 0 else vel.y      # pente de la neige seule : le bord d'une dalle sous les skis n'est pas une rampe
 	for u in [0.05, 0.11, 0.2]:
 		if h0 + vy * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
 	vel.y = vy; vel = vel.limit_length(sp)               # la pente redresse l'élan, elle n'en donne pas : sans ça, un talus raide pris vite catapultait (60 -> 73 km/h en montant)
@@ -769,7 +769,7 @@ func _collide(dt: float) -> void:
 	if hf.reach(pos.x, pos.z) > lim:
 		pos.x = clampf(pos.x, hf.cx - lim, hf.cx + lim); pos.z = clampf(pos.z, hf.cz - lim, hf.cz + lim)
 		vel *= 0.3; events.append("edge")
-		pos.y = hf.height(pos.x, pos.z)
+		pos.y = hf.height(pos.x, pos.z) if grounded else maxf(pos.y, hf.height(pos.x, pos.z))      # en l'air, il retombe au lieu d'être plaqué au sol
 	if station != null: station.props.touch(self, dt)
 	if crash_t > 0.0 or _free > 0.0: return
 	# sapin : le tronc arrête, les branches basses freinent et secouent
