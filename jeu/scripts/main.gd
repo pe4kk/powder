@@ -446,7 +446,7 @@ func _process(dt: float) -> void:
 			if Input.is_action_just_pressed("quit") or Input.is_action_just_pressed("map"): bench.stop(); _apply_options(); _restart(true); menu.open("options")
 		elif Input.is_action_just_pressed("quit") or (menu.visible and Input.is_action_just_pressed("ui_cancel")):
 			if map_view.visible: _toggle_map(false)
-			elif menu.page in ["options", "bench", "carnet", "figures"]: _menu("back")
+			elif menu.page in ["options", "bench", "carnet", "figures", "exploits"]: _menu("back")
 			elif menu.page == "pause": _menu("resume")
 			elif not menu.visible: _open_pause()
 		if Input.is_action_just_pressed("map") and not menu.visible and not bench.on: _toggle_map(not map_view.visible)
@@ -1224,10 +1224,10 @@ func _menu(id: String) -> void:
 		"restart": menu.close(); _restart()
 		"map": menu.close(); _toggle_map(true)
 		"options": menu.stars = monde.total_stars().x; menu.open("options")
-		"carnet", "figures": menu.open(id)
+		"carnet", "figures", "exploits": menu.open(id)
 		"bench": slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0; bench.start()
 		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
-		"back": menu.open("options") if menu.page == "bench" else menu.open("carnet") if menu.page == "figures" else menu.open(menu._from, {"start": home_spot[3], "feats": _feats(), "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
+		"back": menu.open("options") if menu.page == "bench" else menu.open("carnet") if menu.page in ["figures", "exploits"] else menu.open(menu._from, {"start": home_spot[3], "feats": _feats(), "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
 		"apply": _apply_options()
 		"home": slalom.stop(); _restart(true); menu.open("home", {"best": slalom.best.get("time", 0.0)})
 		"quit": get_tree().quit()
@@ -1441,6 +1441,7 @@ func _park_step(dt: float) -> void:
 		if fl: fl.store_string(JSON.stringify({"record": _park.pts}))
 	_message("Snowpark  ·  %d figure%s  ·  %d points\n%s" % [_park.n, "s" if _park.n > 1 else "", _park.pts, "nouveau record" if rec else "record %d" % old], 4.0)
 	if rec: audio.play("medal", 0.35)
+	_new_tricks(figures.passage(_park.pts))
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 else 0.0
 	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
@@ -1487,7 +1488,7 @@ func _feats() -> String:
 		var md := chrono.medal(l.name, chrono.best[l.name].time); n += 1
 		if md != "": g[md] += 1
 	var t := "Parcours chronométrés : %d / %d     or %d   argent %d   bronze %d" % [n, chrono.lines.size(), g.or, g.argent, g.bronze]
-	var fc := figures.count(); t += "\nFigures : %d / %d" % [fc.x, fc.y] + ("     %s points cette fois" % Figures.spaced(feats.style) if feats.style > 0 else ""); var e := PackedStringArray()
+	var fc := figures.count(); var fe := figures.count(-1, Figures.EXPLOITS); t += "\nFigures : %d / %d     exploits : %d / %d" % [fc.x, fc.y, fe.x, fe.y] + ("     %s points cette fois" % Figures.spaced(feats.style) if feats.style > 0 else ""); var e := PackedStringArray()
 	if feats.jump > 5.0: e.append("plus long saut %d m" % roundi(feats.jump))
 	if feats.trick != "": e.append("%s +%d" % [feats.trick, feats.pts])
 	if feats.near > 0: e.append("%d sapins frôlés à la suite" % feats.near)
@@ -1498,7 +1499,7 @@ func _jumped(j: Dictionary) -> void:
 	feats.jump = maxf(feats.jump, j.d)
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
 	if slalom.state != "off": return
-	var k: Dictionary = j.trick
+	var k: Dictionary = j.trick; j.lieu = parc.module(Vector2(skier.takeoff.x, skier.takeoff.z))
 	if k.pts == 0 or (j.d < 3.0 and j.t < 1.2):              # sautiller sur place n'est pas un saut
 		if j.d > 12.0: _message("%d m%s" % [roundi(j.d), "   belle réception" if j.clean else ""], 1.4)
 		if k.pts == 0: _new_tricks(figures.jump(j, 0, false, 0))
@@ -1517,12 +1518,15 @@ func _gain(n: int) -> void:
 	feats.style += n; var r := figures.gain(n)
 	if r > 0: _tell("Rang %s" % Figures.RANKS[r][0] + ("   ·   %s   (Échap, Réglages)" % Figures.prize(r) if Figures.prize(r) != "" else ""), 7.0, Color(1.0, 0.84, 0.45)); audio.play("medal", 0.35)
 
-## figures réussies pour la première fois : une ligne en bas, et parfois un masque gagné ; elle laisse la place à un rang tout juste atteint
+## figures et exploits réussis pour la première fois (clefs) : une ligne en bas, et parfois un masque gagné ; elle laisse la place à un rang tout juste atteint
 func _new_tricks(l: PackedStringArray) -> void:
 	if l.is_empty(): return
-	var c := figures.count(); var t := "%s   ·   %s   ·   %d / %d" % ["Nouvelle figure" if l.size() == 1 else "Nouvelles figures", ", ".join(l), c.x, c.y]
-	for e in SkierBody.LENS: if e.size() > 3 and e[3] > 0 and c.x >= e[3] and c.x - l.size() < e[3]: t = "%d figures : masque « %s » débloqué   (Échap, Réglages)" % [c.x, e[0]]
-	if _find_t < 1.0 or not hud_found.text.begins_with("Rang"): _tell(t, 5.0, Color(1.0, 0.84, 0.45)); audio.play("find", 0.45)
+	var fig := Array(l).filter(func(k): return not Figures.exploit(k)); var ex := Array(l).filter(func(k): return Figures.exploit(k)); var t := PackedStringArray(); var c := figures.count(); var x := figures.count(-1, Figures.EXPLOITS)
+	if fig.size() > 0: t.append("%s   ·   %s   ·   %d / %d" % ["Nouvelle figure" if fig.size() == 1 else "Nouvelles figures", ", ".join(PackedStringArray(fig.map(Figures.nom))), c.x, c.y])
+	if ex.size() > 0: t.append("%s   ·   %s   ·   %d / %d" % ["Exploit" if ex.size() == 1 else "Exploits", ", ".join(PackedStringArray(ex.map(Figures.nom))), x.x, x.y])
+	var n := figures.total(); var s := "\n".join(t)
+	for e in SkierBody.LENS: if e.size() > 3 and e[3] > 0 and n >= e[3] and n - l.size() < e[3]: s = "%d figures et exploits : masque « %s » débloqué   (Échap, Réglages)" % [n, e[0]]
+	if _find_t < 1.0 or not hud_found.text.begins_with("Rang"): _tell(s, 5.0, Color(1.0, 0.84, 0.45)); audio.play("find", 0.45)
 
 ## points d'une figure ou d'un rail
 func _score(nm: String, p: int, more := "") -> int:

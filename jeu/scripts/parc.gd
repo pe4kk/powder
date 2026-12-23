@@ -33,7 +33,7 @@ func _init(h: HeightField) -> void:
 		e.y = y; mods.append(e); _index(_g, e, e.u0, e.u1, maxf(e.wk, e.wl) + (9.0 if m.kind == "table" else 10.5))
 		if m.has("rail"):
 			var pts := PackedVector2Array(); for q in m.rail: pts.append(Vector2(q[0], q[1]))
-			var r := {"o": e.o, "f": f, "w": e.w, "a": pts[0].x, "b": pts[-1].x, "pts": pts, "hw": float(m.w), "box": m.kind == "box", "yaw": float(m.yaw), "len": float(m.len), "ligne": m.ligne, "h": float(m.h)}
+			var r := {"o": e.o, "f": f, "w": e.w, "a": pts[0].x, "b": pts[-1].x, "pts": pts, "hw": float(m.w), "box": m.kind == "box", "yaw": float(m.yaw), "len": float(m.len), "ligne": m.ligne, "h": float(m.h), "nom": str(m.get("nom", ""))}
 			rails.append(r); _index(_gr, r, -7.0, r.b, 1.6)
 
 ## le bout d'une réception qui s'arrête au-dessus de la neige est prolongé en pente douce jusqu'à elle : ni marche, ni vide sous la forme
@@ -96,6 +96,13 @@ func where(p: Vector2) -> Vector2:
 		var c := Geometry2D.get_closest_point_to_segment(p, axe[i], axe[i + 1]); var d := c.distance_squared_to(p)
 		if d < bd: bd = d; var t := (axe[i + 1] - axe[i]).normalized(); o = Vector2(i * 4.0 + axe[i].distance_to(c), (p - c).dot(Vector2(-t.y, t.x)))
 	return o if sqrt(bd) < demi[clampi(int(o.x / 4.0), 0, demi.size() - 1)] + 5.0 else Vector2(-1, 0)
+
+## module nommé (Hip, Baleine…) dont on vient de décoller en p ; vide ailleurs
+func module(p: Vector2) -> String:
+	for e in _g.get(Vector2i(floori(p.x / 8.0), floori(p.y / 8.0)), []):
+		var q: Vector2 = p - e.o; var u := q.dot(e.f)
+		if e.nom != "" and absf(q.dot(e.w)) < _large(e, u) + 1.0 and u > (-1.0 if e.net else 1.0) and u < (1.0 if e.net else e.u1 - 1.0): return e.nom
+	return ""
 
 func rails_at(x: float, z: float) -> Array: return _gr.get(Vector2i(floori(x / 8.0), floori(z / 8.0)), [])
 static func rail_y(r: Dictionary, u: float) -> float:
