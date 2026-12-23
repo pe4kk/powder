@@ -19,6 +19,8 @@ var riding := false
 var rail_u := 0.0                # avancée le long du rail (m)
 var rail_v := 0.0                # vitesse le long du rail
 var rail_side := 0.0             # angle des skis avec le rail : 0 droit, ±PI/2 en travers
+var equi := 0.0                  # équilibre sur un rail ou un câble : -1 il tombe à gauche .. 1 à droite
+var _equi_v := 0.0
 var rail_info := {}              # dernier rail : nom, points, longueur
 var _rail := {}
 var _rail_no := 0.0
@@ -165,7 +167,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; spin = 0.0; _need_release = false
 	flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; riding = false; pivot = false; _stand = false; switch = false; _sw0 = false; mogul_turns = 0; _work = 0.0; _toit = {}; _mou = 0.0
-	floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0; _lache(); assise = 0.0
+	floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0; _lache(); assise = 0.0; equi = 0.0
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
 func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.ZERO) -> void:
@@ -177,7 +179,7 @@ func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.
 	var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - normal * f.dot(normal)).normalized()
 	var turn := _flip_basis(); var c := normal * 0.95
 	force = clampf((v.length() + high.length() + low.length()) / 22.0, 0.25, 1.0)
-	doll = Ragdoll.new(hf, pos + c - turn * c, turn * Basis(normal.cross(f), normal, f) * Basis(Vector3.BACK, -lean * (0.8 if not switch else -0.8)), v); flip = 0.0; flip_way = 0; grab = 0.0; switch = false; _sw0 = false; pivot = false; _stand = false; mogul_turns = 0; _hang = 0.0; _shakes = 0
+	doll = Ragdoll.new(hf, pos + c - turn * c, (Basis(Vector3(v.x, 0, v.z).normalized(), equi * 0.62) if absf(equi) > 0.3 and v.length() > 1.0 else Basis()) * turn * Basis(normal.cross(f), normal, f) * Basis(Vector3.BACK, -lean * (0.8 if not switch else -0.8)), v); flip = 0.0; flip_way = 0; grab = 0.0; switch = false; _sw0 = false; pivot = false; _stand = false; mogul_turns = 0; _hang = 0.0; _shakes = 0
 	doll.push(high, low)
 	if v.length() > 13.0: doll.release()              # au-dessus de 47 km/h, les fixations lâchent
 	events.append("crash")
@@ -232,6 +234,7 @@ func step(dt: float, inp: Dictionary) -> void:
 	if crash_t > 0.0: _fall(dt, inp); return
 	_rail_no = maxf(0.0, _rail_no - dt)
 	if riding: _slide(dt, inp, inp.steer); return
+	equi *= exp(-dt * 6.0)
 	assise = move_toward(assise, 0.0 if assis.is_empty() or assis.s > assis.l.half - 2.2 else 1.0, dt / 0.40)
 	if not assis.is_empty(): _telesiege(dt, inp); return
 	if station != null and _rail_no <= 0.0 and _assoir(dt, inp): return
@@ -484,8 +487,9 @@ func _catch(dt: float, list: Array) -> bool:
 
 func _grimpe(r: Dictionary, u: float, v: float, rel: float, sp: float, deg := 0) -> void:
 	rail = r; riding = true; rail_u = u; rail_v = sp; rail_side = wrapf(yaw - r.yaw, -PI, PI)
-	_rail = {"sw": switch, "v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": deg, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "held": false}
+	_rail = {"sw": switch, "v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": deg, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "tenu": 1.0, "cote": 0.0, "p": randf() * TAU, "q": randf() * TAU}
 	if not r.box: _rail.way = -signf(spin) if absf(spin) > 0.5 else (float(_turn_sign) if _turn_sign != 0 else 1.0)      # rail fin : on glisse en travers, du côté où l'on tournait
+	equi = 0.0; _equi_v = 0.9 * (1.0 if randf() < 0.5 else -1.0) * _tangue(r)
 	flip = 0.0; flip_way = 0; big = false; eta = 1.0; compress = -0.35; _popped = false; _jump_held = false; _need_release = true; events.append("railon")
 
 ## câbles et sièges des remontées : le câble se prend comme un rail ; un siège ou une cabine ne se prend que s'il y en a un sous les pieds
@@ -504,7 +508,26 @@ func _cable(dt: float) -> bool:
 		_grimpe(r, u - x, q.dot(r.w), rel, r.line.speed); return true
 	return not best.is_empty() and _catch(dt, [best])
 
-## sur le rail : flèche tenue = skis en travers de ce côté, Espace = sauter, le bout du rail = envol
+## à quel point on y tangue : un box large presque pas, un rail fin nettement ; un câble doucement d'abord, puis de plus en plus avec la distance ; un siège, jamais
+func _tangue(r: Dictionary) -> float: return 0.0 if r.has("arc") else 0.30 if r.box else 0.35 if r.has("line") else 1.0
+
+## équilibre : le corps part peu à peu d'un côté, ← → le redressent (petits appuis) ; laissé trop loin, on tombe. Vrai : il vient de tomber.
+func _equilibre(dt: float, steer: float) -> bool:
+	var k := _tangue(rail)
+	if k == 0.0: equi *= exp(-dt * 6.0); return false
+	var fil: bool = rail.has("line"); var D := k * (0.55 + 0.45 * minf(rail_v / 12.5, 1.5)) * (1.0 + (1.8 * minf((rail_u - _rail.u0) / 600.0, 1.0) if fil else 0.0))
+	_equi_v += (9.0 * D * equi + 2.5 * D * (0.6 * sin(2.1 * _rail.t + _rail.p) + 0.4 * sin(3.7 * _rail.t + _rail.q)) + (20.0 if equi * steer < 0.0 else 1.0) * (0.35 if rail.box else 1.0) * steer) * dt      # se redresser est franc, se pencher tout seul est lent
+	_equi_v *= exp(-dt * 5.0); equi += _equi_v * dt
+	if absf(equi) < 1.0: return false
+	var out := Vector3(rail.w.x, 0, rail.w.y) * signf(equi); var haut := pos.y - _h(pos.x, pos.z); riding = false; rail = {}; _rail_no = 0.8; switch = cos(rail_side) < 0.0; equi = signf(equi)
+	if fil and haut > 2.5: _crash("Équilibre perdu !", vel * 0.9 + out * 1.8, out * 1.6); return true
+	vel = vel * 0.92 + out * 1.8 + Vector3.UP * 0.5; _jump_held = false; _need_release = true; _take_off(); _stagger(0.9)      # rail du snowpark : on glisse à côté, sans chute, mais la figure est perdue
+	return true
+
+## ce que ferait un joueur attentif pour rester dessus, avec la flèche qu'il veut tenir par ailleurs (robots d'essai)
+func redresse(voulu := 0.0) -> float: return clampf(-(equi + _equi_v * 0.22) * 4.0, -1.0, 1.0) if riding and absf(equi) > (0.12 if voulu == 0.0 else 0.35) else voulu
+
+## sur le rail : petits appuis ← → = garder l'équilibre, flèche tenue = skis en travers de ce côté, Espace = sauter, le bout du rail = envol
 func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 	var r := rail; var slope := (Parc.rail_y(r, minf(rail_u + 0.3, r.b)) - Parc.rail_y(r, rail_u - 0.3)) / (minf(rail_u + 0.3, r.b) - rail_u + 0.3); var c := 1.0 / sqrt(1.0 + slope * slope)
 	if absf(cos(rail_side)) > 0.5: switch = cos(rail_side) < 0.0
@@ -514,9 +537,10 @@ func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 		else:
 			rail_v -= 0.0075 * rail_v * rail_v * dt
 			if r.end: rail_v = minf(rail_v, sqrt(16.0 + 12.0 * maxf(0.0, r.b - rail_u)))
-	rail_u += rail_v * c * dt; _rail.t += dt; grab = maxf(0.0, grab - dt * 6.0)
+	if _equilibre(dt, steer): return
+	rail_u += rail_v * c * dt; _rail.t += dt; _rail.tenu = _rail.tenu + dt if absf(steer) > 0.3 and (signf(steer) == _rail.cote or _rail.cote == 0.0) else 0.0; _rail.cote = signf(steer); grab = maxf(0.0, grab - dt * 6.0)
 	var left: float = (r.b - rail_u) / maxf(1.0, rail_v)
-	if absf(steer) > 0.3:
+	if absf(steer) > 0.3 and (r.box or _rail.tenu > 0.28):      # rail fin et câble : un petit appui ne fait que redresser le corps, les skis ne changent de côté que si la flèche est tenue
 		if signf(steer) != _rail.way:
 			if _rail.way != 0.0 and _rail.slide > 0.1: _rail.swap += 1; events.append("trick")
 			_rail.way = signf(steer)
@@ -542,7 +566,7 @@ func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 func _pylone(r: Dictionary) -> void:
 	var n: Dictionary = r.next; var q := Vector2(pos.x, pos.z) - (n.o as Vector2)
 	_rail.u0 -= r.b - n.a; _rail.v = q.dot(n.w); rail_u = n.a + rail_u - r.b; rail_side = wrapf(rail_side + r.yaw - n.yaw, -PI, PI); rail = n
-	_rail.y = Parc.rail_y(r, r.b) - Parc.rail_y(n, n.a); compress = maxf(compress, 0.25); events.append("metal")
+	_rail.y = Parc.rail_y(r, r.b) - Parc.rail_y(n, n.a); compress = maxf(compress, 0.25); _equi_v += 1.2 if randf() < 0.5 else -1.2; events.append("metal")
 
 func _leave(pop: bool) -> void:
 	var L: float = rail_u - _rail.u0; var sl: bool = _rail.slide > 0.25; var name := ("Slide" if sl else "50-50") + (" sur box" if rail.box else " sur rail")
@@ -552,6 +576,7 @@ func _leave(pop: bool) -> void:
 	rail_info = {"name": name, "len": L, "t": _rail.t, "pts": 60 + int(L * 12.0) + (100 + int(minf(_rail.slide, 1.5) * 100.0) if sl else 0) + 150 * int(_rail.swap) + (int(_rail.deg) if _rail.deg >= 180 else 0)}
 	if rail.has("line"): rail_info.pts = 200 + int(minf(L, 200.0) * 2.0)
 	elif _rail.sw: rail_info.name = "Switch " + rail_info.name; rail_info.pts += 50
+	if not rail.box: rail_info.pts += int(clampf((_rail.t - 0.8) * 60.0, 0.0, 600.0))      # équilibre tenu longtemps
 	switch = cos(rail_side) < 0.0; riding = false; _rail_no = 0.35
 	if pop: _pop(normal); _need_release = true
 	var haut := rail.has("line")

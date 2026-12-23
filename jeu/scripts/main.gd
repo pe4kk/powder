@@ -793,6 +793,8 @@ func _update_body(dt: float) -> void:
 	var b := Basis(left, up, fwd)
 	var p := v_pos
 	body.global_transform = Transform3D(b, p); body.tr_sit = smoothstep(0.0, 1.0, skier.assise)
+	if absf(skier.equi) > 0.01 and skier.doll == null:            # en équilibre sur un rail ou un câble : le corps et les skis penchent autour de lui, quel que soit le sens des skis
+		var ax := Vector3(skier.vel.x, 0, skier.vel.z).normalized(); body.global_transform = Transform3D(Basis(ax, skier.equi * 0.62) * b, p)
 	if assis: var q := skier.pose_assise(_vu); station.nacelle.T = q[0]; body.global_transform = Transform3D(q[2], q[1]); _up = (q[2] as Basis).y
 	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (1.2 * skier.crash_t if skier.rising else 0.0) + skier.wobble * 0.3
 	# bosses : les genoux montent sur la crête et se déplient dans le creux, le buste reste calme
@@ -832,7 +834,7 @@ func _update_body(dt: float) -> void:
 	var got := 0.55 if skier.crash_t > 0.0 else skier.deep * (0.35 + 0.5 * absf(skier.lean)) if skier.grounded else 0.0
 	_snowy = move_toward(_snowy, maxf(got, 0.0), dt * (0.9 if got > _snowy else 0.03 + 0.004 * skier.speed())) if dt < 0.99 else 0.0
 	body.weather(_snowy, smoothstep(5.0, 28.0, skier.speed()))
-	body.pose(crouch, 0.16 if poster else -vlean + sin(skier.t * 9.0) * 0.30 * skier.wobble + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, skier.wobble, _air)
+	body.pose(crouch, 0.16 if poster else -vlean + sin(skier.t * 9.0) * 0.30 * skier.wobble + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, maxf(skier.wobble, 0.22 + 0.9 * smoothstep(0.1, 0.8, absf(skier.equi)) if skier.riding and not skier.rail.box else absf(skier.equi) * 0.8), _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
 	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
 		var hd3 := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 1.0 else Vector3(sin(yaw), 0, cos(yaw))
