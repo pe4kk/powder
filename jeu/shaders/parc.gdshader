@@ -8,7 +8,7 @@ uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform vec3 snow_sun : source_color = vec3(0.945, 0.95, 0.965);
 uniform vec3 snow_cool : source_color = vec3(0.86, 0.905, 0.965);
 instance uniform vec3 teinte = vec3(0.02, 0.2, 0.85);
-instance uniform vec4 cotes;      // longueur du plat, début, 1 = table, demi-largeur du kicker
+instance uniform vec4 cotes;      // longueur du plat, début, forme (1 table, 0,25 module à lèvre, 0 élan de rail, -1 module sans lèvre), demi-largeur du kicker
 varying vec3 v_world; varying vec3 v_n; varying float v_sunlit; varying vec4 v_air;
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
@@ -27,7 +27,8 @@ void fragment() {
 	// colorant : bande à la lèvre, filets le long de l'élan, rupture de la réception et repères tous les 4 m
 	float aa = max(fwidth(u), 0.012), ab = max(fwidth(dedans), 0.012), wob = (vnoise(vec2(v * 2.3, 3.0)) - 0.5) * 0.05, g = 0.0;
 	#define BANDE(x, a, b, e) (smoothstep(a - e, a + e, x) * (1.0 - smoothstep(b - e, b + e, x)))
-	g = max(g, BANDE(u + wob, -0.42, -0.06, aa) * top);
+	g = max(g, BANDE(u + wob, -0.42, -0.06, aa) * top * step(-0.5, cotes.z));
+	if (cotes.z < -0.5 || (cotes.z > 0.1 && cotes.z < 0.5)) g = max(g, BANDE(dedans, 0.14, 0.26, ab) * smoothstep(cotes.y + 2.0, cotes.y + 4.0, u) * (1.0 - smoothstep(cotes.x - 1.0, cotes.x + 1.0, u)) * 0.6);      // modules : un seul filet de chaque côté, plus pâle
 	if (cotes.z > 0.5) {
 		g = max(g, BANDE(dedans, 0.14, 0.30, ab) * BANDE(u, cotes.y + 5.0, -0.42, aa));
 		g = max(g, BANDE(u + wob, cotes.x - 0.55, cotes.x - 0.20, aa) * top * 0.9);

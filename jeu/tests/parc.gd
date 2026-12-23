@@ -21,8 +21,8 @@ func _go(e, back: float, v: float, kmh: float) -> void:
 func _table(e) -> void:
 	var out := []
 	for c in [["droit", 0.85], ["droit", 1.0], ["droit", 1.12], ["Espace", 1.0], ["360", 1.0], ["salto", 1.0], ["bord", 1.0]]:
-		var want: float = {"bleue": 44.0, "rouge": 58.0, "noire": 65.0}[e.ligne] * c[1]
-		_go(e, 14.0, e.wk - 0.5 if c[0] == "bord" else 0.0, want); var fly := false; var t := 0.0; var imp := 0.0; var res := "?"; var lip := 0.0
+		var want: float = {"bleue": 57.0, "rouge": 62.0, "noire": 65.0}[e.ligne] * c[1] * 1.13      # vitesse au pied de l'élan : la montée en reprend environ un huitième
+		_go(e, 1.0 - e.u0, e.wk - 0.5 if c[0] == "bord" else 0.0, want); var fly := false; var t := 0.0; var imp := 0.0; var res := "?"; var lip := 0.0
 		for i in 1000:
 			var u: float = (Vector2(s.pos.x, s.pos.z) - e.o).dot(e.f); var air := not s.grounded; var pre: Vector3 = s.vel
 			s.step(1.0 / 120.0, _inp({"jump": c[0] in ["Espace", "360", "salto"] and u > -5.0 and s.grounded and not fly, "steer": 1.0 if c[0] == "360" and air and absf(s.spin) < 4.6 else 0.0, "flip": 1.0 if c[0] == "salto" and air and s.air_time > 0.06 and s._flips == 0.0 else 0.0}))
