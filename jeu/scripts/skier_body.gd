@@ -21,7 +21,8 @@ const ANKLE := Vector3(0, 0.173, -0.045)   # pivot de cheville dans le repère d
 
 ## tenues débloquées avec les étoiles : [veste, pantalon, bandes]
 const WEAR := [[Color(0.108, 0.113, 0.128), Color(0.100, 0.105, 0.119), Color(0.066, 0.069, 0.080)], [Color(0.72, 0.07, 0.09), Color(0.05, 0.055, 0.07), Color(0.05, 0.06, 0.08)], [Color(0.045, 0.07, 0.20), Color(0.045, 0.05, 0.07), Color(0.80, 0.42, 0.05)], [Color(0.03, 0.22, 0.13), Color(0.20, 0.15, 0.10), Color(0.75, 0.66, 0.45)],
-	[Color(0.85, 0.62, 0.04), Color(0.06, 0.07, 0.10), Color(0.06, 0.07, 0.10)], [Color(0.42, 0.68, 0.82), Color(0.70, 0.75, 0.80), Color(0.03, 0.14, 0.36)], [Color(0.85, 0.24, 0.03), Color(0.24, 0.03, 0.05), Color(0.95, 0.68, 0.10)], [Color(0.80, 0.50, 0.10), Color(0.06, 0.05, 0.05), Color(0.97, 0.86, 0.55)]]
+	[Color(0.85, 0.62, 0.04), Color(0.06, 0.07, 0.10), Color(0.06, 0.07, 0.10)], [Color(0.42, 0.68, 0.82), Color(0.70, 0.75, 0.80), Color(0.03, 0.14, 0.36)], [Color(0.85, 0.24, 0.03), Color(0.24, 0.03, 0.05), Color(0.95, 0.68, 0.10)], [Color(0.80, 0.50, 0.10), Color(0.06, 0.05, 0.05), Color(0.97, 0.86, 0.55)],
+	[Color(0.20, 0.25, 0.31), Color(0.09, 0.10, 0.12), Color(0.45, 0.53, 0.60)], [Color(0.30, 0.03, 0.07), Color(0.07, 0.06, 0.07), Color(0.62, 0.46, 0.30)], [Color(0.46, 0.29, 0.15), Color(0.13, 0.09, 0.06), Color(0.80, 0.70, 0.54)], [Color(0.20, 0.09, 0.36), Color(0.05, 0.04, 0.10), Color(0.95, 0.38, 0.16)], [Color(0.82, 0.10, 0.05), Color(0.70, 0.08, 0.05), Color(0.95, 0.80, 0.08)], [Color(0.82, 0.83, 0.85), Color(0.09, 0.09, 0.10), Color(0.78, 0.56, 0.16)]]
 var _wear := {}
 func wear(i: int) -> void:
 	for nm in _wear:
@@ -34,7 +35,8 @@ var bag := true
 func set_bag(on: bool) -> void: bag = on; _show()
 
 ## verre du masque : [reflet de face, reflet sur les bords]
-const LENS := [["Or", Color(1.0, 0.66, 0.20), Color(1.0, 0.24, 0.05)], ["Argent", Color(0.86, 0.90, 0.96), Color(0.42, 0.52, 0.70)], ["Bleu glacier", Color(0.30, 0.78, 1.0), Color(0.16, 0.20, 0.95)], ["Noir", Color(0.13, 0.13, 0.15), Color(0.05, 0.05, 0.07)]]
+const LENS := [["Or", Color(1.0, 0.66, 0.20), Color(1.0, 0.24, 0.05)], ["Argent", Color(0.86, 0.90, 0.96), Color(0.42, 0.52, 0.70)], ["Bleu glacier", Color(0.30, 0.78, 1.0), Color(0.16, 0.20, 0.95)], ["Noir", Color(0.13, 0.13, 0.15), Color(0.05, 0.05, 0.07)],
+	["Aurore", Color(0.20, 0.95, 0.62), Color(0.45, 0.10, 0.90), 12, 0], ["Magma", Color(1.0, 0.16, 0.10), Color(0.55, 0.0, 0.35), 25, 0], ["Cuivre", Color(0.92, 0.45, 0.24), Color(0.40, 0.14, 0.10), 0, 2], ["Émeraude", Color(0.08, 0.80, 0.42), Color(0.02, 0.30, 0.36), 0, 4], ["Opale", Color(0.96, 0.86, 1.0), Color(0.35, 0.75, 0.95), 0, 8]]      # à gagner : [figures de la collection, rang] (scripts/figures.gd)
 var _lens := ShaderMaterial.new()
 func lens(i: int) -> void: _lens.set_shader_parameter("face", LENS[i][1]); _lens.set_shader_parameter("bord", LENS[i][2])
 
