@@ -1372,6 +1372,11 @@ func _replace_here(margin := 60.0) -> void:
 			if c.distance_to(q) < bd and core.inside(c.x, c.y, margin) and a.distance_to(b) > 0.1:
 				bd = c.distance_to(q); at = c
 				dir = (b - a).normalized() * (1.0 if core.height(a.x, a.y) >= core.height(b.x, b.y) else -1.0)
+	var y := core.height(at.x, at.y); var o := at
+	if not solids.wall(at, 0.6, y + 0.3, y + 1.7).is_empty():      # l'axe de la piste passe dans un bâtiment ou une gare : la place libre la plus proche
+		for i in range(1, 1500):
+			var c := o + Vector2.from_angle(i * 2.39996) * 0.8 * sqrt(float(i))
+			if _is_free(c, 1.6): at = c; break
 	skier.place(at.x, at.y, atan2(dir.x, dir.y)); _snap_view(); tracks.reset(); wake.cut()
 	if not run.is_empty(): run.last = skier.pos
 
