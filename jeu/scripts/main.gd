@@ -868,6 +868,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 		elif absf(_fp_off) > 2.5 and absf(turned) > 2.5: _fp_off = absf(_fp_off) * signf(turned)
 		_fp_off = turned if snap or skier._stand else lerpf(_fp_off, turned, 1.0 - exp(-9.0 * dt))
 		var fwd := bb.z.normalized().rotated(bb.y.normalized(), _fp_off)
+		eye += fwd * 0.12 * (1.0 - cos(_fp_off))                       # en arrière, penché par-dessus l'épaule : le pantalon sort du champ
 		var upv := bb.y.normalized()
 		var tilt := bb.x * (-v_lean * 0.3) * cos(_fp_off)
 		cam_pos = eye
