@@ -622,7 +622,7 @@ func _spin(dt: float, steer: float) -> float:
 	if absf(steer) >= 0.12:
 		goal = -steer * minf(top if meant else minf(top, 4.4), 1.8 + (lerpf(6.0, 10.0, _elan) if meant else 4.0) * air_time)
 		if air_time > 0.3 and eta < 0.42 and (not meant or absf(off) < 0.30): goal = clampf(off * 14.0, -6.5, 6.5)      # presque dans l'axe : on finit
-		elif meant and (_elan < 0.9 or (_prise < 0.7 or not big) and air_time + eta < 1.25) and eta < 0.45 and signf(off) != signf(spin_v) and PI - absf(off) > top * 1.15 * eta: goal = clampf(off * 14.0, -6.5, 6.5)      # petit saut : le demi-tour suivant est trop loin, on se pose sur celui-ci
+		elif meant and (_elan < 0.9 or air_time + eta < 1.25) and eta < 0.45 and signf(off) != signf(spin_v) and PI - absf(off) > top * 1.15 * eta: goal = clampf(off * 14.0, -6.5, 6.5)      # petit saut : le demi-tour suivant est trop loin, on se pose sur celui-ci
 	else:
 		var go := off
 		if meant and absf(spin) > 0.6 and absf(spin_v) > 1.0 and signf(off) != signf(spin_v):
