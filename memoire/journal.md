@@ -3,6 +3,10 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Ralenti des figures
+- Seulement sur les grosses figures lancées au snowpark, et léger (72 % de la vitesse au lieu de 36 %). Plus jamais dans la nature. Option renommée « Ralenti au snowpark ».
+- Vérifié sans image : même salto au snowpark (0,72) et sur un tremplin en pleine nature (1,00). Livré avec les retours du testeur, en cours.
+
 ## 2026-12-23 · Naissance du dépôt « powder »
 - Jeu repris de `random-stuff` avec tout son historique (`arcs-godot` → `jeu`, `arcs-ski` → `prototype-web`), renommé Powder.
 - Versions Windows exportables (`jeu/tools/exporter.sh`), dont une pour PC sans carte graphique.
