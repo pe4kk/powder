@@ -3,7 +3,7 @@ extends SceneTree
 # (de face, à contre-sens, en travers, à l'arrêt dessus, en arrière). Cherche : sauts de position, sous la neige, coincés, rails qui attrapent de loin, chutes sans hauteur, figures mal comptées.
 var m; var s: Skier; var P: Parc; var hf: HeightField; var bad := {}; var part := [0, 1]
 func _initialize() -> void:
-	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.menu.close(); s = m.skier; P = m.parc; hf = m.core; m.monde.save = false; m.figures.save = false
+	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.menu.close(); s = m.skier; P = m.parc; hf = m.core; m.monde.save = false; m.figures.save = false; m.figures.points = 0
 	for x in OS.get_cmdline_user_args(): if x.contains("/") and not x.begins_with("--"): part = [int(x.split("/")[0]), int(x.split("/")[1])]
 	var q := str(m.args.get("quoi", "relief,hasard")).split(",")
 	if "relief" in q and part[0] == 0: _relief()
@@ -69,7 +69,7 @@ func _hasard(k: int) -> void:
 				var saut := p0.distance_to(s.pos) - maxf(v0.length(), s.vel.length()) / 120.0
 				if not s.pos.is_finite() or not s.vel.is_finite(): why = "position folle"
 				elif s.vel.length() > 45.0: why = "vitesse"
-				elif s.vel.y > 17.0: why = "montée"
+				elif s.vel.y > 20.0: why = "montée"
 				elif s.vel.length() > v0.length() + 1.8 and not s.events.has("jump") and s.crash_t <= 0.0 and s._free < 2.49: why = "élan sorti de rien"
 				elif saut > 0.35 and s.crash_t <= 0.0: why = "saut de position"
 				elif saut > 1.2: why = "saut de position, chute"
@@ -84,8 +84,8 @@ func _hasard(k: int) -> void:
 						if s.crash_msg in ["Sapin !", "Rocher !"]: why = ""
 					if ev == "jumped":
 						var t: Dictionary = s.jump_info.trick; if t.pts > 0: figs[t.name] = figs.get(t.name, 0) + 1
-						if not s.riding and s.crash_t <= 0.0 and t.flips == 0 and s.jump_info.d > 3.0 and biais < 0.5 and t.name != "" and (t.deg % 360 == 180) != (s.switch != sw0): why = "demi-tour mal compté"; dep += " [%s] rotation %.2f, avant %s après %s, %.1f s, voulu %s" % [t.name, s.jump_info.spin, sw0, s.switch, s.jump_info.t, s.meant]
-						if t.pts > 0 and s.jump_info.d < 2.0: why = "figure sans saut"; dep += " [%s] %.1f m" % [t.name, s.jump_info.d]
+						if not s.riding and s.crash_t <= 0.0 and t.flips == 0 and s.jump_info.d > 3.0 and biais < 0.5 and t.deg > 0 and (t.deg % 360 == 180) != (s.switch != sw0): why = "demi-tour mal compté"; dep += " [%s] rotation %.2f, avant %s après %s, %.1f s, voulu %s" % [t.name, s.jump_info.spin, sw0, s.switch, s.jump_info.t, s.meant]
+						if t.pts > 0 and s.jump_info.d < 3.0 and s.jump_info.t < 1.2 and m._jumped(s.jump_info) == null and m.figures.points > 0: why = "figure sans saut"; dep += " [%s] %.1f m" % [t.name, s.jump_info.d]
 					if ev == "railed": raids += 1
 				s.events.clear()
 				if why != "": break

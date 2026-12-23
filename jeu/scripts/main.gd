@@ -1499,13 +1499,14 @@ func _jumped(j: Dictionary) -> void:
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
 	if slalom.state != "off": return
 	var k: Dictionary = j.trick
-	if k.pts == 0:
+	if k.pts == 0 or (j.d < 3.0 and j.t < 1.2):              # sautiller sur place n'est pas un saut
 		if j.d > 12.0: _message("%d m%s" % [roundi(j.d), "   belle réception" if j.clean else ""], 1.4)
-		_new_tricks(figures.jump(j, 0, false, 0)); return
+		if k.pts == 0: _new_tricks(figures.jump(j, 0, false, 0))
+		return
 	var pts: int = k.pts + roundi(j.d) * 5
 	if j.clean: pts = roundi(pts * 1.25)
 	var lip := false
-	for q in lips: if q.distance_squared_to(Vector2(skier.takeoff.x, skier.takeoff.z)) < 64.0: lip = true; break
+	for q in lips: if q.distance_squared_to(Vector2(skier.takeoff.x, skier.takeoff.z)) < 64.0: lip = j.d > 8.0; break
 	pts = pts * 2 if lip else roundi(pts * clampf(j.d / 10.0, 0.3, 1.0))      # lancé d'un tremplin : le vrai spot paie double ; un petit saut sur du plat, presque rien
 	if not run.is_empty(): run.kinds = run.get("kinds", {}).merged({k.name: true})
 	pts = _score(k.name, pts, "  posé !" if j.clean else "")

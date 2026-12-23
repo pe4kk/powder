@@ -110,6 +110,8 @@ var mogul_turns := 0           # virages enchaînés en cadence dans les bosses
 var mogul_run := 0             # nombre de virages de la dernière série terminée (événement « moguls »)
 var _work := 0.0               # les jambes travaillent : virages récents 0..1
 var _out := 0.0                # temps passé hors des bosses
+var _demi := -1                 # demi-tours comptés à la réception (-1 : en l'air) : le nom dit toujours comme on est vraiment posé
+var _travers := false           # quitté un rail ou un box skis en travers
 var assis := {}                 # assis sur un télésiège : le siège (station.nacelle) ; {} sinon
 var assise := 0.0               # 0 debout .. 1 assis (pose)
 var _free := 0.0              # quelques instants sans obstacles pour sortir d'un blocage
@@ -377,6 +379,9 @@ func step(dt: float, inp: Dictionary) -> void:
 			switch = turned and (meant or _sw0)                         # demi-tour voulu : il reste en arrière jusqu'au prochain
 			_push_free = inp.push < 0.5
 			pivot = not switch and hs > 5.0 and air_time > 0.25 and d.dot(hv) < -0.4 * hs      # demi-tour subi : seulement ici, un virage très freiné ne doit pas perdre ses carres
+			_demi = roundi(absf(spin) / PI)
+			if pivot: _demi -= _demi % 2                                 # demi-tour subi : les skis pivotent, il n'est pas compté
+			elif hs > 1.0 and (_demi % 2 == 1) != (switch != _sw0): _demi = maxi(0, _demi + (1 if absf(spin) > _demi * PI and _demi > 0 else -1))
 			var up_err := absf(wrapf(flip, -PI, PI))                    # salto : à quel point il lui manque du tour
 			if inp.jump: _need_release = true                           # grab encore tenu : pas de saut préparé en se posant
 			if up_err > 1.15: _crash("Salto trop court !", vel, normal * 0.5); return
@@ -476,6 +481,7 @@ func _catch(dt: float, list: Array) -> bool:
 		var slope := (Parc.rail_y(r, u + 0.3) - Parc.rail_y(r, u)) / 0.3
 		if not (rel <= 0.05 and vel.y - slope * vf <= 0.5) and not (not _popped and air_time < 0.4 and rel < 0.5): continue
 		if absf(wrapf(flip, -PI, PI)) > 1.15: _crash("Salto trop court !", vel * 0.8, normal * 0.5); return true
+		if absf(flip) > PI: _flips += TAU * signf(flip)
 		var tr := trick()
 		if tr.flips > 0: jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": true, "trick": tr}; events.append("jumped")
 		_grimpe(r, maxf(u, r.a), v, rel, vf * sqrt(1.0 + slope * slope), roundi(absf(spin) / (PI / 2.0)) * 90 if tr.flips == 0 else 0)
@@ -672,7 +678,7 @@ func _sur_toit(dt: float) -> void:
 func _take_off() -> void:
 	_mou = 6.0 if on_rock == 2 else 0.0
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
-	flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
+	flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
 
 ## ce qu'on peut faire de ce saut : la rotation vient de la vitesse (ou d'un vrai vide), le salto d'une vraie prise d'air
 func _measure() -> void:
@@ -751,7 +757,7 @@ func _spin(dt: float, steer: float) -> float:
 const GRABS := ["Safety", "Mute", "Tail", "Truck Driver"]
 ## nom et points de la figure qui vient de se poser
 func trick() -> Dictionary:
-	var deg := roundi(absf(spin) / PI) * 180; var fl := roundi(absf(_flips) / TAU); var name := ""; var pts := 0
+	var deg := (_demi if _demi >= 0 else roundi(absf(spin) / PI)) * 180; var fl := roundi(absf(_flips) / TAU); var name := ""; var pts := 0
 	if fl > 0:
 		name = ("" if fl == 1 else ("Double " if fl == 2 else "Triple ")) + ("Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
 		if deg >= 360: name = ("" if fl == 1 else ("Double " if fl == 2 else "Triple ")) + "Cork %d" % deg
