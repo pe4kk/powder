@@ -98,7 +98,8 @@ const NX := 45
 const NY := 38
 func _sdf(k: int, q: Vector3) -> float:
 	var g := (q - LO) / STEP
-	if g.x < 0.0 or g.y < 0.0 or g.z < 0.0 or g.x >= NX - 1 or g.y >= NY - 1 or g.z >= NX - 1: return 0.5
+	if g.x < 0.0 or g.y < 0.0 or g.z < 0.0 or g.x >= NX - 1 or g.y >= NY - 1 or g.z >= NX - 1:      # hors du volume : la vraie distance, sinon une colonne invisible monte jusqu'au ciel au-dessus des petits blocs
+		var c := g.clamp(Vector3.ZERO, Vector3(NX - 1.001, NY - 1.001, NX - 1.001)); return _sdf(k, LO + c * STEP) + (g - c).length() * STEP
 	var i := int(g.x); var j := int(g.y); var l := int(g.z); var u := g.x - i; var v := g.y - j; var w := g.z - l
 	var o := ((k * NX + i) * NY + j) * NX + l; var X := NY * NX
 	var a := lerpf(lerpf(_vol[o], _vol[o + 1], w), lerpf(_vol[o + NX], _vol[o + NX + 1], w), v)
