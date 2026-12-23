@@ -115,10 +115,10 @@ func _ready() -> void:
 		"core_tint": _raw_texture("res://data/core_tint.png"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
 		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
+	mask = Mask.new("res://data/core_mask_low.png", core)
+	forest = Forest.new("res://data/forest.f32", core, mask); forest.sun = sun; tex.sous_bois = Forest.SHADE[Forest.dense]; tex.woods = forest.woods
 	terrain = Terrain.new(core, mid, far, tex)
 	add_child(terrain)
-	mask = Mask.new("res://data/core_mask_low.png", core)
-	forest = Forest.new("res://data/forest.f32", core, mask); forest.sun = sun
 	add_child(forest)
 	skier = Skier.new(core, mask, forest)
 	solids = Solids.new(core); _nature()

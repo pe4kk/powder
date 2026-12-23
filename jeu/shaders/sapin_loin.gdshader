@@ -1,5 +1,7 @@
-// Sapins de loin (deux derniers niveaux de détail) : les quatre espèces d'un carré en un seul appel de dessin.
+// Sapins de loin (trois derniers niveaux de détail) : les quatre espèces d'un carré en un seul appel de dessin.
 // Les sommets des quatre modèles sont dans une petite table (Forest._fuse) ; l'espèce est codée par les signes de INSTANCE_CUSTOM.r et .a.
+// L'arbre s'élargit peu à peu avec la distance (large) : la surface sombre reste la même quand les pointes deviennent plus fines qu'un pixel.
+// Les sapins d'appoint (Forest._fill) n'existent que de loin : ils poussent entre « départ » et « départ + 260 m », donc toujours hors de portée du skieur.
 // Aucun discard : l'ombre portée se passe de shader de pixel.
 shader_type spatial;
 #include "res://shaders/carte.gdshaderinc"
@@ -7,18 +9,24 @@ shader_type spatial;
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform sampler2D table : filter_nearest, repeat_disable;      // ligne 2 k : position ; 2 k + 1 : normale (alpha : couleur, 3 x 8 bits)
+global uniform vec3 g_eye;
+uniform vec4 w_near = vec4(1.0);          // par espèce : largeur à la relève du niveau « tuile », pour qu'on ne la voie pas
+uniform float large = 0.0;                // élargissement au plus loin
+uniform float r_tile = 200.0;             // portée du niveau « tuile »
 varying flat vec4 v_air;
 varying flat float v_sunlit;
 varying vec3 v_tint;
 void vertex() {
 	int sp = (INSTANCE_CUSTOM.r < 0.0 ? 1 : 0) + (INSTANCE_CUSTOM.a < 0.0 ? 2 : 0);
 	vec4 q0 = texelFetch(table, ivec2(VERTEX_ID, sp * 2), 0), q1 = texelFetch(table, ivec2(VERTEX_ID, sp * 2 + 1), 0);
-	VERTEX = q0.xyz; NORMAL = q1.xyz;
+	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), r = abs(INSTANCE_CUSTOM.r), add = floor(r * 0.5);      // add : 0 pour un vrai sapin, sinon le rang du départ
+	float grow = add < 0.5 ? 1.0 : (IN_SHADOW_PASS ? 0.0 : smoothstep(0.0, 260.0, d - 280.0 - add * 25.0));
+	float wide = mix(w_near[sp], 1.0, smoothstep(r_tile, r_tile + 260.0, d)) * (1.0 + large * smoothstep(250.0, 1900.0, d));
+	VERTEX = q0.xyz * vec3(wide, 1.0, wide) * grow; NORMAL = q1.xyz;
 	int c = int(q0.w + 0.5); COLOR = vec4(float(c & 255), float((c >> 8) & 255), float((c >> 16) & 255), 255.0) / 255.0;
-	float v = abs(INSTANCE_CUSTOM.r); v_tint = vec3(v, v * abs(INSTANCE_CUSTOM.a), v * 0.98);
+	float v = r - add * 2.0; v_tint = vec3(v, v * abs(INSTANCE_CUSTOM.a), v * 0.98);
 	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y));
 	if (!IN_SHADOW_PASS) {
-	vec3 o = MODEL_MATRIX[3].xyz;
 	v_air = air_objet(o, CAMERA_POSITION_WORLD); v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)); } }
 void fragment() {
 	vec3 c = COLOR.rgb; float white = step(0.5, min(c.r, min(c.g, c.b)));
