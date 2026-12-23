@@ -17,8 +17,9 @@ uniform float mid_half = 8192.0;
 uniform float far_half = 40960.0;
 uniform sampler2D glow_map : filter_linear, repeat_disable;
 uniform sampler2D core_mask : filter_linear_mipmap, repeat_disable;   // R piste, G forêt, B Mont-Blanc, A bâtiments
-uniform sampler2D mogul : filter_linear, repeat_disable;              // bosses à 1 m, par pages de 128 m : R hauteur / 1,2 m, A zone
-uniform sampler2D mogul_at : filter_nearest, repeat_disable;          // numéro de page (0 : pas de bosses)
+uniform sampler2D mogul : filter_linear, repeat_disable;              // bosses, aspérités, rebords à 1 m, par pages de 64 m + 2 m de marge : R hauteur / 1,2 m, A zone de bosses
+uniform sampler2D mogul_at : filter_nearest, repeat_disable;          // numéro de page sur 16 bits (0 : rien)
+uniform sampler2D mogul_near : filter_linear, repeat_disable;         // présence à proximité, carrés de 8 m
 uniform sampler2D mid_forest : filter_linear_mipmap, repeat_disable;
 uniform sampler2D groom : filter_linear, repeat_disable;              // R distance signée à l'axe de piste, G validité
 uniform sampler2D core_tint : filter_nearest, repeat_disable;         // une teinte par facette
@@ -57,15 +58,13 @@ float H(vec2 p) {
 	return h - smoothstep(far_half - 6000.0, far_half, ma) * 400.0;      // bord du monde
 }
 
-// valeurs aux mètres entiers : mêmes hauteurs que HeightField, sommet pour sommet
-vec2 Mogul(vec2 p) {
-	vec2 q = p - CORE_AT + core_half; ivec2 k = ivec2(floor(q / 128.0)), sz = textureSize(mogul_at, 0);
-	if (k.x < 0 || k.y < 0 || k.x >= sz.x || k.y >= sz.y) return vec2(0.0);
-	int i = int(texelFetch(mogul_at, k, 0).r * 255.0 + 0.5) - 1;
-	if (i < 0) return vec2(0.0);
-	return textureLod(mogul, (vec2(float(i % 16), float(i / 16)) * 130.0 + q - vec2(k) * 128.0 + 0.5) / vec2(textureSize(mogul, 0)), 0.0).ra;
+// place de p dans la planche (texels), ou x < 0 s'il n'y a rien ; jusqu'à 1,5 m autour, on reste dans la même page. Valeurs aux mètres entiers, comme HeightField.
+vec2 mogul_uv(vec2 p) {
+	vec2 q = p - CORE_AT + core_half; ivec2 k = ivec2(floor(q / 64.0));
+	if (k.x < 0 || k.y < 0 || k.x > 127 || k.y > 127) return vec2(-1.0);
+	ivec2 b = ivec2(texelFetch(mogul_at, k, 0).rg * 255.0 + 0.5); int i = b.x + b.y * 256 - 1;
+	return i < 0 ? vec2(-1.0) : vec2(float(i % 60), float(i / 60)) * 68.0 + q - vec2(k) * 64.0 + 2.5;
 }
-float Bump(vec2 p) { return Mogul(p).x * 1.2; }
 void vertex() {
 	float s = level_info.x, e = level_info.y;
 	vec2 c = MODEL_MATRIX[3].xz;
@@ -78,11 +77,11 @@ void vertex() {
 	v_mog = 0.0;
 	float cd = length(CAMERA_POSITION_WORLD.xz - w.xz);
 	if (core_reach(w.xz) < core_half - 10.0 && cd < 420.0) {
-		if (!IN_SHADOW_PASS) {      // sert à la couleur seulement
-		float o = 3.0 + s;
-		v_mog = max(Mogul(w.xz).y, max(max(Mogul(w.xz + vec2(o, 0.0)).y, Mogul(w.xz - vec2(o, 0.0)).y), max(Mogul(w.xz + vec2(0.0, o)).y, Mogul(w.xz - vec2(0.0, o)).y)));
+		v_mog = textureLod(mogul_near, core_uv(w.xz), 0.0).r;
+		if (v_mog > 0.0 && cd < 180.0) {
+			vec2 mu = mogul_uv(w.xz);
+			if (mu.x >= 0.0) h += textureLod(mogul, mu / vec2(textureSize(mogul, 0)), 0.0).r * 1.2 * (1.0 - smoothstep(110.0, 180.0, cd));
 		}
-		if (cd < 180.0) h += Bump(w.xz) * (1.0 - smoothstep(110.0, 180.0, cd));
 	}
 	VERTEX = vec3(w.x - c.x, h, w.z - c.y);
 	v_world = vec3(w.x, h, w.z);
@@ -104,21 +103,24 @@ void fragment() {
 	st = max(st, dist * 0.0012);
 	vec3 n = normalize(vec3(H(p.xz - vec2(st, 0)) - H(p.xz + vec2(st, 0)), 2.0 * st, H(p.xz - vec2(0, st)) - H(p.xz + vec2(0, st))));
 	// bosses : relief fin ajouté à la normale, creux bleutés et crêtes claires
-	float mog = 0.0, bh = 0.0, bshade = 0.0;
-	if (v_mog > 0.01 && in_core) {
-		vec2 mb = Mogul(p.xz); mog = mb.y; bh = mb.x * 1.2;
-		float bs = max(0.5, dist * 0.0025);
-		vec2 bg = vec2(Bump(p.xz - vec2(bs, 0.0)) - Bump(p.xz + vec2(bs, 0.0)), Bump(p.xz - vec2(0.0, bs)) - Bump(p.xz + vec2(0.0, bs))) / (2.0 * bs) * (1.0 - smoothstep(300.0, 420.0, dist));
+	float mog = 0.0, bh = 0.0, bshade = 0.0; vec2 brel = vec2(0.0);
+	vec2 mu = v_mog > 0.01 && in_core ? mogul_uv(p.xz) : vec2(-1.0);
+	if (mu.x >= 0.0) {
+		vec2 iz = 1.0 / vec2(textureSize(mogul, 0)); float bs = clamp(dist * 0.0025, 0.5, 1.4);
+		vec2 m0 = textureLod(mogul, (mu - vec2(bs, 0.0)) * iz, 0.0).ra, m1 = textureLod(mogul, (mu + vec2(bs, 0.0)) * iz, 0.0).ra, m2 = textureLod(mogul, (mu - vec2(0.0, bs)) * iz, 0.0).ra, m3 = textureLod(mogul, (mu + vec2(0.0, bs)) * iz, 0.0).ra, mb = (m0 + m1 + m2 + m3) * 0.25;
+		mog = mb.y; bh = mb.x * 1.2;
+		vec2 bg = vec2(m0.x - m1.x, m2.x - m3.x) * (0.6 / bs) * (1.0 - smoothstep(300.0, 420.0, dist));
 		n = normalize(n / n.y + vec3(bg.x, 0.0, bg.y) * 1.5);
 		// aplats à bords francs : flanc opposé au soleil, et fond du creux
 		float w = 0.035 + dist * 0.0012;
-		bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
+		brel = vec2(dot(bg, normalize(g_sun.xz)), length(bg)) * (1.0 - smoothstep(0.0, 0.1, mog));
+		if (mog > 0.0) bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
 	}
 	float id = in_core ? texture(core_tint, core_uv(p.xz)).r : (in_mid ? texture(mid_tint, (p.xz + mid_half) / (2.0 * mid_half)).r : hash12(floor(p.xz / 330.0)));
 	float low = vnoise(p.xz / 240.0);
 	vec3 n0 = n; float pan = 0.0;
 	// neige non damée taillée en facettes : normale d'un triangle d'environ 8 m (grille tordue pour casser la régularité)
-	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - step(0.01, mog)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
+	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - smoothstep(0.03, 0.15, bh)) * (1.0 - step(0.01, mog)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
 	if (fac > 0.01) {
 		vec2 wq = (vec2(vnoise(p.xz / 38.0), vnoise(p.xz / 38.0 + 9.7)) - 0.5) * 14.0; const float FS = 8.0;
 		vec2 u = (p.xz + wq) / FS, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, a = u - v0;
@@ -157,6 +159,7 @@ void fragment() {
 	vec3 nw = n;
 	// --- piste damée : bandes de dameuse et velours, bord net
 	alb *= mix(vec3(1.0), mix(vec3(1.03), vec3(0.74, 0.82, 0.95), bshade), mog * (1.0 - smoothstep(300.0, 420.0, dist)));
+	alb *= 1.0 + (clamp(brel.x * 1.5, -0.17, 0.06) - min(brel.y * 1.0, 0.10)) * vec3(1.2, 1.0, 0.6);      // aspérités et rebords : flancs un peu bleutés, crête claire, à l'ombre aussi
 	float dame = piste * (1.0 - smoothstep(0.1, 0.4, mog));          // pas de trace de dameuse dans les bosses
 	if (dame > 0.01) {
 		vec2 g = texture(groom, core_uv(p.xz)).rg;

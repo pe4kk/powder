@@ -111,7 +111,7 @@ func _ready() -> void:
 	_environment()
 	var tex := {
 		"glow_map": load("res://data/glow.png"), "core_mask": load("res://data/core_mask_low.png"), "mid_forest": load("res://data/mid_forest.png"),
-		"groom": _groom_texture(), "mogul": core.bumps, "mogul_at": core.bump_index,
+		"groom": _groom_texture(), "mogul": core.bumps, "mogul_at": core.bump_index, "mogul_near": core.bump_near,
 		"core_tint": _raw_texture("res://data/core_tint.png"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
 		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
