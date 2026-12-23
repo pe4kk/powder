@@ -386,7 +386,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			if absf(flip) > PI: _flips += TAU * signf(flip)
 			if up_err > 0.55: vel *= 0.82; _stagger(0.8)
 			if impact > (10.0 if hard else 15.0 + _mou) or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
-				var f := vel; _crash(("Atterri sur la roche" if hard else "Réception trop violente") if impact > (10.0 if hard else 15.0 + _mou) else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
+				var f := vel; _crash(("Atterri sur la roche" if on_rock == 1 else "Réception trop violente") if impact > (10.0 if hard else 15.0 + _mou) else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
