@@ -487,7 +487,7 @@ func _catch(dt: float, list: Array) -> bool:
 
 func _grimpe(r: Dictionary, u: float, v: float, rel: float, sp: float, deg := 0) -> void:
 	rail = r; riding = true; rail_u = u; rail_v = sp; rail_side = wrapf(yaw - r.yaw, -PI, PI)
-	_rail = {"sw": switch, "v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": deg, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "tenu": 1.0, "cote": 0.0, "p": randf() * TAU, "q": randf() * TAU}
+	_rail = {"sw": switch, "v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": deg, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "tenu": 1.0, "cote": 0.0, "x": 0.0, "p": randf() * TAU, "q": randf() * TAU}
 	if not r.box: _rail.way = -signf(spin) if absf(spin) > 0.5 else (float(_turn_sign) if _turn_sign != 0 else 1.0)      # rail fin : on glisse en travers, du côté où l'on tournait
 	equi = 0.0; _equi_v = 0.9 * (1.0 if randf() < 0.5 else -1.0) * _tangue(r)
 	flip = 0.0; flip_way = 0; big = false; eta = 1.0; compress = -0.35; _popped = false; _jump_held = false; _need_release = true; events.append("railon")
@@ -505,7 +505,7 @@ func _cable(dt: float) -> bool:
 			continue
 		var hv := Vector2(vel.x, vel.z); var x := station.ecart(r, u)
 		if absf(q.dot(r.w)) > r.hw or absf(x) > 1.4 or rel > 0.35 or vel.y > 0.5 or absf(hv.dot(r.w)) > 7.0 or absf(hv.dot(r.f) - r.line.speed) > 14.0 or absf(wrapf(flip, -PI, PI)) > 1.15: continue
-		_grimpe(r, u - x, q.dot(r.w), rel, r.line.speed); return true
+		_grimpe(r, u - x, q.dot(r.w), rel, r.line.speed); _rail.x = x; return true
 	return not best.is_empty() and _catch(dt, [best])
 
 ## à quel point on y tangue : un box large presque pas, un rail fin nettement ; un câble doucement d'abord, puis de plus en plus avec la distance ; un siège, jamais
@@ -551,6 +551,7 @@ func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 	if across > 0.7: _rail.slide += dt
 	_rail.v *= exp(-dt / 0.07); _rail.y *= exp(-dt / 0.05)
 	var p := Parc.rail_at(r, rail_u); pos = p + Vector3(r.w.x, 0, r.w.y) * _rail.v + Vector3.UP * _rail.y
+	if absf(_rail.x) > 0.001: pos += Vector3(r.f.x, slope, r.f.y) * _rail.x; _rail.x *= exp(-dt / 0.10)      # posé un peu devant ou derrière le siège : on y glisse au lieu d'y être mis d'un coup
 	if r.has("line") and not r.has("arc"):                    # petit saut par-dessus la tête du pylône
 		var near := minf(rail_u if r.a == 0.0 else 9.0, r.b - rail_u if not r.next.is_empty() else 9.0); pos.y += 0.5 * smoothstep(3.0, 0.4, near)
 	var f3 := Vector3(r.f.x, slope, r.f.y).normalized(); vel = f3 * rail_v; yaw = r.yaw + rail_side; normal = Vector3(-slope * r.f.x, 1.0, -slope * r.f.y).normalized()
