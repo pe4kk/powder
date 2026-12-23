@@ -653,8 +653,13 @@ func _ground_soon(u: float) -> bool:
 	return pos.y + vel.y * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u)
 
 func _pop(n: Vector3) -> void:
-	_pop_v = 3.0 + 3.4 * clampf(compress, 0.0, 1.0); vel += n * _pop_v; pos.y += 0.05; compress = 0.0
+	_pop_v = 3.0 + 3.4 * clampf(compress, 0.0, 1.0); vel += n * _pop_v; pos.y += 0.05; compress = 0.0; _calme()
 	_jump_held = false; _popped = true; events.append("jump")
+
+## la face d'un rocher redresse l'élan : en le quittant, on ne monte jamais plus fort qu'un saut ordinaire (ou que la pente de neige)
+func _calme() -> void:
+	if on_rock != 1: return
+	var n := hf.normal(pos.x, pos.z); vel.y = minf(vel.y, maxf(6.4, -(n.x * vel.x + n.z * vel.z) / n.y))
 
 ## glissade sur un toit : « Toit » (ou « Gare »), « Toit à toit » si l'on saute de l'un à l'autre ; comptée une fois reposé sur la neige
 func _sur_toit(dt: float) -> void:
@@ -669,7 +674,7 @@ func _sur_toit(dt: float) -> void:
 		_toit = {}
 
 func _take_off() -> void:
-	_mou = 6.0 if on_rock == 2 else 0.0
+	_mou = 6.0 if on_rock == 2 else 0.0; _calme()
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
 	flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
 
