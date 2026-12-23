@@ -662,7 +662,15 @@ func hit(p: Vector2, r: float, y := -INF) -> Array:
 	var list: Array = _polys.get(Vector2i(floori(p.x / 24.0), floori(p.y / 24.0)), [])
 	for house in list:
 		var poly: PackedVector2Array = house.poly
-		if not Geometry2D.is_point_in_polygon(p, poly) or y > _roof(house, p) - 0.3: continue
+		if y > _roof(house, p) - 0.3: continue
+		if not Geometry2D.is_point_in_polygon(p, poly):      # dehors, mais à moins de r d'une façade : on la touche déjà (sinon le corps y entre à moitié avant d'être repoussé d'un coup)
+			if r < 0.9 and not Geometry2D.is_point_in_polygon(p, house.rp): continue
+			var near := INF; var w := Vector2.ZERO
+			for i in poly.size(): var e := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]); var de := e.distance_squared_to(p); if de < near: near = de; w = e
+			near = sqrt(near); if near >= r or near < 0.0001: continue
+			var nw := (p - w) / near; var to := w + nw * r
+			if list.any(func(h2): return h2 != house and Geometry2D.is_point_in_polygon(to, h2.poly)): continue
+			return [to, nw, "Bâtiment !"]
 		var best := []; var bd := INF; var any := []; var ad := INF
 		for i in poly.size():
 			var a := poly[i]; var b := poly[(i + 1) % poly.size()]; var q := Geometry2D.get_closest_point_to_segment(p, a, b); var d := q.distance_to(p)
