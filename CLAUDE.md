@@ -55,6 +55,9 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Interface** : messages discrets. Pas de message « tremplin », pas de porte d'arrivée, rien qui mette le jeu en pause.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
+  Demandé le 2026-12-23 : pouvoir y prendre plus de vitesse, bosses plus hautes, et remplir le vide entre les premières bosses et les rails avec des modules variés.
+- **Télésièges qui montent** : pouvoir s'y asseoir en jouant, si on arrive assez bien dessus (comme dans Roblox). Trouver le juste milieu : ni automatique, ni trop difficile.
+- **Forêt au loin** : plus dense, avec des sapins plus larges au fond (il les trouve trop maigres).
 - **Retours du testeur** (2026-12-23, un ami qui connaît la station ; il jouait à une version sans le snowpark), à respecter :
   bosses plus punitives (impossible de les descendre tout schuss, tout droit ; techniques comme en vrai, et slalomer entre elles est récompensé) ; bosses sur les pistes Crêtes et Tuffes ; petites aspérités sur les pistes ; bords de piste plus marqués, pour sauter dessus ;
   marquage des tremplins plus discret ; damier d'arrivée visible seulement pour la piste en cours ; jamais de virage tout seul ; skier en arrière après un 180 (on y reste, le skieur ne se retourne jamais tout seul ; un nouveau 180 remet à l'endroit) ;
