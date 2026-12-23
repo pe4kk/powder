@@ -55,6 +55,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   Règle (2026-12-23) : que de la neige. Ni métal dans les virages (c'était le bâton planté), ni vent qui « hurle » (le sapin frôlé). Refaits, vidéo avant/après envoyée ; attendre s'il en trouve d'autres.
   Il écoute sur son téléphone : envoyer des vidéos mp4, un fichier HTML joint s'y ouvre en texte.
 - **Interface** : messages discrets. Pas de message « tremplin », pas de porte d'arrivée, rien qui mette le jeu en pause.
+  Il n'aime pas les menus ni l'affichage de la vitesse et des figures : « trop ai slop » (2026-12-24). Lui proposer d'autres directions en images, attendre son choix avant de tout refaire.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
   Demandé le 2026-12-23 : pouvoir y prendre plus de vitesse, bosses plus hautes, et remplir le vide entre les premières bosses et les rails avec des modules variés.
@@ -148,7 +149,8 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 
 - Ses réponses du 2026-12-23 vers 23 h : continuer à **embellir la Haute** (bâtiments, rochers, ciel, skieur) ; continuer l'**optimisation, surtout « Très légère »** (30 images/s chez son ami sans carte graphique, but 40), sans abîmer le jeu ;
   snowpark (troisièmes sauts) : rapidement ; envols sur les cailloux : pas grave si très rare ; points : plus tard ; forêt vide : plus tard, avec lui, ne pas y toucher seul ; Fond Blanc et Bois de l'Ours sur le plan : libre.
-- **Jeu Roblox et multijoueur** : l'idée lui plaît beaucoup. Pour l'instant, seulement en parler (problèmes, façon de faire) ; rien à construire sans son accord.
+- **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord). **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
+- **Nuit du 24, 4 h 20** : deux tours d'agents demandés (artiste très exigeant, skieur qui note glisse et sauts, optimisation de chaque qualité), solutions incorporées entre les tours, puis bilan.
 
 Questions posées à l'utilisateur, sans réponse : le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop
 punitive ou non, avis sur les sons, difficulté des médailles, plaisir de l'Aiguille Rouge et du Grand Col, télésiège jouable.
