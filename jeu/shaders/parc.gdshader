@@ -20,7 +20,7 @@ void fragment() {
 	vec3 n = normalize(v_n), p = v_world; float dist = length(CAMERA_POSITION_WORLD - p), low = vnoise(p.xz / 240.0), v = UV.x, u = UV.y, dedans = UV2.x;
 	vec3 alb = mix(snow_cool, snow_sun, 0.48 + 0.4 * low) * mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(n.xz, normalize(g_sun.xz))));
 	alb *= 0.955 + 0.06 * smoothstep(0.47, 0.53, vnoise(p.xz / vec2(55.0, 140.0)));
-	float top = smoothstep(-0.10, 0.0, dedans), ac = mix(u, v, top), fw = fwidth(ac), k = (1.0 - smoothstep(0.015, 0.05, fw)) * (1.0 - smoothstep(12.0, 34.0, dist));      // coups de râteau : en long dessus, en travers sur les flancs
+	float top = smoothstep(-0.10, 0.0, dedans), ac = mix(u, v, top), fw = fwidth(ac), k = (1.0 - smoothstep(0.015, 0.05, fw)) * (1.0 - smoothstep(12.0, 34.0, dist)) * mix(0.18, 1.0, top);      // coups de râteau : en long dessus, en travers et à peine visibles sur les flancs (le soleil rasant les changeait en rayures d'ombre)
 	float cord = cos(ac * 42.0 + (vnoise(vec2(ac * 1.3, (top > 0.5 ? u : v) * 0.5)) - 0.5) * 1.6) * k;
 	alb *= 1.0 + 0.055 * cord - 0.05 * (1.0 - top) * smoothstep(0.35, 0.65, vnoise(p.xz / 1.7));
 	vec2 dir = normalize(vec2(dFdx(ac), dFdy(ac)) + 1e-6); n = normalize(n + (INV_VIEW_MATRIX * vec4(dir, 0.0, 0.0)).xyz * cord * 0.05);
