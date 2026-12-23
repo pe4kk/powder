@@ -10,6 +10,7 @@ const HARD := {"Horloge": [[0, 0, 1.8, 1.8, 12.0]], "Chapelle": [[0, -0.6, 2.1, 
 const TOITS := {"Refuge": [[[-3.5, 3.34], [-0.45, 5.46], [0.45, 5.46], [3.5, 3.34]], 3.0], "Alpage": [[[-2.9, 2.5], [0.0, 3.96], [2.9, 2.5]], 2.45]}      # profil du toit et demi-longueur (tools/make_monde.py)
 const HIT := {"Horloge": "Horloge !", "Chapelle": "Chapelle !", "Refuge": "Refuge !", "Alpage": "Chalet !", "Igloo": "Igloo !", "ArcheGlace": "Glace !", "Cristaux": "Glace !", "ArcheRoche": "Rocher !", "Dameuse": "Dameuse !", "Tipi": "Tipi !", "Yeti": "Yéti !", "VieuxPylone": "Pylône !"}
 const TINT := [Color(0.55, 0.05, 0.05), Color(0.03, 0.16, 0.36), Color(0.62, 0.30, 0.03), Color(0.04, 0.26, 0.17)]
+const FREE_WEAR := true      # demandé : toutes les tenues libres pour l'instant ; false remet les conditions ci-dessous
 const WEAR := [["Noir", 0], ["Rouge", 0], ["Nuit", 15], ["Sapin", 40], ["Citron", 80], ["Glacier", 130], ["Braise", 190], ["Or", 260],
 	["Ardoise", 0, 1], ["Bordeaux", 0, 3], ["Chamois", 0, 5], ["Crépuscule", 0, 6], ["Pisteur", 0, 7], ["Légende", 0, 9]]      # tenues : nom, étoiles à ramasser, ou rang à atteindre (scripts/figures.gd)
 signal discovered(place: Dictionary, n: int, total: int)

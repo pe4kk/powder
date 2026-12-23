@@ -51,7 +51,7 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 
 - **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
 - Le point doré de la petite carte montre le lieu inconnu le plus proche ; sur le plan (M), un « ? » marque chaque lieu à trouver.
-- Menu → **Carnet de découvertes** : le compte par secteur. Les étoiles débloquent des **tenues** (Réglages → Tenue).
+- Menu → **Carnet de découvertes** : le compte par secteur. Les **tenues** sont toutes libres (Réglages → Tenue ; `Monde.FREE_WEAR`).
 - Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir, et cinq autres à gagner).
 - Au pied d'une remontée, **E** (manette : RB) t'emmène en haut.
 - **8 itinéraires hors-piste** chronométrés, balisés de fanions orange : Face est de l'Aiguille Rouge, Grand Col – La Gurraz, Combe du Mont de la Gurraz, Glacier de Turia, Col d'Entreporte, Combe des Frettes, Bois de Planchamp, Forêt de Pierre Grosse.
@@ -61,7 +61,7 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 Menu → Carnet de découvertes → **Collection de figures** : 48 figures à réussir, en sept familles et trois difficultés, avec ton meilleur score et le nombre de fois. Une nouvelle
 s'annonce d'une ligne en bas de l'écran. 12 et 25 figures débloquent les masques « Aurore » et « Magma ».
 
-Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** ; chaque rang débloque une tenue ou un masque
+Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** ; certains rangs débloquent un masque
 (`RANKS`, dans `scripts/figures.gd`). Répéter la même figure, ou sauter sur place, rapporte de moins en moins. Contrôle : `tests/banc.sh collection`.
 
 ## Plan

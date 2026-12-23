@@ -1170,7 +1170,7 @@ func _found(l: Dictionary, n: int, total: int) -> void:
 func _star(n: int, total: int, row: int) -> void:
 	audio.play("star", 0.5, pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16][mini(row - 1, 7)]))
 	var t := "%d étoile%s sur %d" % [n, "s" if n > 1 else "", total] + ("   ·   %d à la suite" % row if row > 1 else "")
-	for i in Monde.WEAR.size(): if Monde.WEAR[i][1] == n and n > 0: t = "%d étoiles : tenue « %s » débloquée   (Échap, Réglages)" % [n, Monde.WEAR[i][0]]; _tell(t, 7.0, Color(1.0, 0.84, 0.45)); _gain(10 * mini(row, 8)); return
+	for i in Monde.WEAR.size(): if Monde.WEAR[i][1] == n and n > 0 and not Monde.FREE_WEAR: t = "%d étoiles : tenue « %s » débloquée   (Échap, Réglages)" % [n, Monde.WEAR[i][0]]; _tell(t, 7.0, Color(1.0, 0.84, 0.45)); _gain(10 * mini(row, 8)); return
 	_tell(t, 2.6, Color(1.0, 0.88, 0.58)); _gain(10 * mini(row, 8))
 
 ## remontée la plus proche, quand on s'arrête à son départ
@@ -1496,7 +1496,7 @@ func _jumped(j: Dictionary) -> void:
 ## toute source de points passe par ici : total de la partie, total gardé, et rang annoncé d'une ligne en bas
 func _gain(n: int) -> void:
 	feats.style += n; var r := figures.gain(n)
-	if r > 0: _tell("Rang %s   ·   %s   (Échap, Réglages)" % [Figures.RANKS[r][0], Figures.RANKS[r][2]], 7.0, Color(1.0, 0.84, 0.45)); audio.play("medal", 0.35)
+	if r > 0: _tell("Rang %s" % Figures.RANKS[r][0] + ("   ·   %s   (Échap, Réglages)" % Figures.prize(r) if Figures.prize(r) != "" else ""), 7.0, Color(1.0, 0.84, 0.45)); audio.play("medal", 0.35)
 
 ## figures réussies pour la première fois : une ligne en bas, et parfois un masque gagné ; elle laisse la place à un rang tout juste atteint
 func _new_tricks(l: PackedStringArray) -> void:

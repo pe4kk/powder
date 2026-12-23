@@ -42,6 +42,9 @@ func count(fam := -1) -> Vector2i:      # (réussies, en tout)
 	for e in LIST: if fam < 0 or e[1] == fam: o += Vector2i(1 if done.has(e[0]) else 0, 1)
 	return o
 
+## ce que débloque un rang ; rien pour une tenue tant qu'elles sont toutes libres
+static func prize(i: int) -> String: return "" if Monde.FREE_WEAR and String(RANKS[i][2]).begins_with("tenue") else RANKS[i][2]
+
 func rank() -> int:
 	var i := RANKS.size() - 1
 	while points < int(RANKS[i][1]): i -= 1

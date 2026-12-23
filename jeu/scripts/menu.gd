@@ -92,7 +92,7 @@ func open(p: String, data := {}) -> void:
 					l.add_theme_color_override("font_color", ACCENT if full else Color(1, 1, 1, 0.55) if str(r[0]) == "" else Color.WHITE)
 					if str(r[0]) == "Tout le domaine": l.add_theme_font_override("font", bold)
 					if i > 0: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			_gap(8); label("Le point d'or de la petite carte montre le lieu inconnu le plus proche. Les étoiles débloquent des tenues (Réglages).", 23, Color(1, 1, 1, 0.72)); _gap(8)
+			_gap(8); label("Le point d'or de la petite carte montre le lieu inconnu le plus proche." + ("" if Monde.FREE_WEAR else " Les étoiles débloquent des tenues (Réglages).") + "", 23, Color(1, 1, 1, 0.72)); _gap(8)
 			var fc := figures.count() if figures else Vector2i.ZERO; first = button("Collection de figures :  %d / %d" % [fc.x, fc.y], "figures"); button("Retour", "back")
 		"figures":
 			_box.add_theme_constant_override("separation", 10); var all := figures.count(); label("Figures  %d / %d" % [all.x, all.y], 76, Color.WHITE, bold); _rank(); _gap(8)
@@ -114,7 +114,7 @@ func open(p: String, data := {}) -> void:
 	if first: first.grab_focus.call_deferred()
 
 ## tenues et masques gagnés : étoiles, collection ou rang
-func wear_ok(i: int) -> bool: var w: Array = Monde.WEAR[i]; return stars >= int(w[1]) and (w.size() < 3 or (figures != null and figures.rank() >= int(w[2])))
+func wear_ok(i: int) -> bool: var w: Array = Monde.WEAR[i]; return Monde.FREE_WEAR or stars >= int(w[1]) and (w.size() < 3 or (figures != null and figures.rank() >= int(w[2])))
 func lens_ok(i: int) -> bool: var l: Array = SkierBody.LENS[i]; return l.size() < 5 or (figures != null and figures.count().x >= int(l[3]) and figures.rank() >= int(l[4]))
 
 ## rang, points et barre jusqu'au suivant
@@ -125,7 +125,7 @@ func _rank() -> void:
 	c.draw.connect(func():
 		c.draw_string(bold, Vector2(0, 28), Figures.RANKS[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color.WHITE); c.draw_string(theme.default_font, Vector2(220, 28), Figures.spaced(figures.points) + " points", HORIZONTAL_ALIGNMENT_RIGHT, 300, 26, Color(1, 1, 1, 0.85))
 		c.draw_rect(Rect2(0, 39, 520, 6), Color(1, 1, 1, 0.18)); c.draw_rect(Rect2(0, 39, 520.0 * (1.0 if last else float(figures.points - a) / (b - a)), 6), ACCENT)
-		c.draw_string(theme.default_font, Vector2(0, 70), "Dernier rang atteint" if last else "%s à %s points : %s" % [Figures.RANKS[i + 1][0], Figures.spaced(b), Figures.RANKS[i + 1][2]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1, 0.72)))
+		c.draw_string(theme.default_font, Vector2(0, 70), "Dernier rang atteint" if last else "%s à %s points" % [Figures.RANKS[i + 1][0], Figures.spaced(b)] + (" : " + Figures.prize(i + 1) if Figures.prize(i + 1) != "" else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1, 0.72)))
 
 ## les figures d'une famille : à gauche une pastille pleine si c'est fait, à droite le meilleur score et le nombre de fois
 var _sheet: Control

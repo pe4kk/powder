@@ -3,6 +3,9 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-23 · Toutes les tenues libres
+- Les 14 tenues sont ouvertes dès le départ (`Monde.FREE_WEAR`), à sa demande ; les annonces de tenues gagnées sont coupées, les masques se gagnent toujours. Vérifié : lancement, `collection`.
+
 ## 2026-12-23 · Fluidité, qualité « Très légère », neige sur la tenue
 - Calcul par image mesuré en rendu logiciel : Haute −26 à −30 %, Moyenne −15 à −21 %, Légère −22 à −39 % ; « Très légère » 2 à 3 fois moins chère que l'ancienne Légère, choisie d'office sur puce intégrée et en version PC léger.
 - Résolution automatique en Très légère et Légère (vise 42 images/s), limite d'images par seconde au choix (`aisance.gd`). Test de fluidité corrigé : l'ancien chiffre « processeur » était l'image la plus lente de la seconde.
