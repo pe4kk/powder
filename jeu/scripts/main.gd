@@ -794,7 +794,7 @@ func _update_body(dt: float) -> void:
 	var p := v_pos
 	body.global_transform = Transform3D(b, p); body.tr_sit = smoothstep(0.0, 1.0, skier.assise)
 	if absf(skier.equi) > 0.01 and skier.doll == null:            # en équilibre sur un rail ou un câble : le corps et les skis penchent autour de lui, quel que soit le sens des skis
-		var ax := Vector3(skier.vel.x, 0, skier.vel.z).normalized(); body.global_transform = Transform3D(Basis(ax, skier.equi * 0.62) * b, p)
+		var ax := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 0.2 and absf(skier.vel.x) + absf(skier.vel.z) > 0.1 else Vector3(fwd.x, 0, fwd.z).normalized(); body.global_transform = Transform3D(Basis(ax, skier.equi * 0.62) * b, p)
 	if assis: var q := skier.pose_assise(_vu); station.nacelle.T = q[0]; body.global_transform = Transform3D(q[2], q[1]); _up = (q[2] as Basis).y
 	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (1.2 * skier.crash_t if skier.rising else 0.0) + skier.wobble * 0.3
 	# bosses : les genoux montent sur la crête et se déplient dans le creux, le buste reste calme
