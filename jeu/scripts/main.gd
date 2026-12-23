@@ -513,7 +513,8 @@ func _process(dt: float) -> void:
 		if _whoosh_t <= 0.0 and skier.speed() > 11.0 and not frozen:
 			var tn := forest.nearest(skier.pos.x, skier.pos.z, 3.2)
 			if tn.i >= 0: audio.play("whoosh", _loud(0.9)); _whoosh_t = 0.35
-		_objects(dt); _edge(dt)
+		_objects(dt)
+		if not hold: _edge(dt)
 		if not args.has("side"):
 			_update_body(dt)
 			_update_camera(dt, false)
