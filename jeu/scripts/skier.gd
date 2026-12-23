@@ -202,11 +202,19 @@ func _fall(dt: float, inp: Dictionary) -> void:
 		if not key: _skip = true
 		var hurry: bool = _skip and key and doll.t > 0.9 and vel.length() < 9.0
 		if doll.calm > 0.3 or hurry or (doll.t > 4.5 and vel.length() < 4.0) or doll.t > 7.0:
-			rising = true; pos.y = g; vel = Vector3.ZERO; lean = 0.0; yaw = _way_out(); safe = 1.2; events.append("rise")
+			rising = true; pos.y = g; vel = Vector3.ZERO; lean = 0.0; _sors(); yaw = _way_out(); safe = 1.2; events.append("rise")
 		return
 	crash_t -= dt * (1.5 if inp.push > 0.5 or inp.jump else 1.0)
 	if crash_t <= 0.0:
 		crash_t = 0.0; doll = null; rising = false; _jump_held = false; _need_release = inp.jump; _stuck = 0.0; _edge_loss = 0.0
+
+## on ne se relève jamais dans un mur : juste à côté
+func _sors() -> void:
+	if solids == null: return
+	for i in 8:
+		var h := solids.wall(Vector2(pos.x, pos.z), 0.35, pos.y + 0.3, pos.y + 1.7)
+		if h.is_empty(): return
+		pos.x = h[0].x; pos.z = h[0].y; pos.y = _h(pos.x, pos.z)
 
 ## se relève tourné vers la pente, ou vers le passage libre le plus proche
 func _way_out() -> float:
