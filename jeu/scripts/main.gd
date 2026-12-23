@@ -1204,7 +1204,7 @@ func _lift_here() -> void:
 	if not skier.assis.is_empty(): return
 	if _at_lift >= 0: _tell("E : prendre la remontée   ·   %s   ·   %d m" % [lifts[_at_lift].name, core.height(lifts[_at_lift].top.x, lifts[_at_lift].top.y)] + ("" if _tele_hint or station.quai_pres(p) > 34.0 else "   ·   ou monte sur le quai et attends un siège"), 0.3)
 func _ride() -> void:
-	if _at_lift < 0 or _fade.color.a > 0.0: return
+	if _at_lift < 0 or _fade.color.a > 0.0 or slalom.state != "off" or bench.on: return      # pendant un slalom, la remontée d'avant le départ ne compte plus
 	var i := _at_lift; var tw := create_tween(); audio.play("go", 0.2)
 	tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): _spawn_at_lift(i)); tw.tween_interval(0.12); tw.tween_property(_fade, "color:a", 0.0, 0.55)
 var _fade: ColorRect
