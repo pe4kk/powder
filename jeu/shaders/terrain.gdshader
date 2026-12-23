@@ -103,7 +103,7 @@ void fragment() {
 	st = max(st, dist * 0.0012);
 	vec3 n = normalize(vec3(H(p.xz - vec2(st, 0)) - H(p.xz + vec2(st, 0)), 2.0 * st, H(p.xz - vec2(0, st)) - H(p.xz + vec2(0, st))));
 	// bosses : relief fin ajouté à la normale, creux bleutés et crêtes claires
-	float mog = 0.0, bh = 0.0, bshade = 0.0, brel = 0.0;
+	float mog = 0.0, bh = 0.0, bshade = 0.0; vec2 brel = vec2(0.0);
 	vec2 mu = v_mog > 0.01 && in_core ? mogul_uv(p.xz) : vec2(-1.0);
 	if (mu.x >= 0.0) {
 		vec2 iz = 1.0 / vec2(textureSize(mogul, 0)); float bs = clamp(dist * 0.0025, 0.5, 1.4);
@@ -113,7 +113,7 @@ void fragment() {
 		n = normalize(n / n.y + vec3(bg.x, 0.0, bg.y) * 1.5);
 		// aplats à bords francs : flanc opposé au soleil, et fond du creux
 		float w = 0.035 + dist * 0.0012;
-		brel = dot(bg, normalize(g_sun.xz)) * (1.0 - smoothstep(0.0, 0.1, mog));
+		brel = vec2(dot(bg, normalize(g_sun.xz)), length(bg)) * (1.0 - smoothstep(0.0, 0.1, mog));
 		if (mog > 0.0) bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
 	}
 	float id = in_core ? texture(core_tint, core_uv(p.xz)).r : (in_mid ? texture(mid_tint, (p.xz + mid_half) / (2.0 * mid_half)).r : hash12(floor(p.xz / 330.0)));
@@ -159,7 +159,7 @@ void fragment() {
 	vec3 nw = n;
 	// --- piste damée : bandes de dameuse et velours, bord net
 	alb *= mix(vec3(1.0), mix(vec3(1.03), vec3(0.74, 0.82, 0.95), bshade), mog * (1.0 - smoothstep(300.0, 420.0, dist)));
-	alb *= 1.0 + clamp(brel * 1.3, -0.17, 0.08) * vec3(1.15, 1.0, 0.65);      // aspérités et rebords se devinent aussi à l'ombre
+	alb *= 1.0 + (clamp(brel.x * 1.5, -0.17, 0.06) - min(brel.y * 1.0, 0.10)) * vec3(1.2, 1.0, 0.6);      // aspérités et rebords : flancs un peu bleutés, crête claire, à l'ombre aussi
 	float dame = piste * (1.0 - smoothstep(0.1, 0.4, mog));          // pas de trace de dameuse dans les bosses
 	if (dame > 0.01) {
 		vec2 g = texture(groom, core_uv(p.xz)).rg;

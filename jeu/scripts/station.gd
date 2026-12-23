@@ -610,7 +610,7 @@ func _marks(pistes: Array) -> void:
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x)
 		for e in [[-0.3, 1.0], [-0.3, -1.0]]:
 			var q: Vector2 = Vector2(k.x, k.z) + f * e[0] + w * e[1] * (float(k.get("l", 4.2)) + 0.7)
-			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if e[1] < 0.0 else 0.0)).scaled(Vector3.ONE * 1.2), Vector3(q.x, _ground(q.x, q.y), q.y)), col0)
+			put.call("Fanion", Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y) + (PI if e[1] < 0.0 else 0.0)).scaled(Vector3.ONE * 1.3), Vector3(q.x, _ground(q.x, q.y), q.y)), col0)
 	# sauts naturels hors-piste (tools/make_jumps.py) : juste deux petits fanions orange à la lèvre, rien de peint
 	for k in jumps:
 		if k.lieu == "piste" or k.lieu == "vagues": continue
@@ -633,7 +633,7 @@ func _paint(built: Array) -> void:
 					var c: Vector2 = a.lerp(b, e[0] / 14.0); var q: Vector2 = o + w * c.x + f * (c.y + e[1])
 					v.append(Vector3(q.x, _ground(q.x, q.y) + 0.09 + (rise if e[1] > 0.0 else 0.0), q.y))
 				_quad(st, v, Vector3.UP, [], col)
-		strip.call(Vector2(-hw, -1.3), Vector2(hw, -1.3), 0.50, Color(0.96, 0.50, 0.22), 0.08)      # inclinée vers l'arrivant : elle se voit de loin
+		strip.call(Vector2(-hw, -1.3), Vector2(hw, -1.3), 0.60, Color(1.0, 0.44, 0.14), 0.12)      # inclinée vers l'arrivant : elle se voit de loin
 		for s in [-4.4]:
 			strip.call(Vector2(-1.7, s - 2.1), Vector2(0.0, s), 0.34, Color(0.42, 0.56, 0.80)); strip.call(Vector2(0.0, s), Vector2(1.7, s - 2.1), 0.34, Color(0.42, 0.56, 0.80))
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
