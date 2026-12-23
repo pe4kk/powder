@@ -63,7 +63,7 @@ func _process(dt: float) -> void:
 		if (gpu <= 0.0 or gpu > ms * 0.55) and k * 0.92 > LOW[level]: _shut[_step] = 60.0; _move(_step - 1)
 	elif ms < 1000.0 / minf(top * 0.95, GOAL * 1.3):
 		_good += 1.2
-		if _good > 6.0 and k / 0.92 < HIGH[level] + 0.001 and _shut.get(_step + 1, 0.0) <= 0.0: _good = 0.0; _move(_step + 1)
+		if _good > 6.0 and k / 0.92 < HIGH[level] + 0.001 and _shut.get(_step + 1, 0.0) <= 0.0 and (gpu < ms * 0.7 if gpu > 0.0 else k < 0.99): _good = 0.0; _move(_step + 1)
 	else: _good = 0.0
 
 func _move(s: int) -> void:
