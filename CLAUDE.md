@@ -55,6 +55,11 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Interface** : messages discrets. Pas de message « tremplin », pas de porte d'arrivée, rien qui mette le jeu en pause.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes, ralentis sur les grosses figures.
+- **Retours du testeur** (2026-12-23, un ami qui connaît la station ; il jouait à une version sans le snowpark), à respecter :
+  bosses plus punitives ; bosses sur les pistes Crêtes et Tuffes ; petites aspérités sur les pistes ; bords de piste plus marqués, pour sauter dessus ;
+  marquage des tremplins plus discret ; damier d'arrivée visible seulement pour la piste en cours ; jamais de virage tout seul ; skier en arrière après un 180 ;
+  pas de figure sans vitesse ni vrai saut ; collection de figures ; médailles plus dures ; noms précis sur le plan en zoomant ;
+  se poser sur les toits et les télésièges ; **au moins 40 images/s sur un PC sans carte graphique** (il en avait 15).
 - **Refusé pour l'instant** : le mode photo.
 - **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
 

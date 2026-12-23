@@ -5,3 +5,4 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 
 | Depuis | Chantier | Fichiers touchés (binaires compris) | Où ça en est |
 |---|---|---|---|
+| 2026-12-23 | Retours du testeur (5 agents + vérification générale) | presque tout `jeu/scripts/`, `shaders/terrain.gdshader`, `data/moguls.bin`, `data/chronos.json` | lancé ; ne rien toucher dans `jeu/` en attendant |
