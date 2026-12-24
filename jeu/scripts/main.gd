@@ -426,7 +426,7 @@ func _quality(q: int) -> void:
 	sun.directional_shadow_blend_splits = q > 2
 	env.glow_enabled = q > 1
 	forest.reach([[0.0, 26.0, 100.0, 280.0, 2400.0, 26.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]][q])
-	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; crowd.pas = 0.067 if q == 0 else 0.0334; station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [45.0, 110.0, 160.0, 160.0][q]; station.sobre = [260.0, 700.0, 1e9, 1e9][q]; station.marge = [5.0, 35.0, 35.0, 35.0][q]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q]
+	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; crowd.pas = 0.067 if q == 0 else 0.0334; rocks.ombres_courtes(q == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [45.0, 110.0, 160.0, 160.0][q]; station.sobre = [260.0, 700.0, 1e9, 1e9][q]; station.marge = [5.0, 35.0, 35.0, 35.0][q]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q]
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q]))
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -546,7 +546,7 @@ func _process(dt: float) -> void:
 	_ensemble(vrai)
 	var hi := roundf(smoothstep(2100.0, 3150.0, v_pos.y) * 24.0) / 24.0      # par paliers : le ciel n'est repeint que lorsqu'il change
 	if hi != _high: _high = hi; sky_mat.set_shader_parameter("high", hi)
-	terrain.update(camera.position)
+	terrain.update(camera.position); rocks.suit(camera.position)
 	frames += 1
 	if args.has("profil"): _profile()
 	if args.has("mesure"): _mesure()
