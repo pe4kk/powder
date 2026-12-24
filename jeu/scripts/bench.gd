@@ -33,14 +33,14 @@ var _label := ""
 func start() -> void:
 	_vsync = DisplayServer.window_get_vsync_mode(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_max = Engine.max_fps; Engine.max_fps = 0
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	aisance.mesure(true)
 	for p in [-4096, 4096]: var n := Top.new(); n.process_priority = p; add_child(n); _top.append(n)
 	on = true; _rows = []; place = -1; _next()
 
 func stop() -> void:
 	if not on: return
 	for n in _top: n.queue_free()
-	_top.clear(); on = false; _label = aisance.label() if aisance != null else ""; DisplayServer.window_set_vsync_mode(_vsync); Engine.max_fps = _max; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
+	_top.clear(); on = false; _label = aisance.label() if aisance != null else ""; DisplayServer.window_set_vsync_mode(_vsync); Engine.max_fps = _max; aisance.mesure(false)
 
 func _next() -> void:
 	place += 1; _t = 0.0; _prev = 0; _frames = PackedFloat32Array(); _gpu = 0.0; _cpu = 0.0; _draw = 0.0
@@ -60,9 +60,8 @@ func _process(_dt: float) -> void:
 	if first: return
 	_t += d / 1000.0
 	if _t < WARM: return
-	var vp := get_viewport().get_viewport_rid()
-	_frames.append(d); _gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp); _cpu += code; _draw += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
-	if _t >= WARM + LAST: _rows.append(measure(PLACES[place][0], _frames, _gpu / _frames.size(), _cpu / _frames.size())); _rows[-1]["draw"] = _draw / _frames.size(); _rows[-1]["px"] = roundi(get_viewport().scaling_3d_scale * 100.0); _next()
+	_frames.append(d); _gpu += aisance.carte(); _cpu += code; _draw += aisance.dessin() + RenderingServer.get_frame_setup_time_cpu()
+	if _t >= WARM + LAST: _rows.append(measure(PLACES[place][0], _frames, _gpu / _frames.size(), _cpu / _frames.size())); _rows[-1]["draw"] = _draw / _frames.size(); _rows[-1]["px"] = roundi(aisance.echelle() * 100.0); _next()
 
 ## moyenne, et moyenne du centième le plus lent (« 1 % bas »)
 static func measure(name: String, ms: PackedFloat32Array, gpu: float, cpu: float) -> Dictionary:

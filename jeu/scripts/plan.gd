@@ -300,12 +300,22 @@ static func icon(mpp: float) -> float: return clampf(remap(mpp, 1.8, 4.2, 1.0, 0
 static func line_width(mpp: float) -> float: return clampf(7.0 * pow(mpp, -0.45), 2.6, 9.0)
 
 ## pistes et remontées visibles dans « view » (monde), sur n'importe quelle surface de dessin
-func draw_lines(ci: CanvasItem, xf: Transform2D, view: Rect2, mpp: float) -> void:
+## les morceaux d'un tracé qui passent dans la vue
+static func _bouts(p: PackedVector2Array, view: Rect2) -> Array:
+	var out := []; var l := PackedVector2Array(); var v := view.grow(60.0)
+	for i in p.size():
+		if v.has_point(p[i]) or (i > 0 and v.has_point(p[i - 1])) or (i + 1 < p.size() and v.has_point(p[i + 1])): l.append(p[i]); continue
+		if l.size() > 1: out.append(l)
+		l = PackedVector2Array()
+	if l.size() > 1: out.append(l)
+	return out
+
+func draw_lines(ci: CanvasItem, xf: Transform2D, view: Rect2, mpp: float, bouts := false) -> void:
 	var w := line_width(mpp); var shown := []
 	for c in cables:
 		if not view.intersects(Rect2(c.p[0], Vector2.ZERO).expand(c.p[-1]).grow(40.0)): continue
 		var q: PackedVector2Array = xf * (c.p as PackedVector2Array); ci.draw_polyline(q, Color(1, 1, 1, 0.75), w * 0.4 + 2.6, true); ci.draw_polyline(q, COL.remontee, maxf(1.4, w * 0.4), true)
-	for p in paths: if not p.has("own") and view.intersects(p.box): shown.append([p, xf * ((p.p if mpp < 4.0 else p.raw) as PackedVector2Array)])
+	for p in paths: if not p.has("own") and view.intersects(p.box): for q: PackedVector2Array in (_bouts(p.p, view) if bouts else [p.p if mpp < 4.0 else p.raw]): shown.append([p, xf * q])
 	for s in shown: ci.draw_polyline(s[1], Color(1, 1, 1, 0.95), w + (3.6 if mpp < 4.0 else 2.4), true)
 	for s in shown: ci.draw_polyline(s[1], s[0].col, w if s[0].n != "" else w * 0.72, true)      # liaison sans nom : plus fine
 

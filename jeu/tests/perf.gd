@@ -6,14 +6,14 @@ var m: Node
 func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.close()
 	var q := int(m.args.get("qualite", "0"))      # 0 à 3 ; le jeu lit lui-même --qualite
-	var n := int(m.args.get("n", "7")); var r := root.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(r, true)
+	var n := int(m.args.get("n", "7")); var r: RID = m.aisance.vue().get_viewport_rid(); m.aisance.mesure(true)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); var only := String(m.args.get("lieux", "0,1,2,3")).split(",")
-	print("PERF %s, qualité %d, échelle %.2f, %s" % [RenderingServer.get_current_rendering_method(), q, root.scaling_3d_scale, root.size])
+	print("PERF %s, qualité %d, échelle %.2f, %s" % [RenderingServer.get_current_rendering_method(), q, m.aisance.echelle(), root.size])
 	m._depart(Vector3(154.0, 0, -1345.0), 0.0); for i in 6: await process_frame      # premières images : préparation des shaders, hors mesure
 	for k in only:
 		var p: Array = PLACES[int(k)]; m.set_process(true); m._depart(Vector3(p[1], 0, p[2]), p[3])
-		root.disable_3d = true; for i in 24: await process_frame
-		root.disable_3d = false; for i in 2: await process_frame
+		m.aisance.coupe(true); for i in 24: await process_frame
+		m.aisance.coupe(false); for i in 2: await process_frame
 		m.set_process(false); if k == only[0]: await _measure(n, r)      # la première fois, des shaders se préparent encore
 		var o := await _measure(n, r); _row(p[0], o, 0.0)
 		if m.args.has("image"): root.get_texture().get_image().save_png("%s_%s.png" % [m.args.image, k])
@@ -32,7 +32,7 @@ func _measure(n: int, r: RID) -> Array:
 	for i in n + 2:
 		await process_frame
 		if i == 1: t0 = _used()
-		if i > 1: g.append(RenderingServer.viewport_get_measured_render_time_gpu(r)); c.append(RenderingServer.viewport_get_measured_render_time_cpu(r) + RenderingServer.get_frame_setup_time_cpu())
+		if i > 1: g.append(m.aisance.carte()); c.append(m.aisance.dessin() + RenderingServer.get_frame_setup_time_cpu())
 	g.sort(); c.sort()
 	for ty in 2: o.append(RenderingServer.viewport_get_render_info(r, ty, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)); o.append(RenderingServer.viewport_get_render_info(r, ty, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 	return [(_used() - t0) / n if t0 > 0.0 else g[n / 2], c[n / 2]] + o
@@ -44,7 +44,7 @@ func _used() -> float:
 	var w := f.get_line().get_slice(") ", 1).split(" "); return (float(w[11]) + float(w[12])) * 10.0
 
 func _hide(g: String) -> Callable:
-	var e: Environment = m.env; var v := root
+	var e: Environment = m.env; var v: Viewport = m.aisance.vue()
 	match g:
 		"ombres": m.sun.shadow_enabled = false; return func(): m.sun.shadow_enabled = true
 		"ciel": e.background_mode = Environment.BG_COLOR; return func(): e.background_mode = Environment.BG_SKY
