@@ -3,6 +3,10 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Chemins des itinéraires : « Bords » au départ
+- Choix de l'utilisateur sur maquettes : deux bords, « la zone entre les barres un tout petit peu éclairée ». `Voie.DEPART` = Bords ; lumière du milieu 0,16 → 0,27 (`milieu` dans `voie.gdshaderinc`), après comparaison de trois niveaux, et vraie lumière chaude à l'ombre (`eclat`) : la teinte seule y virait au mauve.
+- Vérifié : `voie`, `menu`, images en Haute et en Très légère avec le rendu simplifié (forêt et haute montagne, ombre et soleil). Pas joué à la main.
+
 ## 2026-12-24 · Casques et bonnets, huit tenues, chemins colorés
 - **Casques** : 14 de plus que le noir d'origine (visière, arête, freestyle, course, bonnets), modèles à nous, réglage « Casque », vus chez les amis. **Huit tenues** manteau + pantalon (22 en tout). Tout est libre.
 - **Chemins** : sur les itinéraires seulement (Forêt 1, Face est…), film translucide posé sur la neige, vert en forêt et dans les bois, orange ailleurs, qui s'allume à moins de 85 m et s'efface au loin, sous les skis et sur les pistes. Trois dessins dans les réglages. Fanions de Bois de Planchamp et de Forêt de Pierre Grosse passés au vert.

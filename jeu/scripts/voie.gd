@@ -3,15 +3,16 @@
 class_name Voie
 extends Node3D
 
-const GENRES := ["Film", "Bords", "Vagues", "Non"]      # Réglages → « Chemin des itinéraires » ; 0 est le choix de départ
+const GENRES := ["Film", "Bords", "Vagues", "Non"]      # Réglages → « Chemin des itinéraires »
+const DEPART := 1                       # choisi par l'utilisateur : deux bords, le milieu à peine éclairé
 const PAS := 6.0                        # écart entre deux points d'un tracé (chrono.gd)
 const BOUT := 5                         # segments par morceau
-# par quoi la neige est multipliée à l'ombre, puis au soleil ; lumière ajoutée (rouge, vert, bleu)
-const VERT := [Vector3(0.40, 1.0, 0.44), Vector3(0.22, 1.0, 0.36), Vector3(0.02, 0.30, 0.02)]
-const ORANGE := [Vector3(1.0, 0.40, 0.04), Vector3(1.0, 0.28, 0.05), Vector3(0.66, 0.19, 0.0)]
+# par quoi la neige est multipliée à l'ombre, puis au soleil ; lumière ajoutée (rouge, vert, bleu) ; lumière entre les deux bords, à l'ombre
+const VERT := [Vector3(0.40, 1.0, 0.44), Vector3(0.22, 1.0, 0.36), Vector3(0.02, 0.30, 0.02), Vector3(0.06, 0.20, 0.07)]
+const ORANGE := [Vector3(1.0, 0.40, 0.04), Vector3(1.0, 0.28, 0.05), Vector3(0.66, 0.19, 0.0), Vector3(0.37, 0.25, 0.06)]
 var hf: HeightField
 var mask: Mask
-var genre := 0
+var genre := DEPART
 var _l: Array = []                      # {p, w : demi-largeur, m : matière, a, b, loin, pres : force affichée}
 var _bouts: Array = []                  # {l, k, c : milieu, mi, tache}
 var _cases := {}                        # carré de 128 m -> morceaux
@@ -28,7 +29,7 @@ func _init(h: HeightField, m: Mask, lignes: Array, soleil: Texture2D) -> void:
 	hf = h; mask = m
 	for c in [[VERT, 3.6], [ORANGE, 5.6], [VERT, 5.6]]:
 		var s := ShaderMaterial.new(); s.shader = load("res://shaders/voie.gdshader"); s.next_pass = ShaderMaterial.new(); s.next_pass.shader = load("res://shaders/voie_lueur.gdshader"); _mats.append(s)
-		for e: ShaderMaterial in [s, s.next_pass]: e.set_shader_parameter("teinte", c[0][0]); e.set_shader_parameter("teinte_jour", c[0][1]); e.set_shader_parameter("lueur", c[0][2]); e.set_shader_parameter("large", c[1]); e.set_shader_parameter("sun_core", soleil); e.render_priority = -2 if e == s else -1      # la teinte toujours avant la lueur, les deux avant les traces
+		for e: ShaderMaterial in [s, s.next_pass]: e.set_shader_parameter("teinte", c[0][0]); e.set_shader_parameter("teinte_jour", c[0][1]); e.set_shader_parameter("lueur", c[0][2]); e.set_shader_parameter("eclat", c[0][3]); e.set_shader_parameter("large", c[1]); e.set_shader_parameter("sun_core", soleil); e.render_priority = -2 if e == s else -1      # la teinte toujours avant la lueur, les deux avant les traces
 	for l in lignes:
 		if not l.has("glade") and not l.has("free"): continue
 		var i := _l.size(); var g: bool = l.has("glade"); _l.append({"p": l.p, "w": 3.6 if g else 5.6, "m": 0 if g else 2 if bois(l.name) else 1, "a": l.s0, "b": l.s1, "force": 0.0})

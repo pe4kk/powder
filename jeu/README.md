@@ -66,8 +66,8 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 - Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir, et cinq autres à gagner).
 - Au pied d'une remontée, **E** (manette : RB) t'emmène en haut.
 - **8 itinéraires hors-piste** chronométrés, balisés de fanions orange (verts pour les deux en forêt) : Face est de l'Aiguille Rouge, Grand Col – La Gurraz, Combe du Mont de la Gurraz, Glacier de Turia, Col d'Entreporte, Combe des Frettes, Bois de Planchamp, Forêt de Pierre Grosse.
-- **Chemin des itinéraires** : un film translucide posé sur la neige montre le passage, vert en forêt (Forêt 1 à 44, Bois de Planchamp, Forêt de Pierre Grosse), orange en haute montagne ; il s'allume à moins de 85 m d'un tracé,
-  jamais sur une piste. Réglages → « Chemin des itinéraires » : Film, Bords, Vagues, Non (`--voie=0` à `3`). Code : `scripts/voie.gd` (couleurs `VERT` et `ORANGE`, portée dans `regle`), dessin : `shaders/voie.gdshader`.
+- **Chemin des itinéraires** : deux bords colorés posés sur la neige, l'espace entre eux à peine éclairé, montrent le passage, vert en forêt (Forêt 1 à 44, Bois de Planchamp, Forêt de Pierre Grosse), orange en haute montagne ; il s'allume à moins de 85 m d'un tracé,
+  jamais sur une piste. Réglages → « Chemin des itinéraires » : Film, Bords (au départ), Vagues, Non (`--voie=0` à `3`). Code : `scripts/voie.gd` (couleurs `VERT` et `ORANGE`, portée dans `regle`), dessin : `shaders/voie.gdshader`.
   Contrôle : `tests/banc.sh voie` (collé au relief, sans trou, absent des pistes).
 
 ## Figures, points et rangs

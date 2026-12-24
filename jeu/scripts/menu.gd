@@ -233,7 +233,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"slow": return clampi(int(opts.get("slow", 1)), 0, 1)
 			"skis": return clampi(int(opts.get("skis", 0)), 0, Skis.LISTE.size() - 1)
 			"casque": return clampi(int(opts.get("casque", 0)), 0, Casques.LISTE.size() - 1)
-			"voie": return clampi(int(opts.get("voie", 0)), 0, Voie.GENRES.size() - 1)
+			"voie": return clampi(int(opts.get("voie", Voie.DEPART)), 0, Voie.GENRES.size() - 1)
 			"bag": return clampi(int(opts.get("bag", 1)), 0, 1)
 			"lens": return clampi(int(opts.get("lens", 0)), 0, SkierBody.LENS.size() - 1)
 			"cam": return clampi(int(opts.get("cam", 0)), 0, 2)
