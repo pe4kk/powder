@@ -270,6 +270,10 @@ func _parti(w: One) -> void: w.path = -1; w.fresh = false; w.wait = _rng.randf_r
 
 func _respawn(w: One, me: Vector3) -> void:
 	_parti(w); var idx := w.i; var q0 := Vector2(me.x, me.z)
+	if few < 1.0:                                            # qualités légères : pas plus de monde en route qu'il n'en faut
+		var n := 0
+		for o in who: if o.path >= 0: n += 1
+		if n >= int(who.size() * few) + 3: return
 	var bon := func(k: int, s: float) -> bool:      # ni trop près, ni sous ses yeux (très loin, un fondu suffit)
 		var q := _pt(paths[k], s); var d := q.distance_to(q0)
 		if d > 450.0 or d < (25.0 if _coupe else 60.0) or (quiet and paths[k].name == "Cachette"): return false
@@ -324,6 +328,7 @@ func update(dt: float, me: Vector3) -> void:
 	_turn += 1; _budget = 5; _yeux = 1 if pas > 0.05 else 3; var every := clampi(int(pas / dt + 0.1), 1, 16) if dt > 0.0 else 1
 	for i in who.size():
 		var w := who[i]; w.wait -= dt; w.acc += dt
+		if w.path < 0 and w.wait > 0.0 and not _coupe and w.f == w.but: w.acc = 0.0; continue
 		var off := w.path >= 0 and w.fall <= 0.0 and not w.fresh and every > 1 and w.pos.distance_squared_to(me) > 2025.0
 		var e := every * 2 if off and w.pos.distance_squared_to(me) > 22500.0 else every      # à plus de 150 m, deux fois moins souvent
 		if off and (_turn + i) % e != 0: w.n.position += w.glide * dt; continue

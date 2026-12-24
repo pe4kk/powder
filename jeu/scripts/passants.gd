@@ -53,6 +53,9 @@ class Un:
 	var file := -1
 	var file_v := -1             # file pleine : il attend à côté
 	var rang := 0
+	var pente := 0.0             # pente du quai sous ses skis, mesurée une image sur quatre
+	var pente_v := 0.0
+	var pente_n := 0
 	var ligne := {}
 	var siege := -1
 	var px := 0.0
@@ -175,7 +178,10 @@ func _pose(u: Un) -> void:
 	if u.etat == "siege": return
 	var up := Vector3.UP; var f := Vector3(sin(u.yaw), 0, cos(u.yaw))
 	if u.skis:
-		if u.file >= 0: up = Vector3(0, 1, 0) - f * (_sol(u, u.pos.x + f.x * 0.5, u.pos.z + f.z * 0.5) - _sol(u, u.pos.x - f.x * 0.5, u.pos.z - f.z * 0.5)); up = up.normalized()
+		if u.file >= 0:
+			if u.pente_n % 4 == 0 or u.etat != "patine": u.pente_v = _sol(u, u.pos.x + f.x * 0.5, u.pos.z + f.z * 0.5) - _sol(u, u.pos.x - f.x * 0.5, u.pos.z - f.z * 0.5)
+			u.pente = lerpf(u.pente, u.pente_v, 0.25) if u.pente_n > 0 and u.etat == "patine" else u.pente_v
+			u.pente_n += 1; up = (Vector3(0, 1, 0) - f * u.pente).normalized()
 		else: up = hf.normal(u.pos.x, u.pos.z, 1.0)
 		f = (f - up * f.dot(up)).normalized()
 	u.n.transform = Transform3D(Basis(up.cross(f), up, f).scaled_local(Vector3.ONE * u.size), u.pos + up * 0.005)
