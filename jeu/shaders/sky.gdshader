@@ -3,12 +3,21 @@ shader_type sky;
 #include "res://shaders/air.gdshaderinc"
 global uniform float g_beau;          // 1 en qualité Haute
 uniform vec3 zenith; uniform vec3 middle; uniform vec3 streak; uniform float streaks = 0.6; uniform float power = 1.0; uniform float high = 0.0;      // altitude : 0 dans la vallée, 1 au sommet
+float nues(vec2 p, int n) { float a = 0.5, s = 0.0; for (int i = 0; i < n; i++) { s += a * air_noise(p); p = vec2(p.x * 1.62 - p.y * 1.22, p.x * 1.22 + p.y * 1.62) + 3.7; a *= 0.5; } return s; }
 void sky() {
 	vec3 d = EYEDIR; float h = max(d.y, 0.0);
 	vec3 low = air_color(d, 40000.0);
 	vec3 c = mix(low, middle, smoothstep(0.0, 0.20, h)); c = mix(c, zenith * mix(vec3(1.0), vec3(0.52, 0.60, 0.74), high), smoothstep(0.12, mix(0.75, 0.60, high), h));
 	float s = max(dot(d, g_sun), 0.0);
-	if (h > 0.03 && h < 0.48) {      // plus bas et plus haut, aucune bande
+	if (g_beau > 0.5) {      // Haute : voiles d'altitude effilochés par le vent, en vraie perspective, avec un côté au soleil et un côté à l'ombre
+		if (h > 0.012) {
+			vec2 q = d.xz / (h + 0.16), v = vec2(dot(q, vec2(0.83, 0.56)), dot(q, vec2(-0.56, 0.83))); v += (vec2(air_noise(q * 0.55 + 4.0), air_noise(q * 0.55 + 27.0)) - 0.5) * vec2(1.1, 1.5);
+			float place = air_noise(q * 0.33 + 8.4), gros = nues(v * vec2(0.62, 1.55), 5), fil = nues(v * vec2(1.5, 8.5) + gros * 1.8, 4);
+			float a = smoothstep(0.60, 1.02, gros + (place - 0.5) * 0.62 + (fil - 0.47) * 0.42); a = a * (0.62 + 0.75 * fil) * smoothstep(0.012, 0.10, h) * (1.0 - 0.55 * smoothstep(0.45, 0.95, h));
+			vec2 ls = normalize(vec2(dot(g_sun.xz, vec2(0.83, 0.56)), dot(g_sun.xz, vec2(-0.56, 0.83)))); float om = clamp(0.62 + (gros - nues(v * vec2(0.62, 1.55) + ls * 0.22, 3)) * 2.6, 0.0, 1.0);
+			c = mix(c, mix(mix(mix(streak, middle, 0.55) * 1.05, streak * 1.75, om), g_glow * 2.1, s * s * s * 0.7), clamp(a, 0.0, 1.0) * min(1.0, streaks * 1.1 + 0.25));
+		}
+	} else if (h > 0.03 && h < 0.48) {      // plus bas et plus haut, aucune bande
 		// bandes horizontales enroulées autour du ciel (aucune convergence vers l'horizon)
 		// inclinées et gondolées : à hauteur constante elles faisaient des anneaux autour du soleil
 		vec2 q = normalize(d.xz + 1e-5); float hh = h + 0.055 * dot(q, vec2(0.8, 0.6)) + 0.04 * (air_noise(q * 1.3 + 5.0) - 0.5);

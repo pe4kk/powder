@@ -24,7 +24,7 @@ void fragment() {
 	c *= mix(v_tint, vec3(1.0), white);
 	c *= mix(vec3(1.0), vec3(0.62, 0.69, 0.82), max(cliff, snow_on_top) * (1.0 - white));      // schiste froid : le soleil le réchauffe assez
 	c *= mix(vec3(1.0), vec3(1.60, 0.90, 0.60), max(cliff, snow_on_top) * (1.0 - white) * (1.0 - smoothstep(420.0, 900.0, distance(v_w.xz, vec2(3760.0, 4090.0)))));      // la roche rouille qui donne son nom à l'Aiguille Rouge
-	float vire = 0.0;
+	float vire = 0.0, casse = 0.0; vec3 eclat = vec3(0.0, 1.0, 0.0);
 	float rk = max(cliff, snow_on_top) * (1.0 - white);
 	if (rk > 0.0) {      // schiste : bancs inclinés, clairs et sombres, et à l'ombre un gris moins bleu
 		// épaisseurs inégales, décalées d'un pan à l'autre et interrompues : à pas régulier, on lisait du bardage
@@ -37,10 +37,16 @@ void fragment() {
 			vec3 nw = abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec2 p = nw.x > nw.z ? v_w.zy : v_w.xy; if (nw.y > 0.75) p = v_w.xz; p += v_id * 17.0;
 			float px = max(fwidth(p.x), fwidth(p.y)), pr = 1.0 - smoothstep(0.03, 0.14, px), mi = 1.0 - smoothstep(0.12, 0.55, px);
 			c *= 1.0 + ((air_noise(p * 2.2) - 0.5) * 0.34 * mi + (air_noise(p * 11.0) - 0.5) * 0.20 * pr);
-			float fi = abs(air_noise(vec2(p.x * 0.75 + p.y * 0.22, p.y * 0.16)) - 0.5), fj = abs(air_noise(vec2(p.x * 0.5 - p.y * 0.35, p.y * 0.4 + 40.0)) - 0.5);
-			c *= 1.0 - 0.62 * mi * max(1.0 - smoothstep(0.010, 0.022 + px * 0.10, fi), 0.7 * (1.0 - smoothstep(0.006, 0.016 + px * 0.10, fj)));
-			c = mix(c, vec3(0.20, 0.17, 0.075), 0.42 * mi * smoothstep(0.62, 0.74, air_noise(p * 0.9 + 60.0)) * smoothstep(0.40, 0.60, air_noise(p * 6.0)));
-			vire = max(vire, 0.55 * mi * smoothstep(0.60, 0.78, air_noise(p * vec2(0.55, 1.7) + 90.0)) * smoothstep(0.30, 0.62, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * smoothstep(0.35, 0.65, air_noise(p * 5.0 + 11.0)));
+			// la grande face se casse en éclats : triangles inégaux, chacun penché à sa façon, à deux tailles ; la neige tient sur ceux qui regardent le ciel
+			vec3 nm = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, ta = normalize(cross(vec3(0.13, 1.0, 0.07), nm)), tb = cross(nm, ta); vec2 ec = vec2(0.0); float te = 0.0;
+			vec2 q0 = (p + (vec2(air_noise(p * 0.45), air_noise(p * 0.45 + 31.0)) - 0.5) * 0.9) * vec2(1.0, 0.62);
+			for (int k = 0; k < 2; k++) {
+				float T = k == 0 ? 2.3 : 0.75, a = (k == 0 ? 0.95 : 0.55) * (1.0 - smoothstep(T * 0.12, T * 0.5, px)); if (a <= 0.0) continue;
+				vec2 u = q0 / T, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, f = u - v0, id = i * 1.7 + (f.x > f.y ? 11.0 : 47.0) + v_id * 90.0; vec2 h = vec2(air_hash(id), air_hash(id + 23.0)) - 0.5; ec += h * a; te += h.x * a;
+			}
+			eclat = normalize(nm + ta * ec.x + tb * ec.y * 0.9); casse = rk; c *= 1.0 + 0.42 * te;
+			c = mix(c, vec3(0.20, 0.17, 0.075), 0.30 * mi * smoothstep(0.62, 0.74, air_noise(p * 0.9 + 60.0)) * smoothstep(0.40, 0.60, air_noise(p * 6.0)));
+			vire = max(vire, 0.95 * mi * smoothstep(0.55, 0.59, eclat.y + (air_noise(p * 7.0 + 11.0) - 0.5) * 0.12) * smoothstep(0.10, 0.34, nm.y));
 		}
 		float ep = g_beau > 0.5 ? 0.42 * smoothstep(0.42, 0.72, rn) * (0.45 + 0.9 * air_noise(v_w.xz * 1.7 + v_w.y)) : 0.24;      // Haute : la neige s'amincit aux deux bouts de la vire
 		vire = max(vire * cliff, cliff * step(0.72, q) * (g_beau > 0.5 ? step(0.42, rn) : run) * (1.0 - smoothstep(ep, ep + max(0.03, fw), fract(b))) * (1.0 - smoothstep(0.5, 1.2, fw)) * smoothstep(0.30, 0.42, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));      // neige retenue sur les vires
@@ -53,6 +59,7 @@ void fragment() {
 		vec3 t = abs(fract(vec3(dot(g, vec2(0.17, 0.08)), dot(g, vec2(-0.09, 0.21)), dot(g, vec2(0.24, -0.19)))) - 0.5);
 		float e = up - 0.60 + (t.x + t.y + t.z - 0.75) * 0.09 + (air_noise(v_w.xz / 13.0 + 7.0) - 0.5) * 0.24 + (air_noise(v_w.xz / 3.1) - 0.5) * 0.05, w = fwidth(e); s = max(s, smoothstep(-w, w, e));
 	}      // pans les moins raides : la neige les mange, plus de triangle nu posé sur la pente
+	if (casse > 0.0) NORMAL = normalize((VIEW_MATRIX * vec4(eclat, 0.0)).xyz);
 	if (g_beau > 0.5 && max(s, white) > 0.4) {      // Haute : un manteau de neige soufflé, arrondi, au lieu d'un pan de papier blanc
 		vec2 q = v_w.xz; float px = max(fwidth(q.x), fwidth(q.y)), pr = 1.0 - smoothstep(0.05, 0.4, px);
 		vec2 e = vec2(0.12, 0.0); float h = air_noise(q * vec2(0.9, 0.55)) + 0.35 * air_noise(q * 2.6 + 9.0);

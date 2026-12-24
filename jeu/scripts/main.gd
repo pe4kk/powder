@@ -400,8 +400,9 @@ func _apply_options() -> void:
 func _beau(on: bool) -> void:
 	RenderingServer.global_shader_parameter_set("g_beau", 1.0 if on else 0.0)
 	var o: Dictionary = Mood.M[int(args.get("mood", menu.opts.mood))]
-	env.tonemap_exposure = o.expo * (0.90 if on else 1.0); env.adjustment_contrast = 1.10 if on else 1.05; env.adjustment_saturation = o.sat * (1.04 if on else 1.0)
-	env.ambient_light_color = (o.amb as Color).lerp(Color(0.74, 0.80, 0.96), 0.30 if on else 0.0); env.ambient_light_energy = o.amb_e * (1.10 if on else 1.0)      # ombres moins « plastique bleu », éclairées par tout le ciel
+	env.tonemap_exposure = o.expo * (0.83 if on else 1.0); env.adjustment_contrast = 1.14 if on else 1.05; env.adjustment_saturation = o.sat * (1.04 if on else 1.0)
+	env.ambient_light_color = (o.amb as Color).lerp(Color(0.76, 0.81, 0.93), 0.52 if on else 0.0); env.ambient_light_energy = o.amb_e * (1.24 if on else 1.0)      # ombres moins « plastique bleu », éclairées par tout le ciel
+	RenderingServer.global_shader_parameter_set("g_far", Mood._v(o.far, o.halo) * (Vector4(1.62, 1.60, 1.56, 1.0) if on else Vector4.ONE))      # horizon lumineux, pas gris
 	env.glow_intensity = 0.38 if on else 0.25; env.glow_bloom = 0.03 if on else 0.0
 var _q := -1
 func _quality(q: int) -> void:

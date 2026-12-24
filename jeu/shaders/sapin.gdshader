@@ -31,6 +31,14 @@ void fragment() {
 	//AIGUILLES
 	vec3 c = COLOR.rgb; float white = step(0.5, min(c.r, min(c.g, c.b)));
 	ALBEDO = c * mix(v_tint * v_bas, vec3(mix(1.0, v_bas, 0.3)), white); v_vert = 1.0 - white;
+	if (g_beau > 0.5 && white > 0.5) {      // Haute, de près : la neige des branches est gonflée et grumeleuse, pas pliée comme du carton
+		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float pr = 1.0 - smoothstep(0.008, 0.045, fwidth(w.x) + fwidth(w.y));
+		if (pr > 0.0) {
+			vec2 q = w.xz + w.y * vec2(0.7, 0.4); float h = air_noise(q * 5.0) + 0.45 * air_noise(q * 14.0); vec2 d = vec2(air_noise((q + vec2(0.05, 0.0)) * 5.0) + 0.45 * air_noise((q + vec2(0.05, 0.0)) * 14.0), air_noise((q + vec2(0.0, 0.05)) * 5.0) + 0.45 * air_noise((q + vec2(0.0, 0.05)) * 14.0)) - h;
+			vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.30 * pr) - vec3(d.x, 0.0, d.y) * 1.7 * pr); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+			ALBEDO *= mix(vec3(1.0), vec3(0.80, 0.86, 0.96), pr * smoothstep(0.85, 0.35, h));
+		}
+	}
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0; FOG = v_air;
 }
