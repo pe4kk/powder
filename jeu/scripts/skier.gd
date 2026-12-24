@@ -836,7 +836,7 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 	if flip_way != 0:
 		var a := absf(flip); var left := TAU - a; var same := hold and signf(f) == float(flip_way)
 		var need := left / maxf(0.12, eta - 0.16)
-		if not same and not reste and absf(_flips) > 1.5 * TAU and a < 0.9: reste = true; flip_v *= RESTE      # lâché juste après la verticale
+		if not same and not reste and absf(_flips) > 1.5 * TAU and a < 0.9: reste = true; flip_v *= _elan_reste()      # lâché juste après la verticale
 		if same: reste = false                                           # il en remet un
 		var w := lerpf(clampf(need, 7.4, 8.8), 8.8, boule if same else 0.0)      # touche tenue : groupé, il tourne à sa vitesse ; un peu plus vite si le sol approche
 		if not same:
@@ -850,7 +850,7 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 		if a2 >= TAU:
 			_flips += TAU * flip_way
 			if same and (eta > 0.66 or absf(_flips) > 1.5 * TAU): a2 -= TAU; events.append("trick")        # touche tenue : on enchaîne tant qu'il reste de quoi finir un tour ; au premier salto le jeu arrête à temps, à partir du deuxième c'est au joueur de lâcher
-			elif absf(_flips) > 1.5 * TAU or absf(spin) > 2.0 * PI and absf(spin_v) > 3.0: a2 -= TAU; reste = true; flip_v *= RESTE * (1.0 if absf(_flips) > 1.5 * TAU else 0.75); _fresh.erase("f")      # ouvert tôt, il arrive lentement et tient presque debout ; ouvert tard, il continue de basculer
+			elif absf(_flips) > 1.5 * TAU or absf(spin) > 2.0 * PI and absf(spin_v) > 3.0: a2 -= TAU; reste = true; flip_v *= _elan_reste() * (1.0 if absf(_flips) > 1.5 * TAU else 0.75); _fresh.erase("f")      # ouvert tôt, il arrive lentement et tient presque debout ; ouvert tard, il continue de basculer
 			else: a2 = 0.0; flip_way = 0; _fresh.erase("f")
 		elif a2 == 0.0 and not same: flip_way = 0; reste = false; _fresh.erase("f")
 		flip = a2 * (flip_way if flip_way != 0 else 1)
@@ -890,7 +890,8 @@ func _spin(dt: float, steer: float) -> float:
 	spin_v = move_toward(spin_v, goal, dt * (34.0 if absf(steer) >= 0.12 else 60.0))
 	return spin_v * dt
 
-const RESTE := 0.55                   # vitesse de salto gardée en passant debout, à partir du deuxième
+const RESTE := [0.42, 0.62]           # vitesse de salto gardée en passant debout, à partir du deuxième : saltos seuls, puis avec au moins une vrille complète (un cork est plus dur à arrêter)
+func _elan_reste() -> float: return lerpf(RESTE[0], RESTE[1], smoothstep(PI, 1.8 * PI, absf(spin)))
 const CORK := 0.15                    # salto et vrille ensemble : part de vitesse perdue
 const GRABS := ["Safety", "Mute", "Tail", "Truck Driver"]
 ## nom et points de la figure qui vient de se poser

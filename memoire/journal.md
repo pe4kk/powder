@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Tour 2 du skieur : murs, box, doubles saltos (sur la branche)
+- **Immeubles** : on n'entre presque plus dedans depuis le toit du voisin ou le bord d'un toit (`tests/voisins.gd` : 317 entrées sur 1175 essais avant, 1 sur 1315 après, vers (-1745, 2442)). Contrepartie : on reste plus souvent poussé contre un mur, sur un toit ; T ramène sur la piste.
+- **Box** : elles tanguent, il faut corriger un peu. **Doubles saltos et corks** : un reste de rotation à arrêter avec la touche inverse ; réglage `RESTE` dans `skier.gd` (saltos seuls, corks), en cours de mesure.
+- **Aussi** : frein + flèche dosé (70 km/h : arrêt en 20 m), vrai virage récompensé en poudreuse plutôt que le frétillement, saut trop long mais droit rattrapé en vacillant, salto refusé visible sur le corps.
+- Rien joué à la main. Figures extrêmes (2160, quadruples) à revérifier avant livraison.
+
 ## 2026-12-24 · Tour 1 de l'artiste (sur la branche)
 - **Haute** : velours plus fin, facettes de poudreuse adoucies, vagues de vent, arêtes lointaines, parois en éclats, planches et reflets sur cabanes et gares, sapins plus vrais, nuages filés ; lumière moins bleue et neige moins brûlée (Moyenne aussi). Partout : chaussures de ski noires.
 - Coût en Haute : au plus 2 à 3 %, dans le bruit. Une cinquantaine de contrôles repassés sur skieur et optimisation réunis. Rien vu en mouvement ; scintillement à surveiller.
