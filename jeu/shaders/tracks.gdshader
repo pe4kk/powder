@@ -8,19 +8,27 @@ varying float v_dist;
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 varying float v_sunlit;
-void vertex() { v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz), 0.0).rgb, g_mood)); v_dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }
+varying float v_pale;
+void vertex() {
+	v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz), 0.0).rgb, g_mood));
+	vec4 vu = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); v_dist = length(vu.xyz); v_pale = 1.0;
+	// de loin, le sillon est plus fin qu'un pixel et se hachait en pointillés : élargi pour couvrir un pixel, et plus pâle d'autant
+	vec3 cote = vec3(UV2.x, 0.0, UV2.y) * sign(UV.x) * 0.05; vec4 a = PROJECTION_MATRIX * vu; vec4 b = PROJECTION_MATRIX * (vu + MODELVIEW_MATRIX * vec4(cote, 0.0));
+	if (a.w > 1.0 && b.w > 1.0) { float px = length((b.xy / b.w - a.xy / a.w) * VIEWPORT_SIZE) * 0.5; float gros = clamp(0.9 / max(px, 0.02), 1.0, 9.0); VERTEX += cote * (gros - 1.0); v_pale = 1.0 / gros; }
+}
 void fragment() {
-	float x = UV.x, ax = abs(x), sx = sign(x);
-	float k = UV.y * mix(0.35, 1.0, v_sunlit) * (1.0 - smoothstep(120.0, 400.0, v_dist));
-	float wall = smoothstep(0.12, 0.55, ax) * (1.0 - smoothstep(0.6, 0.85, ax));
-	float rim = smoothstep(0.8, 0.92, ax) * (1.0 - smoothstep(0.94, 1.0, ax));
-	float dz = sx * (wall * 0.75 - rim * 0.5);
-	vec2 s = UV2;
-	vec3 n = normalize(vec3(-s.x * dz, 1.0, -s.y * dz));
-	float sy = max(sun_dir.y, 0.25);
-	float shade = max(dot(n, sun_dir), 0.0) / sy;
-	float bottom = 1.0 - smoothstep(0.15, 0.5, ax);
-	float f = clamp(mix(1.0, shade, 0.75), 0.6, 1.12) * (1.0 - 0.08 * bottom);
+	float k = UV.y * mix(0.35, 1.0, v_sunlit) * (1.0 - smoothstep(120.0, 400.0, v_dist)) * min(1.0, v_pale * 1.5);
+	float sy = max(sun_dir.y, 0.25), l = min(fwidth(UV.x), 2.0), f = 0.0;
+	int n = l < 0.25 ? 1 : 5;      // un pixel couvre une bonne part du sillon : moyenne de ce qu'il voit
+	for (int i = 0; i < n; i++) {
+		float x = clamp(UV.x + l * ((float(i) + 0.5) / float(n) - 0.5), -1.0, 1.0), ax = abs(x);
+		float wall = smoothstep(0.12, 0.55, ax) * (1.0 - smoothstep(0.6, 0.85, ax));
+		float rim = smoothstep(0.8, 0.92, ax) * (1.0 - smoothstep(0.94, 1.0, ax));
+		float dz = sign(x) * (wall * 0.75 - rim * 0.5);
+		float shade = max(dot(normalize(vec3(-UV2.x * dz, 1.0, -UV2.y * dz)), sun_dir), 0.0) / sy;
+		f += clamp(mix(1.0, shade, 0.75), 0.6, 1.12) * (1.0 - 0.08 * (1.0 - smoothstep(0.15, 0.5, ax)));
+	}
+	f /= float(n);
 	float g = max(mix(1.0, f, k), 0.56);      // l'ombre du sillon prend le bleu du ciel, comme toutes les autres ombres sur la neige
 	ALBEDO = g < 1.0 ? pow(vec3(g), vec3(1.30, 1.0, 0.55)) : vec3(g);
 #if CURRENT_RENDERER == RENDERER_MOBILE

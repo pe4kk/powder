@@ -16,6 +16,8 @@ var hud_speed: Label
 var hud_piste: Label
 var hud_msg: Label
 var tracks: Tracks
+var traces_amis: Tracks                 # celles des autres joueurs, et celles des skieurs du domaine : à part, pour ne jamais user la place des nôtres
+var traces_foule: Tracks
 var wake: Wake
 var bench: Bench
 var spray: GPUParticles3D
@@ -161,6 +163,8 @@ func _ready() -> void:
 	body = SkierBody.new()
 	add_child(body)
 	tracks = Tracks.new(Mood.sun_dir(1))
+	tracks.max_batches = 260; traces_amis = Tracks.new(Mood.sun_dir(1)); traces_foule = Tracks.new(Mood.sun_dir(1)); traces_amis.max_batches = 400; traces_foule.max_batches = 120
+	for t in [traces_amis, traces_foule]: t.partage(tracks.material); add_child(t)
 	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
 	wake = Wake.new(core, tex.sun_core); add_child(wake)
 	bench = Bench.new(); bench.core = core; bench.depart = _depart; add_child(bench)
@@ -519,7 +523,7 @@ func _process(dt: float) -> void:
 		if not frozen:
 			slalom.frame(dt)
 			if not args.has("shot"):
-				crowd.update(dt, skier.pos)
+				crowd.update(dt, skier.pos); _traces_foule()
 				_bump()
 		var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 		if stick.length() > 0.2: look_off = look_off.lerp(Vector2(-stick.x * 2.4, -stick.y * 0.7), minf(1.0, dt * 6.0))
@@ -1101,6 +1105,30 @@ func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	var cm := cloud.process_material as ParticleProcessMaterial
 	cm.direction = (side * 0.8 + Vector3(0, 0.55, 0) + skier.vel * 0.05).normalized(); cm.initial_velocity_min = 1.0 + sp * 0.12; cm.initial_velocity_max = 2.0 + sp * 0.28
 
+## largeur et force d'une trace, selon la neige et l'appui
+static func _trait(piste: float, appui: float, deep: float) -> Vector2: return Vector2((0.09 + appui) * (1.7 - piste * 0.7) + 0.13 * deep, 1.0 - piste * 0.15 + 0.45 * deep)
+
+## les amis laissent leurs traces, même loin de nous : on les retrouve en passant là où ils sont passés
+func _traces_amis() -> void:
+	for a: Reseau.Ami in reseau.amis.values():
+		if a.poses.is_empty(): continue
+		var g := a.corps.global_transform; var pts := []; var v: Vector3 = a.poses[-1].vel; var pose := v.length() > 0.5
+		for k in 2:
+			var w: Vector3 = (a.corps.skis[k].global_transform if a.corps.visible else g * Transform3D(Basis(), Vector3(0.11 - 0.22 * k, 0, 0))) * Vector3(0, 0, -0.3); var h := core.height(w.x, w.z)
+			pose = pose and absf(w.y - h) < 0.35; w.y = h; pts.append(w)
+		if not pose or g.basis.y.y < 0.35 or pts[0].distance_to(pts[1]) > 1.6: traces_amis.reset(a.id); continue      # en l'air, sur un toit, assis, ou par terre
+		var p := mask.piste(g.origin.x, g.origin.z); var f := Vector3(v.x, 0, v.z).normalized(); var x := Vector3(g.basis.z.x, 0, g.basis.z.z).normalized(); var t := _trait(p, minf(0.30, 0.40 * (1.0 - absf(f.dot(x)))) + 0.02, 1.0 - p)
+		traces_amis.add(pts, g.basis.x, t.x, t.y, a.id)
+
+## les skieurs du domaine aussi, à côté de nous : un quart d'entre eux par image
+func _traces_foule() -> void:
+	for i in range(frames % 4, crowd.who.size(), 4):
+		var w := crowd.who[i]; var v := Vector3(w.vel.x, 0, w.vel.z)
+		if w.path < 0 or not w.n.visible or w.fall > 0.0 or v.length() < 0.8 or w.pos.distance_squared_to(skier.pos) > 90000.0: traces_foule.reset(i); continue
+		var x := w.n.global_basis.x; x = Vector3(x.x, 0, x.z).normalized(); var pts := []
+		for k in 2: var q: Vector3 = w.pos + x * (0.11 - 0.22 * k) * w.size; q.y = core.height(q.x, q.z); pts.append(q)
+		var t := _trait(mask.piste(w.pos.x, w.pos.z), absf(w.lean) * 0.05, 0.0); traces_foule.add(pts, x, t.x * w.size, t.y, i)
+
 func _update_snow_fx() -> void:
 	var sp := skier.speed()
 	var on := skier.grounded and skier.crash_t <= 0.0 and sp > 0.5
@@ -1350,7 +1378,7 @@ func _ensemble(dt: float) -> void:
 		if not map_view.amis.is_empty(): map_view.amis = []; mini_map.amis = []; map_view.voir_amis(); mini_map.queue_redraw()
 		return
 	if not bench.on: reseau.envoyer(dt, body, Vector3.ZERO if menu.visible or map_view.visible else skier.vel)
-	reseau.montrer(camera.global_position)
+	reseau.montrer(camera.global_position); _traces_amis()
 	var l := []
 	for a: Reseau.Ami in reseau.amis.values(): if not a.poses.is_empty(): l.append([Vector2(a.pos.x, a.pos.z), a.cap, a.nom])
 	map_view.amis = l; mini_map.amis = l

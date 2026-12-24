@@ -71,7 +71,7 @@ Menu → Carnet de découvertes → **Collection de figures** : 73 figures à r�
 le nombre de fois. Du 180 au **2160**, jusqu'aux quadruples corks. Une nouvelle s'annonce d'une ligne en bas de l'écran.
 
 - **De la vitesse en plus** : chaque figure posée fait aller un peu plus vite pendant 15 s, partout, course ou non : 180 → 1,2 %, 360 → 2 %, Backflip → 3 %, 720 → 4 %, Double Cork 720 → 9 %, Triple Cork 1080 → 13 % (`Skier.part`),
-  multiplié par 1 (posé de justesse) à 1,5 (parfaitement dans l'axe). Un petit saut donne moins, la même figure refaite dans la minute deux puis trois fois moins. Les bonus s'ajoutent, 20 % au plus ; une chute efface tout. Le nom de la figure
+  multiplié par 1 (posé de justesse) à 1,5 (parfaitement dans l'axe). Un petit saut donne moins, la même figure refaite dans la minute deux puis trois fois moins. Les bonus s'ajoutent, 20 % au plus, et chaque figure relance les 15 s de l'ensemble ; plus de vitesse donne plus de hauteur sur un tremplin, et l'impulsion des jambes monte d'autant ; une chute efface tout. Le nom de la figure
   affiche le gain, puis le total reste en petit au-dessus de la vitesse. Contrôle : `tests/banc.sh gain`.
 - **Tourner plus vite** : après un tour et demi, ou après un premier salto, tenir un grab (Espace) accélère peu à peu la rotation. Il faut lâcher à temps pour se poser dans l'axe.
 - Salto et vrille ensemble (cork) tournent 15 % moins vite qu'une vrille ou un salto seul (`CORK`, dans `skier.gd`).

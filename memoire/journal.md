@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Enchaîner pour s'envoler ; traces de ski qui restent, celles des autres aussi
+- **Élan** : chaque figure relance les 15 s de tout l'élan déjà gagné, et l'élan sert aussi à l'impulsion des jambes. Première table de la ligne noire, avec 20 % d'élan : 4,3 → 5,8 m au-dessus de la lèvre, 2,6 → 3,2 s en l'air, réception toujours sans choc dangereux.
+- **Traces** (`tracks.gd`) : un segment s'allonge en ligne droite au lieu d'en ajouter un tous les 30 cm ; environ 50 km de traces gardés au lieu de 3, même après un changement d'endroit. Les amis en laissent, même loin de nous ; les skieurs du domaine aussi, à moins de 300 m de nous. Elles durent le temps de la partie, et celui qui rejoint ne voit que celles faites après son arrivée.
+- Au loin, les traces se hachaient en pointillés (plus fines qu'un pixel) : élargies à un pixel et pâlies d'autant (`tracks.gdshader`), rendu simplifié compris.
+- Vérifié : `traces` (nouveau), `gain`, `amis`, `hasard`, image des traces. Environ 0,1 ms par image de calcul ici. Pas joué à la main, pas essayé entre deux vrais PC.
+
 ## 2026-12-24 · Figures qui donnent de la vitesse, réceptions et médailles plus dures, marche arrière plus lente
 - **Figures** : une figure posée donne de la vitesse en plus pendant 15 s (360 → 2 %, Backflip → 3 %, Double Cork 720 → 9 %, Triple Cork 1080 → 13 %), × 1 à 1,5 selon l'arrivée, 20 % au plus en tout, effacé par une chute. Remplace le « temps retiré au chrono », essayé le même jour puis changé par l'utilisateur. Ordre de grandeur : 9 % pendant 15 s font gagner 1,4 s ; un 360, 0,3 s.
 - **Réceptions** : lâcher les touches n'importe quand se posait presque toujours, parce que le jeu finissait seul la rotation. Aide réduite sur les vrais sauts, entière sur les petits ; angles permis environ 10 % plus serrés. Joueur qui appuie au hasard (`tests/brouillon.gd`, nouveau) : 25 → 32 % de chutes ; joueur soigné inchangé sur les figures courantes, double salto un peu plus dur (posé 85 → 77 % depuis un siège à 17 m).

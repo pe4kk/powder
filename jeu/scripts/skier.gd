@@ -789,7 +789,8 @@ func _ground_soon(u: float) -> bool:
 	return pos.y + vel.y * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u)
 
 func _pop(n: Vector3) -> void:
-	_pop_v = 3.0 + 3.4 * clampf(compress, 0.0, 1.0); vel += n * _pop_v; pos.y += 0.05; compress = 0.0; _calme()
+	_pop_v = (3.0 + 3.4 * clampf(compress, 0.0, 1.0)) * elan_k; vel += n * _pop_v;      # l'élan des figures sert aussi aux jambes : + 20 % donnent 44 % de hauteur en plus, comme la vitesse sur un tremplin
+	pos.y += 0.05; compress = 0.0; _calme()
 	_jump_held = false; _popped = true; events.append("jump")
 
 ## la face d'un rocher redresse l'élan : en le quittant, on ne monte jamais plus fort qu'un saut ordinaire (ou que la pente de neige)
@@ -930,6 +931,7 @@ func _bonus(j: Dictionary) -> void:
 	if k.pts <= 0 or (j.d < 3.0 and j.t < 1.2): return                         # sautiller sur place n'est pas une figure
 	var clef := "%d %d %s %s" % [k.deg, k.flips, k.back, k.switch]; _faites = _faites.filter(func(q): return t - q[1] < 60.0); var n := _faites.filter(func(q): return q[0] == clef).size(); _faites.append([clef, t])
 	j.elan = part(k.pts, j.net) * clampf(maxf(j.d / 10.0, j.t / 1.2), 0.3, 1.0) / (1.0 + n)      # petit saut : moins ; la même refaite dans la minute : deux, puis trois fois moins
+	for e in elans: e[1] = ELAN_T                                              # une figure relance tout l'élan déjà gagné : on enchaîne, on monte, et on place la grosse
 	elans.append([j.elan, ELAN_T])
 
 func _elan_step(dt: float) -> void:
