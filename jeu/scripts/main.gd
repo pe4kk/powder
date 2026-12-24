@@ -270,7 +270,7 @@ func _ready() -> void:
 		_side_view()
 		if args.has("turn"):       # pose de virage imposée
 			skier.lean = float(args["turn"]); _sync_view(1.0); _update_body(1.0)
-	station.finish(); aisance.reach([station]); station.update(0.0, camera.position); aisance.split(chrono)
+	station.finish(); aisance.reach([station]); station.update(0.0, camera.position); aisance.split(chrono); _chauffe()
 	terrain.update(camera.position)
 	if args.has("page"): menu.open(args["page"], {"start": home_spot[3], "vmax": 84, "dist": 3150.0, "drop": 512, "jumps": 5, "best_jump": 17, "falls": 0, "time": 71.42, "medal": "ARGENT", "record": true, "old": 73.0, "best": 71.42, "missed": 0})
 	elif args.has("plan"):              # --plan=1 [--centre=x,z --zoom=mètres par pixel --souris=x,y]
@@ -280,6 +280,16 @@ func _ready() -> void:
 		if args.has("zoom"): map_view.mpp = float(args["zoom"])
 		if args.has("souris"): var o := String(args["souris"]).split(","); map_view._hover = Vector2(float(o[0]), float(o[1])); map_view._aim.call_deferred()
 	elif not (args.has("shot") or args.has("sim") or args.has("cam")): _menu("home")
+
+## Les gerbes de neige préparaient leur dessin à la première poudreuse : à-coup en plein virage. Quelques grains jaillissent sous la neige, derrière l'accueil : tout est prêt au départ.
+func _chauffe() -> void:
+	var l := []
+	for p: GPUParticles3D in [plume, cloud, spray, burst]:
+		var d: GPUParticles3D = p.duplicate(0); d.amount = 4; d.one_shot = false; d.explosiveness = 0.0; d.amount_ratio = 1.0; d.emitting = true; d.position = Vector3(0, -7, -9); camera.add_child(d); l.append(d)
+	for e in [[tracks._cur.mesh, tracks.material], [wake._parts[-1].mesh, wake._mat], [wake._mound.mesh, wake._mound_mat]]:      # traces et sillage, de même
+		var d := MeshInstance3D.new(); d.mesh = e[0]; d.material_override = e[1]; d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; d.position = Vector3(0, -7, -9); camera.add_child(d); l.append(d)
+	for i in 20: await get_tree().process_frame
+	for d in l: d.queue_free()
 
 func _vec(s: String) -> Vector3:
 	var p := s.split(",")
@@ -409,9 +419,15 @@ func _beau(on: bool) -> void:
 	sun.light_energy = o.power * (0.88 if on else 1.0); env.tonemap_white = 7.0 if on else 6.0      # la neige au soleil garde son modelé au lieu de plafonner
 	env.glow_intensity = 0.38 if on else 0.25; env.glow_bloom = 0.03 if on else 0.0
 var _q := -1
+## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés plus tôt et moitié moins de skieurs ; 2 gerbes moins fournies ; 3 plus d'ombre sous les sapins (celles du skieur et des bâtiments restent)
+var _fournies := 1.0
+func _secours(n: int) -> void:
+	forest.reach([0.0, 14.0, 70.0, 220.0, 2000.0, 0.0] if n > 0 else SAPINS[0]); crowd.few = 0.2 if n > 0 else 0.4
+	_fournies = 0.5 if n > 1 else 1.0; forest.ombrage(n < 3)
+const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 0.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]]
 func _quality(q: int) -> void:
 	if aisance == null:
-		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
+		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	_beau.call_deferred(q > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
 	_q = q; terrain.setup([96, 128, 144, 160][q], q == 0)
@@ -428,7 +444,7 @@ func _quality(q: int) -> void:
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
 	sun.directional_shadow_blend_splits = q > 2
 	env.glow_enabled = q > 1
-	forest.reach([[0.0, 26.0, 100.0, 280.0, 2400.0, 26.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]][q])
+	forest.reach(SAPINS[q]); forest.ombrage(true); _fournies = 1.0; SkierBody.sobre = q < 2; body.allege()
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; crowd.pas = 0.067 if q == 0 else 0.0334; rocks.ombres_courtes(q == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [45.0, 110.0, 160.0, 160.0][q]; station.sobre = [260.0, 700.0, 1e9, 1e9][q]; station.marge = [5.0, 35.0, 35.0, 35.0][q]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q]
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q]))
 
@@ -1043,7 +1059,7 @@ func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0)
 	plume.emitting = e > 0.05; cloud.emitting = e > 0.05
 	if e <= 0.05: return
-	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0); cloud.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.1, 1.0)
+	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0) * _fournies; cloud.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.1, 1.0) * _fournies
 	_clear = lerpf(_clear, forest.sunlit(v_pos + Vector3(0, 0.8, 0), sun.global_basis.z), 0.12); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("rider", v_pos + Vector3(0, 0.95, 0))
 	_thick = lerpf(_thick, lerpf(0.4, 1.0, smoothstep(0.1, 0.6, turn)), 0.08); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("thick", _thick)

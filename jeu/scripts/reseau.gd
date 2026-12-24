@@ -244,7 +244,7 @@ func se_presenter(n: String, f: Array) -> void:
 
 # ---------------------------------------------------------------- les autres skieurs
 func _nouveau(id: int, f: PackedByteArray) -> Ami:
-	var a := Ami.new(); a.id = id; a.corps = SkierBody.new(); a.corps.visible = false; add_child(a.corps); amis[id] = a
+	var a := Ami.new(); a.id = id; a.corps = SkierBody.new(); a.corps.allege(); a.corps.visible = false; add_child(a.corps); amis[id] = a
 	a.badge = Label3D.new(); a.badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED; a.badge.fixed_size = true; a.badge.pixel_size = 0.0011; a.badge.font_size = 34; a.badge.outline_size = 8; a.badge.modulate = Color(1, 1, 1, 0.92); a.badge.outline_modulate = Color(0.04, 0.08, 0.14, 0.75)
 	if police != null: a.badge.font = police
 	a.badge.visible = false; add_child(a.badge); _habiller(a, f); change.emit(); return a
