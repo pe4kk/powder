@@ -34,7 +34,7 @@ func _poses() -> void:
 		var t := " schuss" if tk > 0.5 else ""
 		_joue("vol" + t, [[0.3, E.call(sol, {"tuck": tk})], [0.8, E.call(air, {"tuck": tk})], [0.5, E.call(sol, {"tuck": tk, "compress": -0.7})]])
 		for sg in [-1.0, 1.0]: _joue("rotation %s%s" % ["gauche" if sg > 0 else "droite", t], [[0.2, sol], [0.8, E.call(air, {"spin_v": sg * 7.0, "tuck": tk})]])
-		for g in 4:
+		for g in 8:
 			var nm := "grab %s%s" % [Skier.GRABS[g], t]
 			_joue(nm, [[0.25, E.call(sol, {"tuck": tk})], [0.2, E.call(air, {"tuck": tk})], [0.7, E.call(air, {"grab": 1.0, "grab_kind": g, "tuck": tk})], [0.3, E.call(air, {"tuck": tk, "eta": 0.2})]])
 			for sg in [-1.0, 1.0]: _joue("%s rotation %s" % [nm, "gauche" if sg > 0 else "droite"], [[0.2, sol], [0.3, E.call(air, {"spin_v": sg * 7.0, "tuck": tk})], [0.6, E.call(air, {"grab": 1.0, "grab_kind": g, "tuck": tk, "spin_v": sg * 7.0})]])
@@ -44,7 +44,7 @@ func _poses() -> void:
 			_joue("salto %s%s" % ["avant" if fw > 0 else "arrière", t], [[0.2, sol], [1.1, E.call(air, {"flip_way": fw, "tour": fw * TAU, "tuck": tk})], [0.4, E.call(sol, {"compress": -0.6})]])
 			_joue("cork %s%s" % ["avant" if fw > 0 else "arrière", t], [[0.2, sol], [1.1, E.call(air, {"flip_way": fw, "tour": fw * TAU, "tuck": tk, "spin_v": 7.0})]])
 	_joue("vol frein", [[0.2, sol], [0.7, E.call(air, {"brake": 1.0})]])
-	for g in 4: _joue("grab %s frein" % Skier.GRABS[g], [[0.2, sol], [0.7, E.call(air, {"brake": 1.0, "grab": 1.0, "grab_kind": g})]])
+	for g in 8: _joue("grab %s frein" % Skier.GRABS[g], [[0.2, sol], [0.7, E.call(air, {"brake": 1.0, "grab": 1.0, "grab_kind": g})]])
 
 func _joue(n_: String, etapes: Array) -> void:
 	if filtre != "" and not n_.contains(filtre): return

@@ -3,6 +3,18 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Sauts moins hauts, réception de très haut plus juste
+- Demandé par l'utilisateur (« on s'envole un peu trop ») : pesanteur + 5 % en l'air seulement, jambes 5 % moins hautes, élan compté pour les 2/3 dans les jambes. Première table noire : 4,3 → 4,0 m sans élan, 6,7 → 5,7 m avec + 30 %. Le 3240, plus jamais posé par le robot, est retiré de la collection (111 figures ; toutes posées au moins une fois par un robot).
+- Trouvé en vérifiant, déjà là avant : tombé de très haut (40 m) sur une neige un peu penchée, un skieur bien droit était jugé « de travers », parce que le choc déviait sa trajectoire avant le jugement. Corrigé (`vise` dans `skier.gd`).
+- Vérifié, comparé à la version d'avant : `parc`, `parc_vols` (0 chute), `tremplins`, `toits`, `libre`, `plat`, `telesiege` (s'asseoir à 40-50 km/h un peu plus rare), `brouillon` (soigné 8 → 6 % de chutes, au hasard 32 %), `figures_dures`, `figures_neuves`, `figures_rails`, `gain`, `envol`, `arriere`, `etats`, `hasard`. Tremplins pris à 70 km/h en gardant une flèche tenue jusqu'au sol : plus de chutes de travers (21 → 60 sur 211), il faut lâcher. Médailles non refaites : la glisse au sol ne change pas. Pas joué à la main.
+
+## 2026-12-24 · Élan à 30 % sans relance, 39 figures de plus, pancartes doublées, écran plus sobre
+- **Écran** : nom de la piste seul au chrono, plus de phrase sous la jauge, nom des figures au milieu, sous les skis ; les nouveautés s'annoncent en haut.
+- **Élan** : 30 % au plus, un tiers de moins par figure, 20 s chacune, sans relancer les autres ; la jauge montre un morceau et un petit trait de temps par figure.
+- **Figures** (73 → 112, plus 5 exploits d'enchaînement) : Misty, Rodeo, Rewind, Late, rotations jusqu'au 3240, quatre grabs avec V (stick droit enfoncé à la manette). Corrigé : retaper vite Espace ne changeait pas de grab.
+- **Pancartes** : 723 → 1557, une tous les 84 m, numérotées jusqu'en bas.
+- Vérifié : `gain`, `fete`, `figures_neuves` (nouveau : chacune posée par le robot), `corps` pour les grabs, snowpark avec 32 % de vitesse en plus (0 chute sur 231 sauts), `etats`, `hasard`, `menu`, `collection`, `arriere`, `amis`, `batons`. `figures_rails` (nouveau) : 450 out et Salto out possibles. Pas joué à la main ; coût des pancartes en plus pas mesuré sur un vrai PC.
+
 ## 2026-12-24 · Jauge d'élan, figures fêtées selon leur difficulté
 - **Jauge** en haut à droite (sous le chrono quand il y en a un), seulement quand on a de l'élan : barre pleine à 20 %, trait fin pour le temps qui reste, battement les trois dernières secondes. Deux lignes l'expliquent aux trois premières figures de chaque partie. Remplace le petit pourcentage au-dessus de la vitesse.
 - **Fête** : cinq niveaux. 180 et 360 blancs et sans son ; puis jaune, or, orange, rose et or, nom plus grand et plus longtemps, reflet sur les lettres dès le Double Cork 720, accord de bois de plus en plus plein (1,3 à 4,4 s). Switch, grab et pourcentage passent sur une petite ligne sous le nom, qui ne touche plus le skieur.
@@ -19,6 +31,11 @@ Le détail est dans git (`git log`).
 - **Réceptions** : lâcher les touches n'importe quand se posait presque toujours, parce que le jeu finissait seul la rotation. Aide réduite sur les vrais sauts, entière sur les petits ; angles permis environ 10 % plus serrés. Joueur qui appuie au hasard (`tests/brouillon.gd`, nouveau) : 25 → 32 % de chutes ; joueur soigné inchangé sur les figures courantes, double salto un peu plus dur (posé 85 → 77 % depuis un siège à 17 m).
 - **En arrière** : 65 → 54 km/h sur la même pente (64 à l'endroit). **Médailles** : or − 5 % en médiane, argent − 7 %, bronze − 10 % ; aucun robot n'atteint l'or sans figure. Slalom : 85,0 / 87,5 / 92,0 s.
 - Vérifié : `gain` (nouveau), `brouillon`, `arriere`, `plat`, `libre`, `toits`, `parc`, `parc_vols` (aucune chute), `envol`, `apres_chute`, `etats`, `menu`, `hasard`, `sauvegardes`. Pas joué à la main ; aucune descente en or prouvée par un robot. Figures extrêmes toujours possibles, sans élan (`figures_dures` : 2160, Quad Cork 1800, Triple Cork 1620…) ; Double Cork 720 plus rare au snowpark pour le robot (50 → 18 fois). Ce robot ne sait pas faire deux grabs dans un saut, déjà vrai avant.
+## 2026-12-24 · Bord de piste en vrai relief, détail de la neige progressif
+- Demandé par l'utilisateur (« des ombres sans relief, des trucs bleus bizarres » ; neige « pas assez crescendo »). **Bord** : le trait était peint en sombre quel que soit l'angle ; maintenant l'œil voit une vraie marche (arête claire arrondie, face visible seulement depuis la piste, ombre portée au soleil), au tracé plus calme. **Neige** : grandes ondes visibles jusqu'à 2 km, puis coussins, rides et grain, chacun fondu sur une longue distance ; le relief se lit aussi à l'ombre.
+- Seuls les shaders changent (`terrain.gdshader`, `cristal.gdshaderinc`) : ni physique, ni `moguls.bin`, ni médailles.
+- Vérifié en images : ombre et soleil, quatre qualités, rendu simplifié, quatre lumières, forêt, bosses, snowpark ; dix images successives : pas de fourmillement au loin, un peu plus de mouvement au premier plan (le détail qui défile). Coût en rendu logiciel, mesures bruitées : environ + 3,5 % en Haute, rien de mesurable en Moyenne ni en Très légère.
+- Reste : au-delà de 40 m le bord a encore de petites dents, pâles ; en Très légère à l'ombre, il est assez doux. Pas joué, pas mesuré sur une vraie carte graphique, pas d'image en QHD.
 
 ## 2026-12-24 · Neige « Cristal »
 - Choisie par l'utilisateur sur trois maquettes. Neige froide et très blanche, creux bleutés, coussins et rides de vent, bourrelet arrondi au lieu de « papier plié », cristaux très fins qui s'allument selon l'angle et **rapetissent avec la distance** (sa demande). Rochers, pieds des sapins, snowpark et flocons accordés ; quelques cristaux flottent dans l'air en Haute.
