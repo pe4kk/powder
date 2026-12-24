@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Tour 1 de l'artiste (sur la branche)
+- **Haute** : velours plus fin, facettes de poudreuse adoucies, vagues de vent, arêtes lointaines, parois en éclats, planches et reflets sur cabanes et gares, sapins plus vrais, nuages filés ; lumière moins bleue et neige moins brûlée (Moyenne aussi). Partout : chaussures de ski noires.
+- Coût en Haute : au plus 2 à 3 %, dans le bruit. Une cinquantaine de contrôles repassés sur skieur et optimisation réunis. Rien vu en mouvement ; scintillement à surveiller.
+- À reprendre au tour 2 : sillage en « cordes », paroi à l'ombre trop découpée, nuages en éventail, un bâtiment où l'on entre (-1475, 1559).
+
 ## 2026-12-24 · Tour 1 de l'optimisation (sur la branche)
 - **Très légère** : 16 à 18 % de calcul en moins à quatre endroits, contours plus propres, 94 Mo de textures en moins. La montagne est peinte dans une petite image à part puis agrandie ; ombres des seuls rochers proches. Moyenne et Haute : même image, gain faible (3 à 7 %, proche du bruit de mesure).
 - **Partout** : voile des fondus caché quand il ne sert pas, petite carte presque gratuite, plan compressé (première ouverture dans Godot : environ 30 s de plus, une seule fois). Synchro d'écran souple en Très légère et Légère : contre un blocage supposé à 30 images/s.
