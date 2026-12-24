@@ -360,7 +360,7 @@ func _one(w: One, dt: float, me: Vector3) -> void:
 	var reste := p.len - w.s; var fini := p.suite.is_empty() and reste < (4.0 + (w.i % 3) * 1.7 if p.bout else 45.0 + (w.i % 4) * 3.0)
 	if p.bout and p.suite.is_empty(): w.v = minf(w.v, maxf(1.1, 0.8 + (reste - 4.0) * 0.30)); w.amp = move_toward(w.amp, 0.25, dt * 4.0); w.off = move_toward(w.off, ((w.i % 5) - 2) * 0.4, dt * 1.5)
 	if p.bout and p.suite.is_empty() and reste < 26.0:            # quelqu'un devant : il s'arrête derrière, ou le suit doucement
-		var dv := w.pos + Vector3(sin(w.yaw), 0, cos(w.yaw)) * 1.9; if passants.occupe(dv, 1.6): fini = true
+		var dv := w.pos + Vector3(sin(w.yaw), 0, cos(w.yaw)) * 1.9; if passants.occupe(dv, 1.6) or not solids.wall(Vector2(dv.x, dv.z), 0.4, w.pos.y + 0.35, w.pos.y + 1.6).is_empty(): fini = true
 		for o in who: if o != w and o.path >= 0 and o.arret == null and o.pos.distance_squared_to(dv) < 3.2: w.v = minf(w.v, o.v * 0.75)
 	if p.bout and fini: _pose_ailleurs(w, p); return
 	if fini and w.frein == 0.0: var n := passants.nombre(p.pts[-1], 60.0); w.frein = 0.001; w.cote = 1.0 if n % 2 == 0 else -1.0; w.bord = 8.5 - 1.4 * (n / 2 % 4)

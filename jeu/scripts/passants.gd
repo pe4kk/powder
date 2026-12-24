@@ -494,11 +494,11 @@ func nombre(p: Vector2, r: float) -> int:
 	return n
 ## arrivé trop près d'un autre : il glisse d'un pas ou deux jusqu'à une place libre
 func _pousse(u: Un) -> void:
-	var mur := not crowd.solids.wall(Vector2(u.pos.x, u.pos.z), 0.4, u.pos.y + 0.35, u.pos.y + 1.6).is_empty(); if not mur and not occupe(u.pos, 1.15, u): return
+	var mur := not crowd.solids.wall(Vector2(u.pos.x, u.pos.z), 0.4, u.pos.y + 0.35, u.pos.y + 1.6).is_empty() or _sol_quai(u.pos.x, u.pos.z) > u.pos.y + 0.3; if not mur and not occupe(u.pos, 1.15, u): return
 	var f := Vector3(sin(u.yaw), 0, cos(u.yaw)); var g := Vector3(f.z, 0, -f.x)
 	for k in 88:                                             # de plus en plus loin, devant d'abord
 		var a: float = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 0.0][k % 8]; var p := u.pos + (f * cos(a) + g * sin(a)) * (1.5 + 1.1 * (k / 8)); p.y = hf.height(p.x, p.z)
-		if absf(p.y - u.pos.y) > 1.6 or occupe(p, 1.15, u) or not _degage(p if mur else u.pos, p): continue
+		if absf(p.y - u.pos.y) > 1.6 or _sol_quai(p.x, p.z) > p.y + 0.3 or occupe(p, 1.15, u) or not _degage(p if mur else u.pos, p): continue
 		_va(u, [p.x, p.z, u.yaw]); return
 
 # ------------------------------------------------------------------ chocs

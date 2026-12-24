@@ -24,6 +24,10 @@ func gens() -> Array:
 var trace := false
 func dis(t: String) -> void:
 	if trace: print(t)
+func qui(c: Crowd, k) -> String:
+	for u in c.passants.actifs: if u.id == k: return "passant %s, file %d, but %s" % [u.etat, u.file, u.chez]
+	for w in c.who: if w.cle == k: return "skieur ch %d %s, reste %.1f m, frein %.2f, bout %s" % [w.path, c.paths[w.path].name, c.paths[w.path].len - w.s, w.frein, c.paths[w.path].bout]
+	return "?"
 func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.set_physics_process(false); m.menu.close(); c = m.crowd; hf = m.core
 	if m.args.has("qualite"): m.menu.opts.quality = int(m.args.qualite); m._apply_options()
@@ -69,7 +73,7 @@ func _initialize() -> void:
 				for k in la:
 					var q: Vector3 = la[k][1]; if murs.has(k) or q.distance_to(eye) > LOIN: continue
 					var b: Array = m.solids.wall(Vector2(q.x, q.z), 0.1, q.y + 0.5, q.y + 1.5)
-					if not b.is_empty() and b[2] != "Table !": murs[k] = 1; r["mur"] += 1; dis("   dans un mur : %s %s %s" % [k, q, b[2]])      # (assis à une table : c'est voulu)
+					if not b.is_empty() and b[2] != "Table !": murs[k] = 1; r["mur"] += 1; dis("   dans un mur : %s %s %s %s" % [k, q, b[2], qui(c, k)])      # (assis à une table : c'est voulu)
 				for w in c.who:                                  # à l'arrêt plus de 5 s au beau milieu d'une piste
 					if w.path < 0 or w.fall > 0.0 or not w.n.visible: arrets.erase(w); continue
 					var a0 = arrets.get(w); if a0 == null or a0[0].distance_to(w.pos) > 1.0: arrets[w] = [w.pos, 0]
