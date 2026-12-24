@@ -39,6 +39,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - Pour un choix visuel, montrer des images à comparer (côte à côte, étiquetées), pas seulement décrire.
 - Dire franchement ce qui n'a pas été testé ou ce qui marche moins bien.
 - Rappeler après chaque livraison : fermer Godot, **Pull origin**, rouvrir, **F5**.
+  Si GitHub Desktop refuse (« Unable to pull when changes are present ») : son Godot 4.7 a réécrit `project.godot` et les `.import`. Godot fermé, menu Branch → **Discard all changes**, puis Pull. Éviter de toucher `project.godot` sans nécessité : c'est lui qui bloque.
 - Son PC : Windows, Godot 4.7, RTX 4060 Ti, écran QHD, clavier AZERTY, GitHub Desktop.
 
 ## Ce qu'il veut (décisions)
@@ -61,6 +62,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Demandes du 2026-12-24** (faites et livrées, attendre son avis) : bord de piste réaliste, poudreuse un peu plus haute que la piste, coupure nette de la dameuse (pas d'ombre large et découpée) ;
   quitter un câble ou un rail (perte d'équilibre comprise) sans chute : il retombe debout ; gros saut : il se baisse et amortit, naturellement ; bâtons qui ne se téléportent jamais, surtout en gauche-droite tout droit.
 - **Neige** (2026-12-24) : il la veut magnifique, qui scintille. Choisi sur maquettes : **« Cristal »**, froide et très blanche, ombres bleues, poudreuse lisse. Cristaux très fins, peu nombreux, réalistes, **de plus en plus petits avec la distance** ; jamais de gros éclats. Installée le 2026-12-24, attendre son avis.
+- **Retour sur la neige et les bords** (2026-12-24, capture à l'appui) : le bord de piste, surtout à l'ombre, fait « une ombre sans relief », un trait bleu bizarre comme une fissure : il faut un vrai relief lisible, pas une couleur peinte. Le détail de la neige apparaît trop tard, quand on est tout près : il doit venir **crescendo**, de loin à près, sans qu'on voie où il commence.
 - **Courses et figures** (demandé le 2026-12-24) : pendant une course, une figure réussie **enlève du temps au chrono**, selon sa difficulté (un 180 presque rien, un triple cork 1080 beaucoup, de l'ordre de 3 s pour une belle figure). Réceptions **un tout petit peu** plus dures (« on fait limite n'importe quoi et ça passe »), sans perdre la règle « toujours un moyen de se poser ». Médailles : temps à baisser, encore trop simples. En arrière (après un 180), vitesse 15 % plus basse.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
