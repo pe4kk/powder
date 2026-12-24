@@ -289,6 +289,7 @@ func _respawn(w: One, me: Vector3) -> void:
 		if paths[k].bout or not _room(k) or not _coupe and _plein(k) or not bon.call(k, s): continue
 		w.path = k; w.s = s; w.v = _rng.randf_range(6.5, 13.5); w.amp = _rng.randf_range(2.0, 6.0); w.wl = _rng.randf_range(26.0, 46.0); w.off = _rng.randf_range(-4.0, 4.0); w.halte = _rng.randf_range(12.0, 110.0)
 		_put(w); return
+	w.wait = _rng.randf_range(0.3, 0.6) if pas < 0.05 else _rng.randf_range(0.8, 1.6)      # aucune place cachée : il réessaiera
 
 ## déjà du monde au bout de cette piste : inutile d'y envoyer quelqu'un de plus
 func _plein(k: int) -> bool:
@@ -324,7 +325,8 @@ func update(dt: float, me: Vector3) -> void:
 	for i in who.size():
 		var w := who[i]; w.wait -= dt; w.acc += dt
 		var off := w.path >= 0 and w.fall <= 0.0 and not w.fresh and every > 1 and w.pos.distance_squared_to(me) > 2025.0
-		if off and (_turn + i) % every != 0: w.n.position += w.glide * dt; continue
+		var e := every * 2 if off and w.pos.distance_squared_to(me) > 22500.0 else every      # à plus de 150 m, deux fois moins souvent
+		if off and (_turn + i) % e != 0: w.n.position += w.glide * dt; continue
 		var full := w.acc; var was := w.pos; var at := w.n.position + w.glide * dt; w.acc = 0.0
 		_one(w, full, me)
 		if off and full > 0.0 and w.path >= 0 and not w.fresh and w.pos.distance_squared_to(was) < 4.0 and w.n.position.distance_squared_to(at) < 1.0:
@@ -337,8 +339,11 @@ func _one(w: One, dt: float, me: Vector3) -> void:
 	if w.path < 0:
 		if w.wait <= 0.0 or _coupe: _respawn(w, me)
 	elif w.pos.distance_to(me) > 480.0 or quiet and paths[w.path].name == "Cachette":
-		if w.fresh or _coupe or not vu(w.pos): _respawn(w, me)
-		else: w.but = 0.0
+		if w.fresh or _coupe: _respawn(w, me)
+		elif w.wait <= 0.0:                                      # regarder coûte : deux ou trois fois par seconde suffisent
+			w.wait = 0.4
+			if not vu(w.pos): _respawn(w, me)
+			else: w.but = 0.0
 	if w.f != w.but: w.f = move_toward(w.f, w.but, dt / Passants.FONDU); _voile(w); if w.f <= 0.0 and w.but == 0.0: w.f = 1.0; w.but = 1.0; _voile(w); _respawn(w, me)
 	if w.path < 0: return
 	var new := w.fresh
