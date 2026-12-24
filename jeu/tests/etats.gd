@@ -15,7 +15,7 @@ func dit(ok: bool, t: String) -> void:
 	if not ok: mal += 1
 	print("ETAT %s  %s" % ["ok    " if ok else "DÉFAUT", t])
 func bouton(t: String) -> void:
-	for b in m.menu._box.get_children(): if b is Button and b.text.begins_with(t): b.pressed.emit(); await process_frame; return
+	for b in m.menu.boutons(): if b is Button and b.text.begins_with(t): b.pressed.emit(); await process_frame; return
 	dit(false, "bouton absent : " + t)
 func finir_slalom() -> void:
 	m.slalom.next = m.slalom.gates.size() - 1; var f: Dictionary = m.slalom.gates[-1]; var q: Vector2 = f.c - f.d * 8.0; s.place(q.x, q.y, atan2(f.d.x, f.d.y)); s.vel = Vector3(f.d.x, 0, f.d.y) * 15.0; m.slalom._prev = q; await wait(1.5)
@@ -43,7 +43,7 @@ func _initialize() -> void:
 	# pause au bord du domaine
 	s.place(m.core.cx + m.core.half - Skier.EDGE - 2.0, 1000.0, PI / 2.0); await wait(0.1); await key(KEY_ESCAPE); var p0 := s.pos; await wait(4.0); dit(s.pos == p0, "pause au bord du domaine : déplacé de %.0f m" % s.pos.distance_to(p0)); await bouton("Reprendre")
 	# accueil, plan, Échap : on repart du départ, face à la pente
-	m.home_spot = m._first_spot(); await key(KEY_ESCAPE); await bouton("Écran d'accueil"); await wait(0.3); await bouton("Choisir"); await wait(0.1); dit(m.map_view.visible and m.aisance._coupe, "plan ouvert depuis l'accueil"); await key(KEY_ESCAPE, 1); dit(absf(angle_difference(s.yaw, m.spawn_yaw)) < 0.2 and not m.aisance._coupe and not m.menu.visible, "accueil, plan, Échap : cap à %d° du départ" % rad_to_deg(absf(angle_difference(s.yaw, m.spawn_yaw))))
+	m.home_spot = m._first_spot(); await key(KEY_ESCAPE); await bouton("Accueil"); await wait(0.3); await bouton("Choisir"); await wait(0.1); dit(m.map_view.visible and m.aisance._coupe, "plan ouvert depuis l'accueil"); await key(KEY_ESCAPE, 1); dit(absf(angle_difference(s.yaw, m.spawn_yaw)) < 0.2 and not m.aisance._coupe and not m.menu.visible, "accueil, plan, Échap : cap à %d° du départ" % rad_to_deg(absf(angle_difference(s.yaw, m.spawn_yaw))))
 	# plan : R, C et T ne font rien derrière lui
 	await wait(2.0); await key(KEY_M); p0 = s.pos; var cam: int = m.cam_mode; await key(KEY_R); await key(KEY_C); await key(KEY_T); dit(m.map_view.visible and s.pos == p0 and m.cam_mode == cam, "R, C, T plan ouvert : déplacé de %.0f m, caméra %d -> %d" % [s.pos.distance_to(p0), cam, m.cam_mode])
 	# plan : zoom pendant qu'on fait glisser ; le point tenu reste sous la souris

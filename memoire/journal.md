@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Nouvel affichage et nouveau menu (figure 1, menu 1)
+- Tout en Overpass blanche, sans cadre : vitesse seule en bas à droite, nom de la figure au-dessus (1,8 s), nom de la piste près de la petite carte (2,6 s) ; chrono, messages et découvertes sans fond non plus. Les points ne s'affichent plus à chaque figure, ils sont dans le Carnet.
+- Menus : liste à gauche, l'option choisie grossit entre deux flèches ; réglages en deux colonnes, « ◀ valeur ▶ », ← et → changent, clic sur les flèches aussi. L'Aiguille Rouge n'est plus à l'accueil : elle se prend sur le plan. Fond flou : `shaders/voile.gdshader`.
+- Vérifié : `tests/menu.gd` (nouveau : toutes les lignes au clavier, souris, flèches), `etats`, `hasard` deux graines, sauvegardes, `amis`, `parc`. Images regardées en Haute seulement.
+
 ## 2026-12-24 · Livraison de la nuit : 19 points du testeur, chasse aux bugs, multijoueur, deux tours d'agents
 - Tout ce qui était marqué « sur la branche » ci-dessous est maintenant sur `main`.
 - Vérifié sur la version finale : une soixantaine de contrôles, 4 descentes et 5 slaloms (seule chute : le bâtiment en bas de Mont-Blanc à 130 km/h, connue), sauvegardes, vraies touches et vraie souris, images dans trois qualités (Haute, Légère, Très légère). Rien joué à la main, rien mesuré sur une vraie carte graphique, multijoueur jamais essayé entre deux maisons.

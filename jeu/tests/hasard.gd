@@ -34,7 +34,7 @@ func lache() -> void:
 	held.clear()
 func coince() -> void: for n in InputMap.get_actions(): if Input.is_action_pressed(n): faute("touche restée enfoncée : " + n)
 func bouton() -> String:
-	var l: Array = m.menu._box.get_children().filter(func(b): return b is Button and not b.disabled); if l.is_empty(): return ""
+	var l: Array = m.menu.boutons().filter(func(b): return b is Button and not b.disabled); if l.is_empty(): return ""
 	var b: Button = l.pick_random(); var t := b.text; b.pressed.emit(); return "bouton « %s »" % t
 func rare(s: Skier) -> String:
 	var act := ""
@@ -81,7 +81,7 @@ func _initialize() -> void:
 	var i := 0; var W := Vector2.ZERO
 	while i < total:
 		W = m.map_view.size; var r := hz.randf(); var act := ""
-		if m.menu.visible: for b in m.menu._box.get_children(): if b is Button and b.text == "Quitter": b.disabled = true
+		if m.menu.visible: for b in m.menu.boutons(): if b is Button and b.text == "Quitter": b.disabled = true
 		if r < 0.42: var k: int = KEYS.pick_random(); act = OS.get_keycode_string(k) + (" lâchée" if held.has(k) else ""); key(k, not held.has(k)); bascule(k)
 		elif r < 0.52: var b: int = [0, 1, 2, 3, 4, 6, 9, 10, 11, 12, 13, 14].pick_random(); var k := "b%d" % b; act = "manette " + k; pad(b, not held.has(k)); bascule(k)
 		elif r < 0.56: var x: int = [0, 1, 2, 3, 4, 5].pick_random(); var v: float = [0.0, 1.0, -1.0 if x < 4 else 0.6, 0.0].pick_random(); act = "axe %d = %.1f" % [x, v]; axe(x, v); held["a%d" % x] = true
