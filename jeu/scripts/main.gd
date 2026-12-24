@@ -385,7 +385,6 @@ func _nature() -> void:
 	g.free()
 	var tree_mat := ShaderMaterial.new(); tree_mat.shader = load("res://shaders/lowpoly.gdshader")
 	tree_mat.set_shader_parameter("sun_core", load("res://data/sun_core.png"))
-	var rock_mat := tree_mat.duplicate(); rock_mat.set_shader_parameter("snow_on_top", 1.0)
 	var g2: Node3D = load("res://models/sapins.glb").instantiate()
 	for mi in g2.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
 	g2.free(); var real := []
@@ -395,21 +394,22 @@ func _nature() -> void:
 	for l in "CEBDA": _trees.append(["Sapin0", "Sapin1", "Sapin2", "Sapin0", "Loin0", "Loin1", "Loin2", "Loin0", "Tres0", "Tres1", "Tres2", "Tres0"].map(func(n): return kit[n + "_" + l]))
 	_tree_mat = tree_mat; _saplings = _trees[0].slice(0, 3)      # niveau 60-130 m : l'ancien indice donnait le modèle des lointains à 2 m de l'œil
 	forest.build(tree_mat, _trees[0])
-	rocks = Rocks.new("res://data/rocks.f32", core, rock_mat, ["Roche0", "Roche1", "Roche2", "Roche3", "Petite0", "Petite1", "Petite2", "Petite3"].map(func(n): return kit[n]), kit["Talus"])
+	rocks = Rocks.new("res://data/rocks.f32", core)
 	add_child(rocks)
-	_cliffs(rock_mat)
+	_cliffs(rocks.mats[Rocks.M_PAROIS])
 	skier.rocks = rocks; solids.rocks = rocks
 
 ## parois rocheuses : triangles francs (data/cliffs.bin), par blocs de 256 m
-func _cliffs(rock_mat: ShaderMaterial) -> void:
-	var m := rock_mat.duplicate() as ShaderMaterial; m.set_shader_parameter("cliff", 1.0); m.set_shader_parameter("snow_on_top", 0.0)
+func _cliffs(m: ShaderMaterial) -> void:
 	var f := FileAccess.open("res://data/cliffs.bin", FileAccess.READ)
-	var hard := []
-	for i in f.get_32():
+	var hard := []; var q := 0; var bords := FileAccess.get_file_as_bytes("res://data/cliffs_bord.bin"); bords = bords.slice(4).decompress(bords.decode_u32(0), FileAccess.COMPRESSION_DEFLATE)      # distances aux bords libres (tools/make_bords_parois.py)
+	var nb := f.get_32(); if bords.size() != (f.get_length() - 4 - nb * 16) / 6: bords = PackedByteArray(); push_warning("cliffs_bord.bin à refaire")
+	for i in nb:
 		var n := f.get_32(); var c := Vector3(f.get_float(), f.get_float(), f.get_float())
 		var arr := []; arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); hard.append([arr[Mesh.ARRAY_VERTEX], c]); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
-		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		if not bords.is_empty(): arr[Mesh.ARRAY_CUSTOM0] = bords.slice(q, q + n * 4); q += n * 4
+		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, 0 if bords.is_empty() else Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0; mi.add_to_group("falaises")
 		add_child(mi)
 	solids.add_cliffs(hard)
@@ -417,7 +417,7 @@ func _cliffs(rock_mat: ShaderMaterial) -> void:
 ## quatre niveaux (0 très légère, 1 légère, 2 moyenne, 3 haute ; --qualite=0..3) : ce qui coûte cher baisse, le décor reste le même
 var aisance: Aisance
 func _apply_options() -> void:
-	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
+	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
 	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(0, 3))
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); aisance.limit(int(menu.opts.get("cap", 0)))
@@ -463,7 +463,7 @@ func _quality(q: Dictionary) -> void:
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
 	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0)
-	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats, tracks.material)
+	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats + rocks.mats, tracks.material)
 	aisance.loin = q.decor; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q.bords]
@@ -477,7 +477,7 @@ func _quality(q: Dictionary) -> void:
 	sun.directional_shadow_blend_splits = q.ombres > 2
 	env.glow_enabled = q.effets > 1
 	forest.reach(SAPINS[q.sapins]); _fournies = 1.0
-	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
+	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
 
 func _unhandled_input(e: InputEvent) -> void:

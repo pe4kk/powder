@@ -1,8 +1,9 @@
+# Anciens rochers (Roche0 à 3 de nature.glb, remplacés le 2026-12-24 par make_roches.py) : le jeu ne lit plus ce fichier.
 # Volume de collision des quatre rochers : distance signée à la surface, sur une grille régulière.
 # usage : python make_sdf.py models/nature.glb data/rocks_sdf.f32   (numpy)
 import json, struct, sys
 import numpy as np
-STEP, LO, N = 0.08, np.array([-1.76, -1.04, -1.76]), np.array([45, 38, 45])      # repris dans scripts/rocks.gd
+STEP, LO, N = 0.08, np.array([-1.76, -1.04, -1.76]), np.array([45, 38, 45])
 
 raw = open(sys.argv[1], 'rb').read()
 jl, = struct.unpack('<I', raw[12:16]); g = json.loads(raw[20:20 + jl]); blob = raw[28 + jl:]

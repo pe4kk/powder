@@ -16,80 +16,119 @@ var _vol: PackedFloat32Array
 
 var _job := -1
 
-## Très légère : l'ombre s'arrête à 50 m, mais chaque carré qui en approche y passait en entier (jusqu'à 118 000 triangles, un cinquième de l'image).
-## Les rochers des environs, seuls, la projettent, avec le même modèle (même ombre au pixel près) ; choisis de nouveau tous les 12 m.
-const OMBRE := 78.0                 # 50 m, plus la longueur d'une ombre rasante
-var _porteurs := []
-var _petits := []
-var _ombres := []
+## Quatre finesses, choisies bloc par bloc dans rocher.gdshader (« plage ») : de près, les cases de 16 m des environs (reprises tous les 12 m) ; ensuite par carrés de 256 m ; au loin par carrés de 512 m.
+## Un carré entier ne change plus de modèle, et ne disparaît plus, d'un seul coup.
+const PRES := 60.0
+const MOYEN := 200.0
+const OMBRES := 340.0               # bout des ombres des blocs
+const LOIN := 650.0
+const RELAIS := 1.15               # deux finesses se recouvrent de 15 % de part et d'autre de la limite (rocher.gdshader)
+const DEMI := 370.0                 # demi-diagonale d'un carré de 512 m, et un peu ; la moitié pour ceux de 256 m
+enum {BLOC, TALUS, PAROI}
+enum {M_PRES, M_MOYEN, M_LOIN, M_FOND, M_PETITS, M_TALUS_PRES, M_TALUS, M_OMBRE, M_PAROIS}
+const PLAGES := [Vector2(0, PRES), Vector2(PRES, MOYEN), Vector2(MOYEN, LOIN), Vector2(LOIN, 1e6), Vector2(PRES, 1e6), Vector2(0, PRES), Vector2(PRES, 1e6), Vector2(PRES, OMBRES)]
+var mats: Array[ShaderMaterial] = []
+var _groupes := [[], [], [], [], [], [], [], []]      # par matière ; dans l'ordre : huit modèles de près, à mi-distance, au loin, au fond, petits, talus de près, talus, ombres à mi-distance
 var _ou := Vector2(1e9, 0)
-func ombres_courtes(on: bool) -> void:
-	if on == not _ombres.is_empty(): return
-	for n in _porteurs: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for o in _ombres: o.queue_free()
-	_ombres = []; _ou = Vector2(1e9, 0)
-	if not on: return
-	for k in 8:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _modeles[k]
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(mi); _ombres.append(mi)
+var _cases := {}                    # case de 16 m -> places de ses blocs, par modèle (_places), et de ses talus
+
+func ombres_courtes(on: bool) -> void:      # Très légère : les ombres s'arrêtent à 50 m
+	for n in _groupes[M_OMBRE]: n.visible = not on
 
 func suit(oeil: Vector3) -> void:
+	RenderingServer.global_shader_parameter_set("g_eye", oeil)      # le sol affiché dépend de la caméra ; les rochers s'y posent (roche.gdshaderinc)
 	var p := Vector2(oeil.x, oeil.z)
 	if _job >= 0 or p.distance_squared_to(_ou) < 144.0: return
-	_ou = p
-	if _ombres.is_empty():      # autres qualités : au-delà de 230 m, l'ombre d'un caillou (moins de 1,30 m de haut) ne fait plus que deux ou trois points dans la carte des ombres
-		for n in _petits: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if p.distance_squared_to(p.clamp(n.get_meta("lo"), n.get_meta("hi"))) < 52900.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		return
-	var l := [[], [], [], [], [], [], [], []]; var c := Vector2i(floori(p.x / GCELL), floori(p.y / GCELL)); var n := ceili(OMBRE / GCELL)
+	_ou = p; if _cases.size() > 3000: _cases.clear()
+	var l := []; for k in 9: l.append(PackedFloat32Array())
+	var c := Vector2i(floori(p.x / GCELL), floori(p.y / GCELL)); var n := ceili((PRES * RELAIS + 12.0) / GCELL)
 	for i in range(-n, n + 1): for j in range(-n, n + 1):
-		for q in _grid.get(c + Vector2i(i, j), PackedInt32Array()): if p.distance_squared_to(Vector2(xs[q], zs[q])) < OMBRE * OMBRE: l[int(_raw[q * 6 + 5]) + (4 if _raw[q * 6 + 2] < 1.6 else 0)].append(q)
-	for k in 8:
-		var mm: MultiMesh = _ombres[k].multimesh
-		if mm.instance_count < l[k].size(): mm.instance_count = l[k].size() + 32
-		mm.visible_instance_count = l[k].size(); _ombres[k].visible = not l[k].is_empty()
-		for e in l[k].size():
-			var f := _frame(l[k][e]); mm.set_instance_transform(e, Transform3D((f[1] as Basis).scaled_local(Vector3.ONE * _raw[l[k][e] * 6 + 2]), f[2])); mm.set_instance_custom_data(e, Color.WHITE)
+		var g := c + Vector2i(i, j); if not _grid.has(g) or p.distance_squared_to((Vector2(g) + Vector2(0.5, 0.5)) * GCELL) > (PRES * RELAIS + 24.0) * (PRES * RELAIS + 24.0): continue
+		if not _cases.has(g): _cases[g] = _places(_grid[g], Vector3.ZERO)
+		for e in _cases[g]: l[e[0]].append_array(e[1])
+	for k in 9:
+		var mi: MultiMeshInstance3D = _groupes[M_PRES][k] if k < 8 else _groupes[M_TALUS_PRES][0]; var mm := mi.multimesh; var nb: int = l[k].size() / 16; mi.visible = nb > 0; if nb == 0: continue
+		if mm.instance_count < nb: mm.instance_count = nb + 32
+		l[k].resize(mm.instance_count * 16); mm.buffer = l[k]; mm.visible_instance_count = nb; mm.custom_aabb = AABB(Vector3(p.x - 110.0, oeil.y - 300.0, p.y - 110.0), Vector3(220.0, 600.0, 220.0))
 
-var _modeles := []
-var _mat: Material
-func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: Mesh) -> void:
-	_modeles = meshes; _mat = mat
+func _teinte(i: int) -> float: return 0.85 + fmod(i * 0.618, 1.0) * 0.35
+
+func _matieres() -> void:
+	for k in 9:
+		var m := ShaderMaterial.new(); mats.append(m); m.set_shader_parameter("core_h", _hf.texture); m.set_shader_parameter("sun_core", load("res://data/sun_core.png")); m.set_shader_parameter("fin", 1e5)
+		if k < 8: m.set_shader_parameter("plage", PLAGES[k])
+		if k == M_OMBRE: m.set_shader_parameter("serre", 0.94)
+		for n in ["bancs", "dalle"]: m.set_shader_parameter(n, load("res://data/roche_%s.webp" % n))
+
+## après chaque changement de qualité. n : finesse du sol (Terrain.N) ; neige : son niveau, 0 dessin allégé (LEGER), 3 complet (FIN) ; leger : modèles d'un cran plus simples. Un carré apparaît d'un bloc : ses rochers doivent tous être effacés avant.
+var _dessin := "?"
+func accorde(n: int, neige: int, leger: bool) -> void:
+	var dessin: String = ["\n#define LEGER", "", "", "\n#define FIN"][neige]
+	if dessin != _dessin:
+		_dessin = dessin; var code: String = load("res://shaders/rocher.gdshader").code; var sh := []
+		for t in ["", "\n#define TALUS", "\n#define PAROI"]: var s := Shader.new(); s.code = code.replace("shader_type spatial;", "shader_type spatial;" + t + dessin); sh.append(s)
+		for k in 9: mats[k].shader = sh[TALUS if k in [M_TALUS_PRES, M_TALUS] else PAROI if k == M_PAROIS else BLOC]
+	for m in mats: m.set_shader_parameter("maille", float(n))
+	var fond: float = _groupes[M_FOND][0].visibility_range_end; mats[M_FOND].set_shader_parameter("fin", fond - DEMI); mats[M_LOIN].set_shader_parameter("fin", fond - DEMI if leger else 1e5)
+	for k in [M_PETITS, M_TALUS]: mats[k].set_shader_parameter("fin", _groupes[k][0].visibility_range_end - DEMI * 0.5)
+	mats[M_TALUS_PRES].set_shader_parameter("fin", 1e5); mats[M_LOIN].set_shader_parameter("plage", Vector2(MOYEN, 1e6 if leger else LOIN))
+	for e in _groupes[M_MOYEN]: e.visibility_range_end = MOYEN * RELAIS + DEMI * 0.5
+	for e in _groupes[M_OMBRE]: e.visibility_range_end = OMBRES + DEMI * 0.5
+	for e in _groupes[M_LOIN]: e.visibility_range_begin = 0.0; e.visibility_range_end = fond if leger else LOIN * RELAIS + DEMI
+	for e in _groupes[M_FOND]: e.visible = not leger; e.visibility_range_begin = LOIN * 0.85 - DEMI
+	var d := 1 if leger else 0
+	for k in 8: _groupes[M_PRES][k].multimesh.mesh = _modeles[d + (0 if k < 4 else 1)][k % 4]
+	for e in [[M_MOYEN, 1 + d], [M_OMBRE, 2 + d], [M_LOIN, 2 + d]]: for g in _groupes[e[0]]: g.multimesh.mesh = _modeles[e[1]][g.get_meta("k")]
+	_groupes[M_TALUS_PRES][0].multimesh.mesh = _talus[d]
+
+## modèles, par finesse : [0] le plus fin
+var _modeles := [[], [], [], []]
+var _talus: Array[ArrayMesh] = []
+func _lire_modeles() -> void:
+	var f := FileAccess.open("res://data/roches.bin", FileAccess.READ)
+	for k in 4: for e in 4:
+		var n := f.get_32(); var ni := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_COLOR] = f.get_buffer(n * 16).to_color_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(ni * 4).to_int32_array()
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); _modeles[e].append(m)
+	_talus = [_congere(22, [0.0, 0.10, 0.22, 0.36, 0.52, 0.72, 1.0]), _congere(10, [0.0, 0.22, 0.5, 1.0])]
+
+func _init(path: String, hf: HeightField) -> void:
+	_hf = hf; _matieres(); _lire_modeles()
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	var n := raw.size() / 6
-	_raw = raw; _hf = hf; _drift = talus.get_faces()
-	_vol = FileAccess.get_file_as_bytes("res://data/rocks_sdf.f32").to_float32_array()
+	_raw = raw; var im := Image.create_from_data(NX * NY, NX * 4, false, Image.FORMAT_RH, FileAccess.get_file_as_bytes("res://data/roches_sdf.f16")); im.convert(Image.FORMAT_RF); _vol = im.get_data().to_float32_array()
 	xs.resize(n); zs.resize(n); hs.resize(n); rs.resize(n)
 	for i in n: var r := raw[i * 6 + 2]; xs[i] = raw[i * 6]; zs[i] = raw[i * 6 + 1]; hs[i] = r * 0.8; rs[i] = r * 0.62
 	_job = WorkerThreadPool.add_task(_index, true)
-	# par carrés de 256 m, chacun sur le premier cœur libre : [clé, numéros, transformations]. Au-delà de 750 m, par carrés de 512 m : bien moins d'appels de dessin.
-	# De près, un carré de 512 m entrait presque toujours en entier dans les quatre passes d'ombre (jusqu'à 600 000 triangles de rochers en Haute).
+	# par carrés de 256 m, chacun sur le premier cœur libre
 	var cells := {}
 	for i in n:
 		var k := Vector2i(floori(xs[i] / 256.0), floori(zs[i] / 256.0))
 		if not cells.has(k): cells[k] = PackedInt32Array()
 		cells[k].append(i)
 	var keys := cells.keys(); var out := []; out.resize(keys.size())
-	var g := WorkerThreadPool.add_group_task(func(q: int): out[q] = _cell(keys[q], cells[keys[q]]), keys.size(), -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
-	var loins := {}                                  # carré de 512 m et modèle -> [groupe, transformations]
+	var g := WorkerThreadPool.add_group_task(func(q: int): out[q] = _places(cells[keys[q]], _centre(keys[q], 256.0)), keys.size(), -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
+	for k in 8: _groupe(M_PRES, k, PackedFloat32Array(), Vector3.ZERO, 0.0)
+	_groupe(M_TALUS_PRES, 8, PackedFloat32Array(), Vector3.ZERO, 0.0)
+	var loins := {}                                  # carré de 512 m et modèle -> places
 	for q in keys.size():
-		var gros := Vector2i(keys[q].x >> 1, keys[q].y >> 1); var c := Vector3((gros.x + 0.5) * 512.0, 0, (gros.y + 0.5) * 512.0); c.y = hf.height(c.x, c.z)
+		var gros := Vector2i(keys[q].x >> 1, keys[q].y >> 1); var o := _centre(keys[q], 256.0); var d := o - _centre(gros, 512.0)
 		for e in out[q]:
-			var kz: int = e[0]; var mi := _groupe(talus if kz == 20 else meshes[kz % 10 + (4 if kz >= 10 else 0)], e[2]); mi.position = e[1]
-			if kz == 20: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 900.0
-			else: _porteurs.append(mi)
-			if kz >= 10 and kz < 20: mi.visibility_range_end = 700.0; _petits.append(mi); mi.set_meta("lo", Vector2(keys[q]) * 256.0); mi.set_meta("hi", Vector2(keys[q] + Vector2i.ONE) * 256.0)
-			if kz < 10:                              # gradins de près ; au loin, le même bloc sans gradins ni ombre portée
-				var k := Vector3i(gros.x, gros.y, kz); var b: PackedFloat32Array = e[2].duplicate(); var d: Vector3 = e[1] - c
-				for o in range(0, b.size(), 16): b[o + 3] += d.x; b[o + 7] += d.y; b[o + 11] += d.z
-				if not loins.has(k): loins[k] = [c, PackedFloat32Array(), []]
-				loins[k][1].append_array(b); loins[k][2].append(mi)
+			var k: int = e[0]
+			if k >= 4: _groupe(M_PETITS if k < 8 else M_TALUS, k, e[1], o, 700.0); continue      # pas d'ombre : celle d'un caillou à plus de 60 m ne fait que deux ou trois points
+			_groupe(M_MOYEN, k, e[1], o, 0.0); _groupe(M_OMBRE, k, e[1], o, 0.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY;      # l'ombre d'un modèle plus simple et un peu plus petit : trois fois moins de triangles, sans tache sur le bloc
+			var cle := Vector3i(gros.x, gros.y, k); var b: PackedFloat32Array = e[1].duplicate()
+			for u in range(0, b.size(), 16): b[u + 3] += d.x; b[u + 7] += d.y; b[u + 11] += d.z
+			if loins.has(cle): loins[cle].append_array(b)
+			else: loins[cle] = b
 	for k: Vector3i in loins:
-		var loin := _groupe(meshes[k.z + 4], loins[k][1]); loin.position = loins[k][0]; loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; loin.visibility_range_begin = 750.0; loin.visibility_range_end = 2600.0
-		for mi: MultiMeshInstance3D in loins[k][2]: RenderingServer.instance_set_visibility_parent(mi.get_instance(), loin.get_instance())      # visible exactement quand le bloc lointain se cache
+		var o := _centre(Vector2i(k.x, k.y), 512.0); _groupe(M_LOIN, k.z, loins[k], o, 0.0); _groupe(M_FOND, k.z, loins[k], o, 2900.0)
 
-func _groupe(modele: Mesh, places: PackedFloat32Array) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = modele; mm.instance_count = places.size() / 16; mm.buffer = places
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat; add_child(mi); return mi
+func _centre(c: Vector2i, cote: float) -> Vector3: var o := Vector3((c.x + 0.5) * cote, 0, (c.y + 0.5) * cote); o.y = _hf.height(o.x, o.z); return o
+
+func _groupe(m: int, k: int, places: PackedFloat32Array, ou: Vector3, bout: float) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _talus[1] if k == 8 else _modeles[[0, 1, 2, 3, 3, 0, 0, 2][m]][k % 4]; mm.instance_count = places.size() / 16; if not places.is_empty(): mm.buffer = places
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[m]; mi.position = ou; mi.visibility_range_end = bout; mi.set_meta("k", k); add_child(mi); _groupes[m].append(mi)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if m == M_PRES else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi
 
 ## cases de recherche (collisions)
 func _index() -> void:
@@ -106,40 +145,36 @@ func _index() -> void:
 func finish() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 
-## un carré : petits et gros blocs séparés (les petits disparaissent bien avant) ; numéro de modèle, +10 = petits, 20 = talus de neige
-func _cell(cell: Vector2i, all: PackedInt32Array) -> Array:
-	var sets := {}; var out := []; var c := Vector3((cell.x + 0.5) * 256.0, 0, (cell.y + 0.5) * 256.0); c.y = _hf.height(c.x, c.z)
+## places de ces blocs autour de c, par modèle : 0 à 3, + 4 pour les petits (ils disparaissent bien avant), 8 pour les talus de neige ; [numéro, transformation et teinte, talus, enfoncement]
+func _places(all: PackedInt32Array, c: Vector3) -> Array:
+	var sets := []; sets.resize(9)
 	for i in all:
-		var r := _raw[i * 6 + 2]; var k := int(_raw[i * 6 + 5]) + (10 if r < 1.6 else 0)
-		if not sets.has(k): sets[k] = PackedInt32Array()
-		sets[k].append(i)
-		if r > 1.2 and _hf.normal(xs[i], zs[i], 3.0).y > 0.89:
-			if not sets.has(20): sets[20] = PackedInt32Array()
-			sets[20].append(i)
-	for k: int in sets:
-		var ids: PackedInt32Array = sets[k]; var b := PackedFloat32Array(); b.resize(ids.size() * 16); var o := 0
-		for i in ids:
-			var r := _raw[i * 6 + 2]; var q := _basis(i, k == 20).scaled_local(Vector3.ONE * r); var v := 0.85 + fmod(i * 0.618, 1.0) * 0.35
-			b[o] = q.x.x; b[o + 1] = q.y.x; b[o + 2] = q.z.x; b[o + 3] = xs[i] - c.x; b[o + 4] = q.x.y; b[o + 5] = q.y.y; b[o + 6] = q.z.y; b[o + 7] = _hf.height(xs[i], zs[i]) - (r * 0.02 if k == 20 else _sink(i)) - c.y
-			b[o + 8] = q.x.z; b[o + 9] = q.y.z; b[o + 10] = q.z.z; b[o + 11] = zs[i] - c.z; b[o + 12] = v; b[o + 13] = v * 0.985; b[o + 14] = v * 0.97; b[o + 15] = 1.0; o += 16
-		out.append([k, c, b])
+		var r := _raw[i * 6 + 2]; var k := int(_raw[i * 6 + 5]) + (4 if r < 1.6 else 0); var t := _a_talus(i); var pente := _hf.normal(xs[i], zs[i], 4.0); var s := _sink(i, pente); var h := _hf.height(xs[i], zs[i]) - c.y; var v := _teinte(i)
+		for e in ([k, 8] if t else [k]):
+			if sets[e] == null: sets[e] = PackedFloat32Array()
+			var q := (VENT if e == 8 else _basis(i, pente)).scaled_local(Vector3.ONE * r); var f := 0.0 if e == 8 else s
+			sets[e].append_array(PackedFloat32Array([q.x.x, q.y.x, q.z.x, xs[i] - c.x, q.x.y, q.y.y, q.z.y, h - f, q.x.z, q.y.z, q.z.z, zs[i] - c.z, v, 0.0, 1.0 if t else 0.0, f]))
+	var out := []
+	for k in 9: if sets[k] != null: out.append([k, sets[k]])
 	return out
 
+## neige soufflée au pied : gros blocs, terrain peu raide
+func _a_talus(i: int) -> bool: return _raw[i * 6 + 2] > 1.2 and _hf.normal(xs[i], zs[i], 3.0).y > 0.89
+
 ## enfoncement : sur une pente raide, le bloc sort de la neige au lieu d'y être posé comme une barque
-func _sink(i: int) -> float: return _raw[i * 6 + 2] * (0.12 + 0.42 * smoothstep(0.90, 0.62, _hf.normal(xs[i], zs[i], 4.0).y))
+func _sink(i: int, pente: Vector3) -> float: return _raw[i * 6 + 2] * (0.12 + 0.42 * smoothstep(0.90, 0.62, pente.y))
 
 ## le bloc penche à moitié avec la pente, comme une dalle qui affleure
-func _basis(i: int, talus := false) -> Basis:
-	var nrm := _hf.normal(xs[i], zs[i], 4.0)
-	var up := nrm if talus else nrm.lerp(Vector3.UP, 0.55).normalized()
+func _basis(i: int, pente: Vector3) -> Basis:
+	var up := pente.lerp(Vector3.UP, 0.55).normalized()
 	var ax := up.cross(Vector3(sin(_raw[i * 6 + 3]), 0, cos(_raw[i * 6 + 3]))).normalized()
-	return Basis(ax, up, ax.cross(up)) * Basis(Vector3.RIGHT, 0.0 if talus else _raw[i * 6 + 4])
+	return Basis(ax, up, ax.cross(up)) * Basis(Vector3.RIGHT, _raw[i * 6 + 4])
 
-## distance signée à la surface du modèle k (négative dedans), lue dans un volume calculé d'avance (tools/make_sdf.py)
-const STEP := 0.08
+## distance signée à la surface du modèle k (négative dedans), lue dans un volume calculé d'avance (tools/make_roches.py)
+const STEP := 0.064
 const LO := Vector3(-1.76, -1.04, -1.76)
-const NX := 45
-const NY := 38
+const NX := 56
+const NY := 47
 func _sdf(k: int, q: Vector3) -> float:
 	var g := (q - LO) / STEP
 	var lim := Vector3(NX, NY, NX) - Vector3.ONE * 1.001
@@ -151,7 +186,7 @@ func _sdf(k: int, q: Vector3) -> float:
 	return lerpf(a, lerpf(lerpf(_vol[o + X], _vol[o + X + 1], w), lerpf(_vol[o + X + NX], _vol[o + X + NX + 1], w), v), u)
 
 func _frame(i: int) -> Array:
-	if not _inv.has(i): var b := _basis(i); _inv[i] = [b.transposed(), b, Vector3(xs[i], _hf.height(xs[i], zs[i]) - _sink(i), zs[i])]
+	if not _inv.has(i): var n := _hf.normal(xs[i], zs[i], 4.0); var b := _basis(i, n); _inv[i] = [b.transposed(), b, Vector3(xs[i], _hf.height(xs[i], zs[i]) - _sink(i, n), zs[i])]
 	return _inv[i]
 
 ## dessus de rocher à la verticale de (x, z), sous la hauteur y (-INF s'il n'y en a pas)
@@ -171,22 +206,28 @@ func top(x: float, z: float, y: float) -> float:
 			if h < c.y - r or h < out: break
 	return out
 
-## dessus du talus de neige dessiné au pied des gros rochers, à la verticale de (x, z) (-INF s'il n'y en a pas) : pour l'affichage, le skieur passe dessus au lieu d'y disparaître jusqu'à la taille
-var _drift: PackedVector3Array
-var _heaps := {}                    # rocher -> triangles du talus (monde), calculés à la première approche
+## Neige soufflée au pied d'un gros bloc : court côté vent, longue queue à l'abri, dans le même sens pour tous. Hauteurs au-dessus du sol, que le dessin épouse (rocher.gdshader) ; rayon du bloc 1.
+const VENT := Basis(Vector3(0.86, 0, 0.50), Vector3.UP, Vector3(-0.50, 0, 0.86))      # x : sous le vent, comme les rides de la neige (cristal.gdshaderinc)
+func _profil(a: float, t: float) -> Vector2:      # distance et hauteur, dans la direction a ; t : 0 sous la pierre, 1 au bord. Il redescend sous la pierre, sinon il dépasse en pointe à côté d'un bloc étroit. Même formule dans rocher.gdshader (ta_haut) : changer les deux
+	var abri := 0.5 + 0.5 * cos(a); var loin := lerpf(1.45, 2.2, abri * abri) * (1.0 + 0.07 * sin(a * 3.0 + 1.0) + 0.05 * sin(a * 5.0))
+	return Vector2(lerpf(0.42, loin, t), lerpf(0.24, 0.42, abri) * (0.9 + 0.16 * sin(a * 4.0 + 2.0)) * pow(1.0 - t, 1.6) * smoothstep(0.0, 0.22, t) - 0.03 * (1.0 - smoothstep(0.0, 0.1, t)) - 0.015 * t)
+func _congere(tours: int, ts: Array) -> ArrayMesh:
+	var h := func(a: float, t: float) -> Vector3: var q := _profil(a, t); return Vector3(cos(a) * q.x, q.y, sin(a) * q.x)
+	var v := PackedVector3Array(); var g := PackedVector3Array(); var ix := PackedInt32Array()
+	for j in ts.size():
+		for i in tours:
+			var a := TAU * i / tours; var t: float = ts[j]; v.append(h.call(a, t))
+			var n: Vector3 = ((h.call(a + 0.02, t) as Vector3) - (h.call(a - 0.02, t) as Vector3)).cross((h.call(a, minf(1.0, t + 0.02)) as Vector3) - (h.call(a, maxf(0.0, t - 0.02)) as Vector3)).normalized(); g.append((n if n.y > 0.0 else -n) if t < 0.99 else Vector3.UP)
+			if j > 0: var k := (i + 1) % tours; var b := j * tours; ix.append_array([b - tours + i, b + k, b + i, b - tours + i, b - tours + k, b + k])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = g; arr[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+
+## dessus de ce talus à la verticale de (x, z) (-INF s'il n'y en a pas) : pour l'affichage, le skieur passe dessus au lieu d'y disparaître jusqu'à la taille
 func heap(x: float, z: float) -> float:
 	var out := -INF
 	for i in _near.get(Vector2i(floori(x / 8.0), floori(z / 8.0)), PackedInt32Array()):
-		if not _heaps.has(i):
-			var r := _raw[i * 6 + 2]; var f := PackedVector3Array()
-			if r > 1.2 and _hf.normal(xs[i], zs[i], 3.0).y > 0.89: f = Transform3D(_basis(i, true).scaled_local(Vector3.ONE * r), Vector3(xs[i], _hf.height(xs[i], zs[i]) - r * 0.02, zs[i])) * _drift
-			_heaps[i] = f
-		var v: PackedVector3Array = _heaps[i]
-		for q in range(0, v.size(), 3):
-			var a := v[q]; var b := v[q + 1]; var c := v[q + 2]; var d := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
-			if absf(d) < 1e-6: continue
-			var s := ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d; var t := ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d
-			if s >= 0.0 and t >= 0.0 and s + t <= 1.0: out = maxf(out, s * a.y + t * b.y + (1.0 - s - t) * c.y)
+		var r := _raw[i * 6 + 2]; if Vector2(xs[i] - x, zs[i] - z).length_squared() > r * r * 9.0 or not _a_talus(i): continue
+		var p := VENT.transposed() * Vector3(x - xs[i], 0, z - zs[i]) / r; var a := atan2(p.z, p.x); var d := Vector2(p.x, p.z).length(); var t := (d - 0.42) / (_profil(a, 1.0).x - 0.42)
+		if t >= 0.0 and t <= 1.0: out = maxf(out, _hf.height(x, z) + _profil(a, t).y * minf(r, 4.0))
 	return out
 
 ## de combien, et vers où, repousser une boule de rayon rad placée en p pour qu'elle ne touche plus aucun rocher

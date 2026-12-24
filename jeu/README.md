@@ -153,6 +153,7 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 - Relief : © IGN (RGE ALTI®) ; massifs lointains : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
 - Pistes, remontées, bâtiments : © contributeurs OpenStreetMap (ODbL).
 - Sapins, rochers, remontées, matériel de ski : modélisés pour ce jeu dans Blender (`tools/make_nature.py`, `make_station.py`, `make_outfit.py`).
+- Textures de roche `data/roche_bancs.webp` et `data/roche_dalle.webp` : tirées de « Cliff Side » (James Ray Cock, Jenelle van Heerden, Dario Barresi) et « Dark Rock 02 » (Amal Kumar), Poly Haven, CC0. Rouge et vert : la pente ; bleu : la clarté.
 - Police : Barlow Condensed (OFL, `fonts/OFL.txt`).
 - Sons : synthétisés par `tools/make_sounds.py` (aucun enregistrement tiers).
 - Personnage : MakeHuman / MPFB2 (assets système CC0), généré par `tools/make_human.py`, habillé par `tools/tenue/` (tissus simulés dans Blender) puis `tools/make_outfit.py` ; tout est relancé par `tools/tenue/fabrique.sh`.
@@ -164,6 +165,10 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 
 ## Pour le développement
 
+- **Rochers** : `scripts/rocks.gd` (pose, collisions, quatre finesses choisies bloc par bloc selon la distance : `PRES`, `MOYEN`, `LOIN`), `shaders/rocher.gdshader` (blocs, talus de neige, parois ; version allégée `LEGER` quand la neige est au niveau le plus bas) et `shaders/roche.gdshaderinc` (pose sur le sol affiché, neige commune avec le sol).
+  Réglages : couleurs et neige en tête de `rocher.gdshader` (`SOMBRE`, `CLAIR`, `TRAIT`, `TIENT`). Modèles et collisions : `python3 tools/make_roches.py data` (demande `bpy` et `scikit-image`), toujours ensemble.
+  Après tout changement de `cliffs.bin` : `python3 tools/make_bords_parois.py data`. Contrôles : `tests/banc.sh roches` (ce qu'on touche est ce qu'on voit), `tests/banc.sh cailloux`.
+  Tout nouveau shader se vérifie avec une vraie image : sans écran, Godot n'annonce ni un nom d'uniform repris en paramètre, ni un `POSITION` écrit dans une seule branche.
 - `tools/prepare.py` régénère `data/` ; `tools/make_lowpoly_terrain.py` taille le relief en facettes ; `tools/place_rocks.py` pose les rochers et les bosquets d'altitude (les vrais sapins sont dans `data/trees.f32`, les ajoutés dans `data/groves.f32`).
 - `tools/bake_sun.py` calcule les ombres des montagnes et des nuages pour chaque ambiance (à relancer si le relief change) ; `tools/bake_mains.gd` tire du skieur les mains de la vue « dans ses yeux ».
 - Capture : `godot --path . -- --shot=out.png --sim=25 --route=Belvédère,Cachette --vmax=70` (`--mood=0|1|2` : ambiance ; `--profil=1 --frames=999` : triangles par famille d'objets ; `--mesure=1 --frames=999` : temps de rendu, `--sans=rochers` pour masquer une famille).
