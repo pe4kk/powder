@@ -3,10 +3,15 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2026-12-24 · Élan à 30 % sans relance, 42 figures de plus, pancartes doublées, écran plus sobre
+## 2026-12-24 · Sauts moins hauts, réception de très haut plus juste
+- Demandé par l'utilisateur (« on s'envole un peu trop ») : pesanteur + 5 % en l'air seulement, jambes 5 % moins hautes, élan compté pour les 2/3 dans les jambes. Première table noire : 4,3 → 4,0 m sans élan, 6,7 → 5,7 m avec + 30 %. Le 3240, plus jamais posé par le robot, est retiré de la collection (111 figures ; toutes posées au moins une fois par un robot).
+- Trouvé en vérifiant, déjà là avant : tombé de très haut (40 m) sur une neige un peu penchée, un skieur bien droit était jugé « de travers », parce que le choc déviait sa trajectoire avant le jugement. Corrigé (`vise` dans `skier.gd`).
+- Vérifié, comparé à la version d'avant : `parc`, `parc_vols` (0 chute), `tremplins`, `toits`, `libre`, `plat`, `telesiege` (s'asseoir à 40-50 km/h un peu plus rare), `brouillon` (soigné 8 → 6 % de chutes, au hasard 32 %), `figures_dures`, `figures_neuves`, `figures_rails`, `gain`, `envol`, `arriere`, `etats`, `hasard`. Tremplins pris à 70 km/h en gardant une flèche tenue jusqu'au sol : plus de chutes de travers (21 → 60 sur 211), il faut lâcher. Médailles non refaites : la glisse au sol ne change pas. Pas joué à la main.
+
+## 2026-12-24 · Élan à 30 % sans relance, 39 figures de plus, pancartes doublées, écran plus sobre
 - **Écran** : nom de la piste seul au chrono, plus de phrase sous la jauge, nom des figures au milieu, sous les skis ; les nouveautés s'annoncent en haut.
 - **Élan** : 30 % au plus, un tiers de moins par figure, 20 s chacune, sans relancer les autres ; la jauge montre un morceau et un petit trait de temps par figure.
-- **Figures** (73 → 115, plus 5 exploits d'enchaînement) : Misty, Rodeo, Rewind, Late, rotations jusqu'au 3240, quatre grabs avec V (stick droit enfoncé à la manette). Corrigé : retaper vite Espace ne changeait pas de grab.
+- **Figures** (73 → 112, plus 5 exploits d'enchaînement) : Misty, Rodeo, Rewind, Late, rotations jusqu'au 3240, quatre grabs avec V (stick droit enfoncé à la manette). Corrigé : retaper vite Espace ne changeait pas de grab.
 - **Pancartes** : 723 → 1557, une tous les 84 m, numérotées jusqu'en bas.
 - Vérifié : `gain`, `fete`, `figures_neuves` (nouveau : chacune posée par le robot), `corps` pour les grabs, snowpark avec 32 % de vitesse en plus (0 chute sur 231 sauts), `etats`, `hasard`, `menu`, `collection`, `arriere`, `amis`, `batons`. `figures_rails` (nouveau) : 450 out et Salto out possibles. Pas joué à la main ; coût des pancartes en plus pas mesuré sur un vrai PC.
 

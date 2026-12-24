@@ -35,7 +35,7 @@ func _initialize() -> void:
 	P.rewindsalto = {"rot": 1, "puis": 1, "fl": 1, "sens": -1.0}
 	for r in [2, 4]: P["late%d" % (r * 180)] = {"rot": r, "late": true}
 	P.lateback = {"fl": 1, "sens": -1.0, "late": true}; P.latefront = {"fl": 1, "sens": 1.0, "late": true}; P.latecork = {"fl": 1, "rot": 2, "sens": -1.0, "late": true}; P.latedouble = {"fl": 2, "sens": -1.0, "late": true}
-	P.japan = {"g": [1]}; P.nose = {"g": [1, 1]}; P.blunt = {"g": [1, 1, 1]}; P.octo = {"g": [1, 1, 1, 1]}; P.cinqgrabs = {"g": [0, 1, 0, 1, 0, 1]}
+	P.japan = {"g": [1]}; P.nose = {"g": [1, 1]}; P.blunt = {"g": [1, 1, 1]}; P.octo = {"g": [1, 1, 1, 1]}; P.cinqgrabs = {"g": [0, 1, 0, 1, 0, 1]}; P.truck = {"g": [0, 0, 0, 0]}; P.troisgrabs = {"g": [0, 0, 0]}
 	for r in [13, 14, 15, 16, 18]: P["%d" % (r * 180)] = {"rot": r, "g": [0]}
 	for e in [["cinqback", 0, 5], ["dcorkdeux", 4, 2]]: P[e[0]] = {"rot": e[1], "fl": e[2], "sens": -1.0, "g": [0, 0] if e[0] == "dcorkdeux" else [0]}
 	P["1440deux"] = {"rot": 8, "g": [0, 0]}; P["1080deux"] = {"rot": 6, "g": [0, 0]}

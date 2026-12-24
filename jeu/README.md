@@ -67,8 +67,8 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 
 ## Figures, points et rangs
 
-Menu → Carnet de découvertes → **Collection de figures** : 115 figures à réussir, en huit familles (rotations, saltos, corks, grabs, en arrière, rails et box, Misty et Rodeo, Rewind et Late) et cinq difficultés, avec ton meilleur score et
-le nombre de fois. Du 180 au **3240**, jusqu'aux quadruples corks. Une nouvelle s'annonce d'une ligne en haut de l'écran.
+Menu → Carnet de découvertes → **Collection de figures** : 111 figures à réussir, en huit familles (rotations, saltos, corks, grabs, en arrière, rails et box, Misty et Rodeo, Rewind et Late) et cinq difficultés, avec ton meilleur score et
+le nombre de fois. Du 180 au **2880**, jusqu'aux quadruples corks. Une nouvelle s'annonce d'une ligne en haut de l'écran.
 **Misty** : salto avant et vrille ensemble. **Rodeo** : salto arrière d'abord, la vrille lancée la tête en bas (sinon, c'est un Cork). **Rewind** : tourner d'un côté, puis de l'autre. **Late** : ne rien faire pendant la première moitié du saut. **V** : quatre autres grabs (Japan, Nose, Blunt, Octograb). Preuve que chacune est possible : `figures_dures`, `figures_neuves` et `figures_rails` (`tests/`).
 
 - **De la vitesse en plus** : chaque figure posée fait aller un peu plus vite pendant 20 s, partout, course ou non : 360 → 1,4 %, Backflip → 2 %, 720 → 2,7 %, Double Cork 720 → 5,8 %, Triple Cork 1080 → 8,6 % (`Skier.part`),

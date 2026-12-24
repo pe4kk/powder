@@ -439,6 +439,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			var y0 := pos.y; pos.y = maxf(pos.y, ty - 0.3); var n := _n(); var hard := on_rock == 1 or on_rock == 3
 			if on_rock == 0 and mogul < 0.05 and (hf.parc == null or not hf.parc_box.has_point(Vector2(pos.x, pos.z))): n = hf.base_normal(pos.x, pos.z)      # bord de piste, aspérité : la neige s'écrase sous lui, un petit talus ne le jette pas de côté (les champs de bosses, si)
 			normal = n
+			var av := Vector3(vel.x, 0, vel.z)                          # où il allait avant de toucher
 			var vn := vel.dot(n)
 			var impact := maxf(0.0, -vn)
 			vel -= n * vn
@@ -462,7 +463,8 @@ func step(dt: float, inp: Dictionary) -> void:
 			if absf(flip) > PI: _flips += TAU * signf(flip)
 			if up_err > 0.45: vel *= 0.82; _stagger(0.8)
 			# sur la neige, aucune hauteur n'est perdue d'avance : plus le choc est fort, plus il faut être droit (salto fini) et dans l'axe (skis dans le sens où l'on va)
-			var choc := impact - _mou; var de_cote := acos(minf(align, 1.0)) / lerpf(1.6, 1.0, smoothstep(3.0, 9.0, hs))      # presque à la verticale, le sens des skis compte moins
+			var choc := impact - _mou; var vise := maxf(align, absf(d.dot(av)) / av.length()) if av.length() > 3.0 else align      # de très haut, une neige à peine penchée dévie la trajectoire : droit par rapport à celle qu'il avait suffit
+			var de_cote := acos(minf(vise, 1.0)) / lerpf(1.6, 1.0, smoothstep(3.0, 9.0, hs))      # presque à la verticale, le sens des skis compte moins
 			var ecart := maxf(up_err / _marge(choc, DROIT), de_cote / _marge(choc, AXE)) if choc > 15.0 else 0.0
 			if (impact > 10.0 if hard else ecart > 1.0) or (hs > 8.0 and align < (0.64 if meant and absf(spin) > 2.0 else 0.42) and air_time > 0.8):
 				var f := vel
