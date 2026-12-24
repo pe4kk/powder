@@ -6,4 +6,4 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 | Depuis | Chantier | Fichiers touchés (binaires compris) | Où ça en est |
 |---|---|---|---|
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
-| 2026-12-24 | Neige splendide (scintillement, matière, lumière) : maquettes d'abord, rien d'installé avant son choix | `terrain.gdshader`, `sillage.gdshader`, peut-être `mood.gd`, `main.gd` | trois maquettes envoyées (`memoire/maquettes_neige/`), attend son choix |
+| 2026-12-24 | Neige « Cristal » (choisie) : installation dans toutes les qualités | `terrain.gdshader`, `sillage`, `neige`, `parc`, `flake`, `tracks`, `main.gd` (`_beau`) | en cours |
