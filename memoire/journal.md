@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Casques et bonnets, huit tenues, chemins colorés
+- **Casques** : 14 de plus que le noir d'origine (visière, arête, freestyle, course, bonnets), modèles à nous, réglage « Casque », vus chez les amis. **Huit tenues** manteau + pantalon (22 en tout). Tout est libre.
+- **Chemins** : sur les itinéraires seulement (Forêt 1, Face est…), film translucide posé sur la neige, vert en forêt et dans les bois, orange ailleurs, qui s'allume à moins de 85 m et s'efface au loin, sous les skis et sur les pistes. Trois dessins dans les réglages. Fanions de Bois de Planchamp et de Forêt de Pierre Grosse passés au vert.
+- **Multijoueur : échanges en version 2**, tous les amis doivent mettre le jeu à jour ensemble.
+- Vérifié : `voie` et `casques` (nouveaux), `menu`, `etats`, `hasard`, `amis`, `reseau`, `sauvegardes`, `batons`, `corps` ; images en Haute, Moyenne, Légère et Très légère. Pas joué à la main, pas mesuré sur une vraie carte graphique (en rendu logiciel, écart du film dans le bruit).
+
 ## 2026-12-24 · Sauts moins hauts, réception de très haut plus juste
 - Demandé par l'utilisateur (« on s'envole un peu trop ») : pesanteur + 5 % en l'air seulement, jambes 5 % moins hautes, élan compté pour les 2/3 dans les jambes. Première table noire : 4,3 → 4,0 m sans élan, 6,7 → 5,7 m avec + 30 %. Le 3240, plus jamais posé par le robot, est retiré de la collection (111 figures ; toutes posées au moins une fois par un robot).
 - Trouvé en vérifiant, déjà là avant : tombé de très haut (40 m) sur une neige un peu penchée, un skieur bien droit était jugé « de travers », parce que le choc déviait sa trajectoire avant le jugement. Corrigé (`vise` dans `skier.gd`).

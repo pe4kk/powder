@@ -8,4 +8,3 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
 | 2026-12-24 | Rochers : clignotement, neige dessus, maquettes à proposer | `rocks.gd`, matières et modèles des rochers | sous-agent |
 | 2026-12-24 | Skieurs du domaine : plus de disparition d'un coup, vie dans la station | `crowd.gd` | sous-agent |
-| 2026-12-24 | Casques et skins ; film coloré sur les itinéraires (Forêt 1…), maquettes à proposer | `skier_body.gd`, `monde.gd`, nouveau fichier pour le film | ensuite |
