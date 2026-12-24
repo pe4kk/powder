@@ -91,7 +91,10 @@ var ui: Control
 var flakes: GPUParticles3D
 var poussiere: MultiMeshInstance3D
 var hud_fig: Label                       # dernière figure
-var hud_elan: Label                      # vitesse en plus, tant qu'elle dure
+var jauge: Jauge                         # vitesse en plus, tant qu'elle dure
+var hud_sous: Label                      # sous son nom : à l'envers, grab, vitesse gagnée
+var _fig_n := 0                          # à quel point la figure se fête, 0 à 4
+var _fig_age := 9.0
 var _fig_t := 0.0
 var _ici := ""                           # piste ou lieu où l'on est ; vu à l'image d'avant ; dernier annoncé
 var _ici_vu := ""
@@ -1211,8 +1214,9 @@ func _build_ui() -> void:
 	cl.add_child(ui)
 	# vitesse seule, en bas à droite ; la figure juste au-dessus
 	hud_speed = _label(96, Color.WHITE, police_gras); hud_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud_speed.text = "0"; _place(hud_speed, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -30))
-	hud_fig = _label(54, Color.WHITE, police); hud_fig.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_fig, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -140))
-	hud_elan = _label(36, Color.WHITE, police); hud_elan.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_elan, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -140))
+	hud_fig = _label(54, Color.WHITE, police); hud_fig.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_fig, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -176))
+	hud_sous = _label(36, Color.WHITE, police); hud_sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_sous, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -138))
+	hud_fig.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; var ecl := ShaderMaterial.new(); ecl.shader = load("res://shaders/eclat.gdshader"); hud_fig.material = ecl
 	# nom de la piste, à côté de la petite carte, deux secondes
 	hud_piste = _label(50, Color.WHITE, police); _place(hud_piste, Control.PRESET_BOTTOM_LEFT, Vector2(306, -46)); hud_piste.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hud_msg = _label(46, Color.WHITE, police); hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_msg, Control.PRESET_CENTER_TOP, Vector2(0, 110))
@@ -1220,6 +1224,7 @@ func _build_ui() -> void:
 	hud_panel = VBoxContainer.new(); hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud_panel.add_theme_constant_override("separation", -8); hud_panel.visible = false; _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-70, 44))
 	hud_title = _label(34, Color.WHITE, police); hud_time = _label(84, Color.WHITE, police_gras); hud_info = _label(32, Color.WHITE, police)
 	for l in [hud_title, hud_time, hud_info]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud_panel.add_child(l)
+	jauge = Jauge.new(police, police_gras); _place(jauge, Control.PRESET_TOP_RIGHT, Vector2(-70, 44))
 	hud_fps = _label(28, Color.WHITE); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(114, 26)); hud_fps.z_index = 1      # au-dessus du menu : on lit l'effet de chaque choix
 	# découvertes : une ligne en bas, au milieu
 	hud_find = _label(36, Color.WHITE, police); hud_find.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_find, Control.PRESET_CENTER_BOTTOM, Vector2(0, -118)); hud_find.visible = false; hud_found = hud_find
@@ -1427,7 +1432,22 @@ func _toggle_map(on: bool) -> void:
 
 ## figure réussie : son nom au-dessus de la vitesse, puis il s'efface (les points s'ajoutent au carnet)
 static func _pour_cent(x: float) -> String: return ("+ %.1f %%" % (x * 100.0)).replace(".", ",").replace(",0 %", " %")
-func _figure(t: String, dur := 1.8) -> void: hud_fig.text = t; _fig_t = dur
+## n = à quel point elle se fête (Figures.niveau) : plus grande, plus chaude, plus longtemps, et un accord de plus en plus plein
+func _figure(t: String, n := 0, sous := "") -> void:
+	var c: Color = Figures.TEINTES[n]; hud_fig.text = t; hud_sous.text = sous; _fig_n = n; _fig_age = 0.0; _fig_t = [2.0, 2.4, 2.8, 3.3, 4.2][n]
+	var y := -176.0 if sous != "" else -140.0; hud_fig.offset_top = y; hud_fig.offset_bottom = y
+	var taille: int = [54, 58, 66, 76, 88][n]; var w := police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x; taille = mini(taille, int(taille * 730.0 / w)); w = minf(w, 730.0)      # jamais devant le skieur
+	hud_fig.add_theme_font_size_override("font_size", taille); hud_fig.add_theme_color_override("font_color", c); hud_fig.add_theme_color_override("font_outline_color", Color(0.08, 0.12, 0.27, 0.16 + 0.05 * n)); hud_fig.reset_size()
+	var m: ShaderMaterial = hud_fig.material; m.set_shader_parameter("fin", Figures.TEINTES[2] if n == 4 else c); m.set_shader_parameter("large", w)
+## fêtée : le nom, ce qu'elle rapporte, et son accord ; un nouveau rang, plus rare, garde le sien
+func _feter(nm: String, pts: int, elan := 0.0, son := true, grabs := []) -> void:
+	var n := Figures.niveau(pts); var d := PackedStringArray(); var gros := nm
+	if nm.begins_with("Switch "): gros = nm.trim_prefix("Switch "); d.append("Switch")
+	var gr := " + ".join(PackedStringArray(grabs))
+	if gr != "" and gros.ends_with(" " + gr): gros = gros.trim_suffix(" " + gr); d.append(gr)      # un grab seul reste le nom de la figure
+	if elan >= 0.005: d.append(_pour_cent(minf(elan, Skier.ELAN_MAX)))
+	_figure(gros, n, "    ".join(d))
+	if son and n > 0: audio.play("bravo_%d" % n, [0.0, 0.30, 0.38, 0.46, 0.56][n])
 
 func _message(t: String, dur: float) -> void:
 	hud_msg.text = t
@@ -1615,7 +1635,7 @@ var _brush := [0, 0.0]
 func _near() -> void:
 	if slalom.state != "off": return
 	_brush[0] += 1; _brush[1] = 3.0; audio.play("whoosh", minf(0.6, 0.25 + 0.04 * _brush[0]))
-	if _brush[0] >= 3: _figure("%d sapins frôlés" % _brush[0], 0.8)
+	if _brush[0] >= 3: _figure("%d sapins frôlés" % _brush[0]); _fig_t = 0.8
 
 func _brush_end(dt: float) -> void:
 	if _brush[0] == 0: return
@@ -1657,7 +1677,7 @@ func _jumped(j: Dictionary) -> void:
 	feats.jump = maxf(feats.jump, j.d)
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
 	if slalom.state != "off":
-		if j.get("elan", 0.0) >= 0.005: _figure("%s   %s" % [j.trick.name, _pour_cent(j.elan)], 2.4)
+		if j.get("elan", 0.0) >= 0.005: _feter(j.trick.name, j.trick.pts, j.elan, true, j.trick.grabs)
 		return
 	var k: Dictionary = j.trick; j.lieu = parc.module(Vector2(skier.takeoff.x, skier.takeoff.z))
 	if k.pts == 0 or (j.d < 3.0 and j.t < 1.2):              # sautiller sur place n'est pas un saut
@@ -1670,14 +1690,14 @@ func _jumped(j: Dictionary) -> void:
 	for q in lips: if q.distance_squared_to(Vector2(skier.takeoff.x, skier.takeoff.z)) < 64.0: lip = j.d > 8.0; break
 	pts = pts * 2 if lip else roundi(pts * clampf(j.d / 10.0, 0.3, 1.0))      # lancé d'un tremplin : le vrai spot paie double ; un petit saut sur du plat, presque rien
 	if not run.is_empty(): run.kinds = run.get("kinds", {}).merged({k.name: true})
-	pts = _score(k.name, pts, "  posé !" if j.clean else "")
-	if j.get("elan", 0.0) >= 0.005: _figure("%s   %s" % [k.name, _pour_cent(j.elan)], 2.4)
+	pts = _score(k.name, pts, k.pts, j.get("elan", 0.0), k.grabs)
 	_new_tricks(figures.jump(j, pts, skier.on_piste < 0.3 and not _park.on, run.get("kinds", {}).size()))
 
 ## toute source de points passe par ici : total de la partie, total gardé, et rang annoncé d'une ligne en bas
-func _gain(n: int) -> void:
+func _gain(n: int) -> bool:
 	feats.style += n; var r := figures.gain(n)
 	if r > 0: _tell("Rang %s" % Figures.RANKS[r][0] + ("   ·   %s   (Échap, Réglages)" % Figures.prize(r) if Figures.prize(r) != "" else ""), 7.0); audio.play("medal", 0.35)
+	return r > 0
 
 ## figures et exploits réussis pour la première fois (clefs) : une ligne en bas, et parfois un masque gagné ; elle laisse la place à un rang tout juste atteint
 func _new_tricks(l: PackedStringArray) -> void:
@@ -1687,31 +1707,32 @@ func _new_tricks(l: PackedStringArray) -> void:
 	if ex.size() > 0: t.append("%s   ·   %s   ·   %d / %d" % ["Exploit" if ex.size() == 1 else "Exploits", ", ".join(PackedStringArray(ex.map(Figures.nom))), x.x, x.y])
 	var n := figures.total(); var s := "\n".join(t)
 	for e in SkierBody.LENS: if e.size() > 3 and e[3] > 0 and n >= e[3] and n - l.size() < e[3]: s = "%d figures et exploits : masque « %s » débloqué   (Échap, Réglages)" % [n, e[0]]
-	if _find_t < 1.0 or not hud_found.text.begins_with("Rang"): _tell(s, 5.0); audio.play("find", 0.45)
+	if _find_t < 1.0 or not hud_found.text.begins_with("Rang"):
+		_tell(s, 5.0)
+		if _fig_n == 0 or _fig_age > 0.1: audio.play("find", 0.45)      # une grosse figure a déjà son accord
 
 ## points d'une figure ou d'un rail
-func _score(nm: String, p: int, more := "") -> int:
+func _score(nm: String, p: int, dur: int, elan := 0.0, grabs := []) -> int:
 	if not _style.has("list"): _style.list = []
 	_style.n = _style.list.count(nm); _style.list.append(nm)                    # parmi les six dernières : alterner deux figures ne trompe personne
 	if _style.list.size() > 6: _style.list.pop_front()
 	_spots = _spots.filter(func(q): return q[1] > skier.t - 45.0); var at := Vector2(skier.pos.x, skier.pos.z)
 	_style.n += 2 * _spots.filter(func(q): return at.distance_squared_to(q[0]) < 400.0).size(); _spots.append([at, skier.t])      # ni sautiller sur place
 	var pts := roundi(p / (1.0 + 0.5 * _style.n) / 10.0) * 10                   # toujours la même figure rapporte de moins en moins
-	_gain(pts)
+	var rang := _gain(pts)
 	if pts > feats.pts: feats.pts = pts; feats.trick = nm
 	if _park.on: _park.pts += pts; _park.n += 1
 	if not run.is_empty():
 		run.style = run.get("style", 0) + pts
 		if pts > int(run.get("best_pts", 0)): run.best_pts = pts; run.best_trick = nm
-	_figure(nm)
+	_feter(nm, dur, elan, not rang, grabs)
 	if pts >= 150: reseau.nouvelle(nm)
-	if pts >= 500: audio.play("gate", 0.35)
 	return pts
 
 ## un rail ou un box vient d'être quitté
 func _railed(j: Dictionary) -> void:
 	if slalom.state != "off": return
-	_new_tricks(figures.rail(j, _score(j.name, j.pts)))
+	_new_tricks(figures.rail(j, _score(j.name, j.pts, j.pts)))
 
 func wild_lines() -> Array: return chrono.lines.filter(func(l): return l.has("free"))
 const DIFF := {"novice": ["verte", Color(0.13, 0.64, 0.29)], "easy": ["bleue", Color(0.12, 0.44, 0.88)], "intermediate": ["rouge", Color(0.85, 0.15, 0.17)],
@@ -1773,11 +1794,11 @@ func _update_hud(dt: float) -> void:
 	_ici_t = _ici_t + dt if _ici == _ici_vu else 0.0; _ici_vu = _ici
 	if _ici_t > 0.5 and _ici != "" and _ici != _ici_dit: _ici_dit = _ici; hud_piste.text = _ici; _piste_t = 2.6
 	_piste_t -= dt; hud_piste.modulate.a = clampf(_piste_t * 2.0, 0.0, 1.0); hud_piste.visible = _piste_t > 0.0 and not hide
-	_fig_t -= dt; hud_fig.modulate.a = clampf(_fig_t * 2.0, 0.0, 1.0); hud_fig.visible = _fig_t > 0.0 and not hide
-	hud_elan.visible = not skier.elans.is_empty() and not hud_fig.visible and not hide      # le nom de la figure s'efface, il reste le pourcentage
-	if hud_elan.visible:
-		var te := _pour_cent(skier.elan_total()); hud_elan.modulate.a = minf(0.85, skier.elans[-1][1] * 0.5)
-		if hud_elan.text != te: hud_elan.text = te
+	_fig_t -= dt; hud_fig.modulate.a = clampf(_fig_t * 2.0, 0.0, 1.0); hud_fig.visible = _fig_t > 0.0 and not hide; hud_sous.visible = hud_fig.visible; hud_sous.modulate.a = hud_fig.modulate.a
+	if hud_fig.visible:                  # arrive d'un petit bond, d'autant plus franc qu'elle est difficile
+		_fig_age += dt; hud_fig.pivot_offset = hud_fig.size; hud_fig.scale = Vector2.ONE * (1.0 + (0.04 + 0.05 * _fig_n) * exp(-_fig_age * 5.0) * cos(_fig_age * 11.0)); hud_fig.material.set_shader_parameter("t", _fig_age if _fig_n >= 3 else 9.0)
+	if not hide: jauge.suivre(skier, dt)
+	else: jauge.visible = false
 	var racing := slalom.state in ["run", "count"] and not hide
 	hud_msg.modulate = Color(1.0, 0.36, 0.30) if racing and slalom.bad and slalom.split_t > 0.0 else Color.WHITE
 	if slalom.state == "done":
@@ -1795,6 +1816,7 @@ func _update_hud(dt: float) -> void:
 		if hud_time.visible: hud_time.text = GameMenu.fmt(c.time)
 		if hud_info.text != c.info: hud_info.text = c.info; _fit_panel()
 		hud_info.modulate = [Color(1.0, 0.45, 0.38), Color.WHITE, Color(0.55, 1.0, 0.62)][int(c.hot) + 1]
+	jauge.position.y = move_toward(jauge.position.y, 60.0 + hud_panel.size.y if hud_panel.visible else 40.0, dt * 600.0)      # sous le chrono quand il est là
 	if racing:
 		if slalom.state == "count": hud_msg.text = str(ceili(slalom.count)) + "\n" + slalom.goals(); _msg_t = 0.05
 		elif slalom.time < 0.8: hud_msg.text = "Partez !"; _msg_t = 0.05

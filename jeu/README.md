@@ -72,6 +72,7 @@ le nombre de fois. Du 180 au **2160**, jusqu'aux quadruples corks. Une nouvelle 
 
 - **De la vitesse en plus** : chaque figure posée fait aller un peu plus vite pendant 15 s, partout, course ou non : 180 → 1,2 %, 360 → 2 %, Backflip → 3 %, 720 → 4 %, Double Cork 720 → 9 %, Triple Cork 1080 → 13 % (`Skier.part`),
   multiplié par 1 (posé de justesse) à 1,5 (parfaitement dans l'axe). Un petit saut donne moins, la même figure refaite dans la minute deux puis trois fois moins. Les bonus s'ajoutent, 20 % au plus, et chaque figure relance les 15 s de l'ensemble ; plus de vitesse donne plus de hauteur sur un tremplin, et l'impulsion des jambes monte d'autant ; une chute efface tout. Le nom de la figure
+**Jauge « Élan »** (en haut à droite, `jauge.gd`) : la barre est la vitesse gagnée (pleine à 20 %), le trait fin dessous le temps qui reste ; elle bat les trois dernières secondes. **Fête** : cinq niveaux selon la difficulté (`Figures.PALIERS`, `TEINTES`), du blanc muet d'un 180 au nom rose et or d'un Triple Cork ; accords `sounds/bravo_1..4.wav` faits par `tools/make_bravo.py`. Contrôle : `tests/banc.sh fete`.
   affiche le gain, puis le total reste en petit au-dessus de la vitesse. Contrôle : `tests/banc.sh gain`.
 - **Tourner plus vite** : après un tour et demi, ou après un premier salto, tenir un grab (Espace) accélère peu à peu la rotation. Il faut lâcher à temps pour se poser dans l'axe.
 - Salto et vrille ensemble (cork) tournent 15 % moins vite qu'une vrille ou un salto seul (`CORK`, dans `skier.gd`).

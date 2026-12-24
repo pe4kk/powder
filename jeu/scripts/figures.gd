@@ -59,6 +59,11 @@ func count(fam := -1, list := LIST) -> Vector2i:      # (réussies, en tout) ; l
 
 func total() -> int: return count().x + count(-1, EXPLOITS).x      # figures et exploits : ce qui débloque des masques
 static func exploit(k: String) -> bool: return EXPLOITS.any(func(e): return e[0] == k)
+## combien une figure se fête, selon sa difficulté : 0 (180, 360), 1 (Backflip, 720), 2 (Cork 720, 1080, Double Backflip), 3 (Double Cork 720, 1440, Triple Backflip), 4 (Triple Cork 1080 et au-delà, 2160)
+const PALIERS := [400, 1200, 2400, 4000]
+const TEINTES := [Color(1, 1, 1), Color(1.0, 0.94, 0.66), Color(1.0, 0.80, 0.30), Color(1.0, 0.60, 0.22), Color(1.0, 0.42, 0.56)]      # du blanc au rose du soir sur les sommets
+static func niveau(pts: int) -> int: return PALIERS.filter(func(p): return pts >= p).size()
+
 static func nom(k: String) -> String:
 	for e in LIST + EXPLOITS: if e[0] == k: return e[3]
 	return k

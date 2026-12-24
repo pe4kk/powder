@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Jauge d'élan, figures fêtées selon leur difficulté
+- **Jauge** en haut à droite (sous le chrono quand il y en a un), seulement quand on a de l'élan : barre pleine à 20 %, trait fin pour le temps qui reste, battement les trois dernières secondes. Deux lignes l'expliquent aux trois premières figures de chaque partie. Remplace le petit pourcentage au-dessus de la vitesse.
+- **Fête** : cinq niveaux. 180 et 360 blancs et sans son ; puis jaune, or, orange, rose et or, nom plus grand et plus longtemps, reflet sur les lettres dès le Double Cork 720, accord de bois de plus en plus plein (1,3 à 4,4 s). Switch, grab et pourcentage passent sur une petite ligne sous le nom, qui ne touche plus le skieur.
+- Vérifié : `fete` (nouveau), `menu`, `collection`, `etats`, `hasard`, images en rendu complet et simplifié, vidéo avec le son. Pas entendu en jouant ; le volume des accords est réglé par calcul.
+
 ## 2026-12-24 · Enchaîner pour s'envoler ; traces de ski qui restent, celles des autres aussi
 - **Élan** : chaque figure relance les 15 s de tout l'élan déjà gagné, et l'élan sert aussi à l'impulsion des jambes. Première table de la ligne noire, avec 20 % d'élan : 4,3 → 5,8 m au-dessus de la lèvre, 2,6 → 3,2 s en l'air, réception toujours sans choc dangereux.
 - **Traces** (`tracks.gd`) : un segment s'allonge en ligne droite au lieu d'en ajouter un tous les 30 cm ; environ 50 km de traces gardés au lieu de 3, même après un changement d'endroit. Les amis en laissent, même loin de nous ; les skieurs du domaine aussi, à moins de 300 m de nous. Elles durent le temps de la partie, et celui qui rejoint ne voit que celles faites après son arrivée.
