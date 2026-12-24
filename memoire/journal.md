@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Bord de piste en vrai relief, détail de la neige progressif
+- Demandé par l'utilisateur (« des ombres sans relief, des trucs bleus bizarres » ; neige « pas assez crescendo »). **Bord** : le trait était peint en sombre quel que soit l'angle ; maintenant l'œil voit une vraie marche (arête claire arrondie, face visible seulement depuis la piste, ombre portée au soleil), au tracé plus calme. **Neige** : grandes ondes visibles jusqu'à 2 km, puis coussins, rides et grain, chacun fondu sur une longue distance ; le relief se lit aussi à l'ombre.
+- Seuls les shaders changent (`terrain.gdshader`, `cristal.gdshaderinc`) : ni physique, ni `moguls.bin`, ni médailles.
+- Vérifié en images : ombre et soleil, quatre qualités, rendu simplifié, quatre lumières, forêt, bosses, snowpark ; dix images successives : pas de fourmillement au loin, un peu plus de mouvement au premier plan (le détail qui défile). Coût en rendu logiciel, mesures bruitées : environ + 3,5 % en Haute, rien de mesurable en Moyenne ni en Très légère.
+- Reste : au-delà de 40 m le bord a encore de petites dents, pâles ; en Très légère à l'ombre, il est assez doux. Pas joué, pas mesuré sur une vraie carte graphique, pas d'image en QHD.
+
 ## 2026-12-24 · Neige « Cristal »
 - Choisie par l'utilisateur sur trois maquettes. Neige froide et très blanche, creux bleutés, coussins et rides de vent, bourrelet arrondi au lieu de « papier plié », cristaux très fins qui s'allument selon l'angle et **rapetissent avec la distance** (sa demande). Rochers, pieds des sapins, snowpark et flocons accordés ; quelques cristaux flottent dans l'air en Haute.
 - Rendu simplifié (PC de son ami) : les traces de ski sortaient deux fois trop sombres, corrigé.
