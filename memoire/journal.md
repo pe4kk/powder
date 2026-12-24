@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Tour 1 de l'optimisation (sur la branche)
+- **Très légère** : 16 à 18 % de calcul en moins à quatre endroits, contours plus propres, 94 Mo de textures en moins. La montagne est peinte dans une petite image à part puis agrandie ; ombres des seuls rochers proches. Moyenne et Haute : même image, gain faible (3 à 7 %, proche du bruit de mesure).
+- **Partout** : voile des fondus caché quand il ne sert pas, petite carte presque gratuite, plan compressé (première ouverture dans Godot : environ 30 s de plus, une seule fois). Synchro d'écran souple en Très légère et Légère : contre un blocage supposé à 30 images/s.
+- Mesuré en rendu logiciel seulement : les 40 images/s chez l'ami ne sont pas prouvées. Contrôles de la version réunie en cours.
+
 ## 2026-12-24 · Tour 1 du skieur : virages, sauts, réceptions (sur la branche)
 - **Glisse** : frein + flèche contourne vraiment (dévier de 15° à 70 km/h : 1,8 s avant, 0,5 s après) ; plus de creux dans les virages à 55 km/h.
 - **Sauts** : Espace appuyé juste avant le sol prépare le saut suivant ; une réception réussie ne vacille presque plus ; une tape sur ↓ ne fait plus tomber ; 360 d'un petit saut préparé plus accessible ; à partir du deuxième salto, c'est au joueur de lâcher. La caméra encaisse la réception (15 cm au plus).

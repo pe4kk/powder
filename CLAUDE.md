@@ -105,6 +105,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - Dossier des records : il porte encore l'ancien nom, « Les Arcs Ski » (`custom_user_dir_name` dans `project.godot`). **Ne pas le changer** : les records seraient perdus.
 - `moguls.bin` (format BOS2) : bosses, aspérités et rebords des pistes, refaits par `tools/make_asperites.py data` (relançable ; part de `tools/bosses_base.bin`).
 - `terrain.gdshader` a une version allégée (`#ifdef LEGER`) : toute couleur changée dans l'une doit l'être dans l'autre.
+- Très légère : la montagne est peinte dans une petite vue à part. Pour tout réglage de la vue 3D, passer par `aisance.vue()`, `aisance.carte()` et `aisance.coupe()`, jamais par `get_viewport()`.
 - Médailles : à recaler (`tools/make_medals.py`, marche à suivre en tête du fichier, environ 5 min en parallèle) dès que la glisse, les bosses, le relief ou les tracés changent.
 - Motif sur le corps du skieur : le fixer aux UV, jamais à `VERTEX`, qui suit la pose.
 - Le snowpark se pose en dernier sur le terrain (`tools/make_parc.py data`, relançable : il repart de `tools/parc_base.npz`). Après un changement de relief : `bake_sun.py data`, puis `make_map.py`.
