@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Tour 2 de l'optimisation (sur la branche)
+- **Très légère** : ombres des sapins projetées un arbre à la fois, à moins de 50 m (forêt dense : 121 000 → 47 000 triangles d'ombre ; 7 à 18 % de calcul en moins, forme des ombres un peu changée). Dernier recours : si l'image reste sous 42 images/s à la résolution la plus basse, le décor s'allège en deux paliers (« décor allégé 1 / 2 » dans le test de fluidité).
+- **Toutes** : rochers par carrés de 256 m, plus d'ombre pour les petits cailloux lointains (Haute en poudreuse : 30 % de triangles d'ombre en moins, même image, pas de gain de temps constaté) ; gerbes et traces préparées dès l'accueil.
+- Mesuré en rendu logiciel. À confirmer par « Tester la fluidité » sur les vrais PC.
+
 ## 2026-12-24 · Tour 2 du skieur : murs, box, doubles saltos (sur la branche)
 - **Immeubles** : on n'entre presque plus dedans depuis le toit du voisin ou le bord d'un toit (`tests/voisins.gd` : 317 entrées sur 1175 essais avant, 1 sur 1315 après, vers (-1745, 2442)). Contrepartie : on reste plus souvent poussé contre un mur, sur un toit ; T ramène sur la piste.
 - **Box** : elles tanguent, il faut corriger un peu. **Doubles saltos et corks** : un reste de rotation à arrêter avec la touche inverse ; réglage `RESTE` dans `skier.gd` (saltos seuls, corks), en cours de mesure.
