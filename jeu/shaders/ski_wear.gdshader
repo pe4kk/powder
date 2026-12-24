@@ -10,6 +10,8 @@ uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D matiere : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float neige = 0.0;      // poudre accrochée, 0..1
 uniform float vent = 0.0;       // vitesse, 0..1 : le tissu bat
+global uniform float g_beau;     // 1 en qualité Haute
+global uniform vec4 g_haze;
 varying vec3 rp;
 varying vec3 wn;
 
@@ -66,6 +68,8 @@ void fragment() {
 	ALBEDO = c * (FRONT_FACING ? 1.0 : 0.4);
 	AO = ao; AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = rough; SPECULAR = 0.26;
-	NORMAL_MAP = n; NORMAL_MAP_DEPTH = part < 2 ? 1.0 : 0.6;
+	NORMAL_MAP = n; NORMAL_MAP_DEPTH = part < 2 ? 1.0 + 0.45 * g_beau : 0.6;
+	// Haute : la neige renvoie la lumière par dessous et le ciel par dessus ; à contre-jour, plis et coutures restent lisibles au lieu d'une tache d'encre
+	if (g_beau > 0.5) { vec3 no = normalize(wn); EMISSION = (c * 0.85 + 0.012) * mix(vec3(0.55, 0.52, 0.50), g_haze.rgb, 0.5 + 0.5 * no.y) * (0.35 + 0.65 * no.y * no.y) * ao * (0.45 + 1.1 * k.r) * (1.0 - sn); }
 	RIM = 0.42 * (1.0 - sn); RIM_TINT = 0.3;      // liseré de lumière du ciel : le noir se détache toujours
 }

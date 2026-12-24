@@ -35,11 +35,11 @@ void fragment() {
 	ALBEDO = c * mix(v_tint * v_bas, vec3(mix(1.0, v_bas, 0.3)), white); v_vert = 1.0 - white;
 	if (g_beau > 0.5 && white < 0.5) ALBEDO = verts(ALBEDO);
 	if (g_beau > 0.5 && white > 0.5) {      // Haute, de près : la neige des branches est gonflée et grumeleuse, pas pliée comme du carton
-		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float pr = 1.0 - smoothstep(0.008, 0.045, fwidth(w.x) + fwidth(w.y));
-		if (pr > 0.0) {
-			vec2 q = w.xz + w.y * vec2(0.7, 0.4); float h = air_noise(q * 5.0) + 0.45 * air_noise(q * 14.0); vec2 d = vec2(air_noise((q + vec2(0.05, 0.0)) * 5.0) + 0.45 * air_noise((q + vec2(0.05, 0.0)) * 14.0), air_noise((q + vec2(0.0, 0.05)) * 5.0) + 0.45 * air_noise((q + vec2(0.0, 0.05)) * 14.0)) - h;
-			vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.30 * pr) - vec3(d.x, 0.0, d.y) * 1.7 * pr); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-			ALBEDO *= mix(vec3(1.0), vec3(0.80, 0.86, 0.96), pr * smoothstep(0.85, 0.35, h));
+		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float fw = fwidth(w.x) + fwidth(w.y), mi = 1.0 - smoothstep(0.06, 0.22, fw), pr = 1.0 - smoothstep(0.010, 0.050, fw);
+		if (mi > 0.0) {      // coussins de 30 cm, visibles jusqu'à une quarantaine de mètres, et grumeaux de près ; les plis du modèle s'effacent dessous
+			vec2 q = w.xz + w.y * vec2(0.7, 0.4); vec3 b = air_noise_d(q * 3.1), g = pr > 0.0 ? air_noise_d(q * 12.0) : vec3(0.5, 0.0, 0.0); float h = b.x * 0.72 + g.x * 0.28;
+			vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.50 * mi) - vec3(b.y, 0.0, b.z) * 0.42 * mi - vec3(g.y, 0.0, g.z) * 0.22 * pr); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+			ALBEDO *= mix(vec3(1.0), vec3(0.78, 0.85, 0.96), mi * smoothstep(0.60, 0.28, h));
 		}
 		vec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, cl = normalize(vec3(g_sun.x, 0.55, g_sun.z)); float a = clamp((dot(nn, cl) - cl.y) * 1.3, -1.0, 1.0);      // à l'ombre aussi, chaque pan prend la couleur du ciel qu'il regarde
 		ALBEDO *= (a < 0.0 ? mix(vec3(1.0), vec3(0.62, 0.72, 0.88), -a) : mix(vec3(1.0), vec3(1.05, 1.03, 1.0), a)) * mix(vec3(0.60, 0.70, 0.86), vec3(1.0), smoothstep(-0.7, 0.35, nn.y));
