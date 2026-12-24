@@ -29,19 +29,21 @@ void fragment() {
 	if (rk > 0.0) {      // schiste : bancs inclinés, clairs et sombres, et à l'ombre un gris moins bleu
 		// épaisseurs inégales, décalées d'un pan à l'autre et interrompues : à pas régulier, on lisait du bardage
 		float y = v_w.y + v_w.x * 0.22 - v_w.z * 0.13 + v_id * cliff * 5.0 + (air_noise(v_w.xz / 6.0) - 0.5) * 1.3; y += 1.1 * sin(y * 0.8);
-		float b = y / 1.25, fw = fwidth(b), q = air_hash(vec2(floor(b), 3.0)), run = smoothstep(0.42, 0.50, air_noise(vec2(floor(b) * 7.3, dot(v_w.xz, vec2(0.7)) / 3.5))), sh = 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, g_sun));
+		if (g_beau > 0.5) y += (air_noise(v_w.xz * 0.9 + v_w.y * 0.6) - 0.5) * 0.55 + (air_noise(v_w.zx * 3.1 + v_w.y * 1.7) - 0.5) * 0.14;      // de près, des bancs ébréchés et non des planches
+		float b = y / 1.25, fw = fwidth(b), q = air_hash(vec2(floor(b), 3.0)), rn = air_noise(vec2(floor(b) * 7.3, dot(v_w.xz, vec2(0.7)) / 3.5)), run = mix(smoothstep(0.42, 0.50, rn), smoothstep(0.42, 0.80, rn), g_beau), sh = 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, g_sun));
 		c *= mix(1.0, 0.84 + 0.34 * q - 0.30 * run * (1.0 - smoothstep(0.05, 0.05 + max(0.04, fw), fract(b))), rk * (1.0 - smoothstep(0.35, 1.1, fw)));
 		c *= mix(vec3(1.0), vec3(1.42, 1.12, 0.80), sh * rk);
 		if (g_beau > 0.5) {      // Haute : grain de la pierre, fissures franches qui coupent les bancs, plaques de lichen, givre sur les bords
 			vec3 nw = abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec2 p = nw.x > nw.z ? v_w.zy : v_w.xy; if (nw.y > 0.75) p = v_w.xz; p += v_id * 17.0;
 			float px = max(fwidth(p.x), fwidth(p.y)), pr = 1.0 - smoothstep(0.03, 0.14, px), mi = 1.0 - smoothstep(0.12, 0.55, px);
-			c *= 1.0 + ((air_noise(p * 2.2) - 0.5) * 0.34 * mi + (air_noise(p * 11.0) - 0.5) * 0.30 * pr);
+			c *= 1.0 + ((air_noise(p * 2.2) - 0.5) * 0.34 * mi + (air_noise(p * 11.0) - 0.5) * 0.20 * pr);
 			float fi = abs(air_noise(vec2(p.x * 0.75 + p.y * 0.22, p.y * 0.16)) - 0.5), fj = abs(air_noise(vec2(p.x * 0.5 - p.y * 0.35, p.y * 0.4 + 40.0)) - 0.5);
 			c *= 1.0 - 0.62 * mi * max(1.0 - smoothstep(0.010, 0.022 + px * 0.10, fi), 0.7 * (1.0 - smoothstep(0.006, 0.016 + px * 0.10, fj)));
 			c = mix(c, vec3(0.20, 0.17, 0.075), 0.42 * mi * smoothstep(0.62, 0.74, air_noise(p * 0.9 + 60.0)) * smoothstep(0.40, 0.60, air_noise(p * 6.0)));
 			vire = max(vire, 0.55 * mi * smoothstep(0.60, 0.78, air_noise(p * vec2(0.55, 1.7) + 90.0)) * smoothstep(0.30, 0.62, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * smoothstep(0.35, 0.65, air_noise(p * 5.0 + 11.0)));
 		}
-		vire = cliff * step(0.72, q) * run * (1.0 - smoothstep(0.24, 0.24 + max(0.03, fw), fract(b))) * (1.0 - smoothstep(0.5, 1.2, fw)) * smoothstep(0.30, 0.42, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);      // neige retenue sur les vires
+		float ep = g_beau > 0.5 ? 0.42 * smoothstep(0.42, 0.72, rn) * (0.45 + 0.9 * air_noise(v_w.xz * 1.7 + v_w.y)) : 0.24;      // Haute : la neige s'amincit aux deux bouts de la vire
+		vire = max(vire * cliff, cliff * step(0.72, q) * (g_beau > 0.5 ? step(0.42, rn) : run) * (1.0 - smoothstep(ep, ep + max(0.03, fw), fract(b))) * (1.0 - smoothstep(0.5, 1.2, fw)) * smoothstep(0.30, 0.42, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));      // neige retenue sur les vires
 	}
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float s = max(snow_on_top * smoothstep(0.60, 0.66, up), vire);
@@ -51,6 +53,13 @@ void fragment() {
 		vec3 t = abs(fract(vec3(dot(g, vec2(0.17, 0.08)), dot(g, vec2(-0.09, 0.21)), dot(g, vec2(0.24, -0.19)))) - 0.5);
 		float e = up - 0.60 + (t.x + t.y + t.z - 0.75) * 0.09 + (air_noise(v_w.xz / 13.0 + 7.0) - 0.5) * 0.24 + (air_noise(v_w.xz / 3.1) - 0.5) * 0.05, w = fwidth(e); s = max(s, smoothstep(-w, w, e));
 	}      // pans les moins raides : la neige les mange, plus de triangle nu posé sur la pente
+	if (g_beau > 0.5 && max(s, white) > 0.4) {      // Haute : un manteau de neige soufflé, arrondi, au lieu d'un pan de papier blanc
+		vec2 q = v_w.xz; float px = max(fwidth(q.x), fwidth(q.y)), pr = 1.0 - smoothstep(0.05, 0.4, px);
+		vec2 e = vec2(0.12, 0.0); float h = air_noise(q * vec2(0.9, 0.55)) + 0.35 * air_noise(q * 2.6 + 9.0);
+		vec2 d = vec2(air_noise((q + e.xy) * vec2(0.9, 0.55)) + 0.35 * air_noise((q + e.xy) * 2.6 + 9.0) - h, air_noise((q + e.yx) * vec2(0.9, 0.55)) + 0.35 * air_noise((q + e.yx) * 2.6 + 9.0) - h) / e.x;
+		vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.28) - vec3(d.x, 0.0, d.y) * 0.20 * pr);
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(n, 0.0)).xyz, max(s, white)));
+	}
 	ALBEDO = mix(c, vec3(0.83, 0.86, 0.91) * mix(mix(vec3(1.0), vec3(0.84, 0.89, 0.97), cliff), vec3(1.0), v_sunlit), s);      // à l'ombre, la neige des vires a le bleu de celle du sol
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0; FOG = v_air;

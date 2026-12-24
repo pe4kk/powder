@@ -140,7 +140,7 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 ## Reste à faire
 
 - Prochaine étape acceptée : tenues assorties (manteau + pantalon), puis vrais personnages. Avant : chasse aux bugs par des agents (nuit du 2026-12-23).
-- Snowpark : les troisièmes sauts n'ont rien gagné (ni vitesse ni temps en l'air) ; six modules à ajouter à la collection de figures (Rouleaux, Baleine, Hip, Dôme, Step-up, Spine).
+- Snowpark : six modules à ajouter à la collection de figures (Rouleaux, Baleine, Hip, Dôme, Step-up, Spine).
 - Fluidité, pistes notées : lissage 2X en Haute (à juger sur son PC), immeubles proches et falaises encore lourds. Rendu simplifié : traces de ski trop sombres à l'ombre.
 - Vie dans Arc 1950 : boutiques, passants, terrasses (prochaine étape proposée).
 - Bas de Peisey-Vallandry coupés par le bord du terrain.
