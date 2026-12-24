@@ -35,11 +35,10 @@ const CAP := 256
 var RS := 999.0                    # au-delà, l'ombre d'un arbre de près vient du modèle « tuile », moins ajouré (qualité, voir reach)
 var sun: DirectionalLight3D
 ## Très légère : l'ombre s'arrête à 50 m, mais chaque carré de 64 m qui en approchait y passait en entier (90 000 triangles en forêt). Seuls les arbres dont l'ombre peut
-## tomber dans ces 50 m la projettent, un par un, avec le modèle « tuile ». sans_ombre : dernier recours quand le PC ne suit pas (voir Aisance).
+## tomber dans ces 50 m la projettent, un par un, avec le modèle « tuile ».
 const OMBRE := 52.0
 var _nu := false                    # « Très légère »
 var solo := false                   # et la famille choisie a des modèles de près
-var sans_ombre := false
 var _ombre_mat: ShaderMaterial
 const FADE := """uniform vec3 eye;
 uniform vec3 focus;
@@ -185,7 +184,7 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 					if d2 > far2: continue
 					var a := ox * f.x + oz * f.y; var w := oz * f.x - ox * f.y; var porte := true
 					if solo:
-						var t2 := clampf(-ox * l.x - oz * l.y, 0.0, long); var qx := ox + l.x * t2; var qz := oz + l.y * t2; porte = not sans_ombre and qx * qx + qz * qz < OMBRE * OMBRE
+						var t2 := clampf(-ox * l.x - oz * l.y, 0.0, long); var qx := ox + l.x * t2; var qz := oz + l.y * t2; porte = qx * qx + qz * qz < OMBRE * OMBRE
 						if d2 > pres2 and not porte: continue
 					if all or (a > -M and absf(w) < T * maxf(a, 0.0) + M):
 						if d2 < near2: _near_ids[s + 4].append(k)
@@ -432,11 +431,6 @@ func reach(d: Array) -> void:
 	_near_mat[0].set_shader_parameter("r_out", R1); _near_mat[1].set_shader_parameter("r_in", R1); _near_mat[1].set_shader_parameter("r_out", R2); cast_mat.set_shader_parameter("r_out", R2)
 	_nu = bare
 	restyle(_meshes)
-
-## Très légère : avec ou sans l'ombre des sapins
-func ombrage(on: bool) -> void:
-	if sans_ombre == not on: return
-	sans_ombre = not on; _more = true
 
 ## arbres a..b, toutes espèces, en un seul groupe
 func _far_group(a: int, b: int, l: int, from: float, to: float) -> MultiMeshInstance3D:

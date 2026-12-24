@@ -420,12 +420,12 @@ func _beau(on: bool) -> void:
 	sun.light_energy = o.power * (0.88 if on else 1.0); env.tonemap_white = 7.0 if on else 6.0      # la neige au soleil garde son modelé au lieu de plafonner
 	env.glow_intensity = 0.38 if on else 0.25; env.glow_bloom = 0.03 if on else 0.0
 var _q := -1
-## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies ; 3 plus d'ombre sous les sapins (celles du skieur et des bâtiments restent)
+## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
 var _fournies := 1.0
 func _secours(n: int) -> void:
 	forest.reach([0.0, 26.0, 62.0, 220.0, 2000.0, 12.0] if n > 0 else SAPINS[0]); crowd.few = 0.2 if n > 0 else 0.4
-	_fournies = 0.5 if n > 1 else 1.0; forest.ombrage(n < 3)
-const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 12.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]]
+	_fournies = 0.5 if n > 1 else 1.0
+const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]]
 func _quality(q: int) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
@@ -445,7 +445,7 @@ func _quality(q: int) -> void:
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
 	sun.directional_shadow_blend_splits = q > 2
 	env.glow_enabled = q > 1
-	forest.reach(SAPINS[q]); forest.ombrage(true); _fournies = 1.0
+	forest.reach(SAPINS[q]); _fournies = 1.0
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; crowd.pas = 0.067 if q == 0 else 0.0334; rocks.ombres_courtes(q == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [45.0, 110.0, 160.0, 160.0][q]; station.sobre = [260.0, 700.0, 1e9, 1e9][q]; station.marge = [5.0, 35.0, 35.0, 35.0][q]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q]
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q]))
 
