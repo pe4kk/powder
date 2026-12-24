@@ -56,10 +56,11 @@ var _turn := 0
 var _shut := PackedByteArray()     # coupe en cours : places prises, tous les 50 cm de -12 à 12 m
 var _budget := 0                   # coupes encore permises dans cette image
 var station_: Station
+var pistes: Mask
 var _rng := RandomNumberGenerator.new()
 
 func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -> void:
-	hf = h; _rng.seed = 5; station_ = station
+	hf = h; _rng.seed = 5; station_ = station; pistes = mask
 	for p in features["pistes"]:
 		if p.get("area", false) or p["diff"] == "park": continue
 		var pts := PackedVector2Array()
@@ -236,7 +237,9 @@ func _locate(me: Vector3) -> void:
 			var d := c.distance_to(q)
 			if d < bd: bd = d; _mine = [k, paths[k].cum[i] + c.distance_to(pts[i])]
 
+var _elan := Vector3.ZERO      # vitesse du joueur
 func update(dt: float, me: Vector3) -> void:
+	if dt > 0.0: _elan = (me - _me) / dt if me.distance_squared_to(_me) < 9.0 else Vector3.ZERO
 	_me = me
 	_mine_t -= dt
 	if _mine_t <= 0.0: _mine_t = 0.5; _locate(me)
@@ -263,6 +266,7 @@ func _one(w: One, dt: float, me: Vector3) -> void:
 	if w.fall > 0.0: _tumble(w, dt); return
 	var p := paths[w.path]
 	w.slow = minf(1.0, w.slow + dt / 2.5); w.sway = maxf(0.0, w.sway - dt); w.shift *= exp(-dt * 0.8)
+	if dt > 0.0 and not new: _evite(w, dt, me)
 	w.s += w.v * dt * maxf(0.12, w.slow)
 	if w.s > p.len - 5.0: w.path = -1; return
 	var a := _line(p, w); var q: Vector2 = a[0] + w.shift; var fwd: Vector2 = a[1]; var ph: float = a[2]
@@ -275,6 +279,17 @@ func _one(w: One, dt: float, me: Vector3) -> void:
 	w.yaw = lerp_angle(w.yaw, want, minf(1.0, dt * 5.0)) if dt > 0.0 else want
 	w.lean0 = sin(ph) * 0.32 * clampf(w.v / 10.0, 0.4, 1.0) * w.slow + sin(w.sway * 11.0) * 0.4 * w.sway
 	_stand(w, up, w.lean0, 0.02)
+
+## il voit le joueur devant lui, arrêté, tombé ou plus lent : il passe au large, du côté le plus libre, et ralentit s'il est déjà tout près
+func _evite(w: One, dt: float, me: Vector3) -> void:
+	var o := Vector2(me.x - w.pos.x, me.z - w.pos.z); if absf(me.y - w.pos.y) > 4.0 or o.length_squared() > 1600.0: return
+	var f := Vector2(w.vel.x, w.vel.z); var sp := f.length(); if sp < 0.5: f = Vector2(sin(w.yaw), cos(w.yaw))
+	else: f /= sp
+	var devant := o.dot(f); var g := Vector2(-f.y, f.x); var cote := o.dot(g); var plus := w.v * w.slow - (_elan.x * f.x + _elan.z * f.y)
+	if devant < -0.5 or absf(cote) > 2.4 or plus < 0.3 or devant > 5.0 + plus * 2.6: return
+	var sens := -signf(cote) if absf(cote) > 0.3 else (1.0 if pistes.piste(me.x + g.x * 4.0, me.z + g.y * 4.0) >= pistes.piste(me.x - g.x * 4.0, me.z - g.y * 4.0) else -1.0)
+	w.shift += g * sens * dt * (2.6 + 0.35 * plus + 1.6 / maxf(0.5, devant / maxf(plus, 1.0)))
+	if devant < 3.0 + plus * 0.9 and absf(cote) < 1.3: w.slow = maxf(0.1, w.slow - dt * 1.7)
 
 ## chute sur le côté : il bascule autour de ses skis, glisse, s'arrête, puis se relève et rejoint sa trace
 func _tumble(w: One, dt: float) -> void:

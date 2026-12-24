@@ -882,6 +882,17 @@ func _switch_pose(dt: float, vlean: float) -> void:
 	_back_t = _back_t + dt if skier.switch and skier.grounded and skier.speed() > 3.0 else 0.0
 	if _back_t > 2.8 and _back_t < 9.0 and not _back_told: _back_told = true; _message("En arrière : un nouveau 180 te remet face à la pente", 2.6)
 
+## du skieur vers la caméra : elle s'arrête devant le premier mur, et passe par-dessus une paroi basse
+func _devant_les_murs(p: Vector3, target: Vector3) -> Vector3:
+	var o := target - p; var d := Vector2(o.x, o.z).length(); var n := ceili(d / 0.7)
+	for i in range(1, n + 1):
+		var q := p + Vector3(o.x, 0, o.z) * (float(i) / n); var y := p.y + lerpf(1.3, o.y, float(i) / n)
+		if not solids.wall(Vector2(q.x, q.z), 0.45, y - 0.35, y + 0.35).is_empty():
+			var u := maxf(0.0, (i - 1.0) / n); return Vector3(p.x + o.x * u, maxf(p.y + lerpf(1.7, o.y, u), core.height(p.x + o.x * u, p.z + o.z * u) + 1.3), p.z + o.z * u)
+	var c := solids.cliff(target.x, target.z)
+	if c > target.y - 0.7 and c < target.y + 5.0: target.y = c + 0.7
+	return target
+
 func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos
 	if skier.grounded and cam_mode != 2: p.y -= core.bump(p.x, p.z) * 0.8      # la caméra ne saute pas à chaque bosse
@@ -964,6 +975,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 		target.y = maxf(p.y + height + look_off.y * -3.0, core.height(target.x, target.z) + 1.3)
 		var ciel := minf(solids.plafond(p.x, p.z, p.y + 1.2), solids.plafond(target.x, target.z, p.y + 1.2)) - 1.1      # sous la coque d'une gare : la caméra se baisse au lieu d'entrer dedans
 		if ciel < target.y: target.y = maxf(ciel, core.height(target.x, target.z) + 1.3)
+		target = _devant_les_murs(p, target)
 		look = p + back * 5.0 + Vector3(0, 1.0 + look_off.y * 3.0 - _steep * 6.5, 0)
 	var k := 1.0 if snap else minf(1.0, dt * (30.0 if cam_mode == 2 else 6.0))
 	k = 1.0 if snap else 1.0 - exp(-6.0 * dt)
