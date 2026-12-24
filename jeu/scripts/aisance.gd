@@ -60,7 +60,7 @@ func echelle() -> float: return float(petite.size.x) / maxf(1.0, _size.x) if pet
 ## plan ouvert ou fermé
 func coupe(on: bool) -> void:
 	_coupe = on; get_viewport().disable_3d = on or petite != null
-	if petite != null: petite.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	if petite != null: petite.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS; _toile.visible = not on
 
 ## temps de la carte graphique, montagne et interface
 func mesure(on: bool) -> void: for v in [get_viewport(), petite]: if v != null: RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), on)
