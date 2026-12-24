@@ -22,6 +22,7 @@ void fragment() {
 	if (cliff > 0.5) c = mix(vec3(0.105, 0.102, 0.122), vec3(0.205, 0.192, 0.20), v_id);
 	float white = step(0.5, min(c.r, min(c.g, c.b)));
 	c *= mix(v_tint, vec3(1.0), white);
+	if (g_beau > 0.5 && snow_on_top + cliff < 0.5 && white < 0.5) { float l = dot(c, vec3(0.30, 0.59, 0.11)); c = c.g > c.r ? mix(c, l * vec3(0.72, 1.08, 0.50), 0.62) * 0.75 : mix(c, l * vec3(1.12, 0.98, 0.84), 0.55); }      // jeunes sapins : mêmes verts que sapin.gdshader
 	c *= mix(vec3(1.0), vec3(0.62, 0.69, 0.82), max(cliff, snow_on_top) * (1.0 - white));      // schiste froid : le soleil le réchauffe assez
 	c *= mix(vec3(1.0), vec3(1.60, 0.90, 0.60), max(cliff, snow_on_top) * (1.0 - white) * (1.0 - smoothstep(420.0, 900.0, distance(v_w.xz, vec2(3760.0, 4090.0)))));      // la roche rouille qui donne son nom à l'Aiguille Rouge
 	float vire = 0.0, casse = 0.0; vec3 eclat = vec3(0.0, 1.0, 0.0);
