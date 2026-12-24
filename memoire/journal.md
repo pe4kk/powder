@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Tour 1 du skieur : virages, sauts, réceptions (sur la branche)
+- **Glisse** : frein + flèche contourne vraiment (dévier de 15° à 70 km/h : 1,8 s avant, 0,5 s après) ; plus de creux dans les virages à 55 km/h.
+- **Sauts** : Espace appuyé juste avant le sol prépare le saut suivant ; une réception réussie ne vacille presque plus ; une tape sur ↓ ne fait plus tomber ; 360 d'un petit saut préparé plus accessible ; à partir du deuxième salto, c'est au joueur de lâcher. La caméra encaisse la réception (15 cm au plus).
+- Nouvel essai `tests/ressenti.gd` (débutant, moyen, bon joueur simulés). Rien joué à la main. Reste : médailles à recaler, box du snowpark impossible à rater, Double Cork 720 trop facile, tables noires à 86 km/h toujours en chute.
+
 ## 2026-12-24 · Haute plus belle, Très légère plus légère, skieurs qui s'écartent, caméra hors des murs (sur la branche)
 - **Haute** : crépi, planches et coulures sur les façades, vitres qui reflètent le ciel, neige aux appuis ; pierre avec grain, fissures et lichen, neige des rochers modelée, soleil plus fin.
 - **Très légère** : sièges lointains sans passagers et seulement à l'écran, têtes de pylônes et villages cachés coupés : 628 000 triangles avant, 456 000 à 500 000 après, sans différence visible. Mesuré en rendu logiciel seulement.
