@@ -6,7 +6,7 @@ Le détail est dans git (`git log`).
 ## 2026-12-24 · Figures qui donnent de la vitesse, réceptions et médailles plus dures, marche arrière plus lente
 - **Figures** : une figure posée donne de la vitesse en plus pendant 15 s (360 → 2 %, Backflip → 3 %, Double Cork 720 → 9 %, Triple Cork 1080 → 13 %), × 1 à 1,5 selon l'arrivée, 20 % au plus en tout, effacé par une chute. Remplace le « temps retiré au chrono », essayé le même jour puis changé par l'utilisateur. Ordre de grandeur : 9 % pendant 15 s font gagner 1,4 s ; un 360, 0,3 s.
 - **Réceptions** : lâcher les touches n'importe quand se posait presque toujours, parce que le jeu finissait seul la rotation. Aide réduite sur les vrais sauts, entière sur les petits ; angles permis environ 10 % plus serrés. Joueur qui appuie au hasard (`tests/brouillon.gd`, nouveau) : 25 → 32 % de chutes ; joueur soigné inchangé sur les figures courantes, double salto un peu plus dur (posé 85 → 77 % depuis un siège à 17 m).
-- **En arrière** : 65 → 54 km/h sur la même pente (64 à l'endroit). **Médailles** : or − 4 % en médiane, argent − 6 %, bronze − 10 % ; aucun robot n'atteint l'or sans figure. Slalom : 85,0 / 87,5 / 92,0 s.
+- **En arrière** : 65 → 54 km/h sur la même pente (64 à l'endroit). **Médailles** : or − 5 % en médiane, argent − 7 %, bronze − 10 % ; aucun robot n'atteint l'or sans figure. Slalom : 85,0 / 87,5 / 92,0 s.
 - Vérifié : `gain` (nouveau), `brouillon`, `arriere`, `plat`, `libre`, `toits`, `parc`, `parc_vols` (aucune chute), `envol`, `apres_chute`, `etats`, `menu`, `hasard`, `sauvegardes`. Pas joué à la main ; aucune descente en or prouvée par un robot.
 
 ## 2026-12-24 · Neige « Cristal »
