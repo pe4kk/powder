@@ -198,54 +198,6 @@ func _splay(ski_t: Array, lean: float, ankle_y: float, lt: float, ls: float) -> 
 		w += 0.09
 	return minf(w, 0.3)
 
-# ------------------------------------------------------------------ version légère (deux premières qualités)
-## La peau du skieur (117 000 sommets) est recalculée à chaque image, même quand Godot n'en dessine que les niveaux simplifiés, soit 20 000 triangles.
-## On ne garde que les niveaux dont l'écart est d'au moins 1,5 cm, et les sommets qui servent : même silhouette à l'écran, dix fois moins de sommets.
-const ECART := 0.0155
-static var sobre := false
-static var _legers := {}
-func allege() -> void:
-	for mi in meshes:
-		if not mi.has_meta("plein"): mi.set_meta("plein", mi.mesh)
-		var plein: ArrayMesh = mi.get_meta("plein")
-		if sobre and not _legers.has(plein): _legers[plein] = _leger(plein)
-		var veut: ArrayMesh = _legers[plein] if sobre else plein
-		if mi.mesh == veut: continue
-		var over := range(mi.get_surface_override_material_count()).map(func(i): return mi.get_surface_override_material(i))
-		mi.mesh = veut; for i in over.size(): mi.set_surface_override_material(i, over[i])
-
-static func _leger(m: ArrayMesh) -> ArrayMesh:
-	var out := ArrayMesh.new(); var su: Array = m.get("_surfaces")
-	for s in su.size():
-		var d: Dictionary = su[s]; var l: Array = d.get("lods", []); var a := m.surface_get_arrays(s); var n: int = d.vertex_count
-		var lire := func(b: PackedByteArray) -> PackedInt32Array:
-			if n > 65535: return b.to_int32_array()
-			var o := PackedInt32Array(); o.resize(b.size() / 2)
-			for i in o.size(): o[i] = b.decode_u16(i * 2)
-			return o
-		var niv := []                                # [écart, triangles], du plus fin gardé au plus grossier
-		for k in range(0, l.size(), 2):
-			if l[k] <= ECART: niv = [[l[k], lire.call(l[k + 1])]]
-			else: niv.append([l[k], lire.call(l[k + 1])])
-		if niv.is_empty() or niv[0][0] > ECART: niv.push_front([0.0, a[Mesh.ARRAY_INDEX]])
-		var rang := PackedInt32Array(); rang.resize(n); rang.fill(-1); var ids := PackedInt32Array()
-		for e in niv:
-			var t: PackedInt32Array = e[1]
-			for i in t.size():
-				if rang[t[i]] < 0: rang[t[i]] = ids.size(); ids.append(t[i])
-				t[i] = rang[t[i]]
-			e[1] = t
-		for q in Mesh.ARRAY_INDEX:
-			if a[q] == null: continue
-			var pas: int = a[q].size() / n; var x = a[q].duplicate(); x.resize(ids.size() * pas)
-			for i in ids.size(): for j in pas: x[i * pas + j] = a[q][ids[i] * pas + j]
-			a[q] = x
-		a[Mesh.ARRAY_INDEX] = niv[0][1]; var lods := {}
-		for e in niv.slice(1): lods[e[0]] = e[1]
-		out.add_surface_from_arrays(m.surface_get_primitive_type(s), a, [], lods, m.surface_get_format(s) & ~((1 << Mesh.ARRAY_MAX) - 1))
-		out.surface_set_material(s, m.surface_get_material(s)); out.surface_set_name(s, m.surface_get_name(s))
-	return out
-
 ## crouch 0..1, lean (rad), tuck 0..1, t (s), push, brake, plant 0..1, plant_side -1/1, wobble 0..1 (bras écartés pour se rattraper)
 ## vue subjective : tête, casque et veste masqués (la caméra est dedans) ; on garde jambes, gants, bâtons et skis
 var _fp := false
