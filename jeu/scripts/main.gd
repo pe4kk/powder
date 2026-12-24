@@ -1025,7 +1025,7 @@ func _make_cloud() -> GPUParticles3D:
 	for i in 8:
 		for k in [-1, i + 1, i]: var c8 := Vector2.ZERO if k < 0 else Vector2.from_angle((k + 0.5) * TAU / 8.0) * 0.5412; v.append(Vector3(c8.x, c8.y, 0)); u.append(Vector2(0.5 + c8.x, 0.5 - c8.y))
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); sm.set_shader_parameter("bruit", load("res://data/bruit.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	return p
 
 ## poudreuse : la neige jaillit du virage par-dessus l'épaule, une étrave s'ouvre devant les tibias, un nuage reste dans l'air
