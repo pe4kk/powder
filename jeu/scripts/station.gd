@@ -744,7 +744,7 @@ func hit(p: Vector2, r: float, y := -INF) -> Array:
 	var list: Array = _polys.get(Vector2i(floori(p.x / 24.0), floori(p.y / 24.0)), [])
 	for house in list:
 		var poly: PackedVector2Array = house.poly
-		if y > _roof(house, p) - 0.3: continue
+		if y > _roof(house, p) - 0.02: continue      # y : 30 cm au-dessus des skis ; au-delà de 32 cm sous le bord, le toit ne le rattrape plus : le mur doit prendre le relais, sinon il tombait à travers
 		if not Geometry2D.is_point_in_polygon(p, poly):      # dehors, mais à moins de r d'une façade : on la touche déjà (sinon le corps y entre à moitié avant d'être repoussé d'un coup)
 			if r < 0.9 and not Geometry2D.is_point_in_polygon(p, house.rp): continue
 			var near := INF; var w := Vector2.ZERO
@@ -766,7 +766,7 @@ func hit(p: Vector2, r: float, y := -INF) -> Array:
 	return pylon(p, r)
 
 ## un point est-il dans les murs de cet immeuble ? Pas si l'on est sur son toit : un immeuble plus haut qui en sort garde sa façade (sinon on entrait dedans)
-func _sous_toit(h: Dictionary, q: Vector2, y: float) -> bool: return Geometry2D.is_point_in_polygon(q, h.poly) and y <= _roof(h, q) - 0.3
+func _sous_toit(h: Dictionary, q: Vector2, y: float) -> bool: return Geometry2D.is_point_in_polygon(q, h.poly) and y <= _roof(h, q) - 0.02
 
 func _in_park(q: Vector2) -> bool: return hf.parc != null and hf.parc.where(q).x > 0.0
 

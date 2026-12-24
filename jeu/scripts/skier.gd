@@ -568,7 +568,7 @@ func _catch(dt: float, list: Array) -> bool:
 
 func _grimpe(r: Dictionary, u: float, v: float, rel: float, sp: float, deg := 0) -> void:
 	rail = r; riding = true; rail_u = u; rail_v = sp; rail_side = wrapf(yaw - r.yaw, -PI, PI)
-	_rail = {"sw": switch, "v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": deg, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "tenu": 1.0, "cote": 0.0, "x": 0.0, "p": randf() * TAU, "q": randf() * TAU}
+	_rail = {"sw": switch, "v": v, "y": rel, "base": 0.0 if absf(rail_side) < PI / 2.0 else PI * signf(rail_side), "deg": deg, "t": 0.0, "slide": 0.0, "swap": 0, "way": 0.0, "u0": rail_u, "tenu": 1.0, "libre": 0.0, "cote": 0.0, "x": 0.0, "p": randf() * TAU, "q": randf() * TAU}
 	if not r.box: _rail.way = -signf(spin) if absf(spin) > 0.5 else (float(_turn_sign) if _turn_sign != 0 else 1.0)      # rail fin : on glisse en travers, du côté où l'on tournait
 	equi = 0.0; _equi_v = 0.9 * (1.0 if randf() < 0.5 else -1.0) * _tangue(r)
 	flip = 0.0; flip_way = 0; big = false; eta = 1.0; compress = -0.35; _popped = false; _jump_held = false; _need_release = true; events.append("railon")
@@ -623,11 +623,12 @@ func _slide(dt: float, inp: Dictionary, steer: float) -> void:
 	if _equilibre(dt, steer): return
 	rail_u += rail_v * c * dt; _rail.t += dt; _rail.tenu = _rail.tenu + dt if absf(steer) > 0.3 and (signf(steer) == _rail.cote or _rail.cote == 0.0) else 0.0; _rail.cote = signf(steer); grab = maxf(0.0, grab - dt * 6.0)
 	var left: float = (r.b - rail_u) / maxf(1.0, rail_v)
-	if absf(steer) > 0.3 and (r.box or _rail.tenu > 0.28):      # rail fin et câble : un petit appui ne fait que redresser le corps, les skis ne changent de côté que si la flèche est tenue
+	_rail.libre = 0.0 if absf(steer) > 0.3 else _rail.libre + dt
+	if absf(steer) > 0.3 and _rail.tenu > (0.20 if r.box and _rail.way == 0.0 else 0.28):      # un petit appui ne fait que redresser le corps, les skis ne changent de côté que si la flèche est tenue
 		if signf(steer) != _rail.way:
 			if _rail.way != 0.0 and _rail.slide > 0.1: _rail.swap += 1; events.append("trick")
 			_rail.way = signf(steer)
-	elif r.box: _rail.way = 0.0
+	elif r.box and _rail.libre > 0.15: _rail.way = 0.0      # flèche lâchée pour de bon ; d'un côté à l'autre, c'est un swap (au clavier, il n'était pas compté)
 	var goal: float = _rail.base - _rail.way * 1.48
 	if left < 0.16 and not inp.jump: goal = roundf(rail_side / PI) * PI                      # au bout, on se remet dans l'axe
 	var before := rail_side; rail_side = lerpf(rail_side, goal, 1.0 - exp(-dt * 13.0)); spin_v = (rail_side - before) / dt
@@ -967,7 +968,7 @@ func _murs(dt: float) -> void:
 func _impact(n: Vector2, depth: float, msg: String, soft := false, facing := 1.0) -> void:
 	var u := Vector3(n.x, 0, n.y)
 	pos += u * (depth if depth < 0.6 else 0.10)
-	if grounded: pos.y = maxf(hf.height(pos.x, pos.z), pos.y - 0.15)
+	if grounded: pos.y = maxf(_h(pos.x, pos.z) if on_rock == 2 else hf.height(pos.x, pos.z), pos.y - 0.15)      # sur un toit, on reste dessus : chaque choc contre la façade d'à côté l'y enfonçait, puis il tombait à travers
 	var c := -vel.dot(u)
 	if c <= 0.0: return
 	var before := vel
