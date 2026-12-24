@@ -1,9 +1,11 @@
 extends SceneTree
-# ressenti.gd [pur|figures|descente] : ce que le joueur sent, en chiffres. « pur » : élan, temps de réponse des virages, godille, arrêt, sauts, rotations et arrêt des rotations, touche donnée trop tôt
+# ressenti.gd [pur|poudre|figures|descente] : ce que le joueur sent, en chiffres. « pur » : élan, temps de réponse des virages, godille, arrêt, sauts, rotations et arrêt des rotations, touche donnée trop tôt
 # (pente parfaite). « figures [--essais=40] [--ou=table] [--fig=720,2 cork 720] » : trois joueurs (débutant, moyen, bon : retard, erreurs d'angle et de temps, touche gardée trop longtemps) demandent une figure sur les tables du snowpark, les tremplins et de
 # simples sauts (« --prevu » : la figure est décidée d'avance, la touche part avec le saut) : posée comme demandé, posée autrement, tombée et pourquoi. « descente [--pistes=a,b] » : les mêmes descendent de vraies pistes en sautant ; temps entre deux moments forts, chutes.
 class Damee extends Mask:
 	func piste(_x: float, _z: float) -> float: return 1.0
+class Poudre extends Mask:
+	func piste(_x: float, _z: float) -> float: return 0.0
 const DT := 1.0 / 120.0
 # (la dernière valeur : chance de redresser, par la touche inverse, un double salto qui continue de basculer)
 # retard (s), erreur d'angle (rad), erreur de temps (s), chances de garder la touche jusqu'au sol, élan perdu
@@ -111,6 +113,22 @@ func _pur() -> void:
 			o.append("tenu %.2f s : %s" % [ap, "saute" if saute else "RIEN"])
 		print("TOUCHE Espace %.2f s avant le sol  %s" % [av, "  |  ".join(PackedStringArray(o))])
 
+## poudreuse contre piste sur la même pente : départ arrêté, tout droit, puis virages en cadence (aller-retour en p secondes) : vitesse gardée, élan rendu, largeur, enfoncement ; et la sortie d'un arrêt
+func _poudre() -> void:
+	hf = load(get_script().resource_path.get_base_dir() + "/pente.gd").new(); s.hf = hf; s.forest.xs.fill(1e6); s.rocks = null; s.solids = null; s.station = null; s.parc = null; m.core = hf
+	for a in [12.0, 18.0, 25.0, 33.0]:
+		for neige: String in ["poudre", "piste"]:
+			s.mask = (Poudre if neige == "poudre" else Damee).new("res://data/core_mask_low.png", hf); var o := []
+			_pose(0.0, a); var t := 0.0; while t < 30.0 and s.speed() * 3.6 < 30.0: s.step(DT, _inp()); t += DT
+			o.append("30 km/h en %.1f s" % t)
+			for p in [0.0, 1.2, 1.8, 2.6, 3.6]:
+				_pose(40.0, a); t = 0.0; var v := 0.0; var n := 0; var x0 := 1e9; var x1 := -1e9; var bo := 0; var k0 := 9.0; var k1 := 0.0; var am := 0.0
+				while t < 14.0:
+					s.step(DT, _inp({"steer": _axe(0.0 if p == 0.0 else 1.0 if fmod(t, p) < p * 0.5 else -1.0)})); t += DT; bo += s.events.count("bounce"); s.events.clear()
+					if t > 6.0: v += s.speed() * 3.6; n += 1; x0 = minf(x0, s.pos.x); x1 = maxf(x1, s.pos.x); k0 = minf(k0, s.sink); k1 = maxf(k1, s.sink); am = maxf(am, absf(_cap()))
+				o.append("%s : %d km/h%s" % ["droit" if p == 0.0 else "%.1f s" % p, v / n, "" if p == 0.0 else " ±%d°, %d rebonds, skis de %d à %d cm" % [rad_to_deg(am), bo, k0 * 100, k1 * 100]])
+			print("POUDRE %d° %s  %s" % [a, neige, "  |  ".join(PackedStringArray(o))])
+
 ## une figure demandée par un joueur : demi : demi-tours ; fl : saltos ; grab ; rend {r: comme demandé, autre, chute, rien}
 func _joue(niv: Array, demi: int, fl: int, grab: bool, saute: Callable, max_t := 9.0) -> Dictionary:
 	var rt: float = maxf(0.08, niv[0] + rng.randfn(0.0, niv[2] * 0.6)) if not m.args.has("prevu") else maxf(0.02, 0.05 + rng.randfn(0.0, niv[2])); var ea := rng.randfn(0.0, niv[1]); var ef := rng.randfn(0.0, niv[1]); var garde: bool = rng.randf() < niv[3]; var fly := false; var t := 0.0; var o := {}; var lib := 9.0; var sg := 1.0 if rng.randf() < 0.5 else -1.0; var sf := -1.0 if rng.randf() < 0.6 else 1.0; var tot := 0.0; var vz := []
@@ -187,7 +205,7 @@ func _descente() -> void:
 		for nv in NIVEAUX: _piste(l, nv, NIVEAUX[nv])
 func _piste(l: Dictionary, nv: String, L: Array) -> void:
 	var path: PackedVector2Array = l.p.slice(maxi(0, l.s0 - 4)); var d0 := path[1] - path[0]; m._depart(Vector3(path[0].x, 0, path[0].y), atan2(d0.x, d0.y)); s.events.clear(); st = 0.0
-	var k := 0; var t := 0.0; var key := 0; var up := false; var dn := false; var q := []; var noise := 0.0; var forts := [0.0]; var falls := {}; var ntr := {}; var vs := 0.0; var n := 0; var vx := 0.0; var saut := 0.0; var prochain := rng.randf_range(5.0, 11.0); var voulu := [0, 0]; var air := 0.0; var rt := 0.2; var fs := false; var ff := false; var sg := 1.0; var lent := 0.0; var bloc := 0.0
+	var k := 0; var t := 0.0; var key := 0; var up := false; var dn := false; var q := []; var noise := 0.0; var forts := [0.0]; var falls := {}; var ntr := {}; var vs := 0.0; var n := 0; var vx := 0.0; var saut := 0.0; var prochain := rng.randf_range(5.0, 11.0); var voulu := [0, 0]; var air := 0.0; var rt := 0.2; var fs := false; var ff := false; var sg := 1.0; var lent := 0.0; var bloc := 0.0; var lieux := {}
 	while t < 260.0 and k < path.size() - 2:
 		var at := Vector2(s.pos.x, s.pos.z); var sp := s.speed(); for j in range(k, mini(k + 14, path.size())): if path[j].distance_squared_to(at) < path[k].distance_squared_to(at): k = j
 		if n % 12 == 0:
@@ -209,6 +227,7 @@ func _piste(l: Dictionary, nv: String, L: Array) -> void:
 		o.steer = _axe(ky, dn); s.step(DT, _inp(o)); t += DT; n += 1; vs += sp * 3.6; vx = maxf(vx, sp * 3.6)
 		if sp < 2.0 and s.crash_t <= 0.0:
 			lent += DT; bloc += DT
+			lieux[Vector2i(roundi(s.pos.x / 8.0) * 8, roundi(s.pos.z / 8.0) * 8)] = lieux.get(Vector2i(roundi(s.pos.x / 8.0) * 8, roundi(s.pos.z / 8.0) * 8), 0.0) + DT
 			if bloc > 6.0: print("   À L'ARRÊT 6 s : %s %s en (%.0f, %.0f), arrière %s, touche %d ↑ %s ↓ %s, cap %.0f° au but %.0f°, pente %.0f°, bosses %.1f, libre %.1f, sol %d, sapin %.1f" % [l.name, nv, s.pos.x, s.pos.z, s.switch, key, up, dn, rad_to_deg(s.heading()), rad_to_deg(atan2(path[mini(k + 2, path.size() - 1)].x - at.x, path[mini(k + 2, path.size() - 1)].y - at.y)), rad_to_deg(acos(s.normal.y)), s.mogul, s._free, s.on_rock, s.forest.nearest(s.pos.x, s.pos.z, 4.0).d]); bloc = -1e9
 		elif bloc >= 0.0 or sp > 6.0: bloc = 0.0
 		for ev in s.events:
@@ -217,12 +236,13 @@ func _piste(l: Dictionary, nv: String, L: Array) -> void:
 			if ev in ["jumped", "near", "railed", "moguls"]: forts.append(t)
 		s.events.clear()
 	forts.append(t); var ec := []; for i in range(1, forts.size()): ec.append(forts[i] - forts[i - 1]); 
-	ec.sort(); print("DESCENTE %-22s %-9s %3.0f s, moyenne %d km/h, pointe %d, en l'air %d %%, moments forts %d (écart médian %.0f s, le plus long %.0f s), à l'arrêt %.0f s, chutes %s, figures %s" % [l.name, nv, t, vs / n, vx, 100.0 * air / t, forts.size() - 2, ec[ec.size() / 2], ec[-1], lent, falls, ntr])
+	ec.sort(); print("DESCENTE %-22s %-9s %3.0f s, moyenne %d km/h, pointe %d, en l'air %d %%, moments forts %d (écart médian %.0f s, le plus long %.0f s), à l'arrêt %.0f s, chutes %s, figures %s%s" % [l.name, nv, t, vs / n, vx, 100.0 * air / t, forts.size() - 2, ec[ec.size() / 2], ec[-1], lent, falls, ntr, "" if lent < 5.0 else " ; arrêté vers %s" % str(lieux)])
 
 func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.set_physics_process(false); m.menu.close(); s = m.skier; seed(4)
 	var a := OS.get_cmdline_user_args()
 	if a.has("pur"): _pur()
 	elif a.has("figures"): _figures()
+	elif a.has("poudre"): _poudre()
 	elif a.has("descente"): _descente()
 	quit()

@@ -96,7 +96,7 @@ var _flips := 0.0              # total de salto du saut (rad)
 var _hold_flip := 0.0
 var flip_v := 0.0              # vitesse du salto (rad/s, positive dans son sens)
 var reste := false             # à partir du deuxième salto (ou d'un cork de plus d'un tour), l'élan ne s'arrête pas tout seul : un reste de rotation le fait passer la verticale, la touche inverse le redresse
-var amorce := 0.0              # salto demandé sans assez d'air : il se groupe, puis y renonce, bras ouverts 0..1
+var amorce := 0.0              # salto demandé sans assez d'air : il se lance (groupé vers l'avant, cambré vers l'arrière), puis y renonce -1..1
 var assiette := 0.0            # hors salto, ↑ ou ↓ penchent les spatules en l'air (rad, positif = spatules vers le bas)
 var sol := Vector3.UP          # pente de l'endroit où il va se poser
 var _fresh := {}               # touches relâchées depuis le décollage
@@ -378,9 +378,9 @@ func step(dt: float, inp: Dictionary) -> void:
 		if sgn != 0 and sgn != _turn_sign and sp > 2.5:
 			if not switch: plant = 0.0; plant_side = -1 if sgn > 0 else 1
 			if mogul > 0.3: _mogul_turn(d, sp)
-			# en cadence dans la poudre, la neige tassée renvoie de l'élan à chaque changement de virage
+			# en cadence dans la poudre, la neige tassée renvoie de l'élan à chaque changement de virage ; un vrai virage charge la neige, un simple frétillement ne rend presque rien
 			if deep > 0.5 and _since > 0.55 and _since < 2.4:
-				rhythm += 1; vel += d * 1.1 * floaty * (1.0 - brake) * (1.0 - smoothstep(20.0, 26.0, sp)); events.append("bounce")
+				rhythm += 1; vel += d * 1.3 * smoothstep(0.50, 0.95, _since) * floaty * (1.0 - brake) * (1.0 - smoothstep(20.0, 26.0, sp)); events.append("bounce")
 			_since = 0.0
 		if sgn != 0: _turn_sign = sgn
 		if sk > 0.85 and sp > 20.0 and brake < 0.3: _edge_loss += dt
@@ -853,7 +853,7 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 			else: a2 = 0.0; flip_way = 0; _fresh.erase("f")
 		elif a2 == 0.0 and not same: flip_way = 0; reste = false; _fresh.erase("f")
 		flip = a2 * (flip_way if flip_way != 0 else 1)
-	amorce = move_toward(amorce, 1.0 if flip_way == 0 and hold and _hold_flip > 0.07 and _hold_flip < 0.34 else 0.0, dt * 7.0)
+	amorce = move_toward(amorce, signf(f) if flip_way == 0 and hold and _hold_flip > 0.07 and _hold_flip < 0.40 else 0.0, dt * 6.0)
 	# --- hors salto : ↑ et ↓ penchent les spatules ; touche lâchée, elles reviennent dans l'axe de la réception
 	assiette = move_toward(assiette, 0.5 * signf(f) if flip_way == 0 and absf(f) > 0.5 and _hold_flip == 0.0 or flip_way == 0 and _hold_flip > 0.07 else 0.0, dt * 2.6)
 	# --- grab : Espace, tant qu'il est tenu ; chaque nouvel appui change de grab

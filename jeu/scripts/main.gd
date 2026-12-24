@@ -820,7 +820,7 @@ func _update_body(dt: float) -> void:
 	var w_air := 0.0 if tenu else 1.0
 	if skier.riding: ct += 0.30
 	var ph := absf(skier.flip) / TAU; var fw := w_air if skier.flip_way != 0 or ph > 0.02 else 0.0; var land := w_air * (1.0 - smoothstep(0.16, 0.46, skier.eta)) if skier.big else 0.0
-	var arch := fw * (0.0 if skier.reste else 1.0) * (1.0 - smoothstep(0.05, 0.20, ph)) * (1.0 if skier.flip_way < 0 else 0.35); var grp := fw * smoothstep(0.07, 0.24, ph) * (1.0 - smoothstep(0.66, 0.90, ph)) if not skier.reste else 0.0; grp = maxf(grp, 0.6 * w_air * skier.amorce); var open := maxf(land, fw * (smoothstep(0.74, 0.94, ph) if not skier.reste else 1.0)) * (1.0 - skier.grab)
+	var arch := fw * (0.0 if skier.reste else 1.0) * (1.0 - smoothstep(0.05, 0.20, ph)) * (1.0 if skier.flip_way < 0 else 0.35); var grp := fw * smoothstep(0.07, 0.24, ph) * (1.0 - smoothstep(0.66, 0.90, ph)) if not skier.reste else 0.0; grp = maxf(grp, 0.9 * w_air * skier.amorce); arch = maxf(arch, 0.9 * w_air * -skier.amorce); var open := maxf(land, fw * (smoothstep(0.74, 0.94, ph) if not skier.reste else 1.0)) * (1.0 - skier.grab)
 	var ks := minf(1.0, dt * 14.0)
 	body.tr_arch = lerpf(body.tr_arch, arch, ks); body.tr_tuck = lerpf(body.tr_tuck, grp, ks); body.tr_open = lerpf(body.tr_open, open, minf(1.0, dt * 9.0))
 	body.tr_spin = lerpf(body.tr_spin, clampf(skier.spin_v / 5.5, -1.0, 1.0) * w_air * (1.0 - 0.7 * land) * (0.35 if fw > 0.0 else 1.0) if skier.big else (-sin(skier.rail_side) if skier.riding else 0.0), minf(1.0, dt * 10.0))

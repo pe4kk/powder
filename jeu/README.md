@@ -43,7 +43,7 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace pour un grab. La rotation dépend de l'élan : à l'arrêt, un petit 180 au plus ;
 un 360 demande environ 30 km/h et un saut préparé ; un salto demande un tremplin, une bosse, une rupture de pente, ou une vraie pente à bonne vitesse.
 
-**Enchaîner** : Espace appuyé juste avant de se poser (moins d'une demi-seconde) prépare déjà le saut suivant. ↓ ou ↑ gardée enchaîne les saltos s'il reste assez de hauteur ; après un seul, le jeu s'arrête debout à temps, mais à partir du deuxième il faut lâcher soi-même.
+**Enchaîner** : Espace appuyé juste avant de se poser (moins d'une demi-seconde) prépare déjà le saut suivant. ↓ ou ↑ gardée enchaîne les saltos s'il reste assez de hauteur ; après un seul, le jeu s'arrête debout à temps, mais à partir du deuxième il faut lâcher soi-même. Un double salto (ou un cork de plus d'un tour) garde un reste de rotation : lâché tôt, il arrive debout en douceur ; lâché tard, il bascule trop loin, et la touche inverse le redresse. Une touche de salto donnée sans assez d'air : il se groupe un instant, puis y renonce.
 
 **Freiner en tournant** : ↓ et une flèche ensemble serrent le virage en dérapant, de quoi contourner un obstacle ; tenues longtemps, elles arrêtent.
 
@@ -93,7 +93,7 @@ Deux plongeons raides donnent l'élan, avant les premiers sauts et après les ra
 
 - **Entre les premiers sauts et les rails** : à droite des rouleaux puis la baleine (un gros dos rond) ; au milieu le hip (réception tournée sur le côté droit) puis le dôme (box large et bombé) ; à gauche le step-up (on atterrit plus haut) puis la spine (une arête, on retombe d'un côté ou de l'autre).
 - **Sauter plus haut** : maintenir Espace dans l'élan, relâcher sur la bande de couleur. En l'air, les figures habituelles.
-- **Rails et box** : viser l'élan, le skieur se pose tout seul. ← → : skis en travers ; changer de côté : swap ; Espace : sauter du rail. Au bout, il se remet droit.
+- **Rails et box** : viser l'élan, le skieur se pose tout seul. ← → : skis en travers ; changer de côté : swap ; Espace : sauter du rail. Au bout, il se remet droit. Sur les rails et, plus doucement, sur les box, le corps part peu à peu d'un côté : de petits appuis ← → le redressent, sinon il glisse à côté et la figure est perdue.
 - **Toits** : un saut depuis un talus ou un bord de piste mène sur bien des chalets ; on glisse sur la neige du toit et on ressort par le bord. Arrivé un peu court (moins d'un mètre sous le bord), le skieur se hisse. Les cheminées sont dures.
 - **Câbles, sièges et cabines** : un câble se prend comme un rail, dans le sens de la descente ; Espace saute, les pylônes se passent tout seuls, et l'on est ralenti puis lâché avant la gare du bas. Un siège ou une cabine qui descend porte le skieur jusqu'à ce qu'il saute.
   Exploits : « Toit », « Toit à toit », « Gare », « Câble », « Siège », « Cabine ». Contrôles : `DUREE=600 tests/banc.sh toits` (posé, glissé, sorti, tombé) et `tests/toits_cherche.gd` (ce qui est vraiment atteignable, plusieurs minutes).
