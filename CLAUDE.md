@@ -68,7 +68,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   marquage des tremplins plus discret ; damier d'arrivée visible seulement pour la piste en cours ; jamais de virage tout seul ; skier en arrière après un 180 (on y reste, le skieur ne se retourne jamais tout seul ; un nouveau 180 remet à l'endroit) ;
   pas de figure sans vitesse ni vrai saut ; collection de figures ; médailles plus dures ; noms précis sur le plan en zoomant ;
   se poser sur les toits et les télésièges ; **au moins 40 images/s sur un PC sans carte graphique** (il en avait 15, puis 30 le 2026-12-23 au soir).
-- **Deuxième retour du testeur** (2026-12-23 au soir, sur la version avec snowpark et télésièges), à respecter :
+- **Deuxième retour du testeur** (2026-12-23 au soir, 19 points, tous traités et livrés le 2026-12-24 ; attendre son avis), à respecter :
   bosses plus difficiles, surtout quand on saute par-dessus en 180 ; accélération plus douce, surtout dans les bosses, et vitesse plus basse dans les bosses, pour pouvoir godiller ; types de bosses différents selon la piste (plus hautes, plus longues…) ;
   corks 15 % moins rapides ; figures bien plus dures, jusqu'au 2160 ; virages dans les bosses, sapins frôlés et autres « subjectifs » rangés à part, en **exploits**, pas en figures ;
   câbles et rails plus exigeants une fois dessus ; tremplins de neige sans marquage pour monter sur les toits et les remontées ; pouvoir s'arrêter à 0 km/h quand c'est logique ;
@@ -106,7 +106,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - `moguls.bin` (format BOS2) : bosses, aspérités et rebords des pistes, refaits par `tools/make_asperites.py data` (relançable ; part de `tools/bosses_base.bin`).
 - `terrain.gdshader` a une version allégée (`#ifdef LEGER`) : toute couleur changée dans l'une doit l'être dans l'autre.
 - Très légère : la montagne est peinte dans une petite vue à part. Pour tout réglage de la vue 3D, passer par `aisance.vue()`, `aisance.carte()` et `aisance.coupe()`, jamais par `get_viewport()`.
-- Médailles : à recaler (`tools/make_medals.py`, marche à suivre en tête du fichier, environ 5 min en parallèle) dès que la glisse, les bosses, le relief ou les tracés changent.
+- Médailles : recalées le 2026-12-24 ; à refaire (`tools/make_medals.py`, marche à suivre en tête du fichier, environ 5 min en parallèle) dès que la glisse, les bosses, le relief ou les tracés changent.
 - Motif sur le corps du skieur : le fixer aux UV, jamais à `VERTEX`, qui suit la pose.
 - Le snowpark se pose en dernier sur le terrain (`tools/make_parc.py data`, relançable : il repart de `tools/parc_base.npz`). Après un changement de relief : `bake_sun.py data`, puis `make_map.py`.
 - Une correction de position (sortir d'un mur, remonter sur un toit) ne doit jamais devenir de la vitesse : c'était la cause des envols à 250 km/h.
@@ -140,17 +140,18 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 
 ## Reste à faire
 
-- Prochaine étape acceptée : tenues assorties (manteau + pantalon), puis vrais personnages. Avant : chasse aux bugs par des agents (nuit du 2026-12-23).
+- Prochaine étape acceptée : tenues assorties (manteau + pantalon), puis vrais personnages. La chasse aux bugs qui devait passer avant est faite.
 - Fluidité, pistes notées : lissage 2X en Haute (à juger sur son PC), immeubles proches et falaises encore lourds. Rendu simplifié : traces de ski trop sombres à l'ombre.
 - Vie dans Arc 1950 : boutiques, passants, terrasses (prochaine étape proposée).
 - Bas de Peisey-Vallandry coupés par le bord du terrain.
 - Six sommets pointus atteints seulement en cliquant sur le plan.
+- Fluidité à mesurer chez les deux joueurs avec la version du 2026-12-24 (« Tester la fluidité » ; la ligne « décor allégé » dit si le dernier recours s'est déclenché).
 - Page web « Les Arcs Ski » : c'est l'ancien prototype du 24 novembre, pas ce jeu.
 
 - Ses réponses du 2026-12-23 vers 23 h : continuer à **embellir la Haute** (bâtiments, rochers, ciel, skieur) ; continuer l'**optimisation, surtout « Très légère »** (30 images/s chez son ami sans carte graphique, but 40), sans abîmer le jeu ;
   snowpark (troisièmes sauts) : rapidement ; envols sur les cailloux : pas grave si très rare ; points : plus tard ; forêt vide : plus tard, avec lui, ne pas y toucher seul ; Fond Blanc et Bois de l'Ours sur le plan : libre.
 - **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord) ; première version faite, à essayer entre deux maisons. **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
-- **Nuit du 24, 4 h 20** : deux tours d'agents demandés (artiste très exigeant, skieur qui note glisse et sauts, optimisation de chaque qualité), solutions incorporées entre les tours, puis bilan.
+- **Nuit du 24** : deux tours d'agents faits (artiste, skieur, optimisation) et livrés. Restes notés par eux : sillage pâle et sapins proches « papier plié » en Haute, parois à remodeler, Double Cork 720 encore facile pour un très bon joueur, un immeuble où l'on entre encore vers (-1745, 2442).
 
 Questions posées à l'utilisateur, sans réponse : le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop
 punitive ou non, avis sur les sons, difficulté des médailles, plaisir de l'Aiguille Rouge et du Grand Col, télésiège jouable.

@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Livraison de la nuit : 19 points du testeur, chasse aux bugs, multijoueur, deux tours d'agents
+- Tout ce qui était marqué « sur la branche » ci-dessous est maintenant sur `main`.
+- Vérifié sur la version finale : une soixantaine de contrôles, 4 descentes et 5 slaloms (seule chute : le bâtiment en bas de Mont-Blanc à 130 km/h, connue), sauvegardes, vraies touches et vraie souris, images dans trois qualités (Haute, Légère, Très légère). Rien joué à la main, rien mesuré sur une vraie carte graphique, multijoueur jamais essayé entre deux maisons.
+- Connus : 7 rampes sur 46 demandent plus d'élan ; ligne 20, petit saut de position près de la gare ; ligne 22, bâtiment en haut ; caméra frôlant un mur quelques images à (-1157, -1949).
+
 ## 2026-12-24 · Médailles recalées (sur la branche)
 - 152 parcours refaits par les deux robots sur la glisse finale : médiane + 3 % ; pistes à bosses + 20 à 30 % (Tuffes 60,9 → 79,9 s), Fond Blanc 47 → 35 s (départ déplacé), quelques forêts − 20 à − 27 %. Slalom vérifié, inchangé.
 
