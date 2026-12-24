@@ -157,7 +157,7 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 
 - Ses réponses du 2026-12-23 vers 23 h : continuer à **embellir la Haute** (bâtiments, rochers, ciel, skieur) ; continuer l'**optimisation, surtout « Très légère »** (30 images/s chez son ami sans carte graphique, but 40), sans abîmer le jeu ;
   snowpark (troisièmes sauts) : rapidement ; envols sur les cailloux : pas grave si très rare ; points : plus tard ; forêt vide : plus tard, avec lui, ne pas y toucher seul ; Fond Blanc et Bois de l'Ours sur le plan : libre.
-- **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord) ; première version faite, à essayer entre deux maisons. **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
+- **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord) ; première version faite. Règle (2026-12-24) : on doit pouvoir jouer ensemble **sans être sur le même wifi**, quelle que soit la box. **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
 - **Nuit du 24** : deux tours d'agents faits (artiste, skieur, optimisation) et livrés. Restes notés par eux : sillage pâle et sapins proches « papier plié » en Haute, parois à remodeler, Double Cork 720 encore facile pour un très bon joueur, un immeuble où l'on entre encore vers (-1745, 2442).
 
 Questions posées à l'utilisateur, sans réponse : le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop
