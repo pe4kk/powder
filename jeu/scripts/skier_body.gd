@@ -22,7 +22,8 @@ const ANKLE := Vector3(0, 0.173, -0.045)   # pivot de cheville dans le repère d
 ## tenues débloquées avec les étoiles : [veste, pantalon, bandes]
 const WEAR := [[Color(0.108, 0.113, 0.128), Color(0.100, 0.105, 0.119), Color(0.066, 0.069, 0.080)], [Color(0.72, 0.07, 0.09), Color(0.05, 0.055, 0.07), Color(0.05, 0.06, 0.08)], [Color(0.045, 0.07, 0.20), Color(0.045, 0.05, 0.07), Color(0.80, 0.42, 0.05)], [Color(0.03, 0.22, 0.13), Color(0.20, 0.15, 0.10), Color(0.75, 0.66, 0.45)],
 	[Color(0.85, 0.62, 0.04), Color(0.06, 0.07, 0.10), Color(0.06, 0.07, 0.10)], [Color(0.42, 0.68, 0.82), Color(0.70, 0.75, 0.80), Color(0.03, 0.14, 0.36)], [Color(0.85, 0.24, 0.03), Color(0.24, 0.03, 0.05), Color(0.95, 0.68, 0.10)], [Color(0.80, 0.50, 0.10), Color(0.06, 0.05, 0.05), Color(0.97, 0.86, 0.55)],
-	[Color(0.20, 0.25, 0.31), Color(0.09, 0.10, 0.12), Color(0.45, 0.53, 0.60)], [Color(0.30, 0.03, 0.07), Color(0.07, 0.06, 0.07), Color(0.62, 0.46, 0.30)], [Color(0.46, 0.29, 0.15), Color(0.13, 0.09, 0.06), Color(0.80, 0.70, 0.54)], [Color(0.20, 0.09, 0.36), Color(0.05, 0.04, 0.10), Color(0.95, 0.38, 0.16)], [Color(0.82, 0.10, 0.05), Color(0.70, 0.08, 0.05), Color(0.95, 0.80, 0.08)], [Color(0.82, 0.83, 0.85), Color(0.09, 0.09, 0.10), Color(0.78, 0.56, 0.16)]]
+	[Color(0.20, 0.25, 0.31), Color(0.09, 0.10, 0.12), Color(0.45, 0.53, 0.60)], [Color(0.30, 0.03, 0.07), Color(0.07, 0.06, 0.07), Color(0.62, 0.46, 0.30)], [Color(0.46, 0.29, 0.15), Color(0.13, 0.09, 0.06), Color(0.80, 0.70, 0.54)], [Color(0.20, 0.09, 0.36), Color(0.05, 0.04, 0.10), Color(0.95, 0.38, 0.16)], [Color(0.82, 0.10, 0.05), Color(0.70, 0.08, 0.05), Color(0.95, 0.80, 0.08)], [Color(0.82, 0.83, 0.85), Color(0.09, 0.09, 0.10), Color(0.78, 0.56, 0.16)],
+	[Color(0.80, 0.74, 0.62), Color(0.20, 0.125, 0.075), Color(0.42, 0.26, 0.15)], [Color(0.36, 0.10, 0.055), Color(0.50, 0.41, 0.29), Color(0.66, 0.55, 0.40)], [Color(0.02, 0.17, 0.21), Color(0.045, 0.055, 0.07), Color(0.40, 0.50, 0.52)], [Color(0.15, 0.17, 0.08), Color(0.42, 0.26, 0.08), Color(0.075, 0.085, 0.045)], [Color(0.42, 0.36, 0.50), Color(0.10, 0.045, 0.12), Color(0.16, 0.08, 0.19)], [Color(0.03, 0.06, 0.15), Color(0.72, 0.72, 0.70), Color(0.72, 0.72, 0.70)], [Color(0.34, 0.40, 0.335), Color(0.03, 0.05, 0.10), Color(0.10, 0.15, 0.13)], [Color(0.58, 0.26, 0.27), Color(0.10, 0.115, 0.15), Color(0.80, 0.68, 0.62)]]      # ces huit derniers : manteau et pantalon de couleurs différentes, accordées
 var _wear := {}
 var worn := 0
 func wear(i: int) -> void:
@@ -41,6 +42,22 @@ const LENS := [["Or", Color(1.0, 0.66, 0.20), Color(1.0, 0.24, 0.05)], ["Argent"
 	["Aurore", Color(0.20, 0.95, 0.62), Color(0.45, 0.10, 0.90), 12, 0], ["Magma", Color(1.0, 0.16, 0.10), Color(0.55, 0.0, 0.35), 25, 0], ["Cuivre", Color(0.92, 0.45, 0.24), Color(0.40, 0.14, 0.10), 0, 2], ["Émeraude", Color(0.08, 0.80, 0.42), Color(0.02, 0.30, 0.36), 0, 4], ["Opale", Color(0.96, 0.86, 1.0), Color(0.35, 0.75, 0.95), 0, 8]]      # à gagner : [figures de la collection, rang] (scripts/figures.gd)
 var _lens := ShaderMaterial.new()
 func lens(i: int) -> void: _lens.set_shader_parameter("face", LENS[i][1]); _lens.set_shader_parameter("bord", LENS[i][2])
+
+## casque choisi (casques.gd) : accroché à l'os de la tête, il la suit dans toutes les poses et les chutes ; chaque modèle porte son masque ou sa visière, avec le verre choisi
+var porte := 0
+var _tete: BoneAttachment3D
+func casque(i: int) -> void:
+	i = clampi(i, 0, Casques.LISTE.size() - 1)
+	if i == porte: return
+	porte = i
+	if _tete == null:
+		_tete = BoneAttachment3D.new(); _tete.bone_name = "head"; sk.add_child(_tete)
+	for c: MeshInstance3D in _tete.get_children():
+		for k in c.mesh.get_surface_count(): c.set_surface_override_material(k, null)
+		_tete.remove_child(c); c.queue_free()
+	for mi: MeshInstance3D in Casques.pieces(i, _lens): mi.transform = _pose_tete; _tete.add_child(mi)
+	_show()
+var _pose_tete := Transform3D()         # du repère des vêtements à celui de l'os
 
 ## poudre accrochée au tissu (0..1) et vent (0..1), réglés à chaque image par main.gd
 func weather(snow: float, wind: float) -> void:
@@ -71,6 +88,7 @@ func _init() -> void:
 		for k in skin.get_bind_count():
 			if skin.get_bind_name(k) == "pelvis":
 				var rest_in_mesh := skin.get_bind_pose(k).affine_inverse()
+				for h in skin.get_bind_count(): if skin.get_bind_name(h) == "head": _pose_tete = skin.get_bind_pose(h)
 				t = (mi as Node3D).transform * rest_in_mesh * (rest["pelvis"] as Transform3D).affine_inverse()
 				break
 		if t != Transform3D(): break
@@ -211,6 +229,8 @@ func _show() -> void:
 		var nm := String(mi.name); mi.visible = nm.begins_with("Pantalon") or not _fp
 		if nm == "Sac" or nm == "Capuchesac": mi.visible = mi.visible and bag
 		if nm == "Capuche": mi.visible = mi.visible and not bag
+		if nm == "Casque" or nm == "Masque": mi.visible = mi.visible and porte == 0
+	if _tete != null: _tete.visible = not _fp
 
 ## position des yeux (repère monde)
 func eye_position() -> Vector3:

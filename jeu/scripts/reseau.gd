@@ -7,7 +7,7 @@ extends Node3D
 
 signal annonce(texte: String)          # une ligne discrète en bas de l'écran
 signal change                          # l'état ou la liste des joueurs a bougé (menu, plan)
-const VERSION := 1                     # à augmenter dès que le format change : deux versions différentes ne se mélangent pas
+const VERSION := 2                     # à augmenter dès que le format change : deux versions différentes ne se mélangent pas
 const PORT := 24545
 const MAX := 8
 const CADENCE := 0.05                  # une pose toutes les 50 ms
@@ -19,7 +19,7 @@ enum {SALUT, ACCUEIL, FICHE, POSE, PARTI, NOUVELLE, HEURE, REFUS}
 class Ami:
 	var id := 0
 	var nom := ""
-	var fiche := [0, 0, 0, 1]          # tenue, skis, masque, sac
+	var fiche := [0, 0, 0, 1, 0]       # tenue, skis, masque, sac, casque
 	var corps: SkierBody
 	var badge: Label3D
 	var poses: Array = []              # [heure de l'autre, pose], la plus récente à la fin
@@ -30,7 +30,7 @@ class Ami:
 
 var etat := "seul"                     # seul, ouvre, invite, rejoint, ami
 var nom := "Skieur"
-var fiche := [0, 0, 0, 1]
+var fiche := [0, 0, 0, 1, 0]
 var code := ""                         # pour un ami chez lui ; vide si la box n'a pas ouvert le passage
 var code_maison := ""                  # pour un ami sur le même wifi
 var souci := ""
@@ -232,7 +232,7 @@ func _lire(de: int, b: PackedByteArray) -> void:
 	if etat == "rejoint" and not b[0] in [ACCUEIL, REFUS]: return
 	match b[0]:
 		SALUT:
-			if not hote or b.size() < 10 or amis.has(de): return
+			if not hote or b.size() < 7 or (b[5] == VERSION and b.size() < 11) or amis.has(de): return
 			if b[5] != VERSION: _dire(_paquet(REFUS, VERSION), de); return
 			var a := _nouveau(de, b.slice(6)); _dire(_paquet(ACCUEIL, de), de); _dire(_carte(1, nom, fiche), de)
 			for k in amis:
@@ -241,7 +241,7 @@ func _lire(de: int, b: PackedByteArray) -> void:
 		ACCUEIL: etat = "ami"; _hote_vu = _t; change.emit(); annonce.emit("Tu as rejoint la partie")
 		REFUS: quitter("Vous n'avez pas la même version du jeu : mettez-la à jour tous les deux."); change.emit()
 		FICHE:
-			if b.size() < 9 or (not hote and id == moi): return
+			if b.size() < 10 or (not hote and id == moi): return
 			if amis.has(id): _habiller(amis[id], b.slice(5)); change.emit()
 			elif not hote and amis.size() < MAX: var a := _nouveau(id, b.slice(5)); if etat == "ami" and id != 1: annonce.emit(a.nom + " arrive")
 			if hote: _dire(_carte(id, amis[id].nom, amis[id].fiche), 0, id)
@@ -278,9 +278,9 @@ func _nouveau(id: int, f: PackedByteArray) -> Ami:
 	a.badge.visible = false; add_child(a.badge); _habiller(a, f); change.emit(); return a
 
 func _habiller(a: Ami, f: PackedByteArray) -> void:
-	a.nom = propre(f.slice(4).get_string_from_utf8()); a.badge.text = a.nom
-	a.fiche = [clampi(f[0], 0, SkierBody.WEAR.size() - 1), clampi(f[1], 0, Skis.LISTE.size() - 1), clampi(f[2], 0, SkierBody.LENS.size() - 1), clampi(f[3], 0, 1)]
-	a.corps.wear(a.fiche[0]); Skis.poser(a.corps.skis, a.fiche[1]); a.corps.lens(a.fiche[2]); a.corps.set_bag(a.fiche[3] > 0)
+	a.nom = propre(f.slice(5).get_string_from_utf8()); a.badge.text = a.nom
+	a.fiche = [clampi(f[0], 0, SkierBody.WEAR.size() - 1), clampi(f[1], 0, Skis.LISTE.size() - 1), clampi(f[2], 0, SkierBody.LENS.size() - 1), clampi(f[3], 0, 1), clampi(f[4], 0, Casques.LISTE.size() - 1)]
+	a.corps.wear(a.fiche[0]); Skis.poser(a.corps.skis, a.fiche[1]); a.corps.lens(a.fiche[2]); a.corps.set_bag(a.fiche[3] > 0); a.corps.casque(a.fiche[4])
 
 func _depart(id: int) -> void:
 	if amis.has(id): annonce.emit(amis[id].nom + " est parti"); _oublier(id); change.emit()

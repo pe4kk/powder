@@ -424,6 +424,7 @@ func _apply_options() -> void:
 	hud_fps.visible = bool(menu.opts.fps)
 	voie.regle(int(args.get("voie", menu.opts.get("voie", 0))), _q.neige)
 	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
+	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
 	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln if args.has("masque") or menu.lens_ok(ln) else 0)
 	var w := clampi(int(args.get("tenue", menu.opts.get("wear", 0))), 0, Monde.WEAR.size() - 1)
 	menu.stars = monde.total_stars().x; body.wear(w if args.has("tenue") or menu.wear_ok(w) else 0)
@@ -1377,7 +1378,7 @@ func _amis(id: String) -> void:
 	if menu.page == "amis": menu.open("amis")
 
 func _se_presenter() -> void:
-	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, int(menu.opts.get("skis", 0)), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1))])
+	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, int(menu.opts.get("skis", 0)), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1)), body.porte])
 
 func _ensemble(dt: float) -> void:
 	reseau.update(dt)
