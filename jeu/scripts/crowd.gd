@@ -237,14 +237,15 @@ func _locate(me: Vector3) -> void:
 			var d := c.distance_to(q)
 			if d < bd: bd = d; _mine = [k, paths[k].cum[i] + c.distance_to(pts[i])]
 
+var pas := 0.0334              # au-delà de 45 m, secondes entre deux calculs complets d'un skieur (qualité)
 var _elan := Vector3.ZERO      # vitesse du joueur
 func update(dt: float, me: Vector3) -> void:
 	if dt > 0.0: _elan = (me - _me) / dt if me.distance_squared_to(_me) < 9.0 else Vector3.ZERO
 	_me = me
 	_mine_t -= dt
 	if _mine_t <= 0.0: _mine_t = 0.5; _locate(me)
-	# à plus de 45 m : calcul complet 30 fois par seconde (chacun son tour), glissade entre deux ; l'écart est rattrapé en glissant, jamais d'un coup
-	_turn += 1; _budget = 5; var every := clampi(int(0.0334 / dt + 0.1), 1, 16) if dt > 0.0 else 1
+	# à plus de 45 m : calcul complet 30 fois par seconde (15 en Très légère) (chacun son tour), glissade entre deux ; l'écart est rattrapé en glissant, jamais d'un coup
+	_turn += 1; _budget = 5; var every := clampi(int(pas / dt + 0.1), 1, 16) if dt > 0.0 else 1
 	for i in who.size():
 		var w := who[i]; w.wait -= dt; w.acc += dt
 		var off := w.path >= 0 and w.fall <= 0.0 and not w.fresh and every > 1 and w.pos.distance_squared_to(me) > 2025.0

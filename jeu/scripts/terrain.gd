@@ -32,10 +32,15 @@ func setup(n: int, on: bool) -> void:
 	_light = on; N = n; Q = N / 4
 	var sh: Shader = load("res://shaders/terrain.gdshader")
 	if on: var l := Shader.new(); l.code = sh.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEGER"); sh = l
-	material.shader = sh
+	material.shader = sh; _tex.core_mask = _allege() if on else load("res://data/core_mask_low.png")
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	for r in rings: for b in r: b[0].queue_free()
 	rings = []; _tiles = []; _last = []; _cache = {}; _rings()
+
+## version légère : le masque réduit à ce que le sol y lit, piste et forêt (32 Mo au lieu de 64, et moitié moins à lire en mémoire par pixel)
+var masque: Mask
+func _allege() -> Texture2D:
+	var i := Image.create_from_data(masque.n, masque.n, false, Image.FORMAT_RGBA8, masque.px); i.convert(Image.FORMAT_RG8); return ImageTexture.create_from_image(i)
 
 ## Hors du rendu complet, rien ne trie les objets opaques du plus proche au plus lointain : le sol, le plus cher à calculer, était peint d'abord, puis recouvert
 ## par les arbres. Avec un ordre par niveau, il passe après tout le reste, et du plus près au plus loin : mêmes images, moins de pixels calculés pour rien.

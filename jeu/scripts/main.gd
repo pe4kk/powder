@@ -98,12 +98,13 @@ var solids: Solids
 var args := {}
 var frames := 0
 
+const _LUES := ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]
 func _ready() -> void:
 	var _t0 := Time.get_ticks_msec(); (func(): _boot = (Time.get_ticks_msec() - _t0) / 1000.0).call_deferred()
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	for f in ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]: ResourceLoader.load_threaded_request("res://data/" + f)      # grandes images : lues sur les autres cœurs pendant que le reste se prépare
+	for f in _LUES: ResourceLoader.load_threaded_request("res://data/" + f)      # grandes images : lues sur les autres cœurs pendant que le reste se prépare
 	core = HeightField.new("res://data/core_low_%d.f32", 4096, 4096.0, Vector2(2048, 2048), "res://data/rampes.json"); core.add_bumps("res://data/moguls.bin")
 	parc = Parc.new(core); core.parc_box = parc.rect; core.parc = parc; add_child(parc)
 	mid = HeightField.new("res://data/mid_low.f32", 1024, 8192.0)
@@ -116,8 +117,9 @@ func _ready() -> void:
 		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
 	mask = Mask.new("res://data/core_mask_low.png", core)
+	for f in _LUES: if f != "map.jpg": ResourceLoader.load_threaded_get("res://data/" + f)      # sans cet appel, Godot garde chaque image demandée d'avance jusqu'à la fin, même remplacée
 	forest = Forest.new("res://data/forest.f32", core, mask); forest.sun = sun; tex.sous_bois = Forest.SHADE[Forest.dense]; tex.woods = forest.woods
-	terrain = Terrain.new(core, mid, far, tex)
+	terrain = Terrain.new(core, mid, far, tex); terrain.masque = mask
 	add_child(terrain)
 	add_child(forest)
 	skier = Skier.new(core, mask, forest)
@@ -298,7 +300,7 @@ func _groom_texture() -> ImageTexture:
 
 func _environment() -> void:
 	sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader")
-	var sky := Sky.new()
+	var sky := Sky.new(); sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL      # le ciel change de teinte tous les 44 m de dénivelé : ses reflets se refont en plusieurs images, sans à-coup
 	sky.sky_material = sky_mat
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -425,7 +427,7 @@ func _quality(q: int) -> void:
 	sun.directional_shadow_blend_splits = q > 2
 	env.glow_enabled = q > 1
 	forest.reach([[0.0, 26.0, 100.0, 280.0, 2400.0, 26.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]][q])
-	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [45.0, 110.0, 160.0, 160.0][q]; station.sobre = [260.0, 700.0, 1e9, 1e9][q]; station.marge = [5.0, 35.0, 35.0, 35.0][q]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q]
+	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; crowd.pas = 0.067 if q == 0 else 0.0334; station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [45.0, 110.0, 160.0, 160.0][q]; station.sobre = [260.0, 700.0, 1e9, 1e9][q]; station.marge = [5.0, 35.0, 35.0, 35.0][q]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q]
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q]))
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -1158,7 +1160,7 @@ func _build_ui() -> void:
 	hud = _panel(Color(GameMenu.INK, 0.66), 18, 5)
 	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    R recommencer    T revenir sur la piste    M plan    Échap menu\nEn l'air :   ←→ rotation    ↓ backflip    ↑ frontflip    Espace grab"; hud.add_child(hl)
 	_place(hud, Control.PRESET_BOTTOM_LEFT, Vector2(306, -40))
-	var maptex: Texture2D = load("res://data/map.jpg")
+	var maptex: Texture2D = ResourceLoader.load_threaded_get("res://data/map.jpg")
 	for i in glades.size():
 		var l: PackedVector2Array = glades[i]
 		var dir := l[1] - l[0]; lifts.append({"name": "Forêt %d" % (i + 1), "top": l[0], "bottom": l[-1], "line": l, "yaw": atan2(dir.x, dir.y)})

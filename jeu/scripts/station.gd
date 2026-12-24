@@ -667,6 +667,7 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 					var ck := Vector2i(i, j)
 					if not _polys.has(ck): _polys[ck] = []
 					_polys[ck].append(house)
+	for l in [walls, roofs, decks]: for key in l: if l != decks or l[key].has_meta("plein"): l[key].index()      # sommets partagés : un tiers de calcul et de mémoire en moins
 	return walls.keys().map(func(key): return [key, walls[key].commit_to_arrays(), roofs[key].commit_to_arrays(), decks[key].commit_to_arrays()])
 
 static func _hash12(p: Vector2) -> float:
@@ -686,6 +687,7 @@ func _balconies(D: SurfaceTool, A: Vector2, B: Vector2, n2: Vector2, o: Vector3,
 			if e - s < 1 or _hash12(Vector2(i * 3.7 + run, fl + seed * 91.0)) > share: continue
 			var a := A + d * (s * bay - run + 0.10); var b := A + d * (e * bay - run - 0.10)
 			if maxf(_ground(a.x, a.y), _ground(b.x, b.y)) > y - 1.6: continue
+			D.set_meta("plein", true)
 			var p := Vector3(a.x, y, a.y) - o; var q := Vector3(b.x, y, b.y) - o; var u := n3 * dep
 			var up := func(k: float) -> Vector3: return Vector3(0, k, 0)
 			_quad(D, [p + u + up.call(-0.10), q + u + up.call(-0.10), q + u + up.call(0.98), p + u + up.call(0.98)], n3, [], wood)      # garde-corps

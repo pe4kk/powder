@@ -36,7 +36,8 @@ func _fit() -> void:
 ## images par seconde : synchro de l'écran, valeur choisie, ou aucune limite
 func limit(c: int) -> void:
 	cap = c; Engine.max_fps = maxi(0, c)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if c == 0 else DisplayServer.VSYNC_DISABLED if c < 0 else DisplayServer.VSYNC_MAILBOX)
+	# niveaux légers : synchro souple. Avec la synchro stricte, un PC qui rate de peu les 60 images/s de l'écran peut tomber d'un coup à 30
+	DisplayServer.window_set_vsync_mode((DisplayServer.VSYNC_ADAPTIVE if level < 2 else DisplayServer.VSYNC_ENABLED) if c == 0 else DisplayServer.VSYNC_DISABLED if c < 0 else DisplayServer.VSYNC_MAILBOX)
 
 ## description pour le test de fluidité
 func label() -> String:
