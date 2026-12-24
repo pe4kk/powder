@@ -23,4 +23,7 @@ void fragment() {
 	float f = clamp(mix(1.0, shade, 0.75), 0.6, 1.12) * (1.0 - 0.08 * bottom);
 	float g = max(mix(1.0, f, k), 0.56);      // l'ombre du sillon prend le bleu du ciel, comme toutes les autres ombres sur la neige
 	ALBEDO = g < 1.0 ? pow(vec3(g), vec3(1.30, 1.0, 0.55)) : vec3(g);
+#if CURRENT_RENDERER == RENDERER_MOBILE
+	ALBEDO *= 2.0;      // le rendu simplifié divise ses couleurs par deux avant de les ranger : une multiplication en sortait deux fois trop sombre
+#endif
 }

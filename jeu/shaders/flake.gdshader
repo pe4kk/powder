@@ -13,4 +13,4 @@ void vertex() {
 	VERTEX = (inverse(MODELVIEW_MATRIX) * vec4(c.xyz + w * VERTEX.x * 0.030 * s + d * VERTEX.y * len * s, 1.0)).xyz;
 	COLOR.a *= smoothstep(1.2, 3.0, -c.z) * mix(1.0, 0.6, smoothstep(10.0, 25.0, sp));
 }
-void fragment() { ALBEDO = vec3(0.97, 0.985, 1.0); ALPHA = COLOR.a * (1.0 - smoothstep(0.6, 1.0, abs(UV.y * 2.0 - 1.0))); }
+void fragment() { ALBEDO = vec3(0.97, 0.985, 1.0); ALPHA = 0.22 * COLOR.a * (1.0 - smoothstep(0.6, 1.0, abs(UV.y * 2.0 - 1.0))); }

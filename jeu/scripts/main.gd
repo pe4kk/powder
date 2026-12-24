@@ -87,6 +87,7 @@ var police: Font                         # affichage et menus : Overpass, blanch
 var police_gras: Font
 var ui: Control
 var flakes: GPUParticles3D
+var poussiere: MultiMeshInstance3D
 var hud_fig: Label                       # dernière figure
 var _fig_t := 0.0
 var _ici := ""                           # piste ou lieu où l'on est ; vu à l'image d'avant ; dernier annoncé
@@ -426,7 +427,14 @@ func _beau(on: bool) -> void:
 	RenderingServer.global_shader_parameter_set("g_far", Mood._v(o.far, o.halo) * ((Vector4(1.25, 1.25, 1.3, 1.0) if o.el < 10.0 else Vector4(1.18, 1.26, 1.36, 1.0)) if on else Vector4.ONE))      # horizon lumineux et bleuté, ni gris ni laiteux : les lointains gardent leur modelé
 	if on: RenderingServer.global_shader_parameter_set("g_haze", Mood._v(o.haze, o.dens * 0.78))
 	sun.light_energy = o.power * (0.88 if on else 1.0); env.tonemap_white = 7.0 if on else 6.0      # la neige au soleil garde son modelé au lieu de plafonner
-	env.glow_intensity = 0.38 if on else 0.25; env.glow_bloom = 0.03 if on else 0.0
+	env.glow_intensity = 0.38 if on else 0.25; env.glow_bloom = 0.0
+	# neige « Cristal » : le halo reste fin autour des grains, et l'ombre prend le bleu du ciel
+	if _lueur.is_empty(): _lueur = range(7).map(func(i): return env.get_glow_level(i))
+	for i in 7: env.set_glow_level(i, [0.8, 1.0, 0.7][i] if on and i < 3 else _lueur[i])
+	env.glow_hdr_threshold = 1.25 if on else 1.4; if on: env.adjustment_contrast = 1.12
+	if on and int(args.get("mood", menu.opts.mood)) == 0: env.ambient_light_color = Color(0.66, 0.79, 1.0)
+	poussiere.visible = _q.neige > 2
+var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
 var _fournies := 1.0
@@ -1128,6 +1136,14 @@ func _update_snow_fx() -> void:
 
 # --------------------------------------------------------------- interface
 ## fines paillettes de neige dans l'air : donnent la vitesse
+## de rares cristaux flottent dans l'air froid et s'allument du côté du soleil (Haute) ; ils vivent dans une boîte qui suit l'œil, tout est calculé dans le shader
+func _make_poussiere() -> MultiMeshInstance3D:
+	var n := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = QuadMesh.new(); mm.instance_count = 300
+	var r := RandomNumberGenerator.new(); r.seed = 3
+	for i in 300: mm.set_instance_transform(i, Transform3D(Basis(), Vector3(r.randf(), r.randf(), r.randf())))
+	n.multimesh = mm; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/poussiere.gdshader"); n.material_override = sm
+	n.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return n
+
 func _make_flakes() -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = 700; p.lifetime = 1.2; p.local_coords = false; p.preprocess = 1.0
@@ -1214,7 +1230,7 @@ func _build_ui() -> void:
 		_slalom_end = {"title": "Slalom  ·  Cachette  ·  arrivée", "time": r.time, "info": t + "\nR : recommencer", "k": 1.0, "diff": "intermediate", "hot": 1 if r.record or r.medal != "" else 0}; _slalom_t = 14.0)
 	_fade = ColorRect.new(); _fade.color = Color(0.93, 0.95, 0.98, 0.0); _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; _fade.set_anchors_preset(Control.PRESET_FULL_RECT); _fade.visible = false; ui.add_child(_fade)      # caché hors des fondus : même transparent, il repeignait tout l'écran à chaque image
 	map_view.places = monde.places; map_view.found = monde.found; mini_map.places = monde.places; mini_map.found = monde.found; menu.carnet = _carnet
-	flakes = _make_flakes(); add_child(flakes)
+	flakes = _make_flakes(); add_child(flakes); poussiere = _make_poussiere(); add_child(poussiere)
 	_apply_options()
 
 ## à l'ombre d'une montagne trop lointaine pour la carte d'ombres : un écran invisible, entre le soleil et le skieur, lui coupe la lumière

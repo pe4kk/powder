@@ -2,6 +2,7 @@
 shader_type spatial;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/cristal.gdshaderinc"
 global uniform vec3 g_mood;
 global uniform float g_beau;          // 1 en qualité Haute
 uniform sampler2D sun_core : filter_linear, repeat_disable;
@@ -12,6 +13,7 @@ varying flat float v_id;
 uniform float snow_on_top = 0.0;        // 1 pour les rochers
 varying vec3 v_tint;
 varying vec3 v_w;
+varying float v_neige;      // part de neige : même blanc et même lumière que le sol
 void vertex() { v_tint = INSTANCE_CUSTOM.rgb; v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (!IN_SHADOW_PASS) {                    // l'air et le soleil ne servent à rien dans les passes d'ombre
 	if (cliff > 0.5) { v_tint = vec3(1.0); v_id = fract(dot(NORMAL, vec3(37.1, 91.7, 53.3))); }
@@ -76,9 +78,10 @@ void fragment() {
 		vec3 sn = vec3(0.70, 0.765, 0.88) * mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(eclat.xz, normalize(g_sun.xz)))) * (a < 0.0 ? mix(vec3(1.0), vec3(0.76, 0.84, 0.95), -a) : mix(vec3(1.0), vec3(1.06, 1.03, 1.0), a));
 		ALBEDO = mix(ALBEDO, sn, smoothstep(0.4, 1.0, max(s, white)));
 	}
+	v_neige = max(s, white); ALBEDO *= mix(vec3(1.0), vec3(0.87, 0.875, 0.86), v_neige);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0; FOG = v_air;
 }
 void light() {
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * v_sunlit * max(dot(NORMAL, LIGHT), 0.0) / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * mix(vec3(1.0), g_soleil, v_neige) * ATTENUATION * v_sunlit * max(dot(NORMAL, LIGHT), 0.0) / PI;
 }

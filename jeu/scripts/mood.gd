@@ -47,6 +47,7 @@ static func apply(i: int, env: Environment, sky: ShaderMaterial, sun: Directiona
 	var k: int = m.get("map", i); rs.global_shader_parameter_set("g_mood", Vector3(k == 0, k == 1, k == 2))      # soleil précalculé utilisé
 	sky.set_shader_parameter("zenith", _v3(m.zenith)); sky.set_shader_parameter("middle", _v3(m.middle)); sky.set_shader_parameter("streak", _v3(m.streak)); sky.set_shader_parameter("streaks", m.streaks)
 	sun.light_color = m.sun; sun.light_energy = m.power; sun.look_at_from_position(Vector3.ZERO, -d, Vector3.UP)
+	var s := _v3(m.sun); rs.global_shader_parameter_set("g_soleil", Vector3.ONE.lerp(Vector3(0.99, 1.0, 1.03) * s.dot(Vector3(0.30, 0.55, 0.15)) / s, 0.80))      # neige « Cristal » : blanche même quand le soleil est doré
 	env.ambient_light_color = m.amb; env.ambient_light_energy = m.amb_e; env.tonemap_exposure = m.expo; env.adjustment_saturation = m.sat
 	env.fog_light_color = m.haze; env.fog_density = m.dens
 	# étalonnage : ombres légèrement bleutées, hautes lumières crémeuses, jamais de blanc pur

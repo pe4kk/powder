@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/cristal.gdshaderinc"
 global uniform vec3 g_mood;
 global uniform float g_beau;          // 1 en qualité Haute
 uniform sampler2D sun_core : filter_linear, repeat_disable;
@@ -24,10 +25,10 @@ void fragment() {
 		nw = normalize(mix(nw, vec3(0.0, 1.0, 0.0), mix(0.80, 0.45, step(0.001, wave))) - vec3(d.x, 0.0, d.y) * 1.3 * pr); NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz); mie = pr * smoothstep(0.75, 0.30, h);
 	}
 	float s = dot(nw.xz, normalize(g_sun.xz));
-	ALBEDO = vec3(0.70, 0.765, 0.88) * mix(vec3(0.88, 0.92, 0.975), vec3(1.05), smoothstep(-0.35, 0.80, s)) * mix(vec3(1.0), vec3(0.80, 0.865, 0.96), mie);
+	ALBEDO = vec3(0.625, 0.68, 0.75) * mix(vec3(0.88, 0.92, 0.975), vec3(1.05), smoothstep(-0.35, 0.80, s)) * mix(vec3(1.0), vec3(0.80, 0.865, 0.96), mie);
 	ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air;
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * v_sunlit * max(0.0, (nl + 0.1) / 1.1) * mix(vec3(1.0), vec3(1.10, 0.97, 0.86), 1.0 - smoothstep(0.0, 0.45, nl)) / PI;
+	DIFFUSE_LIGHT += cr_soleil(LIGHT_COLOR) * ATTENUATION * v_sunlit * max(0.0, (nl + 0.1) / 1.1) * mix(vec3(1.0), vec3(0.86, 0.98, 1.16), 1.0 - smoothstep(0.0, 0.5, nl)) / PI;
 }

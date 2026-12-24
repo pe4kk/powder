@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Neige « Cristal »
+- Choisie par l'utilisateur sur trois maquettes. Neige froide et très blanche, creux bleutés, coussins et rides de vent, bourrelet arrondi au lieu de « papier plié », cristaux très fins qui s'allument selon l'angle et **rapetissent avec la distance** (sa demande). Rochers, pieds des sapins, snowpark et flocons accordés ; quelques cristaux flottent dans l'air en Haute.
+- Rendu simplifié (PC de son ami) : les traces de ski sortaient deux fois trop sombres, corrigé.
+- Vérifié : images dans trois qualités (pas Légère), quatre lumières, poudreuse, piste, bosses, forêt, station, snowpark, rendu simplifié, une image en QHD ; `etats`, `menu`, `hasard`, `sauvegardes`, `amis`, `parc` sans défaut. Coût en rendu logiciel : + 3 % en Haute, + 7 % en Moyenne, rien de mesurable en Très légère. **Pas mesuré sur une vraie carte graphique.**
+- Pour qui relance les contrôles : passer par `tests/banc.sh` ; sans `--fixed-fps 60`, `etats` et `menu` annoncent de faux défauts.
+
 ## 2026-12-24 · Multijoueur sans être sur le même wifi : relais en ligne
 - Avant, entre deux maisons, tout dépendait de la box (UPnP). Nouveau : `relais/`, un petit programme gratuit chez Cloudflare vers lequel chacun se connecte ; code de six signes, adresses Internet jamais montrées. S'il ne répond pas (8 s), le jeu repasse par la box. Si le PC de celui qui invite s'éteint, les amis l'apprennent en 10 à 20 s.
 - Vérifié à travers Internet, depuis une seule machine : `tests/reseau.gd` (3 joueurs), `tests/amis.gd` (le jeu entier), `relais/essai.mjs` (salle pleine, inondation, départs) ; trajet 50 à 60 ms, mouvement lisse. Chemin direct toujours bon. **Pas encore essayé entre deux vrais PC** ; consommation de l'offre gratuite calculée, pas mesurée.
