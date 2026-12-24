@@ -63,6 +63,7 @@ func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 	font = ThemeDB.fallback_font
 	if mini:
 		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/plan_rond.gdshader"); material = sm
+		for f in [_mini_traces, _mini_dessus]: var s := Node2D.new(); s.use_parent_material = true; s.draw.connect(f); add_child(s); _sheets.append(s)
 	else:
 		for i in 2: var s := Node2D.new(); s.draw.connect(_sheet.bind(i)); add_child(s); _sheets.append(s)
 		resized.connect(refresh)
@@ -156,22 +157,32 @@ func _draw() -> void:
 			if in1.x <= in0.x or in1.y <= in0.y: continue
 			var k := dst.size / (s1 - s0)
 			draw_texture_rect_region(tex, Rect2(dst.position + (in0 - s0) * k, (in1 - in0) * k), Rect2((in0 - mid + Vector2(half, half)) * px, (in1 - in0) * px), Color(0.86, 0.89, 0.96))
-		if plan != null: plan.draw_lines(self, xf, view, mpp)
-		_glades(size.x / 2.0 - 8.0); _wilds(size.x / 2.0 - 10.0)
-		if plan != null: plan.draw_labels(self, xf, view, mpp, ["piste", "freeride"])
-		draw_arc(size / 2.0, rad - 2.0, 0, TAU, 72, Color(0.045, 0.085, 0.14, 0.92), 7.0, true)
-		var best := {}; var bd := 1100.0      # le lieu inconnu le plus proche : un point d'or, collé au bord s'il est plus loin que la carte
-		for l in places:
-			var d := Vector2(l.x, l.z).distance_to(center)
-			if d < bd and not found.has(l.n) and l.k != "secret": bd = d; best = l
-		if not best.is_empty():
-			var o := world_to_screen(Vector2(best.x, best.z)) - size / 2.0; var lim2 := size.x / 2.0 - 13.0; var p := size / 2.0 + o.limit_length(lim2)
-			draw_circle(p, 8.5, Color(0.05, 0.09, 0.15)); draw_circle(p, 6.0, Color(1.0, 0.76, 0.22))
 	else:
 		draw_rect(r, Color(0.80, 0.86, 0.92))
 		var w0 := world_to_screen(mid - Vector2(half, half)); var w1 := world_to_screen(mid + Vector2(half, half))
 		draw_texture_rect(tex, Rect2(w0, w1 - w0), false)
-	if mini: _arrow(self)
+	if mini:
+		if center.distance_to(_ref[0][0]) > DEBORD * 0.9 or _ref[0][1] != mpp: _sheets[0].queue_redraw()
+		_sheets[0].position = (_ref[0][0] - center) / mpp; _sheets[1].queue_redraw()
+
+## petite carte : les tracés et les noms, longs à dessiner (1 à 2 ms), sont posés une fois sur une feuille plus grande que le disque, qui glisse ; refaite tous les 120 m environ
+const DEBORD := 130.0      # mètres
+func _mini_traces() -> void:
+	var ci := _sheets[0]; _ref[0] = [center, mpp]; ci.position = Vector2.ZERO; var m := DEBORD / mpp; var view := Rect2(screen_to_world(Vector2.ZERO), size * mpp).grow(DEBORD); var xf := _xf()
+	if plan != null: plan.draw_lines(ci, xf, view, mpp, true)
+	_glades(size.x / 2.0 + m, ci); _wilds(size.x / 2.0 + m, ci)
+	if plan != null: plan.draw_labels(ci, xf, view, mpp, ["piste", "freeride"])
+
+func _mini_dessus() -> void:
+	var ci := _sheets[1]; ci.draw_arc(size / 2.0, size.x / 2.0 - 2.0, 0, TAU, 72, Color(0.045, 0.085, 0.14, 0.92), 7.0, true)
+	var best := {}; var bd := 1100.0      # le lieu inconnu le plus proche : un point d'or, collé au bord s'il est plus loin que la carte
+	for l in places:
+		var d := Vector2(l.x, l.z).distance_to(center)
+		if d < bd and not found.has(l.n) and l.k != "secret": bd = d; best = l
+	if not best.is_empty():
+		var o := world_to_screen(Vector2(best.x, best.z)) - size / 2.0; var lim2 := size.x / 2.0 - 13.0; var p := size / 2.0 + o.limit_length(lim2)
+		ci.draw_circle(p, 8.5, Color(0.05, 0.09, 0.15)); ci.draw_circle(p, 6.0, Color(1.0, 0.76, 0.22))
+	_arrow(ci)
 
 ## les deux feuilles posées sur le fond : tracés, puis pictogrammes et noms. Elles débordent de l'écran ; glisser ne fait que les déplacer, elles sont redessinées quand on en sort ou quand le zoom s'est posé
 const SPARE := [0.30, 0.45]      # débord de chaque côté, en part d'écran : différent, pour ne pas redessiner les deux à la même image
@@ -220,7 +231,7 @@ func _shift() -> void:
 
 ## tout redessiner : ouverture, noms prêts, lieu trouvé
 func refresh() -> void:
-	queue_redraw()
+	queue_redraw(); if mini: _ref[0] = [Vector2.ZERO, 0.0]
 	if _top != null: _top.queue_redraw()
 	for s in _sheets: s.queue_redraw()
 

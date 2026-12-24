@@ -43,7 +43,7 @@ func _initialize() -> void:
 	# pause au bord du domaine
 	s.place(m.core.cx + m.core.half - Skier.EDGE - 2.0, 1000.0, PI / 2.0); await wait(0.1); await key(KEY_ESCAPE); var p0 := s.pos; await wait(4.0); dit(s.pos == p0, "pause au bord du domaine : déplacé de %.0f m" % s.pos.distance_to(p0)); await bouton("Reprendre")
 	# accueil, plan, Échap : on repart du départ, face à la pente
-	m.home_spot = m._first_spot(); await key(KEY_ESCAPE); await bouton("Écran d'accueil"); await wait(0.3); await bouton("Choisir"); await wait(0.1); dit(m.map_view.visible and root.disable_3d, "plan ouvert depuis l'accueil"); await key(KEY_ESCAPE, 1); dit(absf(angle_difference(s.yaw, m.spawn_yaw)) < 0.2 and not root.disable_3d and not m.menu.visible, "accueil, plan, Échap : cap à %d° du départ" % rad_to_deg(absf(angle_difference(s.yaw, m.spawn_yaw))))
+	m.home_spot = m._first_spot(); await key(KEY_ESCAPE); await bouton("Écran d'accueil"); await wait(0.3); await bouton("Choisir"); await wait(0.1); dit(m.map_view.visible and m.aisance._coupe, "plan ouvert depuis l'accueil"); await key(KEY_ESCAPE, 1); dit(absf(angle_difference(s.yaw, m.spawn_yaw)) < 0.2 and not m.aisance._coupe and not m.menu.visible, "accueil, plan, Échap : cap à %d° du départ" % rad_to_deg(absf(angle_difference(s.yaw, m.spawn_yaw))))
 	# plan : R, C et T ne font rien derrière lui
 	await wait(2.0); await key(KEY_M); p0 = s.pos; var cam: int = m.cam_mode; await key(KEY_R); await key(KEY_C); await key(KEY_T); dit(m.map_view.visible and s.pos == p0 and m.cam_mode == cam, "R, C, T plan ouvert : déplacé de %.0f m, caméra %d -> %d" % [s.pos.distance_to(p0), cam, m.cam_mode])
 	# plan : zoom pendant qu'on fait glisser ; le point tenu reste sous la souris
@@ -61,4 +61,4 @@ func _initialize() -> void:
 	m._restart(true); for i in 20: s.vel = Vector3.ZERO; await process_frame
 	root.size = Vector2i(1000, 1000); for i in 5: s.vel = Vector3.ZERO; await process_frame
 	var mm: MapView = m.mini_map; dit(((mm.material as ShaderMaterial).get_shader_parameter("centre") as Vector2).distance_to(mm.global_position + mm.size / 2.0) < 2.0, "petite carte après redimensionnement")
-	dit(m.menu.figures != null and not root.disable_3d, "montagne affichée"); print("ETAT bilan : %d défauts" % mal); quit()
+	dit(m.menu.figures != null and not m.aisance._coupe, "montagne affichée"); print("ETAT bilan : %d défauts" % mal); quit()

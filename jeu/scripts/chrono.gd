@@ -228,6 +228,8 @@ func _cross(g: Array, p: Vector2) -> float:                                    #
 	var u: float = a / (a - b); var x := (_prev.lerp(p, u) - g[0] as Vector2).dot(Vector2(-g[1].y, g[1].x))
 	return u if absf(x) < float(g[2]) + 5.0 else -1.0
 
+var _pres := []
+var _pres_de := Vector2(1e6, 0)
 func step(dt: float, sk: Skier, run: Dictionary) -> void:
 	var p := Vector2(sk.pos.x, sk.pos.z); _hold = maxf(0.0, _hold - dt)
 	if _prev == Vector2.INF: _prev = p; return
@@ -256,7 +258,8 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 		if r.away > 2.5 or (r.k >= l.p.size() - 1 and bd > 25.0):
 			live.erase(r); _show_ends()
 			if live.is_empty() and r.time > 6.0: shown = {"title": l.name, "time": -1.0, "info": "Chrono arrêté : tu as quitté la piste", "k": -1.0, "diff": l.diff, "hot": 0}; _hold = 3.0
-	for l in lines:
+	if p.distance_squared_to(_pres_de) > 3600.0: _pres_de = p; _pres = lines.filter(func(l): return absf(l.a[0].x - p.x) < 110.0 and absf(l.a[0].y - p.y) < 110.0)      # départs des environs seulement
+	for l in _pres:
 		if absf(l.a[0].x - p.x) > 40.0 or absf(l.a[0].y - p.y) > 40.0 or _cross(l.a, p) < 0.0: continue
 		live = live.filter(func(r): return r.line != l)
 		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})

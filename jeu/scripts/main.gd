@@ -98,12 +98,13 @@ var solids: Solids
 var args := {}
 var frames := 0
 
+const _LUES := ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]
 func _ready() -> void:
 	var _t0 := Time.get_ticks_msec(); (func(): _boot = (Time.get_ticks_msec() - _t0) / 1000.0).call_deferred()
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	for f in ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]: ResourceLoader.load_threaded_request("res://data/" + f)      # grandes images : lues sur les autres cœurs pendant que le reste se prépare
+	for f in _LUES: ResourceLoader.load_threaded_request("res://data/" + f)      # grandes images : lues sur les autres cœurs pendant que le reste se prépare
 	core = HeightField.new("res://data/core_low_%d.f32", 4096, 4096.0, Vector2(2048, 2048), "res://data/rampes.json"); core.add_bumps("res://data/moguls.bin")
 	parc = Parc.new(core); core.parc_box = parc.rect; core.parc = parc; add_child(parc)
 	mid = HeightField.new("res://data/mid_low.f32", 1024, 8192.0)
@@ -116,8 +117,9 @@ func _ready() -> void:
 		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
 	mask = Mask.new("res://data/core_mask_low.png", core)
+	for f in _LUES: if f != "map.jpg": ResourceLoader.load_threaded_get("res://data/" + f)      # sans cet appel, Godot garde chaque image demandée d'avance jusqu'à la fin, même remplacée
 	forest = Forest.new("res://data/forest.f32", core, mask); forest.sun = sun; tex.sous_bois = Forest.SHADE[Forest.dense]; tex.woods = forest.woods
-	terrain = Terrain.new(core, mid, far, tex)
+	terrain = Terrain.new(core, mid, far, tex); terrain.masque = mask
 	add_child(terrain)
 	add_child(forest)
 	skier = Skier.new(core, mask, forest)
@@ -175,7 +177,7 @@ func _ready() -> void:
 	camera.fov = 62.0
 	camera.near = 0.3
 	camera.far = 120000.0
-	add_child(camera)
+	add_child(camera); aisance.vois(camera)
 	if args.has("cam"):
 		var cam := _vec(args["cam"])
 		if cam.y == 0.0: cam.y = _ground(cam.x, cam.z) + 3.0
@@ -298,7 +300,7 @@ func _groom_texture() -> ImageTexture:
 
 func _environment() -> void:
 	sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader")
-	var sky := Sky.new()
+	var sky := Sky.new(); sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL      # le ciel change de teinte tous les 44 m de dénivelé : ses reflets se refont en plusieurs images, sans à-coup
 	sky.sky_material = sky_mat
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -411,9 +413,8 @@ func _quality(q: int) -> void:
 	if q == _q: return
 	_q = q; terrain.setup([96, 128, 144, 160][q], q == 0)
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats, tracks.material)
-	var vp := get_viewport(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q < 3 and full else Viewport.SCALING_3D_MODE_BILINEAR
-	aisance.setup(q)
+	aisance.setup(q); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.mesh_lod_threshold = [4.0, 2.0, 1.0, 1.0][q]      # pixels d'écart permis aux modèles simplifiés
@@ -425,7 +426,7 @@ func _quality(q: int) -> void:
 	sun.directional_shadow_blend_splits = q > 2
 	env.glow_enabled = q > 1
 	forest.reach([[0.0, 26.0, 100.0, 280.0, 2400.0, 26.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]][q])
-	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [45.0, 110.0, 160.0, 160.0][q]; station.sobre = [260.0, 700.0, 1e9, 1e9][q]; station.marge = [5.0, 35.0, 35.0, 35.0][q]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q]
+	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; crowd.pas = 0.067 if q == 0 else 0.0334; rocks.ombres_courtes(q == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [45.0, 110.0, 160.0, 160.0][q]; station.sobre = [260.0, 700.0, 1e9, 1e9][q]; station.marge = [5.0, 35.0, 35.0, 35.0][q]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q]
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q]))
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -545,7 +546,7 @@ func _process(dt: float) -> void:
 	_ensemble(vrai)
 	var hi := roundf(smoothstep(2100.0, 3150.0, v_pos.y) * 24.0) / 24.0      # par paliers : le ciel n'est repeint que lorsqu'il change
 	if hi != _high: _high = hi; sky_mat.set_shader_parameter("high", hi)
-	terrain.update(camera.position)
+	terrain.update(camera.position); rocks.suit(camera.position)
 	frames += 1
 	if args.has("profil"): _profile()
 	if args.has("mesure"): _mesure()
@@ -561,8 +562,7 @@ func _process(dt: float) -> void:
 var _mes := [[], []]
 var _boot := 0.0
 func _mesure() -> void:
-	var vp := get_viewport().get_viewport_rid()
-	if frames == 4: RenderingServer.viewport_set_measure_render_time(vp, true)
+	if frames == 4: aisance.mesure(true)
 	if frames == 5 and args.has("sans"):
 		var g := String(args["sans"])
 		if g == "ombres": sun.shadow_enabled = false
@@ -572,7 +572,7 @@ func _mesure() -> void:
 		elif g == "falaises": get_tree().set_group("falaises", "visible", false)
 		else: ({"terrain": terrain, "sapins": forest, "rochers": rocks, "station": station, "skieurs": crowd}[g] as Node3D).visible = false
 	if frames < 10: return
-	_mes[0].append(RenderingServer.viewport_get_measured_render_time_gpu(vp)); _mes[1].append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu())
+	_mes[0].append(aisance.carte()); _mes[1].append(aisance.dessin() + RenderingServer.get_frame_setup_time_cpu())
 	if _mes[0].size() == 9:
 		_mes[0].sort(); _mes[1].sort(); print("PROFIL mesure : graphique %.1f ms, processeur %.2f ms, chargement %.1f s" % [_mes[0][4], _mes[1][4], _boot]); get_tree().quit()
 
@@ -1162,7 +1162,7 @@ func _build_ui() -> void:
 	hud = _panel(Color(GameMenu.INK, 0.66), 18, 5)
 	var hl := _label(26, Color(1, 1, 1, 0.95)); hl.text = "←→ tourner    ↑ schuss    ↓ freiner    Espace sauter    C caméra    R recommencer    T revenir sur la piste    M plan    Échap menu\nEn l'air :   ←→ rotation    ↓ backflip    ↑ frontflip    Espace grab"; hud.add_child(hl)
 	_place(hud, Control.PRESET_BOTTOM_LEFT, Vector2(306, -40))
-	var maptex: Texture2D = load("res://data/map.jpg")
+	var maptex: Texture2D = ResourceLoader.load_threaded_get("res://data/map.jpg")
 	for i in glades.size():
 		var l: PackedVector2Array = glades[i]
 		var dir := l[1] - l[0]; lifts.append({"name": "Forêt %d" % (i + 1), "top": l[0], "bottom": l[-1], "line": l, "yaw": atan2(dir.x, dir.y)})
@@ -1181,7 +1181,7 @@ func _build_ui() -> void:
 	for l in chrono.lines: if l.has("glade") or l.has("free"): plan.add_line(l.name, "foret" if l.has("glade") else "freeride", l.p)
 	for l in lifts: plan.dots.append([l.top, str(l.name)])
 	for r in map_view.races: plan.marks.append(r.at)
-	plan.places = monde.places; plan.found = monde.found; plan.prepare(); plan.ready_.connect(func(_i): map_view.refresh(); mini_map.queue_redraw())
+	plan.places = monde.places; plan.found = monde.found; plan.prepare(); plan.ready_.connect(func(_i): map_view.refresh(); mini_map.refresh())
 	if args.has("shot"): plan.wait()
 	map_view.closed.connect(func(): _toggle_map(false))
 	ui.add_child(map_view)
@@ -1194,7 +1194,7 @@ func _build_ui() -> void:
 		else: t += ("\n" if t != "" else "") + "Record  " + GameMenu.fmt(r.best)
 		if g != "": t += "\n" + g
 		_slalom_end = {"title": "Slalom  ·  Cachette  ·  arrivée", "time": r.time, "info": t + "\nR : recommencer", "k": 1.0, "diff": "intermediate", "hot": 1 if r.record or r.medal != "" else 0}; _slalom_t = 14.0)
-	_fade = ColorRect.new(); _fade.color = Color(0.93, 0.95, 0.98, 0.0); _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; _fade.set_anchors_preset(Control.PRESET_FULL_RECT); ui.add_child(_fade)
+	_fade = ColorRect.new(); _fade.color = Color(0.93, 0.95, 0.98, 0.0); _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; _fade.set_anchors_preset(Control.PRESET_FULL_RECT); _fade.visible = false; ui.add_child(_fade)      # caché hors des fondus : même transparent, il repeignait tout l'écran à chaque image
 	map_view.places = monde.places; map_view.found = monde.found; mini_map.places = monde.places; mini_map.found = monde.found; menu.carnet = _carnet
 	flakes = _make_flakes(); add_child(flakes)
 	_apply_options()
@@ -1224,7 +1224,7 @@ func _tell(t: String, dur := 4.0, col := Color.WHITE) -> void:
 	hud_found.text = t; hud_found.modulate = col; _find_t = dur; hud_find.size = Vector2.ZERO; hud_find.reset_size()
 const SORT := {"sommet": "Sommet", "col": "Col", "village": "Village", "restaurant": "Restaurant", "trouvaille": "Trouvaille", "secret": "Secret", "lieu": "Lieu"}
 func _found(l: Dictionary, n: int, total: int) -> void:
-	audio.play("find", 0.55); var s := monde.total_places(l.s); map_view.refresh(); mini_map.queue_redraw()
+	audio.play("find", 0.55); var s := monde.total_places(l.s); map_view.refresh(); mini_map.refresh()
 	_tell("%s découvert   ·   %s   ·   %s" % [SORT[l.k], l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]] if l.k != "trouvaille" else "%s   ·   %s" % [l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]], 5.0)
 func _star(n: int, total: int, row: int) -> void:
 	audio.play("star", 0.5, pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16][mini(row - 1, 7)]))
@@ -1246,8 +1246,8 @@ func _lift_here() -> void:
 func _ride() -> void:
 	if _at_lift < 0 or _fade.color.a > 0.0 or slalom.state != "off" or bench.on: return      # pendant un slalom, la remontée d'avant le départ ne compte plus
 	var i := _at_lift; var tw := create_tween(); audio.play("go", 0.2)
-	tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): if not menu.visible and not map_view.visible and slalom.state == "off" and not bench.on: _spawn_at_lift(i));      # Échap ou M pendant le fondu : on reste
-	tw.tween_interval(0.12); tw.tween_property(_fade, "color:a", 0.0, 0.55)
+	_fade.visible = true; tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): if not menu.visible and not map_view.visible and slalom.state == "off" and not bench.on: _spawn_at_lift(i));      # Échap ou M pendant le fondu : on reste
+	tw.tween_interval(0.12); tw.tween_property(_fade, "color:a", 0.0, 0.55); tw.tween_callback(_fade.hide)
 var _fade: ColorRect
 
 func _open_pause() -> void:
@@ -1352,7 +1352,7 @@ func _steer_axis(dt: float) -> float:
 	return _steer
 
 func _toggle_map(on: bool) -> void:
-	map_view.visible = on; get_viewport().disable_3d = on      # le plan couvre tout l'écran : inutile de calculer la montagne derrière
+	map_view.visible = on; aisance.coupe(on)      # le plan couvre tout l'écran : inutile de calculer la montagne derrière
 	if not on and run.is_empty() and slalom.state == "off" and not args.has("plan"): _restart()
 	skier._need_release = true; skier._jump_held = false      # Espace lâché pendant que le plan est ouvert : pas de saut au retour
 	if on:

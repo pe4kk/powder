@@ -17,7 +17,7 @@ uniform sampler2D far_h : filter_linear, repeat_disable;    // 2048², ±40960 m
 uniform float mid_half = 8192.0;
 uniform float far_half = 40960.0;
 uniform sampler2D glow_map : filter_linear, repeat_disable;
-uniform sampler2D core_mask : filter_linear_mipmap, repeat_disable;   // R piste, G forêt, B Mont-Blanc, A bâtiments
+uniform sampler2D core_mask : filter_linear_mipmap, repeat_disable;   // R piste, G forêt, B Mont-Blanc, A bâtiments (R et G seulement en version légère)
 uniform sampler2D mogul : filter_linear, repeat_disable;              // bosses, aspérités, rebords à 1 m, par pages de 64 m + 2 m de marge : R hauteur / 1,2 m, A zone de bosses
 uniform sampler2D mogul_at : filter_nearest, repeat_disable;          // numéro de page sur 16 bits (0 : rien)
 uniform sampler2D mogul_near : filter_linear, repeat_disable;         // présence à proximité, carrés de 8 m
@@ -90,6 +90,9 @@ void vertex() {
 			if (mu.x >= 0.0) h += textureLod(mogul, mu / vec2(textureSize(mogul, 0)), 0.0).r * 1.6 * (1.0 - smoothstep(110.0, 180.0, cd));
 		}
 	}
+	// l'anneau grossier déborde de trois mailles sous le fin : ces sommets-là plongent. Bord commun intact, donc aucune fente, et plus aucun « discard »,
+	// qui empêchait la carte graphique d'écarter d'avance les pixels cachés (et lui faisait calculer deux fois le sol en rendu complet)
+	vec2 ou = abs(w.xz - inner_info.xy); if (max(ou.x, ou.y) < inner_info.z - 0.5 * s) h -= s;
 	VERTEX = vec3(w.x - c.x, h, w.z - c.y);
 	v_world = vec3(w.x, h, w.z);
 	if (!IN_SHADOW_PASS) {
@@ -111,8 +114,6 @@ vec3 facette(vec2 p, vec2 gauchi, float T, bool pres, out vec2 nid) {
 }
 void fragment() {
 	vec3 p = v_world;
-	float hole = inner_info.z - 0.6 * level_info.x;
-	if (inner_info.z > 0.0 && abs(p.x - inner_info.x) < hole && abs(p.z - inner_info.y) < hole) discard;
 	float dist = length(CAMERA_POSITION_WORLD - p), m8 = max(abs(p.x), abs(p.z)), mc = core_reach(p.xz);
 	bool in_core = mc < core_half - 4.0, in_mid = m8 < mid_half - 100.0; vec2 cu = core_uv(p.xz), mu = (p.xz + mid_half) / (2.0 * mid_half), nid;
 	vec4 m = in_core ? texture(core_mask, cu) : vec4(0.0);
@@ -168,7 +169,7 @@ void fragment() {
 		float ts = 1.2 / (2.0 * core_half); vec2 gr = vec2(texture(core_mask, cu + vec2(ts, 0.0)).r - m.r, texture(core_mask, cu + vec2(0.0, ts)).r - m.r); float gl = length(gr);
 		if (gl > 0.01) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * smoothstep(0.10, 0.22, m.r) * (1.0 - smoothstep(0.50, 0.52, m.r)) * (m.r < 0.36 ? -0.42 : 0.42) * (1.0 - smoothstep(100.0, 300.0, dist)));
 	}
-	if (!(in_core && dist < 2300.0) && abs(mc - core_half) >= 60.0) rock = step(in_core ? 0.325 : 0.235, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
+	if (!(in_core && dist < 2300.0) && abs(mc - core_half) >= 60.0) rock = step(in_core ? 0.325 : 0.235, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r));
 	alb = mix(alb, mix(rock_dark, rock_light, id) * (0.90 + 0.16 * step(0.42, fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3))), rock);
 	alb *= 1.0 - vec3(1.0, 0.86, 0.70) * ombre * (1.0 - rock);      // sous-bois
 	if (forest > 0.02) {
@@ -193,8 +194,6 @@ void fragment() {
 #else
 void fragment() {
 	vec3 p = v_world;
-	float hole = inner_info.z - 0.6 * level_info.x;      // l'anneau grossier déborde sous le fin (géométrie identique là) : plus de pointillés de ciel aux raccords
-	if (inner_info.z > 0.0 && abs(p.x - inner_info.x) < hole && abs(p.z - inner_info.y) < hole) discard;
 	float dist = length(CAMERA_POSITION_WORLD - p);
 	float m8 = max(abs(p.x), abs(p.z));
 	float mc = core_reach(p.xz);

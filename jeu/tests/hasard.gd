@@ -58,7 +58,7 @@ func rare(s: Skier) -> String:
 func etat() -> String: return ("menu " + m.menu.page) if m.menu.visible else ("plan" if m.map_view.visible else "") + (" slalom " + m.slalom.state if m.slalom.state != "off" else "") + (" chute" if m.skier.crash_t > 0.0 else " assis" if not m.skier.assis.is_empty() else " en l'air" if not m.skier.grounded else " au sol") + (" course" if not m.chrono.live.is_empty() else "") + (" test" if m.bench.on else "")
 func voir() -> void:
 	var s: Skier = m.skier; var c: Chrono = m.chrono; var st: String = m.slalom.state; var fige: bool = m.menu.visible or m.map_view.visible or st == "count"
-	if root.disable_3d != m.map_view.visible: faute("montagne coupée %s, plan ouvert %s" % [root.disable_3d, m.map_view.visible])
+	if m.aisance._coupe != m.map_view.visible: faute("montagne coupée %s, plan ouvert %s" % [m.aisance._coupe, m.map_view.visible])
 	if m.map_view.visible and m.menu.visible: faute("plan et menu ouverts ensemble")
 	if m.menu.visible != (m.menu.page != ""): faute("page du menu « %s », visible %s" % [m.menu.page, m.menu.visible])
 	if not s.pos.is_finite() or not s.vel.is_finite() or not m.camera.global_position.is_finite(): faute("position invalide")

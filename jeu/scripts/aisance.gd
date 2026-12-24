@@ -27,21 +27,61 @@ var _size := Vector2i.ZERO
 
 ## niveau de qualité choisi (0 à 3)
 func setup(l: int) -> void:
-	level = l; _step = 0; k = 1.0; _shut.clear(); _wait = 3.0; _good = 0.0; _t = 0.0; _n = 0; _fit()
+	level = l; _step = 0; k = 1.0; _shut.clear(); _wait = 3.0; _good = 0.0; _t = 0.0; _n = 0; _petite(l == 0 or (l == 1 and RenderingServer.get_current_rendering_method() != "forward_plus")); _fit()      # en rendu complet, Légère garde son agrandissement FSR, plus net
+
+## Niveaux légers : la montagne est peinte dans une petite image à part, lissage et couleurs compris, puis agrandie d'un coup sous l'interface.
+## Dans la vue ordinaire, ces dernières passes couvrent tout l'écran : quatre fois plus de pixels en 1080p, sept en QHD.
+var petite: SubViewport
+var _toile: CanvasLayer
+var _oeil: Camera3D
+var _coupe := false          # plan ouvert : la montagne n'est plus calculée
+
+func _petite(on: bool) -> void:
+	if on == (petite != null): return
+	if on:
+		petite = SubViewport.new(); petite.gui_disable_input = true; petite.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(petite)
+		vois(_oeil)
+		var t := TextureRect.new(); t.texture = petite.get_texture(); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/vue.gdshader"); t.material = m
+		_toile = CanvasLayer.new(); _toile.layer = -100; _toile.add_child(t); add_child(_toile)
+	else:
+		petite.queue_free(); petite = null; _toile.queue_free(); _toile = null
+	coupe(_coupe)
+
+## la caméra du jeu, prêtée à la petite vue : aucune copie à tenir à jour
+func vois(c: Camera3D) -> void:
+	_oeil = c
+	if petite != null and c != null: RenderingServer.viewport_attach_camera(petite.get_viewport_rid(), c.get_camera_rid())
+
+## vue qui calcule la montagne (réglages d'image à poser ici)
+func vue() -> Viewport: return petite if petite != null else get_viewport()
+func echelle() -> float: return float(petite.size.x) / maxf(1.0, _size.x) if petite != null else get_viewport().scaling_3d_scale
+
+## plan ouvert ou fermé
+func coupe(on: bool) -> void:
+	_coupe = on; get_viewport().disable_3d = on or petite != null
+	if petite != null: petite.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS; _toile.visible = not on
+
+## temps de la carte graphique, montagne et interface
+func mesure(on: bool) -> void: for v in [get_viewport(), petite]: if v != null: RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), on)
+func carte() -> float: return RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) + (RenderingServer.viewport_get_measured_render_time_gpu(petite.get_viewport_rid()) if petite != null else 0.0)
+func dessin() -> float: return RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + (RenderingServer.viewport_get_measured_render_time_cpu(petite.get_viewport_rid()) if petite != null else 0.0)
 
 func _fit() -> void:
-	var w := get_window().size; _size = w; var vp := get_viewport()
-	vp.scaling_3d_scale = clampf(minf(SCALE[level], sqrt(PIXELS[level] / maxf(1.0, float(w.x) * w.y))) * k, 0.25, 1.0)
+	var w := get_window().size; _size = w; var e := clampf(minf(SCALE[level], sqrt(PIXELS[level] / maxf(1.0, float(w.x) * w.y))) * k, 0.25, 1.0)
+	if petite != null: petite.size = Vector2i((Vector2(w) * e).round()).max(Vector2i(2, 2))
+	get_viewport().scaling_3d_scale = 1.0 if petite != null else e
 
 ## images par seconde : synchro de l'écran, valeur choisie, ou aucune limite
 func limit(c: int) -> void:
 	cap = c; Engine.max_fps = maxi(0, c)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if c == 0 else DisplayServer.VSYNC_DISABLED if c < 0 else DisplayServer.VSYNC_MAILBOX)
+	# niveaux légers : synchro souple. Avec la synchro stricte, un PC qui rate de peu les 60 images/s de l'écran peut tomber d'un coup à 30
+	DisplayServer.window_set_vsync_mode((DisplayServer.VSYNC_ADAPTIVE if level < 2 else DisplayServer.VSYNC_ENABLED) if c == 0 else DisplayServer.VSYNC_DISABLED if c < 0 else DisplayServer.VSYNC_MAILBOX)
 
 ## description pour le test de fluidité
 func label() -> String:
-	var w := Vector2(get_window().size) * get_viewport().scaling_3d_scale
-	return "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [NAMES[level], roundi(w.x), roundi(w.y), roundi(get_viewport().scaling_3d_scale * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_method())]
+	var w := Vector2(get_window().size) * echelle()
+	return "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [NAMES[level], roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_method())]
 
 ## Sous 42 images/s pendant plus d'une seconde (ou sous la limite choisie, si elle est plus basse), les pixels baissent d'un palier ; ils remontent après six secondes à l'aise.
 ## Un palier qui n'a pas tenu n'est retenté qu'une minute plus tard : pas de va-et-vient. Rien ne baisse quand c'est le processeur qui peine.
@@ -50,9 +90,8 @@ func _process(dt: float) -> void:
 	if level > 1 or dt > 0.25 or (hold.is_valid() and hold.call()): _t = 0.0; _n = 0; _g = 0.0; return
 	for s in _shut: _shut[s] -= dt
 	if _wait > 0.0: _wait -= dt; return
-	var vp := get_viewport().get_viewport_rid()
-	if _n == 0: RenderingServer.viewport_set_measure_render_time(vp, true)
-	_t += dt; _n += 1; _g += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	if _n == 0: mesure(true)
+	_t += dt; _n += 1; _g += carte()
 	if _t < 1.2: return
 	var ms := 1000.0 * _t / _n; var gpu := _g / _n; _t = 0.0; _n = 0; _g = 0.0; var rate := DisplayServer.screen_get_refresh_rate(); var top := rate if rate > 1.0 else 60.0
 	if cap > 0: top = minf(top, cap)

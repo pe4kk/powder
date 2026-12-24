@@ -32,7 +32,7 @@ func _sain(nom: String) -> void:
 		if s.riding or s.grounded: _defaut(nom + " : assis et autre chose à la fois")
 		if absf(st.abscisse(s.assis.l, s.assis.i, s.assis.s) - s.assis.s) > 0.3: _defaut("%s : siège décalé de %.1f m" % [nom, st.abscisse(s.assis.l, s.assis.i, s.assis.s) - s.assis.s])
 	if m.menu.visible or m.map_view.visible: _defaut(nom + " : menu ou plan resté ouvert")
-	if root.disable_3d: _defaut(nom + " : image restée coupée")
+	if m.aisance._coupe: _defaut(nom + " : image restée coupée")
 	if s.pos.y < m.core.height(s.pos.x, s.pos.z) - 0.5 and s.crash_t <= 0.0: _defaut(nom + " : sous la neige")
 	if m.camera.position.distance_to(s.pos) > 40.0: _defaut("%s : caméra à %.0f m" % [nom, m.camera.position.distance_to(s.pos)])
 func _etats() -> void:
@@ -58,7 +58,7 @@ func _etats() -> void:
 	}
 	for dessus in ["siège", "câble", "départ du siège", "haut du siège"]:
 		for n in acts:
-			m.slalom.stop(); m.menu.close(); m.map_view.visible = false; root.disable_3d = false
+			m.slalom.stop(); m.menu.close(); m.map_view.visible = false; m.aisance.coupe(false)
 			if dessus == "câble": _cable()
 			elif not _pose({"siège": 200.0, "départ du siège": 6.0, "haut du siège": L[3].half - 16.0}[dessus]): _defaut("pas assis"); continue
 			await _att(0.25); var av := not s.assis.is_empty(); await (acts[n] as Callable).call(); await _att(0.3); _sain(dessus + ", " + n)
