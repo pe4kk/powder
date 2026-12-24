@@ -84,7 +84,7 @@ func _hasard(k: int) -> void:
 						if s.crash_msg in ["Sapin !", "Rocher !"]: why = ""
 					if ev == "jumped":
 						var t: Dictionary = s.jump_info.trick; if t.pts > 0: figs[t.name] = figs.get(t.name, 0) + 1
-						if not s.riding and s.crash_t <= 0.0 and t.flips == 0 and s.jump_info.d > 3.0 and biais < 0.5 and t.deg > 0 and (t.deg % 360 == 180) != (s.switch != sw0): why = "demi-tour mal compté"; dep += " [%s] rotation %.2f, avant %s après %s, %.1f s, voulu %s" % [t.name, s.jump_info.spin, sw0, s.switch, s.jump_info.t, s.meant]
+						if not s.riding and s.crash_t <= 0.0 and t.flips == 0 and s.jump_info.d > 3.0 and biais < 0.5 and t.deg > 0 and t.deg % 180 == 0 and (t.deg % 360 == 180) != (s.switch != sw0): why = "demi-tour mal compté"; dep += " [%s] rotation %.2f, avant %s après %s, %.1f s, voulu %s" % [t.name, s.jump_info.spin, sw0, s.switch, s.jump_info.t, s.meant]
 						if t.pts > 0 and s.jump_info.d < 3.0 and s.jump_info.t < 1.2 and m._jumped(s.jump_info) == null and m.figures.points > 0: why = "figure sans saut"; dep += " [%s] %.1f m" % [t.name, s.jump_info.d]
 					if ev == "railed": raids += 1
 				s.events.clear()

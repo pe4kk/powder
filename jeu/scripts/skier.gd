@@ -865,7 +865,7 @@ func _spin(dt: float, steer: float) -> float:
 	if absf(steer) < 0.12: _fresh.s = true
 	meant = meant or (big and absf(steer) >= 0.12 and (_popped or _fresh.has("s"))) or (_popped and absf(steer) > 0.5 and air_time > 0.08)      # rotation voulue : saut préparé, ou flèche appuyée en l'air
 	if absf(steer) >= 0.12:
-		goal = -steer * minf(top if meant else minf(top, 4.4), 1.8 + (lerpf(6.0, 10.0, _elan) if meant else 4.0) * air_time)
+		goal = -steer * minf(top if meant else minf(top, 4.4), 1.8 + (lerpf(6.0, 13.0 if air_time + eta < 1.4 else 10.0, _elan) if meant else 4.0) * air_time)      # petit saut : il se lance plus sec, sinon un 360 bien préparé passait une fois sur quatre
 		if air_time > 0.3 and eta < 0.42 and (not meant or absf(off) < 0.30 and PI - signf(goal) * off > top * 1.05 * eta): goal = clampf(off * 14.0, -6.5, 6.5)      # presque dans l'axe : on finit
 		elif meant and (_elan < 0.9 or air_time + eta < 1.25) and eta < 0.45 and signf(off) != signf(spin_v) and PI - absf(off) > top * 1.15 * eta: goal = clampf(off * 14.0, -6.5, 6.5)      # petit saut : le demi-tour suivant est trop loin, on se pose sur celui-ci
 	else:

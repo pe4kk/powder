@@ -1,7 +1,7 @@
 extends SceneTree
 # ressenti.gd [pur|figures|descente] : ce que le joueur sent, en chiffres. « pur » : élan, temps de réponse des virages, godille, arrêt, sauts, rotations et arrêt des rotations, touche donnée trop tôt
 # (pente parfaite). « figures [--essais=40] » : trois joueurs (débutant, moyen, bon : retard, erreurs d'angle et de temps, touche gardée trop longtemps) demandent une figure sur les tables du snowpark, les tremplins et de
-# simples sauts : posée comme demandé, posée autrement, tombée et pourquoi. « descente [--pistes=a,b] » : les mêmes descendent de vraies pistes en sautant ; temps entre deux moments forts, chutes.
+# simples sauts (« --prevu » : la figure est décidée d'avance, la touche part avec le saut) : posée comme demandé, posée autrement, tombée et pourquoi. « descente [--pistes=a,b] » : les mêmes descendent de vraies pistes en sautant ; temps entre deux moments forts, chutes.
 class Damee extends Mask:
 	func piste(_x: float, _z: float) -> float: return 1.0
 const DT := 1.0 / 120.0
@@ -112,7 +112,7 @@ func _pur() -> void:
 
 ## une figure demandée par un joueur : demi : demi-tours ; fl : saltos ; grab ; rend {r: comme demandé, autre, chute, rien}
 func _joue(niv: Array, demi: int, fl: int, grab: bool, saute: Callable, max_t := 9.0) -> Dictionary:
-	var rt: float = maxf(0.08, niv[0] + rng.randfn(0.0, niv[2] * 0.6)); var ea := rng.randfn(0.0, niv[1]); var ef := rng.randfn(0.0, niv[1]); var garde: bool = rng.randf() < niv[3]; var fly := false; var t := 0.0; var o := {}; var lib := 9.0; var sg := 1.0 if rng.randf() < 0.5 else -1.0; var sf := -1.0 if rng.randf() < 0.6 else 1.0; var tot := 0.0; var vz := []
+	var rt: float = maxf(0.08, niv[0] + rng.randfn(0.0, niv[2] * 0.6)) if not m.args.has("prevu") else maxf(0.02, 0.05 + rng.randfn(0.0, niv[2])); var ea := rng.randfn(0.0, niv[1]); var ef := rng.randfn(0.0, niv[1]); var garde: bool = rng.randf() < niv[3]; var fly := false; var t := 0.0; var o := {}; var lib := 9.0; var sg := 1.0 if rng.randf() < 0.5 else -1.0; var sf := -1.0 if rng.randf() < 0.6 else 1.0; var tot := 0.0; var vz := []
 	var fin_s := false; var fin_f := false
 	while t < max_t:
 		var air := not s.grounded and s.crash_t <= 0.0; o = {}
