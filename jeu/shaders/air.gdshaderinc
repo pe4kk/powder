@@ -7,6 +7,11 @@ global uniform vec4 g_cloud;        // dessus des nuages au soleil, altitude
 global uniform vec4 g_cloud_low;    // creux des nuages, opacité
 float air_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float air_noise(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(air_hash(i), air_hash(i + vec2(1, 0)), u.x), mix(air_hash(i + vec2(0, 1)), air_hash(i + vec2(1, 1)), u.x), u.y); }
+// le même bruit avec sa pente (x : valeur, yz : dérivées) : un relief de neige pour le prix d'un seul bruit
+vec3 air_noise_d(vec2 p) {
+	vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f); float a = air_hash(i), b = air_hash(i + vec2(1, 0)), c = air_hash(i + vec2(0, 1)), d = air_hash(i + vec2(1, 1));
+	return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx));
+}
 vec3 air_color(vec3 dir, float d) {
 	float s = max(dot(dir, g_sun), 0.0); s = s * s * s;
 	return mix(mix(g_haze.rgb, g_far.rgb, (smoothstep(2600.0, 3400.0, d) + smoothstep(6000.0, 8000.0, d) + smoothstep(12500.0, 15500.0, d) + smoothstep(23000.0, 29000.0, d)) * 0.25), g_glow, s * g_far.a);

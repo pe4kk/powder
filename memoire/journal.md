@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Tour 2 de l'artiste, les deux tours réunis (sur la branche)
+- **Haute** : nuages réécrits (plus d'éventail), parois en bancs de neige couchés, bourrelet irrégulier dans la poudreuse (`sillage.gdshader`), volutes, tissu lisible à l'ombre ; lointains plus contrastés (Moyenne aussi). **Partout** : crépuscule bleu et orange au lieu de violet.
+- Repris après l'agent : le bourrelet couvre de nouveau le milieu des skis ; neige détaillée des branches lointaines non gardée (coût en forêt non prouvé, gain à peine visible).
+- Figures : double salto adouci (joueur moyen simulé : 78 à 88 % posés, souvent en vacillant) ; 2160 et quadruples toujours possibles (`figures_dures --extremes`).
+- Reste : sillage pâle au soleil, sapins proches « papier plié », parois encore moins massives que des vraies.
+
 ## 2026-12-24 · Tour 2 de l'optimisation (sur la branche)
 - **Très légère** : ombres des sapins projetées un arbre à la fois, à moins de 50 m (forêt dense : 121 000 → 47 000 triangles d'ombre ; 7 à 18 % de calcul en moins, forme des ombres un peu changée). Dernier recours : si l'image reste sous 42 images/s à la résolution la plus basse, le décor s'allège en deux paliers (« décor allégé 1 / 2 » dans le test de fluidité).
 - **Toutes** : rochers par carrés de 256 m, plus d'ombre pour les petits cailloux lointains (Haute en poudreuse : 30 % de triangles d'ombre en moins, même image, pas de gain de temps constaté) ; gerbes et traces préparées dès l'accueil.
