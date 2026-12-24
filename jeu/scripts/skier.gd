@@ -236,13 +236,16 @@ func _fall(dt: float, inp: Dictionary) -> void:
 	if _debout != Vector3.INF: pos = pos.move_toward(_debout, dt * maxf(2.0, 2.5 * pos.distance_to(_debout)))
 	crash_t -= dt * (1.5 if inp.push > 0.5 or inp.jump else 1.0)
 	if crash_t <= 0.0:
-		crash_t = 0.0; doll = null; rising = false; _jump_held = false; _need_release = inp.jump; _stuck = 0.0; _edge_loss = 0.0
+		crash_t = 0.0; _releve = t; doll = null; rising = false; _jump_held = false; _need_release = inp.jump; _stuck = 0.0; _edge_loss = 0.0
 		if _debout == Vector3.INF: _free = 2.5                     # aucune place autour : quelques instants sans obstacle pour en sortir
 		else: pos = _debout
 
 ## où se remettre debout : ici, sinon la place libre la plus proche (ni dans un rocher, un mur ou un tronc, ni sous un toit bas) ; INF : aucune
 var _ancre := Vector3.ZERO
 var _ancre_t := 0.0
+var _aide_p := Vector3.INF      # dernier endroit où un blocage a été défait
+var _aide_t := -99.0
+var _releve := -9.0            # instant où il s'est remis debout : pendant 6 s, un blocage se défait bien plus vite
 var _debout := Vector3.INF
 var _bas := 0.95               # hauteur du corps au-dessus de ses pieds pendant la chute, lissée : la caméra ne saute pas quand il passe sur un rocher
 func _place_libre() -> Vector3:
@@ -510,9 +513,14 @@ func step(dt: float, inp: Dictionary) -> void:
 	else: _stuck = maxf(0.0, _stuck - dt * 0.5)
 	if inp.push < 0.5 or inp.brake > 0.3 or pos.distance_to(_ancre) > 1.5: _ancre = pos; _ancre_t = 0.0      # il pousse, rebondit, saute, et ne quitte pas ce mètre carré : coincé aussi
 	else: _ancre_t += dt
-	if _stuck > 1.5 or _ancre_t > 2.5:
-		_stuck = 0.0; _ancre_t = 0.0; _free = 2.5; switch = false; yaw = _way_out()
-		var o := Vector3(sin(yaw), 0, cos(yaw)) * 3.0; vel = o if solids != null and solids.wall(Vector2(pos.x, pos.z), 0.8, pos.y + 0.3, pos.y + 1.7).size() > 0 else vel + o      # un mur ne se traverse pas : on repart le long
+	var neuf := t - _releve < 6.0 and t >= _releve
+	if _stuck > (0.5 if neuf else 1.5) or _ancre_t > (1.0 if neuf else 2.5):
+		_stuck = 0.0; _ancre_t = 0.0; _free = 2.5; switch = false; yaw = _way_out(); var elan := 3.0
+		if t - _aide_t < 10.0 and t >= _aide_t and pos.distance_to(_aide_p) < 5.0:      # encore bloqué au même endroit : la meilleure sortie change de côté à chaque essai, il ferait l'aller-retour entre deux blocs ; droit vers le bas de la pente
+			var bas := hf.normal(pos.x, pos.z, 4.0); if bas.y < 0.995: yaw = atan2(bas.x, bas.z); elan = 5.0
+		else: _aide_p = pos
+		_aide_t = t
+		var o := Vector3(sin(yaw), 0, cos(yaw)) * elan; vel = o if solids != null and solids.wall(Vector2(pos.x, pos.z), 0.8, pos.y + 0.3, pos.y + 1.7).size() > 0 else vel + o      # un mur ne se traverse pas : on repart le long
 	_branch = maxf(0.0, _branch - dt)
 	_collide(dt)
 	if parc != null and grounded and crash_t <= 0.0: _graze()

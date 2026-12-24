@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Rochers : roche en bancs, neige posée dessus, plus légers
+- **Dessin** (choix C de l'utilisateur) : blocs taillés en bancs, fissurés, foncés, coussins de neige sur les replats, congère au pied, même neige que le sol ; parois raccordées. Textures Poly Haven CC0. Quatre finesses, choisies bloc par bloc, avec un passage continu.
+- **Coût des rochers seuls, en rendu logiciel, mesures bruitées** : Haute − 10 % ou plus, Moyenne pareil, Légère − 24 à − 42 %, Très légère − 24 % ou plus, en rendu simplifié environ − 38 %. En échange : 11 à 19 % d'appels de dessin en plus, + 66 Mo de mémoire, + 1,4 Mo de fichiers. Pas mesuré sur une vraie carte.
+- **Clignotement en mouvement** : complet, 3 à 14 fois moins de loin, un peu moins à deux fois moins à mi-distance, pareil tout près. Rendu simplifié : moins à 300 m, **un peu plus à 120 m** (0,05 → 0,11 % des points), à reprendre.
+- **Relevé parmi les rochers** : les nouveaux blocs penchent et le retenaient deux fois plus souvent. Un blocage se défait plus vite juste après une chute, et un deuxième au même endroit l'envoie droit vers le bas (avant, aller-retour entre deux blocs). Départs lents : 4,2 % avant, 8,7 % avec les nouveaux rochers seuls, 2,6 % maintenant ; plus aucun « coincé » sur 575 chutes.
+- Vérifié : `roches` (nouveau), `cailloux`, `chutes`, `envol`, `nature`, `etats`, `hasard`, `arriere`, `telesiege`, `voisins`, `toits`, `defauts`, `gain`, `menu`, `foule`, `passants`, `figures_dures`, `figures_neuves`, `betes`, `voie` ; images en quatre qualités et en rendu simplifié. Pas joué à la main.
+
 ## 2026-12-24 · Essai : élan sans limite
 - À sa demande, Réglages → « Limite d'élan » (Oui au départ). Sur Non, les figures s'additionnent sans plafond ; la jauge reste pleine et le pourcentage continue de monter ; les temps du chrono et du slalom ne sont pas gardés.
 - Mesuré par des robots en schuss, avec 30 / 60 / 100 % d'élan constant : Cachette 167 / 202 / 253 km/h, Aiguille Rouge 158 / 194 / 242 ; snowpark, plus long saut 70 / 89 / 101 m, plus haut 15 / 23 / 26 m, passages avec chute 0, 0 et 2 sur 12. Quatre grosses figures d'affilée donnent environ 41 %.
