@@ -11,13 +11,15 @@ Deux robots donnent la référence de chaque parcours :
 - « humain » (tests/humain.gd) joue au clavier, avec 0,2 s de réaction et une visée imparfaite ; meilleure de ses 4 descentes ;
 - « rapide » (tests/chrono.gd --schuss) corrige 60 fois par seconde et freine juste avant les courbes : aucun humain n'est aussi régulier, d'où ses + 4 %.
 Sur les pistes, la référence est le meilleur des deux ; en forêt et sur les itinéraires, « humain » seul (« rapide » y fonce dans les sapins).
-  or     = la référence : un robot l'a fait, il faut donc une très belle descente, mais elle existe    (avant : + 4 % du seul « humain »)
-  argent = or + 10 %, bronze = or + 25 %                                                               (avant : + 15 % et + 44 %)
-  forêt et itinéraires : or = référence + 3 %, argent + 15 %, bronze + 45 % : une seule faute y coûte déjà cher"""
+  or     = référence - 6 % : plus vite que les robots, qui ne font pas de figures ; une figure posée enlève du temps (Chrono.GAIN), quelques-unes en chemin rapportent 2 à 4 % (tests/humain.gd, mode « figures »)
+           - 3 % seulement là où « humain » a battu « rapide » : ce sont les pistes à bosses, presque sans saut possible
+  argent = or + 8 %, bronze = or + 18 %                       (avant le 2026-12-24 : or = référence, puis + 10 % et + 25 %)
+  forêt et itinéraires : or = référence - 2 %, argent + 12 %, bronze + 32 %       (avant : + 3 %, + 15 %, + 45 %)"""
 import json, sys, os, glob
 FAST = 1.04
-PISTE = (1.00, 1.10, 1.25)              # or (× référence), argent et bronze (× or)
-LIBRE = (1.03, 1.15, 1.45)
+PISTE = (0.94, 1.08, 1.18)              # or (× référence), argent et bronze (× or)
+BOSSES = (0.97, 1.08, 1.18)
+LIBRE = (0.98, 1.12, 1.32)
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WILD = {g['nom'] for g in json.load(open(f'{R}/data/itineraires.json'))}
 
@@ -25,7 +27,7 @@ def medals(name, human, fast=None):
     """human, fast : meilleurs temps des robots (None si aucun n'est arrivé en bas)"""
     libre = name.startswith('Forêt ') or name in WILD
     ref = min([t for t in (human, None if libre and human else fast and fast * FAST) if t])
-    k = LIBRE if libre else PISTE; g = round(ref * k[0], 1)
+    k = LIBRE if libre else BOSSES if human and fast and human < fast * FAST else PISTE; g = round(ref * k[0], 1)
     return {'or': g, 'argent': round(g * k[1], 1), 'bronze': round(g * k[2], 1)}
 
 if __name__ == '__main__':

@@ -1,10 +1,10 @@
 extends SceneTree
-# humain.gd part/parts modes graines [--ecrire=fichier] : clavier humain sur chaque parcours chronométré ; modes : tenu (↑ sans arrêt), souple (se relève pour tourner), balade, foret
+# humain.gd part/parts modes graines [--ecrire=fichier] : clavier humain sur chaque parcours chronométré ; modes : tenu (↑ sans arrêt), souple (se relève pour tourner), balade, foret, figures (souple, et une figure à chaque belle occasion : 360, 180, salto, cork selon le temps en l'air)
 # skieur « humain » au clavier : touches tout ou rien, réaction 0,2 s, erreur de visée ; vrai chrono et vraies médailles
 var m
 func human(s: Skier, path: PackedVector2Array, mode: String, sd: int, lim: float, c: Chrono, l: Dictionary) -> Dictionary:
 	seed(sd)
-	var k := 0; var t := 0.0; var falls := []; var key := 0; var up := false; var dn := false; var st := 0.0; var q := []; var noise := 0.0; var vs := 0.0; var n := 0; var vx := 0.0; var slow := 0.0; var was := false; var jumps := 0; var air := 0.0; var seen := false; var keys := 0
+	var k := 0; var t := 0.0; var falls := []; var key := 0; var up := false; var dn := false; var st := 0.0; var q := []; var noise := 0.0; var vs := 0.0; var n := 0; var vx := 0.0; var slow := 0.0; var was := false; var jumps := 0; var air := 0.0; var seen := false; var keys := 0; var fj := 0.0; var fw := 4.0; var plan := []; var nf := 0
 	while t < lim:
 		var at := Vector2(s.pos.x, s.pos.z); var sp := s.speed()
 		for j in range(k, mini(k + 14, path.size())): if path[j].distance_squared_to(at) < path[k].distance_squared_to(at): k = j
@@ -22,7 +22,7 @@ func human(s: Skier, path: PackedVector2Array, mode: String, sd: int, lim: float
 			match mode:
 				"tenu": u = true
 				"balade": u = kmh < 30.0; b = kmh > 65.0 or (absf(e) > 0.6 and kmh > 30.0)
-				"souple": u = kmh < 42.0 or (absf(e) < 0.16 and nk == 0); b = absf(e) > 0.75 and kmh > 40.0
+				"souple", "figures": u = kmh < 42.0 or (absf(e) < 0.16 and nk == 0); b = absf(e) > 0.75 and kmh > 40.0
 				"bon": u = absf(e) < 0.3; b = absf(e) > 0.45 and kmh > 45.0 or kmh > 135.0 - bend * 75.0
 				"foret": u = kmh < 20.0; b = kmh > 40.0 or (absf(e) > 0.5 and kmh > 22.0)
 				"rien": u = false
@@ -33,9 +33,26 @@ func human(s: Skier, path: PackedVector2Array, mode: String, sd: int, lim: float
 				key = d[0]; up = d[1]; dn = d[2]
 		var want := float(key) * (lerpf(1.0, 0.7, smoothstep(11.5, 19.0, sp) * (0.0 if dn else 1.0)) if s.grounded else 1.0)
 		st = move_toward(st, want, (7.0 if want == 0.0 else (9.0 if st * want < 0.0 else 4.0)) / 60.0)
-		for h in 2: s.step(1.0 / 120.0, {"steer": st, "tuck": 1.0 if up else 0.0, "push": 1.0 if up else 0.0, "brake": 1.0 if dn else 0.0, "jump": false, "flip": 0.0})
+		var fs := st; var ff := 0.0
+		if mode == "figures":
+			fw -= 1.0 / 60.0
+			if s.grounded:
+				if fj <= 0.0 and fw <= 0.0 and sp > 11.0 and absf(st) < 0.15 and s.mogul < 0.1 and not s.riding: fj = 0.45
+				fj = maxf(0.0, fj - 1.0 / 60.0); plan = []
+			else:
+				fj = 0.0
+				if plan.is_empty() and s.air_time > 0.12:
+					fw = 5.0; nf += 1; var lib := s.air_time + s.eta
+					plan = [0, 1] if lib < 0.9 and s.switch else [0, 2] if lib < 1.25 else [1, 0] if lib < 1.7 and nf % 2 == 0 else [0, 3 if s.switch else 4] if lib < 1.9 else [1, 4]
+				if not plan.is_empty():
+					fs = 0.0
+					if plan[0] > 0 and absf(s._flips) + absf(s.flip) < TAU * plan[0] - 0.9 and s.eta > 0.25: ff = -1.0
+					if plan[1] > 0 and absf(s.spin) + absf(s.spin_v) * 0.10 < plan[1] * PI - 0.35 and s.eta > 0.25: fs = 1.0
+		for h in 2: s.step(1.0 / 120.0, {"steer": fs, "tuck": 1.0 if up else 0.0, "push": 1.0 if up else 0.0, "brake": 1.0 if dn else 0.0, "jump": fj > 0.0, "flip": ff})
 		if s.events.has("crash"): falls.append("%s(%d,%d)%d" % [s.crash_msg, s.pos.x, s.pos.z, s.vel.length() * 3.6])
-		if s.events.has("jumped"): jumps += 1
+		if s.events.has("jumped"):
+			jumps += 1
+			if c != null and mode == "figures": m._jumped(s.jump_info)
 		s.events.clear(); t += 1.0 / 60.0; n += 1; vs += sp * 3.6; vx = maxf(vx, sp * 3.6)
 		if sp < 5.5 and s.crash_t <= 0.0: slow += 1.0 / 60.0
 		if not s.grounded: air += 1.0 / 60.0
@@ -47,7 +64,7 @@ func human(s: Skier, path: PackedVector2Array, mode: String, sd: int, lim: float
 	return {"t": t, "falls": falls, "v": vs / n, "vx": vx, "slow": slow, "j": jumps, "keys": keys, "end": "fin" if t < lim else "TEMPS"}
 func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
-	m.set_process(false); m.menu.close(); var s: Skier = m.skier; var c: Chrono = m.chrono; c.save = false; c.best = {}; c.guide = {}
+	m.set_process(false); m.menu.close(); var s: Skier = m.skier; var c: Chrono = m.chrono; c.save = false; c.best = {}; if not m.args.has("medailles"): c.guide = {}
 	var a := OS.get_cmdline_user_args(); var part := a[0].split("/"); var modes := a[1].split(","); var out := {}; var only: String = m.args.get("piste", "")
 	for li in c.lines.size():
 		if li % int(part[1]) != int(part[0]): continue
@@ -58,6 +75,7 @@ func _initialize() -> void:
 			for sd in int(a[2]):
 				c.best = {}; var k: int = maxi(0, l.s0 - 4); var p: PackedVector2Array = l.p.slice(k); var d := p[1] - p[0]; m._depart(Vector3(p[0].x, 0, p[0].y), atan2(d.x, d.y)); s.events.clear()
 				var r := human(s, p, mode, sd + 3, (420.0 if l.p.size() < 700 else 900.0), c, l); runs.append({"ok": r.end == "ok", "t": snappedf(r.t, 0.01), "falls": r.falls.size(), "v": r.v, "slow": r.slow, "ghost": c.best[l.name].ghost if r.end == "ok" else []})
+				if only != "": print("HUMAIN %-20s %-8s %6.1f s, %d saut(s), %d chute(s), médaille %s   %s" % [l.name, mode, r.t, r.j, r.falls.size(), c.medal(l.name, r.t), str(c.shown.get("info", "")).replace("\n", " / ")])
 				if r.end != "ok": print("HUMAIN ? %s %s %s %s" % [l.name, mode, r.end, r.falls])
 			res[md] = runs
 		out[l.name] = res

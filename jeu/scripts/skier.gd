@@ -351,7 +351,8 @@ func step(dt: float, inp: Dictionary) -> void:
 		var mu := 0.022 * (1.0 - lerpf(0.45, 0.68, on_p) * flat) + 0.03 * powder * (1.0 - 0.7 * floaty) + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
 		var mg := mogul * smoothstep(0.03, 0.3, hf.bump(pos.x, pos.z))
 		var cda := 0.55 - 0.3 * tuck + 0.25 * brake
-		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * sp * sp + powder * ((1.0 - floaty) * (0.2 + 0.22 * sp) + floaty * 0.0078 * (1.0 - 0.25 * tuck) * sp * sp) * (1.0 - mogul) + mg * 0.030 * (1.0 - 0.35 * minf(1.0, mogul_turns / 4.0)) * sp * sp + mogul * 2.2 * minf(_hang, 2.5) * smoothstep(6.0, 11.0, sp) + 0.012 * pow(maxf(0.0, sp - 28.0), 2.0)      # chaque bosse avalée coûte de l'élan
+		var va := sp / ARRIERE if switch else sp                      # en arrière, l'air et la neige freinent comme s'il allait plus vite : son allure plafonne 15 % plus bas
+		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * va * va + powder * ((1.0 - floaty) * (0.2 + 0.22 * va) + floaty * 0.0078 * (1.0 - 0.25 * tuck) * va * va) * (1.0 - mogul) + mg * 0.030 * (1.0 - 0.35 * minf(1.0, mogul_turns / 4.0)) * va * va + mogul * 2.2 * minf(_hang, 2.5) * smoothstep(6.0, 11.0, sp) + 0.012 * pow(maxf(0.0, va - 28.0), 2.0)      # chaque bosse avalée coûte de l'élan
 		if sp > 0.01:
 			a -= vel * (minf(drag, sp / dt) / sp)
 		if inp.push > 0.0 and sp < 13.0 and not pivot:
@@ -450,13 +451,13 @@ func step(dt: float, inp: Dictionary) -> void:
 			elif hs > 1.0 and (_demi % 2 == 1) != (switch != _sw0): _demi = maxi(0, _demi + (1 if absf(spin) > _demi * PI and _demi > 0 else -1))
 			var up_err := absf(wrapf(flip, -PI, PI))                    # salto : à quel point il lui manque du tour
 			if inp.jump: _need_release = _appui > 0.45 or grab > 0.1      # grab encore tenu : pas de saut préparé en se posant ; Espace appuyé juste avant le sol : le saut suivant se prépare
-			if up_err > 1.15: _crash("Salto trop court !" if not reste else "Salto trop long !", vel, normal * 0.5); return
+			if up_err > 0.98: _crash("Salto trop court !" if not reste else "Salto trop long !", vel, normal * 0.5); return
 			if absf(flip) > PI: _flips += TAU * signf(flip)
-			if up_err > 0.55: vel *= 0.82; _stagger(0.8)
+			if up_err > 0.45: vel *= 0.82; _stagger(0.8)
 			# sur la neige, aucune hauteur n'est perdue d'avance : plus le choc est fort, plus il faut être droit (salto fini) et dans l'axe (skis dans le sens où l'on va)
 			var choc := impact - _mou; var de_cote := acos(minf(align, 1.0)) / lerpf(1.6, 1.0, smoothstep(3.0, 9.0, hs))      # presque à la verticale, le sens des skis compte moins
 			var ecart := maxf(up_err / _marge(choc, DROIT), de_cote / _marge(choc, AXE)) if choc > 15.0 else 0.0
-			if (impact > 10.0 if hard else ecart > 1.0) or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
+			if (impact > 10.0 if hard else ecart > 1.0) or (hs > 8.0 and align < (0.64 if meant and absf(spin) > 2.0 else 0.42) and air_time > 0.8):
 				var f := vel
 				if on_rock >= 2: f.y = minf(f.y, 5.0)                                  # tombé sur le talus d'un quai : il n'est pas relancé vers le ciel
 				var penche := up_err / _marge(choc, DROIT) > de_cote / _marge(choc, AXE)
@@ -466,12 +467,12 @@ func step(dt: float, inp: Dictionary) -> void:
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
 				if clean and impact < 20.0: vel = vel.normalized() * maxf(vel.length(), hs * 0.985)      # réception dans l'axe : l'élan est gardé
 				if impact > 20.0 and not hard: vel *= lerpf(0.72, 0.45, smoothstep(20.0, 34.0, impact)); skid = 1.0; _stagger(1.0)      # parti bien trop fort, mais posé droit : il s'écrase sur ses jambes et sauve le saut de justesse
-				elif ecart > 0.6: vel *= 0.82; skid = 1.0; _stagger(0.9)      # posé tout juste : il vacille
+				elif ecart > 0.55: vel *= 0.82; skid = 1.0; _stagger(0.9)      # posé tout juste : il vacille
 				if air_time > 0.7:
 					jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean and up_err < 0.55, "trick": trick()}
 					if clean: vel *= 1.03                   # petite récompense pour une réception dans l'axe
 					events.append("jumped")
-				if align < 0.65 and hs > 6.0: vel *= 0.72; over = 1.0; skid = 1.0; _stagger(0.7)        # presque de travers : gros dérapage, pas une chute
+				if align < 0.74 and hs > 6.0: vel *= 0.72; over = 1.0; skid = 1.0; _stagger(0.7)        # presque de travers : gros dérapage, pas une chute
 				if mogul > 0.3 and on_rock == 0 and air_time > 0.22: _pose_bosse(hv, hs, turned)
 				if impact > 3.0: events.append("land")
 				if impact > (5.5 if hard else 13.5 if clean and up_err < 0.3 else 10.5): _stagger((impact - (4.0 if hard else 8.0)) / 7.0)
@@ -849,7 +850,7 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 			if reste: w = -5.0 if absf(f) > 0.5 or flip_v < 0.0 else flip_v * exp(-1.6 * dt)
 			elif absf(f) > 0.5 and a > 0.5: w = 0.7                           # touche inverse : il s'ouvre en grand et tient sa position, pour choisir son moment
 			elif a < 0.9 or a < 1.9 and need > 7.0: w = -7.0                 # simple tape, ou tour qu'il n'a plus le temps de finir : il revient, rien de grave
-			else: w = clampf(need, 2.4, 6.6)                                 # touche lâchée : il s'ouvre, et finit debout s'il en a le temps
+			else: w = clampf(need, 2.4, 6.0)                                 # touche lâchée : il s'ouvre, et finit debout s'il en a le temps
 		if w > 0.7: w = maxf(w * (1.0 - CORK * smoothstep(0.3, 1.2, absf(spin))), minf(w, need))      # salto et vrille ensemble : plus lent, sauf s'il ne restait plus le temps de finir
 		flip_v = move_toward(flip_v, w, dt * (34.0 if w > flip_v else 24.0))      # il se lance, se groupe, s'ouvre : jamais d'un coup
 		var a2 := maxf(0.0, a + flip_v * dt)
@@ -884,21 +885,24 @@ func _spin(dt: float, steer: float) -> float:
 	meant = meant or (big and absf(steer) >= 0.12 and (_popped or _fresh.has("s"))) or (_popped and absf(steer) > 0.5 and air_time > 0.08)      # rotation voulue : saut préparé, ou flèche appuyée en l'air
 	if absf(steer) >= 0.12:
 		goal = -steer * minf(top if meant else minf(top, 4.4), 1.8 + (lerpf(6.0, 13.0 if air_time + eta < 1.4 else 10.0, _elan) if meant else 4.0) * air_time)      # petit saut : il se lance plus sec, sinon un 360 bien préparé passait une fois sur quatre
-		if air_time > 0.3 and eta < 0.42 and (not meant or absf(off) < 0.30 and PI - signf(goal) * off > top * 1.05 * eta): goal = clampf(off * 14.0, -6.5, 6.5)      # presque dans l'axe : on finit
-		elif meant and (_elan < 0.9 or air_time + eta < 1.25) and eta < 0.45 and signf(off) != signf(spin_v) and PI - absf(off) > top * 1.15 * eta: goal = clampf(off * 14.0, -6.5, 6.5)      # petit saut : le demi-tour suivant est trop loin, on se pose sur celui-ci
+		if air_time > 0.3 and eta < 0.42 and (not meant or absf(off) < 0.30 and PI - signf(goal) * off > top * 1.05 * eta): goal = clampf(off * 14.0, -_aide(), _aide())      # presque dans l'axe : on finit
+		elif meant and (_elan < 0.9 or air_time + eta < 1.25) and eta < 0.45 and signf(off) != signf(spin_v) and PI - absf(off) > top * 1.15 * eta: goal = clampf(off * 14.0, -_aide(), _aide())      # petit saut : le demi-tour suivant est trop loin, on se pose sur celui-ci
 	else:
 		var go := off
 		if meant and absf(spin) > 0.6 and absf(spin_v) > 1.0 and signf(off) != signf(spin_v):
 			var on := off + PI * signf(spin_v)                       # prochain demi-tour dans le même sens
-			if absf(on) < 2.2 and eta > 0.18 and (big and _elan > 0.9 or absf(on) < top * eta): go = on
+			if absf(on) < 2.2 and eta > 0.18 and (big and _elan > 0.9 or absf(on) < minf(top, _aide()) * eta): go = on
 		if absf(spin) < 0.05 and absf(off) < 0.3: go = 0.0            # rien touché : le cap ne bouge pas
-		goal = clampf(go * 9.0, -minf(6.5, top + 0.4), minf(6.5, top + 0.4))
+		goal = clampf(go * 9.0, -minf(_aide(), top + 0.4), minf(_aide(), top + 0.4))
 	spin_v = move_toward(spin_v, goal, dt * (34.0 if absf(steer) >= 0.12 else 60.0))
 	return spin_v * dt
 
 ## écart permis (radians) pour un choc de 15, 20, 25, 30 et 38 m/s, soit une chute d'environ 11, 20, 32, 46 et 75 m sur du plat
-const DROIT := [0.95, 0.62, 0.42, 0.32, 0.22]      # le salto : 54°, 36°, 24°, 18°, 13°
-const AXE := [0.95, 0.65, 0.45, 0.34, 0.24]        # les skis par rapport à la trajectoire
+const DROIT := [0.84, 0.55, 0.38, 0.29, 0.20]      # le salto : 48°, 32°, 22°, 17°, 11°
+const AXE := [0.84, 0.58, 0.41, 0.31, 0.22]        # les skis par rapport à la trajectoire
+const ARRIERE := 0.85                              # allure en arrière, par rapport à l'endroit
+## touche lâchée : vitesse (rad/s) à laquelle il finit seul sa rotation ; entière sur un petit saut (le 180 sautillé), réduite sur un vrai, où lâcher n'importe quand ne suffit plus à se poser
+func _aide() -> float: return lerpf(6.5, 3.6, smoothstep(0.75, 1.3, air_time + eta))
 func _marge(choc: float, t: Array) -> float:
 	const C := [15.0, 20.0, 25.0, 30.0, 38.0]
 	for i in 4: if choc < C[i + 1]: return lerpf(t[i], t[i + 1], maxf(0.0, (choc - C[i]) / (C[i + 1] - C[i])))

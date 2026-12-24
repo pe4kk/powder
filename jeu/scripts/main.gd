@@ -1638,6 +1638,8 @@ func _jumped(j: Dictionary) -> void:
 	pts = pts * 2 if lip else roundi(pts * clampf(j.d / 10.0, 0.3, 1.0))      # lancé d'un tremplin : le vrai spot paie double ; un petit saut sur du plat, presque rien
 	if not run.is_empty(): run.kinds = run.get("kinds", {}).merged({k.name: true})
 	pts = _score(k.name, pts, "  posé !" if j.clean else "")
+	var gagne := chrono.figure(j)
+	if gagne > 0.0: _figure("%s   %s" % [k.name, Chrono.secondes(gagne)], 2.4)
 	_new_tricks(figures.jump(j, pts, skier.on_piste < 0.3 and not _park.on, run.get("kinds", {}).size()))
 
 ## toute source de points passe par ici : total de la partie, total gardé, et rang annoncé d'une ligne en bas

@@ -43,7 +43,9 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace pour un grab. La rotation dépend de l'élan : à l'arrêt, un petit 180 au plus ;
 un 360 demande environ 30 km/h et un saut préparé ; un salto demande un tremplin, une bosse, une rupture de pente, ou une vraie pente à bonne vitesse.
 
-**Se poser** : sur la neige, aucune hauteur n'est perdue d'avance. Plus la chute est haute et le sol plat, plus il faut être droit (salto fini) et dans l'axe (skis dans le sens où l'on va) : environ 54° d'écart permis pour 11 m, 36° pour 20 m, 24° pour 32 m (`DROIT` et `AXE`, `skier.gd`), et l'on y laisse jusqu'à la moitié de son élan. Le message de chute dit ce qui manquait. La roche ne pardonne que 5 m. Contrôle : `tests/banc.sh plat`.
+**Se poser** : sur la neige, aucune hauteur n'est perdue d'avance. Plus la chute est haute et le sol plat, plus il faut être droit (salto fini) et dans l'axe (skis dans le sens où l'on va) : environ 48° d'écart permis pour 11 m, 32° pour 20 m, 22° pour 32 m (`DROIT` et `AXE`, `skier.gd`), et l'on y laisse jusqu'à la moitié de son élan. Le message de chute dit ce qui manquait. La roche ne pardonne que 5 m. Touches lâchées en l'air, il finit seul sa rotation, mais plus doucement sur un vrai saut que sur un petit (`_aide`) : lâcher n'importe quand ne suffit pas. Contrôles : `tests/banc.sh plat`, `tests/banc.sh brouillon` (joueur soigné, joueur qui appuie au hasard).
+
+**En arrière**, l'allure plafonne 15 % plus bas qu'à l'endroit (`ARRIERE`).
 
 **Enchaîner** : Espace appuyé juste avant de se poser (moins d'une demi-seconde) prépare déjà le saut suivant. ↓ ou ↑ gardée enchaîne les saltos s'il reste assez de hauteur ; après un seul, le jeu s'arrête debout à temps, mais à partir du deuxième il faut lâcher soi-même. Un double salto (ou un cork de plus d'un tour) garde un reste de rotation : lâché tôt, il arrive debout en douceur ; lâché tard, il bascule trop loin, et la touche inverse le redresse. Une touche de salto donnée sans assez d'air : il se groupe un instant, puis y renonce.
 
@@ -115,9 +117,9 @@ Frôler trois sapins ou plus à la suite rapporte des points de style. Le Carnet
 Chaque piste a une fine ligne verte peinte en haut. Le damier, les fanions et le panneau d'arrivée n'apparaissent que pour la piste dont le chrono tourne. Le chrono part et s'arrête tout seul ; le panneau en haut à
 droite dit quelle piste est chronométrée, avec le record. Le jeu ne se met jamais en pause. Quitter la piste arrête le chrono.
 Les 44 couloirs en forêt sont chronométrés aussi (fanions verts). Bronze, argent ou or par parcours, fantôme bleu de ton
-record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s. R pendant la course ou juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
+record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s ; une figure posée en enlève, selon sa difficulté (`Chrono.GAIN` : 180 → 0,2 s, 360 → 0,4, Backflip → 0,7, 720 → 1,1, Double Cork 720 → 3, Triple Cork 1080 → 5,1, au plus 6), moitié moins si la réception n'est pas nette, et de moins en moins si l'on refait la même ; contrôle : `tests/banc.sh gain`. Pas dans le slalom, où ↑ et ↓ ne lancent pas de salto. R pendant la course ou juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
 chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py`
-(l'or vaut la meilleure descente de deux robots ; marche à suivre en tête du fichier ; compter 3 à 5 min par quart pour le robot rapide,
+(l'or demande de faire mieux que deux robots, qui ne font pas de figures ; marche à suivre en tête du fichier ; compter 3 à 5 min par quart pour le robot rapide,
 environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
 Snowpark : `tests/banc.sh parc_fou [i/3] [--quoi=relief,hasard]` (relief affiché contre relief touché, puis skieurs lancés de tous les côtés sur chaque module) ; `apres_chute` (rien ne reste d'un saut interrompu).
 Collisions : `DUREE=200 tests/banc.sh envol [i/n] [--pres=x,z,rayon] [--graine=1] [--duree=60]` (skieurs lancés contre les bâtiments et les gares ; signale vitesses, hauteurs et positions impossibles).
