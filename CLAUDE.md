@@ -58,6 +58,8 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   Affichage choisi le 2026-12-24, très sobre, tout en police Overpass blanche, sans cadre : vitesse seule en grand chiffre en bas à droite, nom de la figure juste au-dessus puis il s'efface, nom de la piste deux secondes à côté de la petite carte ; menu en liste simple à gauche ; réglages en texte rangé par sujet.
   L'option où l'on se trouve doit se voir au premier coup d'œil, avec des flèches de part et d'autre de la valeur. Réglages d'image : une qualité générale, plus des choix détaillés pour qui veut. Fait et livré le 2026-12-24, attendre son avis.
   Refusés (« trop ai slop », « bizarre ») : cadres et boutons gris, panneaux de station, carnet de montagne, mots géants dans le paysage.
+- **Demandes du 2026-12-24** : passage piste / poudreuse plus réaliste (l'ombre dure et découpée est « bizarre ») et bords plus tracés, la poudreuse un peu plus haute que la piste en général ;
+  quitter un câble ou un rail (perte d'équilibre comprise) sans chute : il retombe debout ; gros saut : il se baisse et amortit, naturellement ; bâtons qui ne se téléportent jamais, surtout en gauche-droite tout droit.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
   Demandé le 2026-12-23 : pouvoir y prendre plus de vitesse, bosses plus hautes, et remplir le vide entre les premières bosses et les rails avec des modules variés.
