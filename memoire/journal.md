@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Toujours un moyen de se poser, même sur du plat
+- Demandé par l'utilisateur (sauts du télésiège du Clocheret). Cause : sur du plat, plus de 28 m de chute faisait toujours tomber, et dès 12 m un salto à 30° près était refusé, avec « Réception trop violente » pour tout message. Maintenant l'angle permis se resserre peu à peu avec le choc (`DROIT`, `AXE`, `_marge` dans `skier.gd`), sans limite de hauteur sur la neige ; le message dit ce qui manquait (salto trop court, trop long, de travers).
+- Joueur imprécis simulé (`tests/plat.gd`, nouveau) : double backflip d'un siège à 17 m, 57 → 85 % ; chute de 40 m, 0 → 100 %, mais presque la moitié de l'élan perdue. Snowpark inchangé (mêmes sauts réussis) ; grandes falaises plus indulgentes.
+- Vérifié : `parc`, `parc_vols`, `libre`, `toits`, `envol`, `hasard`, `etats`, `apres_chute`, descentes et slaloms. Pas joué à la main.
+
 ## 2026-12-24 · Choix d'image détaillés
 - Réglages → « Choix détaillés » : qualité générale, puis résolution, contours, neige et matières, ombres, sapins, décor au loin, neige soulevée, autres skieurs. Chaque ligne s'explique en une phrase ; la montagne reste visible à droite, avec les images par seconde. Un détail changé affiche « Haute modifiée » ; changer la qualité générale remet tout d'accord.
 - Vérifié : `tests/menu.gd` (clavier, souris, enregistrement), `etats`, `hasard`, sauvegardes, et trois mélanges de niveaux en image, rendus complet et simplifié. Le gain de chaque choix en images par seconde n'est pas mesuré.

@@ -451,16 +451,20 @@ func step(dt: float, inp: Dictionary) -> void:
 			if up_err > 1.15: _crash("Salto trop court !" if not reste else "Salto trop long !", vel, normal * 0.5); return
 			if absf(flip) > PI: _flips += TAU * signf(flip)
 			if up_err > 0.55: vel *= 0.82; _stagger(0.8)
-			var tient := 10.0 if hard else 15.0 + maxf(_mou, 8.5 if up_err < 0.25 and align > 0.96 else 5.0 if up_err < 0.5 and align > 0.8 else 0.0)      # bien à plat et dans l'axe, on encaisse une grande hauteur
-			if impact > tient or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
+			# sur la neige, aucune hauteur n'est perdue d'avance : plus le choc est fort, plus il faut être droit (salto fini) et dans l'axe (skis dans le sens où l'on va)
+			var choc := impact - _mou; var de_cote := acos(minf(align, 1.0)) / lerpf(1.6, 1.0, smoothstep(3.0, 9.0, hs))      # presque à la verticale, le sens des skis compte moins
+			var ecart := maxf(up_err / _marge(choc, DROIT), de_cote / _marge(choc, AXE)) if choc > 15.0 else 0.0
+			if (impact > 10.0 if hard else ecart > 1.0) or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
 				var f := vel
 				if on_rock >= 2: f.y = minf(f.y, 5.0)                                  # tombé sur le talus d'un quai : il n'est pas relancé vers le ciel
-				_crash(("Atterri sur la roche" if on_rock == 1 else "Réception trop violente") if impact > tient else "Réception de travers", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
+				var penche := up_err / _marge(choc, DROIT) > de_cote / _marge(choc, AXE)
+				_crash(("Atterri sur la roche" if on_rock == 1 else "Réception trop violente") if hard and impact > 10.0 else "Réception de travers" if ecart <= 1.0 or not penche else "Salto trop long !" if flip * flip_way > 0.0 and absf(flip) < PI else "Salto trop court !", f + n * minf(2.5, impact * 0.15), f * 0.05, -f * 0.25)
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
 				if clean and impact < 20.0: vel = vel.normalized() * maxf(vel.length(), hs * 0.985)      # réception dans l'axe : l'élan est gardé
-				if impact > 20.0 and not hard: vel *= 0.72; skid = 1.0; _stagger(1.0)      # parti bien trop fort, mais posé droit : il s'écrase sur ses jambes et sauve le saut de justesse
+				if impact > 20.0 and not hard: vel *= lerpf(0.72, 0.45, smoothstep(20.0, 34.0, impact)); skid = 1.0; _stagger(1.0)      # parti bien trop fort, mais posé droit : il s'écrase sur ses jambes et sauve le saut de justesse
+				elif ecart > 0.6: vel *= 0.82; skid = 1.0; _stagger(0.9)      # posé tout juste : il vacille
 				if air_time > 0.7:
 					jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean and up_err < 0.55, "trick": trick()}
 					if clean: vel *= 1.03                   # petite récompense pour une réception dans l'axe
@@ -889,6 +893,14 @@ func _spin(dt: float, steer: float) -> float:
 		goal = clampf(go * 9.0, -minf(6.5, top + 0.4), minf(6.5, top + 0.4))
 	spin_v = move_toward(spin_v, goal, dt * (34.0 if absf(steer) >= 0.12 else 60.0))
 	return spin_v * dt
+
+## écart permis (radians) pour un choc de 15, 20, 25, 30 et 38 m/s, soit une chute d'environ 11, 20, 32, 46 et 75 m sur du plat
+const DROIT := [0.95, 0.62, 0.42, 0.32, 0.22]      # le salto : 54°, 36°, 24°, 18°, 13°
+const AXE := [0.95, 0.65, 0.45, 0.34, 0.24]        # les skis par rapport à la trajectoire
+func _marge(choc: float, t: Array) -> float:
+	const C := [15.0, 20.0, 25.0, 30.0, 38.0]
+	for i in 4: if choc < C[i + 1]: return lerpf(t[i], t[i + 1], maxf(0.0, (choc - C[i]) / (C[i + 1] - C[i])))
+	return t[4]
 
 const RESTE := [0.42, 0.62]           # vitesse de salto gardée en passant debout, à partir du deuxième : saltos seuls, puis avec au moins une vrille complète (un cork est plus dur à arrêter)
 func _elan_reste() -> float: return lerpf(RESTE[0], RESTE[1], smoothstep(PI, 1.8 * PI, absf(spin)))

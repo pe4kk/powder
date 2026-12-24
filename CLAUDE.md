@@ -77,6 +77,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   téléskis avec un vrai départ et une vraie arrivée ; chrono Fond Blanc après le croisement avec Bois de l'Ours ; bouquetins qui marchent sur la neige ; bâtons cohérents ; pose correcte en schuss + saut + grab ; ne jamais s'envoler sur un caillou ;
   qualité Haute plus belle ; skis de différentes couleurs.
 - **Liberté en l'air** (2026-12-23) : il se sent bridé pendant les figures. Exemple : une grosse figure lancée du télésiège du Clocheret, arrivée sur du plat, impossible de se poser à plat comme il veut. Le joueur doit commander lui-même ses rotations et sa réception ; le jeu aide, mais ne décide pas.
+  Règle (2026-12-24) : il doit toujours exister un moyen de se poser, même de très haut sur du plat ; c'est seulement plus dur, il faut être bien plus dans l'axe. Le nom de la figure en bas à droite lui convient.
 - **Plan** : parfaitement fluide quand on le déplace, et assez de noms dès le zoom d'ouverture.
 - **Collisions** : il en trouve encore beaucoup de buguées (2026-12-23 : entré dans un bâtiment près de « Combet », envolé à 250 km/h). Il veut une chasse à tous les bugs par des agents, la nuit.
 - **Points de style** : ils doivent servir à quelque chose (total gardé, rangs, récompenses visibles).
