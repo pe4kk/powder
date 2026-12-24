@@ -9,6 +9,7 @@ const APRES := {"Fond Blanc": "Bois de l'Ours"}      # ces chronos partent juste
 var lines: Array = []                   # {name, diff, p: points tous les 6 m, s0, s1, a: [centre, sens, demi-largeur] du départ, b: idem de l'arrivée}
 var live: Array = []                    # chronos en cours (deux pistes peuvent se suivre ou se croiser) ; le dernier lancé est affiché
 var best := {}
+var essai := false                     # élan sans limite : les temps ne comptent pas
 var guide := {}                         # data/chronos.json : temps d'or, d'argent et de bronze, et course d'exemple (tests/chrono.gd --ecrire)
 var retry := {}                         # piste finie à l'instant : R la refait
 var _ghosts: Array = []                 # le record (bleu), la prochaine médaille (à sa couleur)
@@ -299,10 +300,10 @@ func _put_ghost(m: MeshInstance3D, g: Array, time: float, rate: float, col: Colo
 	m.basis = Basis(up.cross(fw), up, fw) * Basis(Vector3.BACK, lerpf(a[4], c[4], u) * 0.6)
 
 func _done(r: Dictionary, run: Dictionary) -> void:
-	var nm: String = r.line.name; var b: Dictionary = best.get(nm, {}); var old := float(b.get("time", 0.0)); var rec: bool = old <= 0.0 or r.time < old
-	var t := "Premier temps enregistré" if old <= 0.0 else (("Nouveau record !   %.1f s de mieux" % (old - r.time)) if rec else ("À %.1f s de ton record" % (r.time - old))).replace(".", ",")
+	var nm: String = r.line.name; var b: Dictionary = best.get(nm, {}); var old := float(b.get("time", 0.0)); var rec: bool = not essai and (old <= 0.0 or r.time < old)
+	var t := "Sans limite d'élan : temps non gardé" if essai else "Premier temps enregistré" if old <= 0.0 else (("Nouveau record !   %.1f s de mieux" % (old - r.time)) if rec else ("À %.1f s de ton record" % (r.time - old))).replace(".", ",")
 	var md := medal(nm, r.time)
-	if md != "": t = "Médaille %s\n" % ("d'or" if md == "or" else "d'argent" if md == "argent" else "de bronze") + t
+	if md != "" and not essai: t = "Médaille %s\n" % ("d'or" if md == "or" else "d'argent" if md == "argent" else "de bronze") + t
 	t += "\nmax %d km/h" % roundi(r.vmax)
 	if r.falls > 0: t += "   %d chute%s" % [r.falls, "s" if r.falls > 1 else ""]
 	var n: int = int(run.get("jumps", 0)) - int(r.jumps); var st: int = int(run.get("style", 0)) - int(r.style)

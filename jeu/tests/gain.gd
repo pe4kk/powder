@@ -19,6 +19,8 @@ func _initialize() -> void:
 	_zero(); var r := []; for i in 3: r.append(_j(360, 0, 0.0).elan)
 	_ok(r[1] < r[0] * 0.51 and r[2] < r[0] * 0.34, "même figure trois fois : %s" % [r.map(m._pour_cent)]); for i in 4: _j(1080, 3 - i % 2, 1.0)
 	_ok(s.elan_total() == Skier.ELAN_MAX, "plafond : %s" % m._pour_cent(s.elan_total())); s._crash("essai"); _ok(s.elans.is_empty() and s.elan_k == 1.0, "chute : tout s'efface")
+	s.elan_libre = true; _zero(); for i in 4: _j(1080 - 360 * (i % 2), 3 - i % 3, 1.0)
+	_ok(s.elan_total() > Skier.ELAN_MAX + 0.05, "sans limite : %s" % m._pour_cent(s.elan_total())); s.elan_libre = false; _ok(s.elan_total() == Skier.ELAN_MAX, "limite remise : %s" % m._pour_cent(s.elan_total())); s._crash("essai")
 	# chaque figure garde son propre compte à rebours : un backflip, puis un double cork 5 s plus tard
 	_zero(45.0); var f1: float = _j(0, 1, 1.0).elan
 	for i in int(5.0 / DT): s._elan_step(DT)

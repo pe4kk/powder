@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Essai : élan sans limite
+- À sa demande, Réglages → « Limite d'élan » (Oui au départ). Sur Non, les figures s'additionnent sans plafond ; la jauge reste pleine et le pourcentage continue de monter ; les temps du chrono et du slalom ne sont pas gardés.
+- Mesuré par des robots en schuss, avec 30 / 60 / 100 % d'élan constant : Cachette 167 / 202 / 253 km/h, Aiguille Rouge 158 / 194 / 242 ; snowpark, plus long saut 70 / 89 / 101 m, plus haut 15 / 23 / 26 m, passages avec chute 0, 0 et 2 sur 12. Quatre grosses figures d'affilée donnent environ 41 %.
+- Vérifié : `gain` (cas ajouté), `menu`, `fete`, `etats`, `hasard`, image de la jauge à 62 % et des Réglages. Pas joué à la main.
+- Progression choisie par l'utilisateur, notée dans `CLAUDE.md` ; rien de construit.
+
 ## 2026-12-24 · Skieurs qui ne disparaissent plus, vie dans la station
 - **Sur les pistes** : chacun va jusqu'en bas, puis rejoint la file et monte sur un siège, déchausse et part à pied, ou s'arrête au bord ; il souffle parfois en route. On ne retire quelqu'un que hors de vue, sinon en fondu de 1,4 s. Disparitions visibles en 25 min simulées : 68 → 0 ; apparitions : 65 → 0.
 - **Dans la station** (`passants.gd`) : marcheurs (skis sur l'épaule), groupes qui parlent, terrasses, files qui avancent ; ils nous regardent, s'écartent, tombent si on les percute. Corps des skieurs, mouvements faits par nous (`tools/bake_passants.gd`).

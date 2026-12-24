@@ -18,13 +18,14 @@ static func teinte(k: float) -> Color:
 	var x := clampf(k, 0.0, 1.0) * (Figures.TEINTES.size() - 1); var i := mini(int(x), Figures.TEINTES.size() - 2); return Figures.TEINTES[i].lerp(Figures.TEINTES[i + 1], x - i)
 
 func suivre(s: Skier, dt: float) -> void:
-	var k := s.elan_total() / Skier.ELAN_MAX; var on := s.elans.size() > 0
+	var k := s.elan_total() / Skier.ELAN_MAX; var plus := maxf(Skier.ELAN_MAX, s.elan_total())      # sans limite : au-delà du maximum, la barre reste pleine et chacune y prend sa part
+	var on := s.elans.size() > 0
 	if s.elans.size() > _n: _eclat = 1.0
 	_n = s.elans.size(); _eclat = move_toward(_eclat, 0.0, dt * 1.4)
 	plein = lerpf(plein, k, 1.0 - exp(-dt * 7.0)) if absf(plein - k) > 0.001 else k
 	if on:
 		parts.clear(); var o := 0.0                          # au-delà du maximum, les plus anciennes ne comptent plus
-		for i in range(_n - 1, -1, -1): var e: Array = s.elans[i]; var l := minf(e[0] / Skier.ELAN_MAX, 1.0 - o); o += l; parts.append([l, e[1] / Skier.ELAN_T])
+		for i in range(_n - 1, -1, -1): var e: Array = s.elans[i]; var l := minf(e[0] / plus, 1.0 - o); o += l; parts.append([l, e[1] / Skier.ELAN_T])
 	_a = move_toward(_a, 1.0 if on else 0.0, dt * (6.0 if on else 2.0))
 	visible = _a > 0.0
 	if visible: queue_redraw()
@@ -43,7 +44,7 @@ func _draw() -> void:
 	_texte(Vector2(0, 40), "+ %d %%" % roundi(plein * Skier.ELAN_MAX * 100.0), gras, roundi(44 + 6 * _eclat), c); _texte(Vector2(-L + police.get_string_size("Élan", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, 38), "Élan", police, 30, blanc)
 	_barre(-L - 4, 4, 62, 20, nuit); _barre(-L, 0, 62, 12, Color(1, 1, 1, 0.35 * _a))
 	var tot := 0.0; for p in parts: tot += p[0]
-	var x := -L; var f := plein / maxf(tot, 0.0001)
+	var x := -L; var f := minf(plein, 1.0) / maxf(tot, 0.0001)
 	for p in parts:
 		var l: float = p[0] * f * L; if l < 1.0: continue
 		var fin: float = 1.0 if p[1] > 0.15 else 0.6 + 0.4 * cos(p[1] * Skier.ELAN_T * TAU * 1.5)      # ses trois dernières secondes, il bat

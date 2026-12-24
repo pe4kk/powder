@@ -423,6 +423,7 @@ func _apply_options() -> void:
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
+	skier.elan_libre = int(args.get("elan_libre", menu.opts.get("elan_libre", 0))) == 1; chrono.essai = skier.elan_libre; slalom.essai = skier.elan_libre      # à l'essai : les records ne bougent pas
 	voie.regle(int(args.get("voie", menu.opts.get("voie", Voie.DEPART))), _q.neige)
 	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
 	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
@@ -1264,7 +1265,8 @@ func _build_ui() -> void:
 		var t := ""; var g := Slalom.next_goal(r.time, r.missed)
 		if r.medal != "": t = "Médaille d'or !" if r.medal == "OR" else "Médaille d'argent" if r.medal == "ARGENT" else "Médaille de bronze"
 		elif r.missed > Slalom.MAX_MISSED: t = "Pas de médaille : %d portes manquées" % r.missed
-		if r.record: t += ("\n" if t != "" else "") + ("Nouveau record !" if r.old > 0.0 else "Premier temps enregistré")
+		if skier.elan_libre: t = "Sans limite d'élan : temps non gardé"; g = ""
+		elif r.record: t += ("\n" if t != "" else "") + ("Nouveau record !" if r.old > 0.0 else "Premier temps enregistré")
 		else: t += ("\n" if t != "" else "") + "Record  " + GameMenu.fmt(r.best)
 		if g != "": t += "\n" + g
 		_slalom_end = {"title": "Slalom  ·  Cachette  ·  arrivée", "time": r.time, "info": t + "\nR : recommencer", "k": 1.0, "diff": "intermediate", "hot": 1 if r.record or r.medal != "" else 0}; _slalom_t = 14.0)
@@ -1449,7 +1451,7 @@ func _feter(nm: String, pts: int, elan := 0.0, son := true, grabs := []) -> void
 	if nm.begins_with("Switch "): gros = nm.trim_prefix("Switch "); d.append("Switch")
 	var gr := " + ".join(PackedStringArray(grabs))
 	if gr != "" and gros.ends_with(" " + gr): gros = gros.trim_suffix(" " + gr); d.append(gr)      # un grab seul reste le nom de la figure
-	if elan >= 0.005: d.append(_pour_cent(minf(elan, Skier.ELAN_MAX)))
+	if elan >= 0.005: d.append(_pour_cent(elan if skier.elan_libre else minf(elan, Skier.ELAN_MAX)))
 	_figure(gros, n, "    ".join(d))
 	if son and n > 0: audio.play("bravo_%d" % n, [0.0, 0.30, 0.38, 0.46, 0.56][n])
 

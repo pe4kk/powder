@@ -927,13 +927,14 @@ func _marge(choc: float, t: Array) -> float:
 # --- élan : une figure posée fait aller un peu plus vite, un moment
 const ELAN_T := 20.0                  # secondes
 const ELAN_MAX := 0.30                # en tout, si plusieurs figures s'ajoutent
+var elan_libre := false               # Réglages → « Limite d'élan » : Non, à l'essai
 var elans := []                       # [part de vitesse, secondes restantes] : chaque figure a son propre compte à rebours
 var elan_k := 1.0                     # ce qui s'applique : monte et redescend en douceur
 var _faites := []                     # figures récentes : [clef, instant]
 func elan_total() -> float:
 	var o := 0.0
 	for e in elans: o += e[0]
-	return minf(ELAN_MAX, o)
+	return o if elan_libre else minf(ELAN_MAX, o)
 
 ## part de vitesse d'une figure selon sa difficulté : 360 → 1,4 %, Backflip → 2 %, Double Cork 720 → 6 %, Triple Cork 1440 → 10 % ; net = qualité de l'arrivée (0 à 1), qui multiplie par 1 à 1,5
 static func part(pts: float, net := 0.0) -> float: return 0.02 * pow(pts / 600.0, 0.75) * (1.0 + 0.5 * net)

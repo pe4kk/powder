@@ -19,6 +19,7 @@ var missed := 0
 var start_pos := Vector3.ZERO
 var start_yaw := 0.0
 var best := {}
+var essai := false                    # élan sans limite : les temps ne comptent pas
 var guide := {}                       # course d'exemple fournie avec le jeu : fantôme et écarts tant qu'il n'y a pas de record
 var splits: Array = []
 var split_msg := ""
@@ -150,9 +151,9 @@ func _finish() -> void:
 	var t := total()
 	var medal := ""
 	for m in MEDALS:
-		if t <= m[1] and missed <= MAX_MISSED: medal = m[0]; break
+		if t <= m[1] and missed <= MAX_MISSED and not essai: medal = m[0]; break
 	if medal != "": sounds.append("medal")
-	var record: bool = best.is_empty() or t < best.time
+	var record: bool = not essai and (best.is_empty() or t < best.time)
 	var old: float = best.get("time", 0.0)
 	last_run = {"time": t, "splits": splits, "ghost": _rec, "gates": gates.size()}
 	if record and save:
