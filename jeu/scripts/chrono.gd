@@ -14,8 +14,6 @@ var retry := {}                         # piste finie à l'instant : R la refait
 var _ghosts: Array = []                 # le record (bleu), la prochaine médaille (à sa couleur)
 var _down := false
 const FALL := 3.0                       # secondes ajoutées par chute
-const GAIN := 1.2                       # secondes gagnées pour 1 000 points de difficulté (Skier.trick) : 180 → 0,2 s, 360 → 0,4, backflip → 0,7, 720 → 1,1, Double Cork 720 → 3, Triple Cork 1080 → 5
-const GAIN_MAX := 6.0
 const GS := 0.25                        # une position du fantôme tous les quarts de seconde
 const MEDALS := ["or", "argent", "bronze"]
 const MCOL := {"or": Color(1.0, 0.78, 0.22), "argent": Color(0.80, 0.86, 0.93), "bronze": Color(0.87, 0.54, 0.30)}
@@ -240,12 +238,12 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 		if _last_t <= 0.0: _last = ""; _show_ends()
 	var fell := sk.crash_t > 0.0 and not _down; _down = sk.crash_t > 0.0
 	if fell:
-		for r in live: r.time += FALL; r.falls += 1; r.fall_t = 2.5; r.fig_t = 0.0
+		for r in live: r.time += FALL; r.falls += 1; r.fall_t = 2.5
 	for r in live.duplicate():
 		var l: Dictionary = r.line; var u := _cross(l.b, p) if r.k > l.s1 - 12 else -1.0
 		r.vmax = maxf(r.vmax, sk.speed() * 3.6)
-		if u >= 0.0: r.time += dt * u; r.real += dt * u; live.erase(r); _done(r, run); _last = l.name; _last_t = 5.0; _show_ends(); continue
-		r.time += dt; r.real += dt; r.fantome = move_toward(r.fantome, r.time, dt * (3.0 if r.fantome < r.time - 0.1 else 0.35 if r.fantome > r.time + 0.1 else 1.0))      # chute : les fantômes filent ; figure : ils ralentissent, sans jamais sauter d'un endroit à l'autre
+		if u >= 0.0: r.time += dt * u; live.erase(r); _done(r, run); _last = l.name; _last_t = 5.0; _show_ends(); continue
+		r.time += dt
 		var bd := INF; var bk: int = r.k
 		for k in range(maxi(0, r.k - 6), mini(l.p.size(), r.k + (40 if l.has("free") else 14))):
 			var d: float = l.p[k].distance_to(p)
@@ -255,8 +253,8 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 		if r.splits.size() < 3 and f >= 0.25 * (r.splits.size() + 1):
 			r.splits.append(r.time); var b: Dictionary = best.get(l.name, {}); var i: int = r.splits.size() - 1
 			if b.has("splits") and i < b.splits.size(): r.gap = r.time - float(b.splits[i]); r.gap_t = 3.0
-		r.gap_t = maxf(0.0, r.gap_t - dt); r.fig_t = maxf(0.0, r.fig_t - dt); r.fall_t = maxf(0.0, r.fall_t - dt)
-		if r.real >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(-sk.lean if sk.switch else sk.lean, 0.01)])
+		r.gap_t = maxf(0.0, r.gap_t - dt); r.fall_t = maxf(0.0, r.fall_t - dt)
+		if r.time >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(-sk.lean if sk.switch else sk.lean, 0.01)])
 		if r.away > 2.5 or (r.k >= l.p.size() - 1 and bd > 25.0):
 			live.erase(r); _show_ends()
 			if live.is_empty() and r.time > 6.0: shown = {"title": l.name, "time": -1.0, "info": "Chrono arrêté : tu as quitté la piste", "k": -1.0, "diff": l.diff, "hot": 0}; _hold = 3.0
@@ -264,7 +262,7 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 	for l in _pres:
 		if absf(l.a[0].x - p.x) > 40.0 or absf(l.a[0].y - p.y) > 40.0 or _cross(l.a, p) < 0.0: continue
 		live = live.filter(func(r): return r.line != l)
-		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "real": dt * (1.0 - _cross(l.a, p)), "fantome": 0.0, "gagne": 0.0, "figs": {}, "fig": "", "fig_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
+		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
 		_hold = 0.0; retry = {}; sounds.append("go"); _show_ends()
 	_prev = p; _ghost_step(p)
 	if _hold > 0.0: return
@@ -274,40 +272,21 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 	shown = {"title": r.line.name, "time": r.time, "k": clampf(float(r.k - r.line.s0) / (r.line.s1 - r.line.s0), 0.0, 1.0), "diff": r.line.diff, "hot": 0,
 		"info": ("%+.1f s sur ton record" % r.gap).replace(".", ",") if r.gap_t > 0.0 else _aim(r.line.name, b)}
 	if r.fall_t > 0.0: shown.info = "Chute : + 3 s"; shown.hot = -1
-	elif r.fig_t > 0.0: shown.info = r.fig; shown.hot = 1
 	elif r.gap_t > 0.0: shown.hot = -1 if r.gap > 0.0 else 1
 
 func _aim(nm: String, b: Dictionary) -> String:
 	var g := target(nm); var t := "Record %s" % GameMenu.fmt(b.time) if b.has("time") else ""
 	return t + ("\n" if t != "" and not g.is_empty() else "") + ("À battre : %s %s" % [g[0], GameMenu.fmt(g[1])] if not g.is_empty() else ("" if t != "" else "Du haut en bas de la piste"))
 
-static func secondes(g: float) -> String: return ("− %.1f s" % g).replace(".", ",")
-
-## ce que vaut une figure posée, en secondes : sa difficulté ; à moitié si la réception n'est pas nette ; presque rien si le saut est tout petit
-static func gain(j: Dictionary) -> float:
-	var d := float(j.get("d", 0.0)); var t := float(j.get("t", 0.0)); var k: Dictionary = j.get("trick", {})
-	if d < 3.0 and t < 1.2: return 0.0
-	return minf(GAIN_MAX, float(k.get("pts", 0)) * GAIN / 1000.0 * (1.0 if j.get("clean", false) else 0.5) * clampf(maxf(d / 10.0, t / 1.2), 0.3, 1.0))
-
-## figure posée pendant une course : le chrono recule. La même figure refaite dans la course rapporte deux, puis trois fois moins (les grabs ne la changent pas). Rend les secondes gagnées
-func figure(j: Dictionary) -> float:
-	if live.is_empty(): return 0.0
-	var k: Dictionary = j.get("trick", {}); var clef := "%d %d %s %s" % [int(k.get("deg", 0)), int(k.get("flips", 0)), k.get("back", false), k.get("switch", false)]; var out := 0.0
-	for r in live:
-		var n: int = r.figs.get(clef, 0); var g := minf(snappedf(gain(j) / (1.0 + n), 0.1), r.time)
-		if g < 0.1: continue
-		r.figs[clef] = n + 1; r.time -= g; r.gagne += g; r.fig = "%s : %s" % [k.get("name", ""), secondes(g)]; r.fig_t = 2.8; out = g
-	return out
-
 ## fantômes : ton record en bleu, et la prochaine médaille à gagner, à sa couleur, qui passe la ligne pile au temps à battre
 func _ghost_step(p: Vector2) -> void:
 	for g in _ghosts: g.visible = false
 	if live.is_empty(): return
 	var r: Dictionary = live[-1]; var b: Dictionary = best.get(r.line.name, {}); var t := target(r.line.name)
-	if b.has("ghost"): _put_ghost(_ghosts[0], b.ghost, r.fantome, maxf(0.0, b.ghost.size() - 1) * GS / float(b.time), Color(0.15, 0.62, 0.95), p)
+	if b.has("ghost"): _put_ghost(_ghosts[0], b.ghost, r.time, 1.0, Color(0.15, 0.62, 0.95), p)
 	if not t.is_empty():
 		var g: Array = guide[r.line.name].get("ghost", [])
-		_put_ghost(_ghosts[1], g, r.fantome, (g.size() - 1) * GS / float(t[1]), MCOL[t[0]], p)
+		_put_ghost(_ghosts[1], g, r.time, (g.size() - 1) * GS / float(t[1]), MCOL[t[0]], p)
 
 func _put_ghost(m: MeshInstance3D, g: Array, time: float, rate: float, col: Color, p: Vector2) -> void:
 	var at := time * rate / GS; var i := int(at)
@@ -328,8 +307,7 @@ func _done(r: Dictionary, run: Dictionary) -> void:
 	if r.falls > 0: t += "   %d chute%s" % [r.falls, "s" if r.falls > 1 else ""]
 	var n: int = int(run.get("jumps", 0)) - int(r.jumps); var st: int = int(run.get("style", 0)) - int(r.style)
 	if n > 0: t += "   %d saut%s" % [n, "s" if n > 1 else ""]
-	if r.gagne > 0.0: t += "   figures " + secondes(r.gagne)
-	elif st > 0: t += "   figures %d" % st
+	if st > 0: t += "   figures %d" % st
 	retry = r.line; t += "\nR : recommencer"
 	shown = {"title": nm + "  ·  arrivée", "time": r.time, "info": t, "k": 1.0, "diff": r.line.diff, "hot": 1 if rec else 0}; _hold = 10.0; sounds.append("medal" if rec else "gate")
 	if rec:

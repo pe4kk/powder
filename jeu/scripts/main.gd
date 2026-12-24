@@ -89,6 +89,7 @@ var ui: Control
 var flakes: GPUParticles3D
 var poussiere: MultiMeshInstance3D
 var hud_fig: Label                       # dernière figure
+var hud_elan: Label                      # vitesse en plus, tant qu'elle dure
 var _fig_t := 0.0
 var _ici := ""                           # piste ou lieu où l'on est ; vu à l'image d'avant ; dernier annoncé
 var _ici_vu := ""
@@ -1183,6 +1184,7 @@ func _build_ui() -> void:
 	# vitesse seule, en bas à droite ; la figure juste au-dessus
 	hud_speed = _label(96, Color.WHITE, police_gras); hud_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud_speed.text = "0"; _place(hud_speed, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -30))
 	hud_fig = _label(54, Color.WHITE, police); hud_fig.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_fig, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -140))
+	hud_elan = _label(36, Color.WHITE, police); hud_elan.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_elan, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -140))
 	# nom de la piste, à côté de la petite carte, deux secondes
 	hud_piste = _label(50, Color.WHITE, police); _place(hud_piste, Control.PRESET_BOTTOM_LEFT, Vector2(306, -46)); hud_piste.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hud_msg = _label(46, Color.WHITE, police); hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_msg, Control.PRESET_CENTER_TOP, Vector2(0, 110))
@@ -1396,6 +1398,7 @@ func _toggle_map(on: bool) -> void:
 		map_view._hover = map_view.get_local_mouse_position(); map_view._aim(); map_view.refresh()
 
 ## figure réussie : son nom au-dessus de la vitesse, puis il s'efface (les points s'ajoutent au carnet)
+static func _pour_cent(x: float) -> String: return ("+ %.1f %%" % (x * 100.0)).replace(".", ",").replace(",0 %", " %")
 func _figure(t: String, dur := 1.8) -> void: hud_fig.text = t; _fig_t = dur
 
 func _message(t: String, dur: float) -> void:
@@ -1625,7 +1628,9 @@ var lips := PackedVector2Array()          # lèvres des tremplins et des sauts n
 func _jumped(j: Dictionary) -> void:
 	feats.jump = maxf(feats.jump, j.d)
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
-	if slalom.state != "off": return
+	if slalom.state != "off":
+		if j.get("elan", 0.0) >= 0.005: _figure("%s   %s" % [j.trick.name, _pour_cent(j.elan)], 2.4)
+		return
 	var k: Dictionary = j.trick; j.lieu = parc.module(Vector2(skier.takeoff.x, skier.takeoff.z))
 	if k.pts == 0 or (j.d < 3.0 and j.t < 1.2):              # sautiller sur place n'est pas un saut
 		if j.d > 12.0: _figure("%d m" % roundi(j.d))
@@ -1638,8 +1643,7 @@ func _jumped(j: Dictionary) -> void:
 	pts = pts * 2 if lip else roundi(pts * clampf(j.d / 10.0, 0.3, 1.0))      # lancé d'un tremplin : le vrai spot paie double ; un petit saut sur du plat, presque rien
 	if not run.is_empty(): run.kinds = run.get("kinds", {}).merged({k.name: true})
 	pts = _score(k.name, pts, "  posé !" if j.clean else "")
-	var gagne := chrono.figure(j)
-	if gagne > 0.0: _figure("%s   %s" % [k.name, Chrono.secondes(gagne)], 2.4)
+	if j.get("elan", 0.0) >= 0.005: _figure("%s   %s" % [k.name, _pour_cent(j.elan)], 2.4)
 	_new_tricks(figures.jump(j, pts, skier.on_piste < 0.3 and not _park.on, run.get("kinds", {}).size()))
 
 ## toute source de points passe par ici : total de la partie, total gardé, et rang annoncé d'une ligne en bas
@@ -1742,6 +1746,10 @@ func _update_hud(dt: float) -> void:
 	if _ici_t > 0.5 and _ici != "" and _ici != _ici_dit: _ici_dit = _ici; hud_piste.text = _ici; _piste_t = 2.6
 	_piste_t -= dt; hud_piste.modulate.a = clampf(_piste_t * 2.0, 0.0, 1.0); hud_piste.visible = _piste_t > 0.0 and not hide
 	_fig_t -= dt; hud_fig.modulate.a = clampf(_fig_t * 2.0, 0.0, 1.0); hud_fig.visible = _fig_t > 0.0 and not hide
+	hud_elan.visible = not skier.elans.is_empty() and not hud_fig.visible and not hide      # le nom de la figure s'efface, il reste le pourcentage
+	if hud_elan.visible:
+		var te := _pour_cent(skier.elan_total()); hud_elan.modulate.a = minf(0.85, skier.elans[-1][1] * 0.5)
+		if hud_elan.text != te: hud_elan.text = te
 	var racing := slalom.state in ["run", "count"] and not hide
 	hud_msg.modulate = Color(1.0, 0.36, 0.30) if racing and slalom.bad and slalom.split_t > 0.0 else Color.WHITE
 	if slalom.state == "done":

@@ -181,7 +181,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	vel = Vector3.ZERO
 	yaw = y_aw
 	grounded = true
-	crash_t = 0.0
+	crash_t = 0.0; elans.clear(); elan_k = 1.0; _faites.clear()
 	doll = null; rising = false; wobble = 0.0; safe = 0.0
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; _hisse = false; spin = 0.0; _need_release = false
@@ -193,6 +193,7 @@ func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.
 	riding = false; _toit = {}; _lache(); _popped = false      # sinon la première bosse après une chute en l'air compterait comme un saut préparé
 	_jolt = 0.0
 	if crash_t > 0.0: return
+	elans.clear(); elan_k = 1.0                    # une chute efface l'élan des figures
 	if v == Vector3.INF: v = vel
 	crash_t = RISE; crash_msg = msg; wobble = 0.0; rising = false; _skip = false
 	var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - normal * f.dot(normal)).normalized()
@@ -351,8 +352,9 @@ func step(dt: float, inp: Dictionary) -> void:
 		var mu := 0.022 * (1.0 - lerpf(0.45, 0.68, on_p) * flat) + 0.03 * powder * (1.0 - 0.7 * floaty) + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
 		var mg := mogul * smoothstep(0.03, 0.3, hf.bump(pos.x, pos.z))
 		var cda := 0.55 - 0.3 * tuck + 0.25 * brake
-		var va := sp / ARRIERE if switch else sp                      # en arrière, l'air et la neige freinent comme s'il allait plus vite : son allure plafonne 15 % plus bas
-		var drag := mu * N + (0.5 * 1.2 * cda / 42.0) * va * va + powder * ((1.0 - floaty) * (0.2 + 0.22 * va) + floaty * 0.0078 * (1.0 - 0.25 * tuck) * va * va) * (1.0 - mogul) + mg * 0.030 * (1.0 - 0.35 * minf(1.0, mogul_turns / 4.0)) * va * va + mogul * 2.2 * minf(_hang, 2.5) * smoothstep(6.0, 11.0, sp) + 0.012 * pow(maxf(0.0, va - 28.0), 2.0)      # chaque bosse avalée coûte de l'élan
+		var va := sp / (elan_k * (ARRIERE if switch else 1.0))        # en arrière, l'air et la neige freinent comme s'il allait plus vite : son allure plafonne 15 % plus bas ; avec l'élan d'une figure, l'inverse
+		var drag := (mu * N + (0.5 * 1.2 * cda / 42.0) * va * va + powder * ((1.0 - floaty) * (0.2 + 0.22 * va) + floaty * 0.0078 * (1.0 - 0.25 * tuck) * va * va) * (1.0 - mogul) + mg * 0.030 * (1.0 - 0.35 * minf(1.0, mogul_turns / 4.0)) * va * va + mogul * 2.2 * minf(_hang, 2.5) * smoothstep(6.0, 11.0, sp) + 0.012 * pow(maxf(0.0, va - 28.0), 2.0)) * elan_k * elan_k      # chaque bosse avalée coûte de l'élan
+		if elan_k > 1.0: a += d * a.dot(d) * (elan_k * elan_k - 1.0)      # même descente, jouée elan_k fois plus vite
 		if sp > 0.01:
 			a -= vel * (minf(drag, sp / dt) / sp)
 		if inp.push > 0.0 and sp < 13.0 and not pivot:
@@ -365,7 +367,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			a -= vel * (minf(brake * maxf(5.5 * (1.0 - DERAPE * minf(1.0, abs_s * 1.5) * smoothstep(0.10, 0.45, absf(vl) / maxf(sp, 1.0)) * smoothstep(4.0, 10.0, sp)), (pente + 1.5) * (1.0 - smoothstep(3.0, 8.0, sp)) * float(n.y > ARRET)), sp / dt) / sp)      # lent, freiner arrête pour de bon, sauf dans un vrai mur
 		# à l'arrêt complet : en freinant, skis en travers de la pente, ou à plat ; sinon la pente l'emporte
 		if sp < 0.9 and inp.push <= 0.0 and inp.tuck < 0.3 and not pivot and on_rock == 0 and n.y > ARRET and (brake > 0.3 or long < 0.6): a = -vel * minf(1.0 / dt, 5.0 / maxf(sp, 0.05))
-		vel += a * dt
+		vel += a * dt; _elan_step(dt)
 		# rampe de roche : l'élan qui bute contre la face se paie, même si les skis montent dessus
 		_jolt *= exp(-dt / 0.05)
 		if on_rock == 1 or on_rock == 2 and solids.nom == "Quai": _jolt += maxf(0.0, -vel.dot(n) - jolt_free)
@@ -469,9 +471,10 @@ func step(dt: float, inp: Dictionary) -> void:
 				if impact > 20.0 and not hard: vel *= lerpf(0.72, 0.45, smoothstep(20.0, 34.0, impact)); skid = 1.0; _stagger(1.0)      # parti bien trop fort, mais posé droit : il s'écrase sur ses jambes et sauve le saut de justesse
 				elif ecart > 0.55: vel *= 0.82; skid = 1.0; _stagger(0.9)      # posé tout juste : il vacille
 				if air_time > 0.7:
-					jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean and up_err < 0.55, "trick": trick()}
+					var ecarte := maxf(up_err, acos(minf(align, 1.0)))
+					jump_info = {"net": 0.0 if ecart > 0.55 else 1.0 - smoothstep(0.07, 0.38, ecarte), "t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean and up_err < 0.55, "trick": trick()}
 					if clean: vel *= 1.03                   # petite récompense pour une réception dans l'axe
-					events.append("jumped")
+					_bonus(jump_info); events.append("jumped")
 				if align < 0.74 and hs > 6.0: vel *= 0.72; over = 1.0; skid = 1.0; _stagger(0.7)        # presque de travers : gros dérapage, pas une chute
 				if mogul > 0.3 and on_rock == 0 and air_time > 0.22: _pose_bosse(hv, hs, turned)
 				if impact > 3.0: events.append("land")
@@ -907,6 +910,33 @@ func _marge(choc: float, t: Array) -> float:
 	const C := [15.0, 20.0, 25.0, 30.0, 38.0]
 	for i in 4: if choc < C[i + 1]: return lerpf(t[i], t[i + 1], maxf(0.0, (choc - C[i]) / (C[i + 1] - C[i])))
 	return t[4]
+
+# --- élan : une figure posée fait aller un peu plus vite, un moment
+const ELAN_T := 15.0                  # secondes
+const ELAN_MAX := 0.20                # en tout, si plusieurs figures s'ajoutent
+var elans := []                       # [part de vitesse, secondes restantes]
+var elan_k := 1.0                     # ce qui s'applique : monte et redescend en douceur
+var _faites := []                     # figures récentes : [clef, instant]
+func elan_total() -> float:
+	var o := 0.0
+	for e in elans: o += e[0]
+	return minf(ELAN_MAX, o)
+
+## part de vitesse d'une figure bien difficile ou non : 180 → 1,2 %, 360 → 2 %, Backflip → 3 %, 720 → 4 %, Double Cork 720 → 9 %, Triple Cork 1080 → 13 % ; net = qualité de l'arrivée (0 à 1), qui multiplie par 1 à 1,5
+static func part(pts: float, net := 0.0) -> float: return 0.03 * pow(pts / 600.0, 0.75) * (1.0 + 0.5 * net)
+
+func _bonus(j: Dictionary) -> void:
+	j["elan"] = 0.0; var k: Dictionary = j.trick
+	if k.pts <= 0 or (j.d < 3.0 and j.t < 1.2): return                         # sautiller sur place n'est pas une figure
+	var clef := "%d %d %s %s" % [k.deg, k.flips, k.back, k.switch]; _faites = _faites.filter(func(q): return t - q[1] < 60.0); var n := _faites.filter(func(q): return q[0] == clef).size(); _faites.append([clef, t])
+	j.elan = part(k.pts, j.net) * clampf(maxf(j.d / 10.0, j.t / 1.2), 0.3, 1.0) / (1.0 + n)      # petit saut : moins ; la même refaite dans la minute : deux, puis trois fois moins
+	elans.append([j.elan, ELAN_T])
+
+func _elan_step(dt: float) -> void:
+	if elans.is_empty() and elan_k == 1.0: return
+	for e in elans: e[1] -= dt
+	elans = elans.filter(func(e): return e[1] > 0.0); var k0 := elan_k; var but := 1.0 + elan_total()
+	elan_k = move_toward(elan_k, but, dt * (0.10 if but > elan_k else 0.03)); vel *= elan_k / k0
 
 const RESTE := [0.42, 0.62]           # vitesse de salto gardée en passant debout, à partir du deuxième : saltos seuls, puis avec au moins une vrille complète (un cork est plus dur à arrêter)
 func _elan_reste() -> float: return lerpf(RESTE[0], RESTE[1], smoothstep(PI, 1.8 * PI, absf(spin)))

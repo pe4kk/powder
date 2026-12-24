@@ -70,6 +70,9 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 Menu → Carnet de découvertes → **Collection de figures** : 73 figures à réussir, en six familles (rotations, saltos, corks, grabs, en arrière, rails et box) et cinq difficultés, avec ton meilleur score et
 le nombre de fois. Du 180 au **2160**, jusqu'aux quadruples corks. Une nouvelle s'annonce d'une ligne en bas de l'écran.
 
+- **De la vitesse en plus** : chaque figure posée fait aller un peu plus vite pendant 15 s, partout, course ou non : 180 → 1,2 %, 360 → 2 %, Backflip → 3 %, 720 → 4 %, Double Cork 720 → 9 %, Triple Cork 1080 → 13 % (`Skier.part`),
+  multiplié par 1 (posé de justesse) à 1,5 (parfaitement dans l'axe). Un petit saut donne moins, la même figure refaite dans la minute deux puis trois fois moins. Les bonus s'ajoutent, 20 % au plus ; une chute efface tout. Le nom de la figure
+  affiche le gain, puis le total reste en petit au-dessus de la vitesse. Contrôle : `tests/banc.sh gain`.
 - **Tourner plus vite** : après un tour et demi, ou après un premier salto, tenir un grab (Espace) accélère peu à peu la rotation. Il faut lâcher à temps pour se poser dans l'axe.
 - Salto et vrille ensemble (cork) tournent 15 % moins vite qu'une vrille ou un salto seul (`CORK`, dans `skier.gd`).
 - Les rotations au-delà de 1440 et les triples corks demandent une falaise ou une rupture de pente, en hors-piste.
@@ -117,7 +120,7 @@ Frôler trois sapins ou plus à la suite rapporte des points de style. Le Carnet
 Chaque piste a une fine ligne verte peinte en haut. Le damier, les fanions et le panneau d'arrivée n'apparaissent que pour la piste dont le chrono tourne. Le chrono part et s'arrête tout seul ; le panneau en haut à
 droite dit quelle piste est chronométrée, avec le record. Le jeu ne se met jamais en pause. Quitter la piste arrête le chrono.
 Les 44 couloirs en forêt sont chronométrés aussi (fanions verts). Bronze, argent ou or par parcours, fantôme bleu de ton
-record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s ; une figure posée en enlève, selon sa difficulté (`Chrono.GAIN` : 180 → 0,2 s, 360 → 0,4, Backflip → 0,7, 720 → 1,1, Double Cork 720 → 3, Triple Cork 1080 → 5,1, au plus 6), moitié moins si la réception n'est pas nette, et de moins en moins si l'on refait la même ; contrôle : `tests/banc.sh gain`. Pas dans le slalom, où ↑ et ↓ ne lancent pas de salto. R pendant la course ou juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
+record et fantôme à la couleur de la prochaine médaille. Une chute ajoute 3 s. R pendant la course ou juste après l'arrivée pour recommencer. Sur le plan (M), les losanges montrent les pistes
 chronométrées, ton record et le temps à battre. Médailles : `tools/make_medals.py`
 (l'or demande de faire mieux que deux robots, qui ne font pas de figures ; marche à suivre en tête du fichier ; compter 3 à 5 min par quart pour le robot rapide,
 environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.

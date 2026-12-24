@@ -11,13 +11,13 @@ Deux robots donnent la référence de chaque parcours :
 - « humain » (tests/humain.gd) joue au clavier, avec 0,2 s de réaction et une visée imparfaite ; meilleure de ses 4 descentes ;
 - « rapide » (tests/chrono.gd --schuss) corrige 60 fois par seconde et freine juste avant les courbes : aucun humain n'est aussi régulier, d'où ses + 4 %.
 Sur les pistes, la référence est le meilleur des deux ; en forêt et sur les itinéraires, « humain » seul (« rapide » y fonce dans les sapins).
-  or     = référence - 6 % : plus vite que les robots, qui ne font pas de figures ; une figure posée enlève du temps (Chrono.GAIN), quelques-unes en chemin rapportent 2 à 4 % (tests/humain.gd, mode « figures »)
+  or     = référence - 5 % : plus vite que les robots, qui ne font pas de figures ; une figure posée donne de la vitesse pendant 15 s (Skier.part), et le bon robot avec 2 % de bonus en moyenne y est
            - 3 % seulement là où « humain » a battu « rapide » : ce sont les pistes à bosses, presque sans saut possible
   argent = or + 8 %, bronze = or + 18 %                       (avant le 2026-12-24 : or = référence, puis + 10 % et + 25 %)
   forêt et itinéraires : or = référence - 2 %, argent + 12 %, bronze + 32 %       (avant : + 3 %, + 15 %, + 45 %)"""
 import json, sys, os, glob
 FAST = 1.04
-PISTE = (0.94, 1.08, 1.18)              # or (× référence), argent et bronze (× or)
+PISTE = (0.95, 1.08, 1.18)              # or (× référence), argent et bronze (× or)
 BOSSES = (0.97, 1.08, 1.18)
 LIBRE = (0.98, 1.12, 1.32)
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

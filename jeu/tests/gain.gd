@@ -1,28 +1,35 @@
 extends SceneTree
-# gain.gd : figures en course. Le chrono recule selon la difficulté, moins si c'est mal posé, répété ou sauté sur place ; jamais sous zéro ; fantômes sans téléportation ; record et fantôme enregistrés cohérents
-var bad := 0
+# gain.gd : une figure posée donne de la vitesse en plus pendant 15 s. Pourcentages, qualité de l'arrivée, répétition, plafond ; puis vraie descente (pente de 14°) avec et sans, dans plusieurs allures
+class Damee extends Mask:
+	func piste(_x: float, _z: float) -> float: return 1.0
+var bad := 0; var s: Skier
+const DT := 1.0 / 120.0
 func _ok(b: bool, t: String) -> void: print("GAIN %s %s" % ["ok " if b else "NON", t]); if not b: bad += 1
-func _j(deg: int, fl := 0, clean := true, d := 25.0, t := 2.0, grabs := []) -> Dictionary:
-	var s: Skier = m.skier; s._demi = deg / 180; s._flips = -TAU * fl; s.grabs = {}; for g in grabs: s.grabs[g] = 0.8
-	s._sw0 = false; s._travers = false; return {"t": t, "d": d, "spin": 0.0, "clean": clean, "trick": s.trick()}
-var m
+func _inp(o := {}) -> Dictionary: return {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}.merged(o, true)
+func _j(deg: int, fl: int, net: float, d := 25.0, t := 2.0) -> Dictionary:
+	s._demi = deg / 180; s._flips = -TAU * fl; s.grabs = {}; s._sw0 = false; s._travers = false; var j := {"t": t, "d": d, "net": net, "clean": true, "trick": s.trick()}; s._bonus(j); return j
+func _zero(kmh := 0.0) -> void: s.place(0.0, 0.0, 0.0); s.vel = Vector3(0, 0, kmh / 3.6)
 func _initialize() -> void:
-	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.set_physics_process(false); m.menu.close(); var c: Chrono = m.chrono; var s: Skier = m.skier; c.save = false; c.best = {}
+	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.set_physics_process(false); m.menu.close(); s = m.skier
+	var hf = load(get_script().resource_path.get_base_dir() + "/pente.gd").new(); s.hf = hf; s.mask = Damee.new("res://data/core_mask_low.png", hf); s.forest.xs.fill(1e6); s.rocks = null; s.solids = null; s.station = null; s.parc = null; hf.tilt = 14.0
 	var prec := 0.0
 	for e in [[180, 0], [360, 0], [0, 1], [720, 0], [720, 1], [1080, 0], [720, 2], [1080, 2], [1080, 3]]:
-		var j := _j(e[0], e[1]); var g := Chrono.gain(j); _ok(g > prec, "%-18s %s   (mal posé %s)" % [j.trick.name, Chrono.secondes(g), Chrono.secondes(Chrono.gain(_j(e[0], e[1], false)))]); prec = g
-	_ok(Chrono.gain(_j(720, 0, true, 1.0, 0.6)) == 0.0, "sauté sur place : rien"); _ok(Chrono.gain(_j(2160, 4)) <= Chrono.GAIN_MAX, "plafond %.0f s" % Chrono.GAIN_MAX)
-	_ok(c.figure(_j(360)) == 0.0, "hors course : rien")
-	var l: Dictionary; for x in c.lines: if x.name == "Cachette": l = x
-	for tour in 2:                                                        # deux courses téléguidées le long du tracé, la seconde contre le fantôme de la première
-		c.reset(); var k := float(l.s0 - 2); var saut := 0.0; var avant := Vector3.INF; var fini := false; var n := 0
-		while k < l.p.size() - 1.01 and not fini:
-			k += 0.05; var q: Vector2 = l.p[int(k)].lerp(l.p[int(k) + 1], fmod(k, 1.0)); s.pos = Vector3(q.x, m.core.height(q.x, q.y), q.y); s.vel = Vector3(18, 0, 0); s.crash_t = 0.0; c.step(1.0 / 60.0, s, {}); n += 1
-			if n in [400, 700, 1000] and not c.live.is_empty(): var t0: float = c.live[-1].time; var g := c.figure(_j(720, 2)); print("GAIN    course %d, figure à %.1f s : %s → %.1f s" % [tour + 1, t0, Chrono.secondes(g), c.live[-1].time])
-			for f in c._ghosts:
-				if f.visible and f == c._ghosts[0]: saut = maxf(saut, 0.0 if avant == Vector3.INF else f.position.distance_to(avant)); avant = f.position
-			fini = str(c.shown.get("title", "")).contains("arrivée")
-		var b: Dictionary = c.best.get("Cachette", {}); _ok(fini and not b.is_empty(), "course %d finie : %s" % [tour + 1, str(c.shown.info).replace("\n", " / ")])
-		_ok(absf((b.ghost.size() - 1) * Chrono.GS - float(b.time) - 5.5) < 0.6, "fantôme de %.1f s de film pour %.1f s au chrono (5,5 s gagnées)" % [(b.ghost.size() - 1) * Chrono.GS, b.time])
-		if tour == 1: _ok(saut > 0.0 and saut < 2.0, "plus grand pas du fantôme : %.2f m par image" % saut)
-	c.reset(); print("GAIN bilan : %d défauts" % bad); quit()
+		_zero(); var a := _j(e[0], e[1], 0.0); _zero(); var b := _j(e[0], e[1], 1.0); _ok(a.elan > prec and absf(b.elan / a.elan - 1.5) < 0.01, "%-18s %s posé de justesse, %s parfait" % [a.trick.name, m._pour_cent(a.elan), m._pour_cent(b.elan)]); prec = a.elan
+	_zero(); _ok(_j(720, 0, 1.0, 1.0, 0.6).elan == 0.0 and s.elans.is_empty(), "sauté sur place : rien")
+	_zero(); var r := []; for i in 3: r.append(_j(360, 0, 0.0).elan)
+	_ok(r[1] < r[0] * 0.51 and r[2] < r[0] * 0.34, "même figure trois fois : %s" % [r.map(m._pour_cent)]); for i in 4: _j(1080, 3 - i % 2, 1.0)
+	_ok(s.elan_total() == Skier.ELAN_MAX, "plafond : %s" % m._pour_cent(s.elan_total())); s._crash("essai"); _ok(s.elans.is_empty() and s.elan_k == 1.0, "chute : tout s'efface")
+	for c in [["en glisse", {}, 0.09], ["↑ tenue", {"tuck": 1.0, "push": 1.0}, 0.09], ["en virages", {"steer": 1.0}, 0.09], ["petit bonus", {}, 0.03]]:
+		var v := []; var z := []; var fin := []; var saut := 0.0
+		for avec in [false, true]:
+			_zero(45.0)
+			for i in int(8.0 / DT): s.step(DT, _inp(c[1].merged({"steer": sin(i * DT * 2.5) * 0.6 if c[1].has("steer") else 0.0}, true)))
+			if avec: s.elans.append([c[2], Skier.ELAN_T])
+			var z0 := s.pos.z; var vm := 0.0; var n := 0
+			for i in int(26.0 / DT):
+				var v0 := s.speed(); s.step(DT, _inp(c[1].merged({"steer": sin((8.0 + i * DT) * 2.5) * 0.6 if c[1].has("steer") else 0.0}, true))); saut = maxf(saut, absf(s.speed() - v0) / DT) if avec else saut
+				if i * DT > 2.0 and i * DT < 14.5: vm += s.speed(); n += 1
+				if i == int(15.0 / DT): z.append(s.pos.z - z0)
+			v.append(vm / n * 3.6); fin.append(s.speed() * 3.6)
+		_ok(absf(v[1] / v[0] - 1.0 - c[2]) < 0.012 and absf(fin[1] / fin[0] - 1.0) < 0.02, "%-12s bonus de %d %% : %.0f → %.0f km/h (%+.1f %%), %.0f m d'avance en 15 s, soit %.1f s ; revenu à l'allure normale ensuite (%.0f, %.0f) ; accélération la plus forte %.1f m/s²" % [c[0], roundi(c[2] * 100), v[0], v[1], 100.0 * (v[1] / v[0] - 1.0), z[1] - z[0], (z[1] - z[0]) / (v[0] / 3.6), fin[0], fin[1], saut])
+	print("GAIN bilan : %d défauts" % bad); quit()
