@@ -1,12 +1,13 @@
 extends SceneTree
 # ressenti.gd [pur|figures|descente] : ce que le joueur sent, en chiffres. « pur » : élan, temps de réponse des virages, godille, arrêt, sauts, rotations et arrêt des rotations, touche donnée trop tôt
-# (pente parfaite). « figures [--essais=40] » : trois joueurs (débutant, moyen, bon : retard, erreurs d'angle et de temps, touche gardée trop longtemps) demandent une figure sur les tables du snowpark, les tremplins et de
+# (pente parfaite). « figures [--essais=40] [--ou=table] [--fig=720,2 cork 720] » : trois joueurs (débutant, moyen, bon : retard, erreurs d'angle et de temps, touche gardée trop longtemps) demandent une figure sur les tables du snowpark, les tremplins et de
 # simples sauts (« --prevu » : la figure est décidée d'avance, la touche part avec le saut) : posée comme demandé, posée autrement, tombée et pourquoi. « descente [--pistes=a,b] » : les mêmes descendent de vraies pistes en sautant ; temps entre deux moments forts, chutes.
 class Damee extends Mask:
 	func piste(_x: float, _z: float) -> float: return 1.0
 const DT := 1.0 / 120.0
+# (la dernière valeur : chance de redresser, par la touche inverse, un double salto qui continue de basculer)
 # retard (s), erreur d'angle (rad), erreur de temps (s), chances de garder la touche jusqu'au sol, élan perdu
-const NIVEAUX := {"débutant": [0.30, 0.75, 0.16, 0.30, 0.85], "moyen": [0.22, 0.42, 0.09, 0.10, 1.0], "bon": [0.15, 0.20, 0.045, 0.02, 1.08]}
+const NIVEAUX := {"débutant": [0.30, 0.75, 0.16, 0.30, 0.85, 0.0], "moyen": [0.22, 0.42, 0.09, 0.10, 1.0, 0.4], "bon": [0.15, 0.20, 0.045, 0.02, 1.08, 1.0]}
 var m; var s: Skier; var hf; var rng := RandomNumberGenerator.new(); var st := 0.0
 func _inp(o := {}) -> Dictionary: return {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}.merged(o, true)
 ## la flèche du clavier, adoucie comme dans main.gd (_steer_axis)
@@ -113,7 +114,7 @@ func _pur() -> void:
 ## une figure demandée par un joueur : demi : demi-tours ; fl : saltos ; grab ; rend {r: comme demandé, autre, chute, rien}
 func _joue(niv: Array, demi: int, fl: int, grab: bool, saute: Callable, max_t := 9.0) -> Dictionary:
 	var rt: float = maxf(0.08, niv[0] + rng.randfn(0.0, niv[2] * 0.6)) if not m.args.has("prevu") else maxf(0.02, 0.05 + rng.randfn(0.0, niv[2])); var ea := rng.randfn(0.0, niv[1]); var ef := rng.randfn(0.0, niv[1]); var garde: bool = rng.randf() < niv[3]; var fly := false; var t := 0.0; var o := {}; var lib := 9.0; var sg := 1.0 if rng.randf() < 0.5 else -1.0; var sf := -1.0 if rng.randf() < 0.6 else 1.0; var tot := 0.0; var vz := []
-	var fin_s := false; var fin_f := false
+	var fin_s := false; var fin_f := false; var bascule := 0.0; var contre: bool = rng.randf() < niv[5]
 	while t < max_t:
 		var air := not s.grounded and s.crash_t <= 0.0; o = {}
 		if air and (s.air_time > 0.35 or s._popped): fly = true
@@ -129,6 +130,8 @@ func _joue(niv: Array, demi: int, fl: int, grab: bool, saute: Callable, max_t :=
 				if fl > 0:
 					if vu[1] + s.flip_v * niv[0] * 0.5 > TAU * fl - 0.7 + ef and not garde: fin_f = true
 					o.flip = sf if not fin_f else 0.0
+					bascule = bascule + DT if s.reste and absf(s.flip) > 0.3 else maxf(0.0, bascule - DT)      # il se voit partir trop loin
+					if contre and fin_f and bascule > niv[0]: o.flip = -sf if absf(s.flip) > 0.1 else 0.0
 				if grab: o.jump = s.eta > 0.35 + ea * 0.2
 			if absf(key) < 0.5 and absf(o.get("flip", 0.0)) < 0.5: lib = minf(lib, s.eta)
 			else: lib = 9.0
@@ -152,6 +155,7 @@ func _figures() -> void:
 		for nv in NIVEAUX:
 			var L: Array = NIVEAUX[nv]; var row := []
 			for d in dem:
+				if m.args.has("fig") and not str(d) in str(m.args.fig).split(","): continue
 				var D: Array = dem[d]; if ou.begins_with("petit") and (D[0] > 3 or D[1] > 1 or D[0] > 1 and D[1] > 0): continue
 				if ou.begins_with("tremplin") and (D[0] > 4 or D[1] > 1 or D[0] > 2 and D[1] > 0): continue
 				var c := {"ok": 0, "autre": 0, "chute": 0, "rien": 0}; var why := {}; var ts := 0.0; var durs := 0

@@ -7,6 +7,7 @@ extends RefCounted
 const G := 9.81
 const SLOPE_BOOST := 1.45     # réglage de jeu : la pente « tire » plus que dans la réalité
 const BOOST_LENT := 1.18      # la même chose à petite vitesse : l'élan se construit
+const DERAPE := 0.85          # flèche et frein ensemble, skis en travers et vite : part du freinage des spatules perdue, car les carres freinent déjà (sinon il s'arrêtait en 16 m depuis 70 km/h)
 const ARRET := 0.77           # plus raide que 40° : pas d'arrêt possible
 
 var hf: HeightField
@@ -94,6 +95,8 @@ var grabs := {}                # grabs tenus pendant ce saut : numéro -> second
 var _flips := 0.0              # total de salto du saut (rad)
 var _hold_flip := 0.0
 var flip_v := 0.0              # vitesse du salto (rad/s, positive dans son sens)
+var reste := false             # à partir du deuxième salto (ou d'un cork de plus d'un tour), l'élan ne s'arrête pas tout seul : un reste de rotation le fait passer la verticale, la touche inverse le redresse
+var amorce := 0.0              # salto demandé sans assez d'air : il se groupe, puis y renonce, bras ouverts 0..1
 var assiette := 0.0            # hors salto, ↑ ou ↓ penchent les spatules en l'air (rad, positif = spatules vers le bas)
 var sol := Vector3.UP          # pente de l'endroit où il va se poser
 var _fresh := {}               # touches relâchées depuis le décollage
@@ -357,7 +360,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		if _hunch > 0.35: a -= vel * (4.2 * tuck * absf(inp.steer) * smoothstep(11.0, 17.0, sp) / maxf(sp, 1.0))      # tourner sans se relever : les skis raclent
 		if over > 0.02: a -= vel * (over * 2.6 / maxf(sp, 1.0))
 		if brake > 0.05 and sp > 0.01:
-			a -= vel * (minf(brake * maxf(5.5, (pente + 1.5) * (1.0 - smoothstep(3.0, 8.0, sp)) * float(n.y > ARRET)), sp / dt) / sp)      # lent, freiner arrête pour de bon, sauf dans un vrai mur
+			a -= vel * (minf(brake * maxf(5.5 * (1.0 - DERAPE * minf(1.0, abs_s * 1.5) * smoothstep(0.10, 0.45, absf(vl) / maxf(sp, 1.0)) * smoothstep(4.0, 10.0, sp)), (pente + 1.5) * (1.0 - smoothstep(3.0, 8.0, sp)) * float(n.y > ARRET)), sp / dt) / sp)      # lent, freiner arrête pour de bon, sauf dans un vrai mur
 		# à l'arrêt complet : en freinant, skis en travers de la pente, ou à plat ; sinon la pente l'emporte
 		if sp < 0.9 and inp.push <= 0.0 and inp.tuck < 0.3 and not pivot and on_rock == 0 and n.y > ARRET and (brake > 0.3 or long < 0.6): a = -vel * minf(1.0 / dt, 5.0 / maxf(sp, 0.05))
 		vel += a * dt
@@ -445,10 +448,10 @@ func step(dt: float, inp: Dictionary) -> void:
 			elif hs > 1.0 and (_demi % 2 == 1) != (switch != _sw0): _demi = maxi(0, _demi + (1 if absf(spin) > _demi * PI and _demi > 0 else -1))
 			var up_err := absf(wrapf(flip, -PI, PI))                    # salto : à quel point il lui manque du tour
 			if inp.jump: _need_release = _appui > 0.45 or grab > 0.1      # grab encore tenu : pas de saut préparé en se posant ; Espace appuyé juste avant le sol : le saut suivant se prépare
-			if up_err > 1.15: _crash("Salto trop court !", vel, normal * 0.5); return
+			if up_err > 1.15: _crash("Salto trop court !" if not reste else "Salto trop long !", vel, normal * 0.5); return
 			if absf(flip) > PI: _flips += TAU * signf(flip)
 			if up_err > 0.55: vel *= 0.82; _stagger(0.8)
-			var tient := 10.0 if hard else 15.0 + maxf(_mou, 5.0 if up_err < 0.5 and align > 0.8 else 0.0)      # bien à plat et dans l'axe, on encaisse une grande hauteur
+			var tient := 10.0 if hard else 15.0 + maxf(_mou, 8.5 if up_err < 0.25 and align > 0.96 else 5.0 if up_err < 0.5 and align > 0.8 else 0.0)      # bien à plat et dans l'axe, on encaisse une grande hauteur
 			if impact > tient or (hs > 9.0 and align < (0.56 if meant and absf(spin) > 2.0 else 0.35) and air_time > 0.9):
 				var f := vel
 				if on_rock >= 2: f.y = minf(f.y, 5.0)                                  # tombé sur le talus d'un quai : il n'est pas relancé vers le ciel
@@ -456,7 +459,8 @@ func step(dt: float, inp: Dictionary) -> void:
 			else:
 				var clean := align > 0.94
 				vel *= 1.0 - minf(0.25, impact * 0.015) * (0.3 if clean else 1.0)
-				if clean: vel = vel.normalized() * maxf(vel.length(), hs * 0.985)      # réception dans l'axe : l'élan est gardé
+				if clean and impact < 20.0: vel = vel.normalized() * maxf(vel.length(), hs * 0.985)      # réception dans l'axe : l'élan est gardé
+				if impact > 20.0 and not hard: vel *= 0.72; skid = 1.0; _stagger(1.0)      # parti bien trop fort, mais posé droit : il s'écrase sur ses jambes et sauve le saut de justesse
 				if air_time > 0.7:
 					jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": clean and up_err < 0.55, "trick": trick()}
 					if clean: vel *= 1.03                   # petite récompense pour une réception dans l'axe
@@ -585,8 +589,10 @@ func _cable(dt: float) -> bool:
 		_grimpe(r, u - x, q.dot(r.w), rel, r.line.speed); _rail.x = x; return true
 	return not best.is_empty() and _catch(dt, [best])
 
-## à quel point on y tangue : un box large presque pas, un rail fin nettement ; un câble doucement d'abord, puis de plus en plus avec la distance ; un siège, jamais
-func _tangue(r: Dictionary) -> float: return 0.0 if r.has("arc") else 0.30 if r.box else 0.35 if r.has("line") else 1.0
+const BOX := {"bleue": 1.0, "rouge": 1.15, "noire": 1.15}
+## (box : rien touché, on tient presque toujours les plus courts ; plus lent ou plus long, il faut un ou deux appuis)
+## à quel point on y tangue : un box large un peu, un rail fin nettement ; un câble doucement d'abord, puis de plus en plus avec la distance ; un siège, jamais
+func _tangue(r: Dictionary) -> float: return 0.0 if r.has("arc") else BOX[r.ligne] if r.box else 0.35 if r.has("line") else 1.0
 
 ## équilibre : le corps part peu à peu d'un côté, ← → le redressent (petits appuis) ; laissé trop loin, on tombe. Vrai : il vient de tomber.
 func _equilibre(dt: float, steer: float) -> bool:
@@ -795,7 +801,7 @@ func _sur_toit(dt: float) -> void:
 func _take_off() -> void:
 	_mou = 6.0 if on_rock == 2 else 0.0; _calme()
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
-	assiette = 0.0; flip_v = 0.0; flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; boule = 0.0; _appui = 9.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
+	assiette = 0.0; reste = false; amorce = 0.0; flip_v = 0.0; flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; boule = 0.0; _appui = 9.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
 
 ## ce qu'on peut faire de ce saut : la rotation vient de la vitesse (ou d'un vrai vide), le salto d'une vraie prise d'air
 func _measure() -> void:
@@ -829,9 +835,12 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 	if flip_way != 0:
 		var a := absf(flip); var left := TAU - a; var same := hold and signf(f) == float(flip_way)
 		var need := left / maxf(0.12, eta - 0.16)
+		if not same and not reste and absf(_flips) > 1.5 * TAU and a < 0.9: reste = true; flip_v *= RESTE      # lâché juste après la verticale
+		if same: reste = false                                           # il en remet un
 		var w := lerpf(clampf(need, 7.4, 8.8), 8.8, boule if same else 0.0)      # touche tenue : groupé, il tourne à sa vitesse ; un peu plus vite si le sol approche
 		if not same:
-			if absf(f) > 0.5 and a > 0.5: w = 0.7                           # touche inverse : il s'ouvre en grand et tient sa position, pour choisir son moment
+			if reste: w = -5.0 if absf(f) > 0.5 or flip_v < 0.0 else flip_v * exp(-1.6 * dt)
+			elif absf(f) > 0.5 and a > 0.5: w = 0.7                           # touche inverse : il s'ouvre en grand et tient sa position, pour choisir son moment
 			elif a < 0.9 or a < 1.9 and need > 7.0: w = -7.0                 # simple tape, ou tour qu'il n'a plus le temps de finir : il revient, rien de grave
 			else: w = clampf(need, 2.4, 6.6)                                 # touche lâchée : il s'ouvre, et finit debout s'il en a le temps
 		if w > 0.7: w = maxf(w * (1.0 - CORK * smoothstep(0.3, 1.2, absf(spin))), minf(w, need))      # salto et vrille ensemble : plus lent, sauf s'il ne restait plus le temps de finir
@@ -840,9 +849,11 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 		if a2 >= TAU:
 			_flips += TAU * flip_way
 			if same and (eta > 0.66 or absf(_flips) > 1.5 * TAU): a2 -= TAU; events.append("trick")        # touche tenue : on enchaîne tant qu'il reste de quoi finir un tour ; au premier salto le jeu arrête à temps, à partir du deuxième c'est au joueur de lâcher
+			elif absf(_flips) > 1.5 * TAU or absf(spin) > 2.0 * PI and absf(spin_v) > 3.0: a2 -= TAU; reste = true; flip_v *= RESTE * (1.0 if absf(_flips) > 1.5 * TAU else 0.75); _fresh.erase("f")      # ouvert tôt, il arrive lentement et tient presque debout ; ouvert tard, il continue de basculer
 			else: a2 = 0.0; flip_way = 0; _fresh.erase("f")
-		elif a2 == 0.0 and not same: flip_way = 0
+		elif a2 == 0.0 and not same: flip_way = 0; reste = false; _fresh.erase("f")
 		flip = a2 * (flip_way if flip_way != 0 else 1)
+	amorce = move_toward(amorce, 1.0 if flip_way == 0 and hold and _hold_flip > 0.07 and _hold_flip < 0.34 else 0.0, dt * 7.0)
 	# --- hors salto : ↑ et ↓ penchent les spatules ; touche lâchée, elles reviennent dans l'axe de la réception
 	assiette = move_toward(assiette, 0.5 * signf(f) if flip_way == 0 and absf(f) > 0.5 and _hold_flip == 0.0 or flip_way == 0 and _hold_flip > 0.07 else 0.0, dt * 2.6)
 	# --- grab : Espace, tant qu'il est tenu ; chaque nouvel appui change de grab
@@ -878,6 +889,7 @@ func _spin(dt: float, steer: float) -> float:
 	spin_v = move_toward(spin_v, goal, dt * (34.0 if absf(steer) >= 0.12 else 60.0))
 	return spin_v * dt
 
+const RESTE := 0.55                   # vitesse de salto gardée en passant debout, à partir du deuxième
 const CORK := 0.15                    # salto et vrille ensemble : part de vitesse perdue
 const GRABS := ["Safety", "Mute", "Tail", "Truck Driver"]
 ## nom et points de la figure qui vient de se poser
