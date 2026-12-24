@@ -17,7 +17,7 @@ var _vol: PackedFloat32Array
 var _job := -1
 
 ## Très légère : l'ombre s'arrête à 50 m, mais chaque carré de 512 m qui en approche y passait en entier (jusqu'à 118 000 triangles, un cinquième de l'image).
-## Les rochers des environs, seuls, la projettent, sans leurs gradins ; choisis de nouveau tous les 12 m.
+## Les rochers des environs, seuls, la projettent, avec le même modèle (même ombre au pixel près) ; choisis de nouveau tous les 12 m.
 const OMBRE := 78.0                 # 50 m, plus la longueur d'une ombre rasante
 var _porteurs := []
 var _ombres := []
@@ -28,27 +28,27 @@ func ombres_courtes(on: bool) -> void:
 	for o in _ombres: o.queue_free()
 	_ombres = []; _ou = Vector2(1e9, 0)
 	if not on: return
-	for k in 4:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _petites[k]
+	for k in 8:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _modeles[k]
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(mi); _ombres.append(mi)
 
 func suit(oeil: Vector3) -> void:
 	var p := Vector2(oeil.x, oeil.z)
 	if _ombres.is_empty() or _job >= 0 or p.distance_squared_to(_ou) < 144.0: return
-	_ou = p; var l := [[], [], [], []]; var c := Vector2i(floori(p.x / GCELL), floori(p.y / GCELL)); var n := ceili(OMBRE / GCELL)
+	_ou = p; var l := [[], [], [], [], [], [], [], []]; var c := Vector2i(floori(p.x / GCELL), floori(p.y / GCELL)); var n := ceili(OMBRE / GCELL)
 	for i in range(-n, n + 1): for j in range(-n, n + 1):
-		for q in _grid.get(c + Vector2i(i, j), PackedInt32Array()): if p.distance_squared_to(Vector2(xs[q], zs[q])) < OMBRE * OMBRE: l[int(_raw[q * 6 + 5])].append(q)
-	for k in 4:
+		for q in _grid.get(c + Vector2i(i, j), PackedInt32Array()): if p.distance_squared_to(Vector2(xs[q], zs[q])) < OMBRE * OMBRE: l[int(_raw[q * 6 + 5]) + (4 if _raw[q * 6 + 2] < 1.6 else 0)].append(q)
+	for k in 8:
 		var mm: MultiMesh = _ombres[k].multimesh
 		if mm.instance_count < l[k].size(): mm.instance_count = l[k].size() + 32
 		mm.visible_instance_count = l[k].size(); _ombres[k].visible = not l[k].is_empty()
 		for e in l[k].size():
 			var f := _frame(l[k][e]); mm.set_instance_transform(e, Transform3D((f[1] as Basis).scaled_local(Vector3.ONE * _raw[l[k][e] * 6 + 2]), f[2])); mm.set_instance_custom_data(e, Color.WHITE)
 
-var _petites := []
+var _modeles := []
 var _mat: Material
 func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: Mesh) -> void:
-	_petites = meshes.slice(4); _mat = mat
+	_modeles = meshes; _mat = mat
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	var n := raw.size() / 6
 	_raw = raw; _hf = hf; _drift = talus.get_faces()
