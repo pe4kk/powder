@@ -504,7 +504,7 @@ func _process(dt: float) -> void:
 				if not _tele_hint: _tele_hint = true; _tell("Espace : descendre du siège", 3.0)
 			if ev == "railed": _railed(skier.rail_info)
 			if ev == "metal": audio.play("metal", _loud(0.7))
-			if ev == "land": _puff(0.5)
+			if ev == "land": _puff(0.5); _creux_v -= 4.8 * clampf(-skier.compress, 0.0, 1.0)
 			if ev == "thud": _puff(clampf(skier.thud / 10.0, 0.25, 0.8)); audio.play("land", clampf(skier.thud / 9.0, 0.3, 1.0))
 			if ev == "stagger": audio.play("land", 0.35); _puff(0.3)
 			if ev == "near": _near()
@@ -893,6 +893,8 @@ func _devant_les_murs(p: Vector3, target: Vector3) -> Vector3:
 	if c > target.y - 0.7 and c < target.y + 5.0: target.y = c + 0.7
 	return target
 
+var _creux := 0.0                      # la caméra encaisse la réception avec les jambes du skieur : elle s'enfonce (22 cm au plus), puis remonte (m)
+var _creux_v := 0.0
 func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos
 	if skier.grounded and cam_mode != 2: p.y -= core.bump(p.x, p.z) * 0.8      # la caméra ne saute pas à chaque bosse
@@ -984,7 +986,9 @@ func _update_camera(dt: float, snap: bool) -> void:
 	cam_pos.y = maxf(cam_pos.y, core.height(cam_pos.x, cam_pos.z) + 1.2)
 	_look_off3 = look - p if snap else _look_off3.lerp(look - p, 1.0 - exp(-10.0 * dt))
 	cam_look = p + _look_off3
-	camera.position = cam_pos
+	_creux_v += (-160.0 * _creux - 15.0 * _creux_v) * dt; _creux += _creux_v * dt
+	if snap or not menu.opts.shake: _creux = 0.0; _creux_v = 0.0
+	camera.position = cam_pos + Vector3.UP * _creux
 	camera.look_at(cam_look)
 	var sh := smoothstep(21.0, 36.0, sp) * (1.0 if skier.grounded else 0.2)
 	if sh > 0.0 and not snap and menu.opts.shake: camera.rotate_object_local(Vector3.RIGHT, sin(skier.t * 47.0) * 0.0022 * sh); camera.rotate_object_local(Vector3.UP, sin(skier.t * 39.0 + 1.0) * 0.0016 * sh)
@@ -1341,7 +1345,7 @@ var _first_run := true
 func _steer_axis(dt: float) -> float:
 	var want := Input.get_axis("left", "right")
 	# vite, la flèche seule taille le virage ; avec ↓ en plus, appui à fond : dérapage
-	want *= lerpf(1.0, 0.7, smoothstep(11.0, 15.0, skier.speed()) * (1.0 - Input.get_action_strength("brake"))) if skier.grounded else 1.0
+	want *= lerpf(1.0, 0.7, smoothstep(11.5, 19.0, skier.speed()) * (1.0 - Input.get_action_strength("brake"))) if skier.grounded else 1.0
 	var sens := float(menu.opts.sens)
 	var rate := sens * (7.0 if want == 0.0 else (9.0 if _steer * want < 0.0 else 4.0))
 	_steer = move_toward(_steer, want, rate * dt)

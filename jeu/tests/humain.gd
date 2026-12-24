@@ -31,7 +31,7 @@ func human(s: Skier, path: PackedVector2Array, mode: String, sd: int, lim: float
 				var d: Array = q.pop_front()
 				if d[0] != key: keys += 1
 				key = d[0]; up = d[1]; dn = d[2]
-		var want := float(key) * (lerpf(1.0, 0.7, smoothstep(11.0, 15.0, sp) * (0.0 if dn else 1.0)) if s.grounded else 1.0)
+		var want := float(key) * (lerpf(1.0, 0.7, smoothstep(11.5, 19.0, sp) * (0.0 if dn else 1.0)) if s.grounded else 1.0)
 		st = move_toward(st, want, (7.0 if want == 0.0 else (9.0 if st * want < 0.0 else 4.0)) / 60.0)
 		for h in 2: s.step(1.0 / 120.0, {"steer": st, "tuck": 1.0 if up else 0.0, "push": 1.0 if up else 0.0, "brake": 1.0 if dn else 0.0, "jump": false, "flip": 0.0})
 		if s.events.has("crash"): falls.append("%s(%d,%d)%d" % [s.crash_msg, s.pos.x, s.pos.z, s.vel.length() * 3.6])

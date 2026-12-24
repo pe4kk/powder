@@ -105,6 +105,7 @@ var jump_info := {}           # dernier saut : durée, longueur, rotation
 var _stuck := 0.0
 var _hunch := 0.0
 var _popped := false
+var _appui := 9.0              # depuis quand Espace est tenu dans ce saut (s) ; 9 : depuis avant le décollage
 var _need_release := false     # Espace encore tenu après le décollage : pas de second saut à la réception
 var switch := false            # en arrière : les skis glissent talons devant ; on y entre et on en sort par un demi-tour en l'air
 var _sw0 := false              # parti en arrière pour ce saut
@@ -312,7 +313,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		var N := G * n.y + maxf(0.0, compress) * 2.0
 		var powder := 1.0 - on_p
 		var boost := lerpf(lerpf(BOOST_LENT, SLOPE_BOOST, 0.8 * powder), SLOPE_BOOST, smoothstep(5.0, 24.0, sp)) * (1.0 - 0.18 * mogul)      # la vitesse vient en douceur, surtout dans les bosses ; la vitesse de pointe ne change pas
-		var grip := (1.25 + 0.35 * abs_s) * (1.0 - 0.14 * powder) * (1.0 - 0.65 * brake) * N
+		var grip := (1.25 + 0.35 * abs_s) * (1.0 - 0.14 * powder) * (1.0 - 0.65 * brake * (1.0 - 0.75 * abs_s)) * N
 		# poudreuse : lent, on s'enfonce et ça freine ; avec de l'élan les skis remontent et ça file
 		var fl := smoothstep(3.5, 10.0, sp) * (1.0 - 0.7 * brake)
 		floaty += (fl - floaty) * minf(1.0, dt * (2.2 if fl > floaty else 3.5))
@@ -330,6 +331,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			yaw_rate = clampf(yaw_rate * vf, minf(g_side - lim, 0.0), maxf(g_side + lim, 0.0)) / vf
 		yaw_rate += -steer * 1.9 * maxf(0.0, 1.0 - sp / 9.0)     # pivot à basse vitesse
 		yaw_rate += -steer * brake * 1.2                          # dérapage piloté
+		if brake > 0.05 and abs_s > 0.05: yaw_rate *= 1.0 - brake * smoothstep(0.30, 0.60, signf(steer) * vl / maxf(sp, 1.0)) * smoothstep(4.0, 8.0, sp)      # vite, les skis ne passent pas en travers d'un coup : la trajectoire suit, et on contourne au lieu de filer droit
 		yaw += yaw_rate * dt
 		# doser : un appui à fond et prolongé à plus de 55 km/h fait déraper (vitesse perdue, jamais de chute)
 		over = move_toward(over, smoothstep(0.72, 1.0, abs_s) * smoothstep(14.0, 21.0, sp), dt / (0.8 if abs_s > 0.7 else 0.3))
@@ -411,6 +413,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		vel.y -= G * dt
 		var cda := 0.5 - 0.25 * tuck
 		vel *= 1.0 - (0.5 * 1.2 * cda / 80.0) * sp * dt
+		_appui = _appui + dt if inp.jump else 0.0
 		_tricks(dt, inp, steer)
 		var tw := _spin(dt, steer)
 		if inp.jump and not _popped and not _need_release and air_time < 0.15: _pop(normal); _need_release = true; eta = _air_left(); big = big or eta > 0.85; _measure()
@@ -441,7 +444,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			if pivot: _demi -= _demi % 2                                 # demi-tour subi : les skis pivotent, il n'est pas compté
 			elif hs > 1.0 and (_demi % 2 == 1) != (switch != _sw0): _demi = maxi(0, _demi + (1 if absf(spin) > _demi * PI and _demi > 0 else -1))
 			var up_err := absf(wrapf(flip, -PI, PI))                    # salto : à quel point il lui manque du tour
-			if inp.jump: _need_release = true                           # grab encore tenu : pas de saut préparé en se posant
+			if inp.jump: _need_release = _appui > 0.45 or grab > 0.1      # grab encore tenu : pas de saut préparé en se posant ; Espace appuyé juste avant le sol : le saut suivant se prépare
 			if up_err > 1.15: _crash("Salto trop court !", vel, normal * 0.5); return
 			if absf(flip) > PI: _flips += TAU * signf(flip)
 			if up_err > 0.55: vel *= 0.82; _stagger(0.8)
@@ -461,7 +464,7 @@ func step(dt: float, inp: Dictionary) -> void:
 				if align < 0.65 and hs > 6.0: vel *= 0.72; over = 1.0; skid = 1.0; _stagger(0.7)        # presque de travers : gros dérapage, pas une chute
 				if mogul > 0.3 and on_rock == 0 and air_time > 0.22: _pose_bosse(hv, hs, turned)
 				if impact > 3.0: events.append("land")
-				if impact > (5.5 if hard else 10.5): _stagger((impact - (4.0 if hard else 8.0)) / 7.0)
+				if impact > (5.5 if hard else 13.5 if clean and up_err < 0.3 else 10.5): _stagger((impact - (4.0 if hard else 8.0)) / 7.0)
 				if hs > 2.0 and align > 0.4:
 					var target := atan2(hv.x, hv.z)
 					var fwd := target if d.dot(hv) >= 0.0 else target + PI
@@ -792,7 +795,7 @@ func _sur_toit(dt: float) -> void:
 func _take_off() -> void:
 	_mou = 6.0 if on_rock == 2 else 0.0; _calme()
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
-	assiette = 0.0; flip_v = 0.0; flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; boule = 0.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
+	assiette = 0.0; flip_v = 0.0; flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; boule = 0.0; _appui = 9.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
 
 ## ce qu'on peut faire de ce saut : la rotation vient de la vitesse (ou d'un vrai vide), le salto d'une vraie prise d'air
 func _measure() -> void:
@@ -844,6 +847,7 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 	assiette = move_toward(assiette, 0.5 * signf(f) if flip_way == 0 and absf(f) > 0.5 and _hold_flip == 0.0 or flip_way == 0 and _hold_flip > 0.07 else 0.0, dt * 2.6)
 	# --- grab : Espace, tant qu'il est tenu ; chaque nouvel appui change de grab
 	var want: bool = inp.jump and _fresh.has("j") and eta > 0.22 and (big or eta > 0.45)
+	if want and grab <= 0.02 and eta < 0.42: want = false      # trop tard pour un grab qui compte : cet appui prépare le saut suivant
 	if want and grab <= 0.02:
 		grab_kind = _grab_n % 4 if flip_way == 0 else [1, 0][_grab_n % 2]
 		if absf(spin_v) > 2.0 and flip_way == 0: grab_kind = [1, 2, 0][_grab_n % 3]
