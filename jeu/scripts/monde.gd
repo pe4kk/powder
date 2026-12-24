@@ -12,7 +12,8 @@ const HIT := {"Horloge": "Horloge !", "Chapelle": "Chapelle !", "Refuge": "Refug
 const TINT := [Color(0.55, 0.05, 0.05), Color(0.03, 0.16, 0.36), Color(0.62, 0.30, 0.03), Color(0.04, 0.26, 0.17)]
 const FREE_WEAR := true      # demandé : toutes les tenues libres pour l'instant ; false remet les conditions ci-dessous
 const WEAR := [["Noir", 0], ["Rouge", 0], ["Nuit", 15], ["Sapin", 40], ["Citron", 80], ["Glacier", 130], ["Braise", 190], ["Or", 260],
-	["Ardoise", 0, 1], ["Bordeaux", 0, 3], ["Chamois", 0, 5], ["Crépuscule", 0, 6], ["Pisteur", 0, 7], ["Légende", 0, 9]]      # tenues : nom, étoiles à ramasser, ou rang à atteindre (scripts/figures.gd)
+	["Ardoise", 0, 1], ["Bordeaux", 0, 3], ["Chamois", 0, 5], ["Crépuscule", 0, 6], ["Pisteur", 0, 7], ["Légende", 0, 9],
+	["Crème et noisette", 0], ["Brique et sable", 0], ["Pétrole", 0], ["Olive et ocre", 0], ["Lilas et prune", 0], ["Marine et craie", 0], ["Sauge et encre", 0], ["Rose des cimes", 0]]      # tenues : nom, étoiles à ramasser, ou rang à atteindre (scripts/figures.gd)
 signal discovered(place: Dictionary, n: int, total: int)
 signal star(n: int, total: int, row: int)
 var hf: HeightField

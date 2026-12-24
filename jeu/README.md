@@ -40,7 +40,7 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Plein écran / fenêtre | F11 | |
 | Menu | Échap | Start |
 
-En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace pour un grab. La rotation dépend de l'élan : à l'arrêt, un petit 180 au plus ;
+En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace ou V pour un grab (chaque nouvel appui en change). La rotation dépend de l'élan : à l'arrêt, un petit 180 au plus ;
 un 360 demande environ 30 km/h et un saut préparé ; un salto demande un tremplin, une bosse, une rupture de pente, ou une vraie pente à bonne vitesse.
 
 **Se poser** : sur la neige, aucune hauteur n'est perdue d'avance. Plus la chute est haute et le sol plat, plus il faut être droit (salto fini) et dans l'axe (skis dans le sens où l'on va) : environ 48° d'écart permis pour 11 m, 32° pour 20 m, 22° pour 32 m (`DROIT` et `AXE`, `skier.gd`), et l'on y laisse jusqu'à la moitié de son élan. Le message de chute dit ce qui manquait. La roche ne pardonne que 5 m. Touches lâchées en l'air, il finit seul sa rotation, mais plus doucement sur un vrai saut que sur un petit (`_aide`) : lâcher n'importe quand ne suffit pas. Contrôles : `tests/banc.sh plat`, `tests/banc.sh brouillon` (joueur soigné, joueur qui appuie au hasard).
@@ -61,19 +61,25 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 - **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
 - Le point doré de la petite carte montre le lieu inconnu le plus proche ; sur le plan (M), un « ? » marque chaque lieu à trouver.
 - Menu → **Carnet** : le compte par secteur. Les **tenues** sont toutes libres (Réglages → Tenue ; `Monde.FREE_WEAR`).
+- Réglages → **Casque** : 15 choix, six formes (`scripts/casques.gd`, une ligne par casque : forme, couleurs, motif, mat ou brillant ; dessin : `shaders/casque.gdshader`). Accroché à l'os de la tête, visible chez les amis.
+  Contrôle : `tests/banc.sh casques`. Une image d'essai : `--casque=5`.
 - Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir, et cinq autres à gagner).
 - Au pied d'une remontée, **E** (manette : RB) t'emmène en haut.
-- **8 itinéraires hors-piste** chronométrés, balisés de fanions orange : Face est de l'Aiguille Rouge, Grand Col – La Gurraz, Combe du Mont de la Gurraz, Glacier de Turia, Col d'Entreporte, Combe des Frettes, Bois de Planchamp, Forêt de Pierre Grosse.
+- **8 itinéraires hors-piste** chronométrés, balisés de fanions orange (verts pour les deux en forêt) : Face est de l'Aiguille Rouge, Grand Col – La Gurraz, Combe du Mont de la Gurraz, Glacier de Turia, Col d'Entreporte, Combe des Frettes, Bois de Planchamp, Forêt de Pierre Grosse.
+- **Chemin des itinéraires** : un film translucide posé sur la neige montre le passage, vert en forêt (Forêt 1 à 44, Bois de Planchamp, Forêt de Pierre Grosse), orange en haute montagne ; il s'allume à moins de 85 m d'un tracé,
+  jamais sur une piste. Réglages → « Chemin des itinéraires » : Film, Bords, Vagues, Non (`--voie=0` à `3`). Code : `scripts/voie.gd` (couleurs `VERT` et `ORANGE`, portée dans `regle`), dessin : `shaders/voie.gdshader`.
+  Contrôle : `tests/banc.sh voie` (collé au relief, sans trou, absent des pistes).
 
 ## Figures, points et rangs
 
-Menu → Carnet de découvertes → **Collection de figures** : 73 figures à réussir, en six familles (rotations, saltos, corks, grabs, en arrière, rails et box) et cinq difficultés, avec ton meilleur score et
-le nombre de fois. Du 180 au **2160**, jusqu'aux quadruples corks. Une nouvelle s'annonce d'une ligne en bas de l'écran.
+Menu → Carnet de découvertes → **Collection de figures** : 111 figures à réussir, en huit familles (rotations, saltos, corks, grabs, en arrière, rails et box, Misty et Rodeo, Rewind et Late) et cinq difficultés, avec ton meilleur score et
+le nombre de fois. Du 180 au **2880**, jusqu'aux quadruples corks. Une nouvelle s'annonce d'une ligne en haut de l'écran.
+**Misty** : salto avant et vrille ensemble. **Rodeo** : salto arrière d'abord, la vrille lancée la tête en bas (sinon, c'est un Cork). **Rewind** : tourner d'un côté, puis de l'autre. **Late** : ne rien faire pendant la première moitié du saut. **V** : quatre autres grabs (Japan, Nose, Blunt, Octograb). Preuve que chacune est possible : `figures_dures`, `figures_neuves` et `figures_rails` (`tests/`).
 
-- **De la vitesse en plus** : chaque figure posée fait aller un peu plus vite pendant 15 s, partout, course ou non : 180 → 1,2 %, 360 → 2 %, Backflip → 3 %, 720 → 4 %, Double Cork 720 → 9 %, Triple Cork 1080 → 13 % (`Skier.part`),
-  multiplié par 1 (posé de justesse) à 1,5 (parfaitement dans l'axe). Un petit saut donne moins, la même figure refaite dans la minute deux puis trois fois moins. Les bonus s'ajoutent, 20 % au plus, et chaque figure relance les 15 s de l'ensemble ; plus de vitesse donne plus de hauteur sur un tremplin, et l'impulsion des jambes monte d'autant ; une chute efface tout. Le nom de la figure
-**Jauge « Élan »** (en haut à droite, `jauge.gd`) : la barre est la vitesse gagnée (pleine à 20 %), le trait fin dessous le temps qui reste ; elle bat les trois dernières secondes. **Fête** : cinq niveaux selon la difficulté (`Figures.PALIERS`, `TEINTES`), du blanc muet d'un 180 au nom rose et or d'un Triple Cork ; accords `sounds/bravo_1..4.wav` faits par `tools/make_bravo.py`. Contrôle : `tests/banc.sh fete`.
-  affiche le gain, puis le total reste en petit au-dessus de la vitesse. Contrôle : `tests/banc.sh gain`.
+- **De la vitesse en plus** : chaque figure posée fait aller un peu plus vite pendant 20 s, partout, course ou non : 360 → 1,4 %, Backflip → 2 %, 720 → 2,7 %, Double Cork 720 → 5,8 %, Triple Cork 1080 → 8,6 % (`Skier.part`),
+  multiplié par 1 (posé de justesse) à 1,5 (parfaitement dans l'axe). Un petit saut donne moins, la même figure refaite dans la minute deux puis trois fois moins. Les bonus s'ajoutent, 30 % au plus, et chacun garde son propre compte à rebours ; plus de vitesse donne plus de hauteur sur un tremplin, et l'impulsion des jambes monte des deux tiers (+ 30 % d'élan, + 20 % d'impulsion) ; une chute efface tout. Le nom de la figure
+  affiche le gain. Contrôle : `tests/banc.sh gain`.
+**Jauge « Élan »** (en haut à droite, `jauge.gd`) : la barre est la vitesse gagnée (pleine à 30 %), un morceau par figure ; le trait fin sous chacun est son temps qui reste ; il bat ses trois dernières secondes, puis s'en va. **Fête** : cinq niveaux selon la difficulté (`Figures.PALIERS`, `TEINTES`), du blanc muet d'un 180 au nom rose et or d'un Triple Cork ; accords `sounds/bravo_1..4.wav` faits par `tools/make_bravo.py`. Contrôle : `tests/banc.sh fete`.
 - **Tourner plus vite** : après un tour et demi, ou après un premier salto, tenir un grab (Espace) accélère peu à peu la rotation. Il faut lâcher à temps pour se poser dans l'axe.
 - Salto et vrille ensemble (cork) tournent 15 % moins vite qu'une vrille ou un salto seul (`CORK`, dans `skier.gd`).
 - Les rotations au-delà de 1440 et les triples corks demandent une falaise ou une rupture de pente, en hors-piste.
@@ -149,6 +155,7 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 - Police : Barlow Condensed (OFL, `fonts/OFL.txt`).
 - Sons : synthétisés par `tools/make_sounds.py` (aucun enregistrement tiers).
 - Personnage : MakeHuman / MPFB2 (assets système CC0), généré par `tools/make_human.py`, habillé par `tools/tenue/` (tissus simulés dans Blender) puis `tools/make_outfit.py` ; tout est relancé par `tools/tenue/fabrique.sh`.
+- Casques et bonnets au choix : modélisés pour ce jeu par `tools/make_casques.py` (`python3 tools/make_casques.py models/casques.glb`, avec `pip install bpy`), aucun modèle tiers, aucune marque.
 - Autres skieurs : même corps et mêmes vêtements que le joueur, allégés en 3 niveaux par `tools/bake_foule.gd` puis `tools/make_foule.py` (écrit `data/foule.bin` et les passagers assis `tools/assis.json`, repris par `tools/make_station.py`).
 - Au bout d'une piste, un skieur prend la suivante, va à la file d'un télésiège, déchausse près des maisons ou s'arrête au bord (`data/gens.json`, écrit par `tools/place_gens.gd`, environ 6 min, à relancer si le relief, les pistes, les remontées ou `data/village.json` changent). Personne n'apparaît ni ne disparaît sous les yeux du joueur ; quand c'est inévitable, en fondu (`foule_fondu.gdshader`, posé seulement le temps du fondu).
 - Gens à pied, à table, en file ou qui discutent : `scripts/passants.gd`. Même corps que les skieurs ; les mouvements sont composés par `tools/bake_passants.gd -- DOSSIER` puis rangés par `tools/make_passants.py DOSSIER data/foule.bin data/passants.bin` (à relancer après tout nouveau `foule.bin`, avec `tools/foule_pose.json`, que `bake_foule.gd` réécrit) et joués par la carte graphique (`foule.gdshaderinc`).

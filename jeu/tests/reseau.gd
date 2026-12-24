@@ -18,7 +18,7 @@ func _initialize() -> void:
 	ok(bons == 3000, "codes relus : %d / 3000, fautes de frappe repérées : %d %%" % [bons, vus / 30])
 	ok(["", "ABC", "????-????", "O0I1-O0I1"].all(func(c): return Reseau.decoder(c).is_empty()), "codes absurdes refusés")
 	var R := []
-	for i in 3: var r := Reseau.new(); r.name = "R%d" % i; r.nom = ["Hôte", "Léa", "Tom"][i]; r.fiche = [i, i + 1, i, i % 2]; root.add_child(r); r.annonce.connect(func(t): dit.append([i, t])); R.append(r)
+	for i in 3: var r := Reseau.new(); r.name = "R%d" % i; r.nom = ["Hôte", "Léa", "Tom"][i]; r.fiche = [i, i + 1, i, i % 2, i + 3]; root.add_child(r); r.annonce.connect(func(t): dit.append([i, t])); R.append(r)
 	var heure := [100.0, 0.0]
 	R[0].horloge = func(): return heure[0]
 	R[1].regle = func(h): heure[1] = h
@@ -30,7 +30,7 @@ func _initialize() -> void:
 		ok(R[0].inviter(true) and R[0].code_maison != "", "invitation ouverte, code maison %s" % R[0].code_maison)
 		R[1].rejoindre_adresse("127.0.0.1", R[0]._port); R[2].rejoindre_adresse("127.0.0.1", R[0]._port); tours(R, 120)
 	ok(R.all(func(r): return r.amis.size() == 2), "chacun voit les deux autres : %s" % [R.map(func(r): return r.amis.values().map(func(a): return a.nom))])
-	ok(R[1].amis[1].fiche == [0, 1, 0, 0] and R[1].amis.values().any(func(a): return a.nom == "Tom" and a.fiche == [2, 3, 2, 0]), "noms et tenues transmis")
+	ok(R[1].amis[1].fiche == [0, 1, 0, 0, 3] and R[1].amis.values().any(func(a): return a.nom == "Tom" and a.fiche == [2, 3, 2, 0, 5]), "noms et tenues transmis")
 	ok(heure[1] == 100.0, "horloge des remontées suivie")
 	# le joueur descend, saute, tombe : la pose reçue doit être la sienne
 	var s: Skier = m.skier; var pire := 0.0; var pire_o := 0.0; var octets := []; var envols := 0; var chutes := 0

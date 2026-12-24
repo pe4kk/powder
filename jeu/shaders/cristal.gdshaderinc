@@ -9,23 +9,29 @@ vec3 cr_g(vec2 p) {
 	return vec3(a + u.x * (b - a) + u.y * (c - a) + u.x * u.y * (a - b - c + d), ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd) + du * (u.yx * (a - b - c + d) + vec2(b, c) - a)) * 1.5;
 }
 const mat2 CR_V = mat2(vec2(0.86, -0.50), vec2(0.50, 0.86));      // repère du vent : x en long, y en travers
-// relief fin : pente à ajouter à la normale ; creux : 0 sur les dos, 1 au fond. px : taille d'un pixel au sol (m) ; chaque couche s'éteint avant de devenir plus fine que lui
-vec2 cr_relief(vec2 p, float px, float piste, out float creux) {
-	vec2 s = vec2(0.0), k = vec2(0.0); creux = 0.0; float v = (1.0 - smoothstep(0.12, 0.75, px)) * (1.0 - piste);
+// grandes ondes de neige, calculées par sommet (xy : pente, z : creux) : ce qui se lit encore de loin. d : distance ; la plus petite s'éteint avant que la maille ne devienne trop grosse pour elle
+vec3 cr_ondes(vec2 p, float d) {
+	vec3 a = cr_g(p / 46.0 + 7.7), b = cr_g(CR_V * p / vec2(27.0, 13.0) + a.yz * 0.12 + 31.0); float ka = 1.0 - smoothstep(700.0, 2000.0, d), kb = 1.0 - smoothstep(160.0, 620.0, d);
+	return vec3(a.yz * 0.062 * ka + b.yz * vec2(0.5, 1.0) * 0.072 * kb * CR_V, -a.x * 0.45 * ka - b.x * 0.40 * kb);
+}
+// relief fin : pente à ajouter à la normale ; creux : 0 sur les dos, 1 au fond. px : taille d'un pixel au sol (m). Du plus grand au plus petit, chaque couche entre en scène sur une longue distance,
+// avant que la précédente ait fini : aucun endroit où le détail « s'allume », et rien de plus fin qu'un pixel
+vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
+	vec2 s = ondes.xy * (1.0 - 0.62 * piste), k = vec2(0.0); creux = (0.30 + ondes.z) * (1.0 - 0.62 * piste) * 0.8; float v = (1.0 - smoothstep(0.15, 2.0, px)) * (1.0 - piste);
 	if (v > 0.01) {      // coussins : grandes ondulations molles de la poudreuse
 		v *= 0.35 + 0.65 * smoothstep(-0.45, 0.35, cr_g(p / 21.0 + 60.0).x); vec3 a = cr_g(p / 7.5 + 3.1), b = cr_g(p / 3.1 + a.yz * 0.10 + 11.0);
-		s += (a.yz * 0.24 + b.yz * 0.18 * (1.0 - smoothstep(0.05, 0.22, px))) * v; creux += (0.5 - a.x * 0.5 - b.x * 0.4) * v * 0.55;
+		s += (a.yz * 0.24 + b.yz * 0.18 * (1.0 - smoothstep(0.08, 0.80, px))) * v; creux += (0.5 - a.x * 0.5 - b.x * 0.4) * v * 0.55;
 	}
-	v = (1.0 - smoothstep(0.05, 0.24, px)) * 0.30;
+	v = (1.0 - smoothstep(0.03, 0.34, px)) * 0.30;
 	if (v > 0.01) {      // rides de vent : dos arrondi, face abrupte sous le vent
 		v *= mix(smoothstep(-0.35, 0.45, cr_g(p / 27.0).x), 0.12, piste) * (0.55 + 0.45 * smoothstep(-0.4, 0.5, cr_g(p / 9.0 + 40.0).x));
 		if (v > 0.01) {
 			vec2 w = CR_V * p, q = w * vec2(0.34, 1.35) + vec2(0.0, cr_g(w * vec2(0.16, 0.35) + 5.0).x * 1.7 + cr_g(p / 11.0 + 23.0).x * 1.5); vec3 r = cr_g(q), r2 = cr_g(q * vec2(1.9, 2.3) + 17.0);
-			vec2 e = r.yz * vec2(0.34, 1.35) * -sign(r.x) * smoothstep(0.0, 0.10, abs(r.x)) * 0.30 + r2.yz * vec2(0.65, 3.1) * 0.055 * (1.0 - smoothstep(0.03, 0.10, px));
+			vec2 e = r.yz * vec2(0.34, 1.35) * -sign(r.x) * smoothstep(0.0, 0.10, abs(r.x)) * 0.30 + r2.yz * vec2(0.65, 3.1) * 0.055 * (1.0 - smoothstep(0.02, 0.13, px));
 			e.y *= e.y > 0.0 ? 1.35 : 0.75; k = e * v; creux += abs(r.x) * 0.88 * v;
 		}
 	}
-	v = 1.0 - smoothstep(0.010, 0.045, px); if (v > 0.01) { vec3 a = cr_g(p * 5.3); s += (a.yz * 0.1375 + cr_g(p * 13.0 + 7.0).yz * 0.106) * v * mix(1.0, 0.45, piste); creux -= a.x * 0.22 * v; }      // petites cuvettes et grumeaux
+	v = 1.0 - smoothstep(0.006, 0.055, px); if (v > 0.01) { vec3 a = cr_g(CR_V * p * 5.3 + (s + k) * 4.0); s += (a.yz * CR_V * 0.1375 + cr_g(p * 13.0 + 7.0).yz * 0.106 * (1.0 - smoothstep(0.006, 0.028, px))) * v * mix(1.0, 0.45, piste); creux -= a.x * 0.22 * v; }      // petites cuvettes et grumeaux ; tournées et tordues par ce qui précède, sinon leur grille se lit en vue rasante
 	v = 1.0 - smoothstep(0.003, 0.012, px); if (v > 0.01) s += (cr_g(p * 41.0).yz * 0.16 + cr_g(p * 23.0 + 5.0).yz * 0.10) * v;      // grain
 	creux = clamp(creux, 0.0, 1.0); return s + k * CR_V;
 }

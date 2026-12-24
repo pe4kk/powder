@@ -6,7 +6,7 @@ func _initialize() -> void:
 	Relais.coupe = true
 	var img := ""; for a in OS.get_cmdline_user_args(): if a.begins_with("--image="): img = a.substr(8)
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; await process_frame
-	var b := Reseau.new(); b.fiche = [3, 2, 1, 1]; b.nom = "Léa"; root.add_child(b)
+	var b := Reseau.new(); b.fiche = [3, 2, 1, 1, 5]; b.nom = "Léa"; root.add_child(b)
 	m.menu.opts.nom = "Zoé"; m._menu("amis"); ok(m.menu.page == "amis" and m.menu._box.get_child_count() > 5, "page ouverte")
 	if img != "": await photo(img + "_seul.png")
 	m._se_presenter()

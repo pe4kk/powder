@@ -53,6 +53,7 @@ var _show := 0.0                 # 0..1 : une figure est en cours (caméra)
 var _style := {"n": 0}
 var _spots := []                    # endroits des dernières figures : [position, heure]
 var run := {}                       # descente libre en cours : temps, vitesse max, sauts…
+var voie: Voie                         # film de couleur sur les itinéraires
 var chrono: Chrono
 var glades: Array = []
 var _map_seen := false
@@ -92,6 +93,7 @@ var flakes: GPUParticles3D
 var poussiere: MultiMeshInstance3D
 var hud_fig: Label                       # dernière figure
 var jauge: Jauge                         # vitesse en plus, tant qu'elle dure
+const FIG_Y := 74.0                      # bas du nom de la figure, depuis le bas de l'écran : au milieu, sous les skis
 var hud_sous: Label                      # sous son nom : à l'envers, grab, vitesse gagnée
 var _fig_n := 0                          # à quel point la figure se fête, 0 à 4
 var _fig_age := 9.0
@@ -161,6 +163,7 @@ func _ready() -> void:
 		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
 		wild.append([str(g.nom), gl]); for i in gl.size() - 1: _wild.append([gl[i], gl[i + 1], str(g.nom)])
 	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades, wild); add_child(chrono); chrono.save = not args.has("sim")
+	voie = Voie.new(core, mask, chrono.lines, tex.sun_core); add_child(voie)
 	home_spot = _first_spot()
 	skier.place(spawn.x, spawn.z, spawn_yaw)
 	body = SkierBody.new()
@@ -420,7 +423,9 @@ func _apply_options() -> void:
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
+	voie.regle(int(args.get("voie", menu.opts.get("voie", 0))), _q.neige)
 	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
+	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
 	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln if args.has("masque") or menu.lens_ok(ln) else 0)
 	var w := clampi(int(args.get("tenue", menu.opts.get("wear", 0))), 0, Monde.WEAR.size() - 1)
 	menu.stars = monde.total_stars().x; body.wear(w if args.has("tenue") or menu.wear_ok(w) else 0)
@@ -512,7 +517,7 @@ func _process(dt: float) -> void:
 		var hold := frozen or slalom.state == "count"
 		var inp := {
 			"steer": _steer_axis(dt), "tuck": Input.get_action_strength("tuck"),
-			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"),
+			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"), "grab2": Input.is_action_pressed("grab2"),
 			"flip": (Input.get_action_strength("tuck") - Input.get_action_strength("brake")) if slalom.state == "off" else 0.0,
 		}
 		if bench.on: inp = bench.input()
@@ -591,7 +596,7 @@ func _process(dt: float) -> void:
 	_ensemble(vrai)
 	var hi := roundf(smoothstep(2100.0, 3150.0, v_pos.y) * 24.0) / 24.0      # par paliers : le ciel n'est repeint que lorsqu'il change
 	if hi != _high: _high = hi; sky_mat.set_shader_parameter("high", hi)
-	terrain.update(camera.position); rocks.suit(camera.position)
+	terrain.update(camera.position); rocks.suit(camera.position); voie.update(dt, v_pos)
 	frames += 1
 	if args.has("profil"): _profile()
 	if args.has("mesure"): _mesure()
@@ -765,7 +770,7 @@ func _pilot() -> Dictionary:
 
 func _inputs() -> void:
 	var keys := {"left": [KEY_LEFT, KEY_A, KEY_Q], "right": [KEY_RIGHT, KEY_D], "tuck": [KEY_UP, KEY_W, KEY_Z], "brake": [KEY_DOWN, KEY_S],
-		"jump": [KEY_SPACE], "reset": [KEY_R], "replace": [KEY_T], "camera": [KEY_C], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "lift": [KEY_E], "fullscreen": [KEY_F11]}
+		"jump": [KEY_SPACE], "reset": [KEY_R], "replace": [KEY_T], "camera": [KEY_C], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "lift": [KEY_E], "grab2": [KEY_V], "fullscreen": [KEY_F11]}
 	for act in keys:
 		if not InputMap.has_action(act): InputMap.add_action(act, 0.15)
 		for k in keys[act]:
@@ -778,7 +783,7 @@ func _inputs() -> void:
 	for act in pads:
 		var j := InputEventJoypadMotion.new(); j.axis = pads[act][0]; j.axis_value = pads[act][1]; InputMap.action_add_event(act, j)
 	var b := InputEventJoypadButton.new(); b.button_index = JOY_BUTTON_A; InputMap.action_add_event("jump", b)
-	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER], ["lift", JOY_BUTTON_RIGHT_SHOULDER]]:
+	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER], ["lift", JOY_BUTTON_RIGHT_SHOULDER], ["grab2", JOY_BUTTON_RIGHT_STICK]]:
 		var jb := InputEventJoypadButton.new(); jb.button_index = e[1]; InputMap.action_add_event(e[0], jb)
 
 ## vue de côté pour les captures
@@ -1212,10 +1217,10 @@ func _build_ui() -> void:
 	var cl := CanvasLayer.new(); add_child(cl)
 	ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(ui)
-	# vitesse seule, en bas à droite ; la figure juste au-dessus
+	# vitesse seule, en bas à droite ; la figure au milieu de l'écran
 	hud_speed = _label(96, Color.WHITE, police_gras); hud_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud_speed.text = "0"; _place(hud_speed, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -30))
-	hud_fig = _label(54, Color.WHITE, police); hud_fig.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_fig, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -176))
-	hud_sous = _label(36, Color.WHITE, police); hud_sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _place(hud_sous, Control.PRESET_BOTTOM_RIGHT, Vector2(-70, -138))
+	hud_fig = _label(54, Color.WHITE, police); hud_fig.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_fig, Control.PRESET_CENTER_TOP, Vector2.ZERO)
+	hud_sous = _label(36, Color.WHITE, police); hud_sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_sous, Control.PRESET_CENTER_TOP, Vector2.ZERO)
 	hud_fig.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; var ecl := ShaderMaterial.new(); ecl.shader = load("res://shaders/eclat.gdshader"); hud_fig.material = ecl
 	# nom de la piste, à côté de la petite carte, deux secondes
 	hud_piste = _label(50, Color.WHITE, police); _place(hud_piste, Control.PRESET_BOTTOM_LEFT, Vector2(306, -46)); hud_piste.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -1226,10 +1231,10 @@ func _build_ui() -> void:
 	for l in [hud_title, hud_time, hud_info]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud_panel.add_child(l)
 	jauge = Jauge.new(police, police_gras); _place(jauge, Control.PRESET_TOP_RIGHT, Vector2(-70, 44))
 	hud_fps = _label(28, Color.WHITE); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(114, 26)); hud_fps.z_index = 1      # au-dessus du menu : on lit l'effet de chaque choix
-	# découvertes : une ligne en bas, au milieu
-	hud_find = _label(36, Color.WHITE, police); hud_find.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_find, Control.PRESET_CENTER_BOTTOM, Vector2(0, -118)); hud_find.visible = false; hud_found = hud_find
+	# découvertes, nouvelles figures : une ligne en haut, au milieu
+	hud_find = _label(36, Color.WHITE, police); hud_find.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_find, Control.PRESET_CENTER_TOP, Vector2(0, 40)); hud_find.visible = false; hud_found = hud_find
 	# rappel des commandes, seulement au début
-	hud = _label(32, Color.WHITE, police); hud.text = "Tourner  ← →     Schuss  ↑     Freiner  ↓     Sauter  Espace\nEn l'air : tourner  ← →     saltos  ↑ ↓     grab  Espace\nRevenir sur la piste  T     Plan  M     Menu  Échap"
+	hud = _label(32, Color.WHITE, police); hud.text = "Tourner  ← →     Schuss  ↑     Freiner  ↓     Sauter  Espace\nEn l'air : tourner  ← →     saltos  ↑ ↓     grab  Espace ou V\nRevenir sur la piste  T     Plan  M     Menu  Échap"
 	_place(hud, Control.PRESET_CENTER_TOP, Vector2(0, 250)); hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var maptex: Texture2D = ResourceLoader.load_threaded_get("res://data/map.jpg")
 	for i in glades.size():
@@ -1374,7 +1379,7 @@ func _amis(id: String) -> void:
 	if menu.page == "amis": menu.open("amis")
 
 func _se_presenter() -> void:
-	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, int(menu.opts.get("skis", 0)), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1))])
+	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, int(menu.opts.get("skis", 0)), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1)), body.porte])
 
 func _ensemble(dt: float) -> void:
 	reseau.update(dt)
@@ -1435,8 +1440,7 @@ static func _pour_cent(x: float) -> String: return ("+ %.1f %%" % (x * 100.0)).r
 ## n = à quel point elle se fête (Figures.niveau) : plus grande, plus chaude, plus longtemps, et un accord de plus en plus plein
 func _figure(t: String, n := 0, sous := "") -> void:
 	var c: Color = Figures.TEINTES[n]; hud_fig.text = t; hud_sous.text = sous; _fig_n = n; _fig_age = 0.0; _fig_t = [2.0, 2.4, 2.8, 3.3, 4.2][n]
-	var y := -176.0 if sous != "" else -140.0; hud_fig.offset_top = y; hud_fig.offset_bottom = y
-	var taille: int = [54, 58, 66, 76, 88][n]; var w := police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x; taille = mini(taille, int(taille * 730.0 / w)); w = minf(w, 730.0)      # jamais devant le skieur
+	var taille: int = [54, 58, 66, 76, 88][n]; var w := police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x; taille = mini(taille, int(taille * 1200.0 / w)); w = minf(w, 1200.0)
 	hud_fig.add_theme_font_size_override("font_size", taille); hud_fig.add_theme_color_override("font_color", c); hud_fig.add_theme_color_override("font_outline_color", Color(0.08, 0.12, 0.27, 0.16 + 0.05 * n)); hud_fig.reset_size()
 	var m: ShaderMaterial = hud_fig.material; m.set_shader_parameter("fin", Figures.TEINTES[2] if n == 4 else c); m.set_shader_parameter("large", w)
 ## fêtée : le nom, ce qu'elle rapporte, et son accord ; un nouveau rang, plus rare, garde le sien
@@ -1796,7 +1800,8 @@ func _update_hud(dt: float) -> void:
 	_piste_t -= dt; hud_piste.modulate.a = clampf(_piste_t * 2.0, 0.0, 1.0); hud_piste.visible = _piste_t > 0.0 and not hide
 	_fig_t -= dt; hud_fig.modulate.a = clampf(_fig_t * 2.0, 0.0, 1.0); hud_fig.visible = _fig_t > 0.0 and not hide; hud_sous.visible = hud_fig.visible; hud_sous.modulate.a = hud_fig.modulate.a
 	if hud_fig.visible:                  # arrive d'un petit bond, d'autant plus franc qu'elle est difficile
-		_fig_age += dt; hud_fig.pivot_offset = hud_fig.size; hud_fig.scale = Vector2.ONE * (1.0 + (0.04 + 0.05 * _fig_n) * exp(-_fig_age * 5.0) * cos(_fig_age * 11.0)); hud_fig.material.set_shader_parameter("t", _fig_age if _fig_n >= 3 else 9.0)
+		hud_fig.position = Vector2((ui.size.x - hud_fig.size.x) * 0.5, ui.size.y - FIG_Y - hud_fig.size.y + (0.0 if hud_sous.text != "" else 30.0)); hud_sous.reset_size(); hud_sous.position = Vector2((ui.size.x - hud_sous.size.x) * 0.5, ui.size.y - FIG_Y - 10.0)
+		_fig_age += dt; hud_fig.pivot_offset = hud_fig.size * Vector2(0.5, 1.0); hud_fig.scale = Vector2.ONE * (1.0 + (0.04 + 0.05 * _fig_n) * exp(-_fig_age * 5.0) * cos(_fig_age * 11.0)); hud_fig.material.set_shader_parameter("t", _fig_age if _fig_n >= 3 else 9.0)
 	if not hide: jauge.suivre(skier, dt)
 	else: jauge.visible = false
 	var racing := slalom.state in ["run", "count"] and not hide
@@ -1810,7 +1815,7 @@ func _update_hud(dt: float) -> void:
 		"info": "Porte %d / %d" % [mini(slalom.next, slalom.gates.size() - 1), slalom.gates.size() - 1] + ("" if slalom.best.is_empty() else "   Record " + GameMenu.fmt(slalom.best.time))}
 	hud_panel.visible = not c.is_empty() and not hide
 	if hud_panel.visible:
-		var tt: String = c.title if c.has("title") and str(c.title).begins_with("Slalom") else "Chrono  ·  " + str(c.title)
+		var tt := str(c.title)
 		if hud_title.text != tt: hud_title.text = tt; _fit_panel()
 		hud_time.visible = c.time >= 0.0
 		if hud_time.visible: hud_time.text = GameMenu.fmt(c.time)

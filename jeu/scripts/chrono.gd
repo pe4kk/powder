@@ -100,7 +100,7 @@ func _glade(nm: String, raw: PackedVector2Array, flags: Array, wide := 3.6) -> D
 	var a := _gate(p, 3); var b := _gate(p, p.size() - 3); a[2] = wide + 0.4; b[2] = wide + 0.4; var sd := 1.0
 	for k in range(10, p.size() - 8, 9):
 		var d := (p[k + 1] - p[k - 1]).normalized(); var q := p[k] + Vector2(-d.y, d.x) * sd * wide; sd = -sd
-		flags.append([Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y) + (PI if sd > 0.0 else 0.0)).scaled(Vector3.ONE * 1.3), Vector3(q.x, hf.height(q.x, q.y), q.y)), Color(0.10, 0.75, 0.32) if wide < 5.0 else Color(0.98, 0.50, 0.05)])
+		flags.append([Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y) + (PI if sd > 0.0 else 0.0)).scaled(Vector3.ONE * 1.3), Vector3(q.x, hf.height(q.x, q.y), q.y)), Color(0.10, 0.75, 0.32) if wide < 5.0 or Voie.bois(nm) else Color(0.98, 0.50, 0.05)])
 	return {"name": nm, "diff": "freeride", "p": p, "s0": 3, "s1": p.size() - 3, "a": a, "b": b, "glade": true}
 
 func medal(nm: String, t: float) -> String:

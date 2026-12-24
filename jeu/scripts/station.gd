@@ -828,7 +828,7 @@ func _marks(pistes: Array) -> void:
 		for i in pts.size() - 1: total += pts[i].distance_to(pts[i + 1])
 		var s := 0.0
 		var next := 12.0
-		var count := 0
+		var disque := 36.0                 # prochaine pancarte : une tous les 84 m ; sa place prise, elle passe au jalon suivant
 		for i in pts.size() - 1:
 			var L := pts[i].distance_to(pts[i + 1])
 			if L < 0.01: continue
@@ -846,14 +846,15 @@ func _marks(pistes: Array) -> void:
 					if used.has(g) or mask.building(q.x, q.y) > 0.2 or crossing.call(q): continue
 					used[g] = true
 					var pos := Vector3(q.x, _ground(q.x, q.y) - hf.bump(q.x, q.y) * 0.5, q.y)      # planté dans le rebord : de loin, où le terrain ne le montre plus, il ne flotte pas
-					if side > 0.0 and count % 7 == 1 and String(p["name"]) != "":
+					if side > 0.0 and next >= disque and String(p["name"]) != "":
+						disque = maxf(disque, next - 42.0) + 84.0
 						var yaw := atan2(-d.x, -d.y)                       # face au skieur qui descend
 						put.call("Disque", Transform3D(Basis(Vector3.UP, yaw), pos), col)
 						var f := Vector3(sin(yaw), 0, cos(yaw))
-						_text(str(1 + int((total - next) / 175.0)), pos + Vector3(0, 2.2, 0) + f * 0.06, yaw, 0.0068, 110.0, Color.WHITE)
+						_text(str(1 + int((total - next) / 84.0)), pos + Vector3(0, 2.2, 0) + f * 0.06, yaw, 0.0068, 110.0, Color.WHITE)
 						_text(String(p["name"]), pos + Vector3(0, 1.93, 0) + f * 0.06, yaw, 0.0021, 45.0, Color.WHITE)
 					else: put.call("JalonD" if side > 0.0 else "JalonG", Transform3D(Basis(Vector3.UP, randf() * TAU), pos), col)
-				next += 24.0; count += 1
+				next += 24.0
 			s += L
 		# flèche de direction au départ de chaque piste nommée
 		if String(p["name"]) != "" and total > 120.0 and not signed.has(p["name"]):
