@@ -15,7 +15,8 @@ Il fait passer les paquets sans les lire, ne garde rien, et ne montre à personn
 cd relais && CLOUDFLARE_API_TOKEN=… npx wrangler deploy      # jeton « Edit Cloudflare Workers », jamais dans le dépôt
 ```
 
-Puis écrire l'adresse obtenue (`wss://powder-relais.….workers.dev`) dans `ADRESSE`.
+En service : `powder-relais.powder-ski.workers.dev` (depuis le 2026-12-24). Dans l'environnement cloud `powder`, la clé est ajoutée toute seule aux demandes
+vers `api.cloudflare.com` : donner à `CLOUDFLARE_API_TOKEN` une valeur bidon, et `CLOUDFLARE_ACCOUNT_ID` lu par l'API.
 
 ## Essayer sur place
 

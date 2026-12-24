@@ -20,6 +20,7 @@ func img(n: String) -> void:
 	root.disable_3d = false; for i in 3: await process_frame
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s_%s.png" % [a[0], n]); root.disable_3d = true
 func _initialize() -> void:
+	Relais.coupe = true
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; root.disable_3d = true
 	for i in 5: await process_frame
 	var vite: bool = not OS.get_cmdline_user_args().is_empty()      # avec images : seulement la souris et les vues, les listes sont vérifiées sans écran

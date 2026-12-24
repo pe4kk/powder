@@ -119,6 +119,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - Le snowpark se pose en dernier sur le terrain (`tools/make_parc.py data`, relançable : il repart de `tools/parc_base.npz`). Après un changement de relief : `bake_sun.py data`, puis `make_map.py`.
 - Une correction de position (sortir d'un mur, remonter sur un toit) ne doit jamais devenir de la vitesse : c'était la cause des envols à 250 km/h.
 - Sapins de loin : `sapin_loin.gd` ; densité au fond par `Forest.DENSE` (1 par défaut, 2 plus dense). Sièges montants : réglages `PRISE` dans `skier.gd`, quais `QUAIS` dans `station.gd`.
+- Essais automatiques : `Relais.coupe = true` pour ne pas aller sur Internet ; `-- --relais=ws://…` pour passer par un relais (`relais/README.md`).
 - Après une chute filmée en mode test (`--choc`), Godot peut planter en quittant : connu, sans effet en jeu.
 
 ### Commandes (depuis `jeu/`)
@@ -158,7 +159,7 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 
 - Ses réponses du 2026-12-23 vers 23 h : continuer à **embellir la Haute** (bâtiments, rochers, ciel, skieur) ; continuer l'**optimisation, surtout « Très légère »** (30 images/s chez son ami sans carte graphique, but 40), sans abîmer le jeu ;
   snowpark (troisièmes sauts) : rapidement ; envols sur les cailloux : pas grave si très rare ; points : plus tard ; forêt vide : plus tard, avec lui, ne pas y toucher seul ; Fond Blanc et Bois de l'Ours sur le plan : libre.
-- **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord) ; première version faite. Règle (2026-12-24) : on doit pouvoir jouer ensemble **sans être sur le même wifi**, quelle que soit la box. Relais écrit et essayé sur place (`relais/`, `relais.gd`) ; **reste à le mettre en ligne** (compte Cloudflare gratuit de l'utilisateur, puis `ADRESSE` dans `relais.gd` ; choisir un sous-domaine neutre, sans son nom). **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
+- **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord) ; première version faite. Règle (2026-12-24) : on doit pouvoir jouer ensemble **sans être sur le même wifi**, quelle que soit la box. Relais **en ligne** depuis le 2026-12-24 (`relais/`, compte Cloudflare gratuit de l'utilisateur, `ADRESSE` dans `relais.gd`) ; attendre son essai avec un ami. Changer le format des échanges : augmenter `VERSION` dans `reseau.gd`. **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
 - **Nuit du 24** : deux tours d'agents faits (artiste, skieur, optimisation) et livrés. Restes notés par eux : sillage pâle et sapins proches « papier plié » en Haute, parois à remodeler, Double Cork 720 encore facile pour un très bon joueur, un immeuble où l'on entre encore vers (-1745, 2442).
 
 Questions posées à l'utilisateur, sans réponse : le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop

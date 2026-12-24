@@ -4,7 +4,8 @@ class_name Relais
 extends RefCounted
 
 signal peer_disconnected(id: int)
-const ADRESSE := ""                    # wss://… du relais en service ; vide : pas de relais, connexion directe seulement
+const ADRESSE := "wss://powder-relais.powder-ski.workers.dev"      # le relais en service ; vide : pas de relais, connexion directe seulement
+static var coupe := false              # essais automatiques : ne pas aller sur Internet
 const LOT := 0.09                      # les poses partent groupées, une dizaine de messages par seconde : le relais gratuit en compte 100 000 par jour
 const LOURD := 12000                   # octets en attente : la connexion ne suit pas, mieux vaut sauter des poses que prendre du retard
 
@@ -21,7 +22,7 @@ var _fini := false
 
 static func adresse() -> String:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--relais="): return a.substr(9)
-	return ADRESSE
+	return "" if coupe else ADRESSE
 
 func ouvrir() -> int: return _aller("/ouvrir")
 func rejoindre(c: String) -> int: return _aller("/salle/" + c)

@@ -48,6 +48,7 @@ var _t := 0.0
 var _envoi := 0.0
 var _h := 0.0
 var _attente := 0.0
+var _hote_vu := 0.0                    # dernier signe de celui qui invite (il donne l'heure chaque seconde)
 var _dernier := PackedByteArray()
 var _sales := {}                       # id -> paquets illisibles
 var _repos := {}                       # pose de repos des os
@@ -212,8 +213,10 @@ func update(dt: float) -> void:
 	elif st == MultiplayerPeer.CONNECTION_DISCONNECTED: quitter("La partie est finie."); return
 	while _pair != null and _pair.get_available_packet_count() > 0:
 		var de: int = _pair.get_packet_peer(); var b: PackedByteArray = _pair.get_packet()
+		if de == 1: _hote_vu = _t
 		if b.size() >= 5 and b.size() <= 2000: _lire(de, b)
 	if _pair == null: return
+	if etat == "ami" and relaye() and _t - _hote_vu > 20.0: quitter("La partie est coupée : celui qui invitait ne répond plus."); annonce.emit("La partie est coupée"); return      # son PC s'est éteint d'un coup
 	if moi == 1 and ensemble():
 		_h -= dt
 		if _h <= 0.0 and horloge.is_valid(): _h = 1.0; var b := _paquet(HEURE, 1); b.resize(13); b.encode_double(5, horloge.call()); _dire(b, 0, 0, false)
@@ -235,7 +238,7 @@ func _lire(de: int, b: PackedByteArray) -> void:
 			for k in amis:
 				if k != de: _dire(_carte(k, amis[k].nom, amis[k].fiche), de)
 			_dire(_carte(de, a.nom, a.fiche), 0, de); annonce.emit(a.nom + " arrive")
-		ACCUEIL: etat = "ami"; change.emit(); annonce.emit("Tu as rejoint la partie")
+		ACCUEIL: etat = "ami"; _hote_vu = _t; change.emit(); annonce.emit("Tu as rejoint la partie")
 		REFUS: quitter("Vous n'avez pas la même version du jeu : mettez-la à jour tous les deux."); change.emit()
 		FICHE:
 			if b.size() < 9 or (not hote and id == moi): return

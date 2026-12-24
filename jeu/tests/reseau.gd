@@ -5,8 +5,9 @@ func ok(c: bool, t: String) -> void: print("RESEAU %s  %s" % ["ok    " if c else
 func tours(l: Array, n: int) -> void:
 	for i in n:
 		for r: Reseau in l: r.update(0.016)
-		OS.delay_msec(2)
+		OS.delay_msec(12 if Relais.adresse().begins_with("wss") else 2)      # par Internet, le trajet compte
 func _initialize() -> void:
+	Relais.coupe = true
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.close(); m.set_process(false)
 	seed(5); var bons := 0; var vus := 0
 	for i in 3000:
@@ -94,4 +95,8 @@ func _initialize() -> void:
 	if relais: R[1].rejoindre("222-222"); tours([R[1]], 300)
 	else: R[1].rejoindre_adresse("127.0.0.1", 24599); for i in 900: R[1].update(0.016)
 	ok(R[1].etat == "seul" and R[1].souci.begins_with("Pas de réponse"), "personne au bout : « %s »" % R[1].souci)
+	if relais:                                                         # celui qui invite s'éteint sans prévenir
+		R[0].inviter(); tours(R, 200); R[1].rejoindre(R[0].code); tours(R, 250); var la: bool = R[1].etat == "ami"
+		for i in 1300: R[1].update(0.016)
+		ok(la and R[1].etat == "seul" and R[1].souci.contains("ne répond plus"), "l'hôte s'éteint d'un coup : « %s »" % R[1].souci)
 	print("RESEAU bilan : %d défauts" % mal); quit()

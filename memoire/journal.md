@@ -3,9 +3,9 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2026-12-24 · Multijoueur sans être sur le même wifi (relais prêt, pas encore en ligne)
-- Avant, entre deux maisons, tout dépendait de la box (UPnP). Nouveau : `relais/`, un petit programme gratuit chez Cloudflare vers lequel chacun se connecte ; code de six signes, adresses Internet jamais montrées. Si le relais ne répond pas (8 s), le jeu repasse par la box.
-- Vérifié sur une seule machine, avec le vrai programme du relais : `tests/reseau.gd` et `tests/amis.gd` par les deux chemins, `relais/essai.mjs` (salle pleine, inondation, départs), relais injoignable, `tests/menu.gd`. **Pas essayé par Internet** : il faut d'abord le mettre en ligne et remplir `ADRESSE`.
+## 2026-12-24 · Multijoueur sans être sur le même wifi : relais en ligne
+- Avant, entre deux maisons, tout dépendait de la box (UPnP). Nouveau : `relais/`, un petit programme gratuit chez Cloudflare vers lequel chacun se connecte ; code de six signes, adresses Internet jamais montrées. S'il ne répond pas (8 s), le jeu repasse par la box. Si le PC de celui qui invite s'éteint, les amis l'apprennent en 10 à 20 s.
+- Vérifié à travers Internet, depuis une seule machine : `tests/reseau.gd` (3 joueurs), `tests/amis.gd` (le jeu entier), `relais/essai.mjs` (salle pleine, inondation, départs) ; trajet 50 à 60 ms, mouvement lisse. Chemin direct toujours bon. **Pas encore essayé entre deux vrais PC** ; consommation de l'offre gratuite calculée, pas mesurée.
 
 ## 2026-12-24 · Bords de piste, câbles, amorti, bâtons
 - **Bords** : la poudreuse dépasse maintenant la piste de 27 à 57 cm presque partout, avec la coupure de la dameuse et des petits blocs de neige ; l'ombre large et découpée est partie. Pas de marche autour des petits îlots (poteaux, arbres), des gares, des sauts ni du snowpark.

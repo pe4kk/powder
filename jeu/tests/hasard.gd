@@ -76,6 +76,7 @@ func voir() -> void:
 	if c.sounds.size() > 6: faute("sons du chrono jamais joués")
 	if st == "off" and not fige and m.run.is_empty(): faute("à ski, mais descente non suivie (ni chrono, ni étoiles, ni remontées)")
 func _initialize() -> void:
+	Relais.coupe = true
 	OS.add_logger(guet); var a := OS.get_cmdline_user_args(); var g := int(a[0]) if a.size() > 0 else 1; seed(g); var total := int(a[1]) if a.size() > 1 else 6000
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; var s: Skier = m.skier; var o0 := 0; var n0 := 0; var mem := 0; var hz := RandomNumberGenerator.new(); hz.seed = g; var rs := {}
 	var i := 0; var W := Vector2.ZERO

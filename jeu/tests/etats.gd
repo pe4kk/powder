@@ -20,6 +20,7 @@ func bouton(t: String) -> void:
 func finir_slalom() -> void:
 	m.slalom.next = m.slalom.gates.size() - 1; var f: Dictionary = m.slalom.gates[-1]; var q: Vector2 = f.c - f.d * 8.0; s.place(q.x, q.y, atan2(f.d.x, f.d.y)); s.vel = Vector3(f.d.x, 0, f.d.y) * 15.0; m.slalom._prev = q; await wait(1.5)
 func _initialize() -> void:
+	Relais.coupe = true
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; s = m.skier; m.slalom.save = false; m.chrono.save = false; m.chrono.best = {}
 	# slalom lancé tout de suite depuis l'accueil, avec une chute : ensuite, chrono, étoiles et remontées doivent marcher
 	await bouton("Slalom"); await wait(3.2); s._crash("Chute"); await wait(3.0); await finir_slalom(); dit(m.slalom.state == "done", "slalom fini")

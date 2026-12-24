@@ -24,6 +24,6 @@ for (let i = 0; i < 400; i++) L[5].send(Buffer.from([0, 0, 1])); await dort(600)
 ok(h.recus.filter((m) => m[0] === 0 && m[1] === 2).length === 3, "celui qui invite apprend les trois départs");
 const t = []; for (let i = 0; i < 100; i++) { const a = performance.now(); const k = L[6].recus.length; h.send(Buffer.concat([Buffer.from([0, 0]), Buffer.alloc(700)])); while (L[6].recus.length === k) await dort(1); t.push(performance.now() - a); await dort(90); }
 t.sort((a, b) => a - b); ok(t[98] < 500, `trajet : moitié sous ${t[50].toFixed(0)} ms, pire ${t[99].toFixed(0)} ms`);
-h.terminate(); await dort(500); ok(L[0].readyState >= 2 && L[6].readyState >= 2, "celui qui invite disparaît : la partie se ferme");
+const t0 = Date.now(); h.terminate(); while (L[0].readyState < 2 && Date.now() - t0 < 20000) await dort(50); await dort(200); ok(L[0].readyState >= 2 && L[6].readyState >= 2, `celui qui invite disparaît : la partie se ferme en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 ok((await va("/salle/" + h.code)).refus === 404, "son code ne marche plus");
 console.log("RELAIS bilan :", mal, "défauts"); process.exit(mal ? 1 : 0);
