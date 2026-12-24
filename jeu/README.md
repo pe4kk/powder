@@ -150,6 +150,9 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 - Sons : synthétisés par `tools/make_sounds.py` (aucun enregistrement tiers).
 - Personnage : MakeHuman / MPFB2 (assets système CC0), généré par `tools/make_human.py`, habillé par `tools/tenue/` (tissus simulés dans Blender) puis `tools/make_outfit.py` ; tout est relancé par `tools/tenue/fabrique.sh`.
 - Autres skieurs : même corps et mêmes vêtements que le joueur, allégés en 3 niveaux par `tools/bake_foule.gd` puis `tools/make_foule.py` (écrit `data/foule.bin` et les passagers assis `tools/assis.json`, repris par `tools/make_station.py`).
+- Au bout d'une piste, un skieur prend la suivante, va à la file d'un télésiège, déchausse près des maisons ou s'arrête au bord (`data/gens.json`, écrit par `tools/place_gens.gd`, environ 6 min, à relancer si le relief, les pistes, les remontées ou `data/village.json` changent). Personne n'apparaît ni ne disparaît sous les yeux du joueur ; quand c'est inévitable, en fondu (`foule_fondu.gdshader`, posé seulement le temps du fondu).
+- Gens à pied, à table, en file ou qui discutent : `scripts/passants.gd`. Même corps que les skieurs ; les mouvements sont composés par `tools/bake_passants.gd -- DOSSIER` puis rangés par `tools/make_passants.py DOSSIER data/foule.bin data/passants.bin` (à relancer après tout nouveau `foule.bin`, avec `tools/foule_pose.json`, que `bake_foule.gd` réécrit) et joués par la carte graphique (`foule.gdshaderinc`).
+- Contrôles : `tests/banc.sh foule --duree=150` compte les apparitions et disparitions visibles, les gens figés ou dans un mur ; `tests/foule_img.gd` fait des images.
 
 ## Pour le développement
 

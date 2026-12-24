@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vie de la station : lampadaires, râteliers à skis, tables de terrasse, bonshommes de neige et gens arrêtés. Usage : make_village.py data
+"""Vie de la station : lampadaires, râteliers à skis, tables de terrasse, bonshommes de neige (« gens » ne sert plus : voir tools/place_gens.gd). Usage : make_village.py data
 Écrit data/village.json : listes de [x, z, cap]. À lancer avant bake_glow.py (les lampes éclairent la neige au crépuscule)."""
 import sys, json, math, numpy as np
 from PIL import Image

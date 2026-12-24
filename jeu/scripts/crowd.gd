@@ -71,6 +71,7 @@ var _mine := []                 # [tronçon, distance] du joueur
 var _mine_t := 0.0
 var _me := Vector3.ZERO
 var _turn := 0
+var _yeux := 0                     # regards encore permis dans cette image (vu)
 var _shut := PackedByteArray()     # coupe en cours : places prises, tous les 50 cm de -12 à 12 m
 var _budget := 0                   # coupes encore permises dans cette image
 var station_: Station
@@ -260,7 +261,7 @@ func vu(p: Vector3, loin := 0.0) -> bool:
 	if l < 6.0: return true
 	var r := f.cross(Vector3.UP).normalized(); var u := r.cross(f)
 	if z < 0.0 or absf(d.dot(r)) > z * tx * 1.06 + 2.0 or absf(d.dot(u)) > z * ty * 1.06 + 2.0: return false
-	var q := p + Vector3(0, 1.8, 0); var n := clampi(int(l / 6.0), 3, 48)
+	var q := p + Vector3(0, 1.8, 0); var n := clampi(int(l / 8.0), 3, 36)
 	for i in range(1, n): var a := o.lerp(q, float(i) / n); if hf.height(a.x, a.z) > a.y + 0.5: return false
 	return true
 
@@ -271,7 +272,8 @@ func _respawn(w: One, me: Vector3) -> void:
 	var bon := func(k: int, s: float) -> bool:      # ni trop près, ni sous ses yeux (très loin, un fondu suffit)
 		var q := _pt(paths[k], s); var d := q.distance_to(q0)
 		if d > 450.0 or d < (25.0 if _coupe else 60.0) or (quiet and paths[k].name == "Cachette"): return false
-		return _coupe or d > 320.0 or not vu(Vector3(q.x, hf.height(q.x, q.y), q.y))
+		if _coupe or d > 320.0: return true
+		_yeux -= 1; return _yeux >= 0 and not vu(Vector3(q.x, hf.height(q.x, q.y), q.y))
 	if idx % 3 != 0 and _rng.randf() < 0.8:      # petits groupes : deux amis suivent le premier
 		var l := who[idx - idx % 3]
 		if l.path >= 0 and l.arret == null and not paths[l.path].bout and _room(l.path):
@@ -312,7 +314,7 @@ func update(dt: float, me: Vector3) -> void:
 	_mine_t -= dt
 	if _mine_t <= 0.0 or _coupe: _mine_t = 0.5; _locate(me)
 	# à plus de 45 m : calcul complet 30 fois par seconde (15 en Très légère) (chacun son tour), glissade entre deux ; l'écart est rattrapé en glissant, jamais d'un coup
-	_turn += 1; _budget = 5; var every := clampi(int(pas / dt + 0.1), 1, 16) if dt > 0.0 else 1
+	_turn += 1; _budget = 5; _yeux = 3; var every := clampi(int(pas / dt + 0.1), 1, 16) if dt > 0.0 else 1
 	for i in who.size():
 		var w := who[i]; w.wait -= dt; w.acc += dt
 		var off := w.path >= 0 and w.fall <= 0.0 and not w.fresh and every > 1 and w.pos.distance_squared_to(me) > 2025.0

@@ -64,6 +64,7 @@ class Un:
 	var side := 1.0
 	var spin := 0.0
 	var cool := 0.0
+	var calme := false
 	var du := 0.0                # temps pas encore calculé
 	var skis := false            # skis aux pieds : posé sur la pente, pas debout à la verticale
 
@@ -77,7 +78,6 @@ var few := 1.0
 var _specs := []                 # [place, sorte, données, déjà là]
 var _files := {}                 # file -> [Un] dans l'ordre
 var _rng := RandomNumberGenerator.new()
-var _scan := 0.0
 var _tour := 0
 var _elan := Vector3.ZERO
 var _me := Vector3.ZERO
@@ -96,8 +96,10 @@ func _init(c: Crowd) -> void:
 		_specs.append([box.get_center(), "boucle", q, []])
 	for i in gens.files.size(): var q: Array = gens.files[i].place[0]; _specs.append([Vector2(q[0], q[1]), "file", i, []]); _files[i] = []
 	for s in _specs: k += 1; s.append(k)
-	for q in 2:                                              # les deux matières des fondus prêtes d'avance : pas d'à-coup la première fois
-		var mi := MeshInstance3D.new(); mi.mesh = (_mod if q == 0 else Crowd._models)[2]; mi.material_override = _fondus[2] if q == 0 else Crowd.fondus()[2]; mi.position = Vector3(0, -500, 0); mi.scale = Vector3.ONE * 0.01; mi.ignore_occlusion_culling = true; mi.extra_cull_margin = 16000.0; mi.set_instance_shader_parameter("fondu", 0.5); _prets.append(mi); add_child(mi)
+	for q in 3:                                              # les matières jamais vues au départ prêtes d'avance : pas d'à-coup la première fois
+		var mi := MeshInstance3D.new(); mi.mesh = (Crowd._models if q == 0 else _mod)[2]; mi.material_override = [Crowd.fondus()[2], _fondus[2], null][q]; mi.position = Vector3(0, -500, 0); mi.scale = Vector3.ONE * 0.01; mi.ignore_occlusion_culling = true; mi.extra_cull_margin = 16000.0
+		if q < 2: mi.set_instance_shader_parameter("fondu", 0.5)
+		_prets.append(mi); add_child(mi)
 var _prets := []
 
 static func charge() -> void:
@@ -142,6 +144,7 @@ func _met(u: Un, k: String, v) -> void: for q: MeshInstance3D in u.pieces: q.set
 
 ## change de mouvement en douceur ; phase < 0 : au hasard ; tours : durée d'un tour (0 : celle du mouvement, négative : à l'envers)
 func joue(u: Un, nom: String, fondu := 0.35, phase := -1.0, duree := 0.0) -> void:
+	u.calme = false
 	if u.clip == nom and duree == 0.0: return
 	if u.dmele != 0.0: u.a = u.b; u.dmele = 0.0      # le précédent n'était pas fini : on part de lui
 	var c: Array = clips[nom]; var d: float = duree if duree != 0.0 else c[2]; var v := Vector4(c[0], c[1], d, fposmod((_rng.randf() if phase < 0.0 else phase) - heure / d, 1.0))
@@ -173,24 +176,30 @@ func _pose(u: Un) -> void:
 
 # ------------------------------------------------------------------ qui est là
 func _voisins(me: Vector3, coupe: bool) -> void:
-	var R := portee(); var q := Vector2(me.x, me.z); var cree_ := 0
-	for s in _specs:
-		var d: float = (s[0] as Vector2).distance_to(q); var marge := 45.0 if s[1] == "boucle" else 0.0
-		if s[3].is_empty():
-			if d > R + marge - 6.0 or not _garde(s): continue
-			if cree_ > 5 and not coupe: continue             # quelques-uns par passage
-			_installe(s, coupe); cree_ += 1
-	for u: Un in actifs.duplicate():
+	var R := portee(); var q := Vector2(me.x, me.z); var n := _specs.size(); var part := n if coupe else ceili(n / 12.0)      # un douzième des lieux par image, et une arrivée au plus
+	for i in part:
+		_tete_l = (_tete_l + 1) % n if n > 0 else 0; var s: Array = _specs[_tete_l]
+		var renfort: bool = s[1] == "file" and _files[s[2]].size() < 2      # la file s'est vidée : d'autres arrivent, quand personne ne regarde
+		if not s[3].is_empty() and not renfort: continue
+		if (s[0] as Vector2).distance_squared_to(q) > pow(R + (45.0 if s[1] == "boucle" else 0.0) - 6.0, 2.0) or not _garde(s): continue
+		if not coupe and (s[0] as Vector2).distance_squared_to(q) < pow(R - 25.0, 2.0) and crowd.vu(Vector3(s[0].x, hf.height(s[0].x, s[0].y), s[0].y)): continue
+		_installe(s, coupe)
+		if not coupe: break
+	for i in range(actifs.size() - 1, -1, -1):
+		if not coupe and (_tour + i) % 16 != 0: continue
+		var u := actifs[i]; if u.but <= 0.0: continue
 		var d := u.pos.distance_to(me)
-		if u.spec != null and u.but > 0.0 and not _garde(u.spec) and not crowd.vu(u.pos): _parti(u); continue
-		if d > R + 2.0 and u.but > 0.0 and (d > R + 60.0 or u.spec == null or u.spec[1] != "boucle"): _parti(u)
-		elif u.spec == null and u.skieur == null and u.but > 0.0 and u.etat in ["marche", "attend", "souffle", "siege", "arret"] and u.t > 3.0 and d > 30.0 and not crowd.vu(u.pos): _parti(u)      # il a fini sa journée : il s'en va quand personne ne regarde
+		if u.spec != null and not _garde(u.spec) and not crowd.vu(u.pos): _parti(u)
+		elif d > R + 2.0 and (d > R + 60.0 or u.spec == null or u.spec[1] != "boucle"): _parti(u)
+		elif u.spec == null and u.skieur == null and u.etat in ["marche", "attend", "souffle", "siege", "arret"] and u.t > 3.0 and d > 30.0 and not crowd.vu(u.pos): _parti(u)      # il a fini sa journée : il s'en va quand personne ne regarde
+var _tete_l := 0
 
 ## moins de monde quand la qualité baisse ; les files restent, plus courtes
 func _garde(s: Array) -> bool: return few >= 1.0 or s[1] == "file" or hash(s[4]) % 100 < few * 100.0
 
 func _parti(u: Un) -> void:
 	if u.fin: return
+	u.calme = false
 	u.fin = true; u.but = 0.0
 	if not crowd.vu(u.pos): u.f = 0.0
 
@@ -207,7 +216,7 @@ func _installe(s: Array, coupe: bool) -> void:
 				if not coupe and crowd.vu(u.pos): u.f = 0.0; _voile(u)
 		"file":
 			var n := 1 + roundi((1 + _rng.randi() % 3) * few)
-			for i in mini(n, gens.files[s[2]].place.size()): var q: Array = gens.files[s[2]].place[i]; var u := cree(24 + s[4] * 3 + i, _la(q), q[2], "debout_skis", coupe); u.spec = s; u.skis = true; u.file = s[2]; u.rang = i; u.etat = "attend"; u.pos.y = _sol(u, u.pos.x, u.pos.z); _files[s[2]].append(u); s[3].append(u); _pose(u)
+			for i in range(_files[s[2]].size(), mini(maxi(n, _files[s[2]].size() + 1), gens.files[s[2]].place.size())): var q: Array = gens.files[s[2]].place[i]; var u := cree(24 + s[4] * 3 + _n % 7, _la(q), q[2], "debout_skis", coupe); u.spec = s; u.skis = true; u.file = s[2]; u.rang = i; u.etat = "attend"; u.pos.y = _sol(u, u.pos.x, u.pos.z); _files[s[2]].append(u); s[3].append(u); _pose(u)
 		_:
 			var q: Array = s[2]; var assis: bool = s[1] == "assis"; var u := cree(24 + s[4] * 3, _la(q), q[2], (["assis", "assis_boit"][int(q[4])] if assis else s[1]), coupe); u.fixe = "assis" if assis else s[1]; u.spec = s; u.skis = not assis; s[3].append(u)
 			if assis: u.pos.y = q[3] + 0.02; u.size = 1.0
@@ -216,19 +225,19 @@ func _la(q: Array) -> Vector3: return Vector3(q[0], hf.height(q[0], q[1]) - 0.01
 
 # ------------------------------------------------------------------ chaque image
 func update(dt: float, me: Vector3, coupe: bool) -> void:
+	station.avance = dt                                      # les sièges seront dessinés à cet instant-là
 	heure += dt; _tour += 1; _elan = (me - _me) / dt if dt > 0.0 and me.distance_squared_to(_me) < 9.0 else Vector3.ZERO; _me = me
 	for q in 3: _mats[q].set_shader_parameter("heure", heure); _fondus[q].set_shader_parameter("heure", heure)
 	if not _prets.is_empty() and _tour > 30: for q in _prets: q.queue_free()
 	if _tour > 30: _prets = []
-	_scan -= dt
-	if _scan <= 0.0 or coupe:
-		_scan = 0.25
-		if coupe: for u: Un in actifs.duplicate(): if u.pos.distance_to(me) > portee() + 2.0 or u.spec == null: _ote(u)
-		_voisins(me, coupe)
+	if coupe: for u: Un in actifs.duplicate(): if u.pos.distance_to(me) > portee() + 2.0 or u.spec == null: _ote(u)
+	_voisins(me, coupe)
 	for k in _files: if not _files[k].is_empty(): _file(k, dt)
 	var bouge := 2 if crowd.pas > 0.05 else 1
 	for i in range(actifs.size() - 1, -1, -1):
 		var u := actifs[i]
+		if u.calme and (_tour + i) % 8 != 0: continue      # à l'arrêt, au loin : un coup d'œil de temps en temps
+		var d2 := u.pos.distance_squared_to(me); u.t += dt * (8.0 if u.calme else 1.0)
 		if u.f != u.but:
 			u.f = move_toward(u.f, u.but, dt / FONDU); _voile(u)
 		if u.f <= 0.0 and u.fin: _ote(u); continue
@@ -236,10 +245,10 @@ func update(dt: float, me: Vector3, coupe: bool) -> void:
 			u.mele += dt * u.dmele
 			if u.mele >= 1.0: u.a = u.b; u.mele = 0.0; u.dmele = 0.0; _met(u, "clip_a", u.a)
 			_geste(u)
-		var d2 := u.pos.distance_squared_to(me); u.t += dt; u.cool -= dt
+		u.cool -= dt; u.calme = d2 > 900.0 and u.etat == "la" and u.fuite_t <= 0.0 and u.f == u.but and u.dmele == 0.0 and u.tete == 0.0
 		if d2 < 196.0 or absf(u.tete) > 0.002: _regarde(u, dt, me, d2)
 		if u.etat == "la" and u.fuite_t <= 0.0:              # sur place : tout est dans la carte graphique
-			if u.fixe == "cause" and u.t > 0.0 and (_tour + i) % 8 == 0: _cause(u)
+			if u.fixe == "cause" and u.t > 0.0 and (_tour + i) % 8 == 0: _cause(u); u.calme = u.calme and u.dmele == 0.0
 			if d2 < 36.0: _evite(u, me)
 			continue
 		if d2 > 3600.0 and u.etat != "siege" and (_tour + i) % (2 * bouge) != 0: u.du += dt; continue
@@ -378,7 +387,9 @@ func _file(k: int, dt: float) -> void:
 	var o := Vector2(f.o[0], f.o[1]); var ax := Vector2(f.f[0], f.f[1]); var l: Dictionary = station.lines[int(f.l)]
 	if Vector2(_me.x, _me.z).distance_to(o) < 16.0 or not station.nacelle.is_empty() and is_same(station.nacelle.l, l): return
 	# le prochain siège vide : partir à temps pour être sur la ligne quand il arrive
-	var but := o + ax * 1.0; var px := station.place_x(l, l.places - 1); var w := Vector2(ax.y, -ax.x); if (Vector2(u.pos.x, u.pos.z) - but).dot(w) * px < 0.0: px = -px
+	var but := o + ax * 1.0; var px := 0.0; var w := Vector2(ax.y, -ax.x)
+	for n in int(l.places): var e := absf(station.place_x(l, n)); if e < 1.05: px = maxf(px, e)      # la place la plus au bord, encore au-dessus du quai
+	if (Vector2(u.pos.x, u.pos.z) - but).dot(w) * px < 0.0: px = -px
 	but += w * px; var trajet := Vector2(u.pos.x, u.pos.z).distance_to(but) / PATINE + 0.7; var s1 := _bout(l, but)
 	for i in l.n:
 		if station.occupe(i) != 0: continue
