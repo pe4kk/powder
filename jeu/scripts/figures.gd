@@ -5,8 +5,8 @@ extends Node
 
 const SAVE := "user://figures.json"
 const LEVELS := ["Facile", "Moyen", "Difficile", "Expert", "Extrême"]
-const FAMILIES := ["Rotations", "Saltos", "Corks", "Grabs", "En arrière", "Rails et box"]
-const EXPLOIT_FAMILIES := ["Grands sauts", "Montagne", "Snowpark", "Toits", "Remontées"]
+const FAMILIES := ["Rotations", "Saltos", "Corks", "Grabs", "En arrière", "Rails et box", "Misty et Rodeo", "Rewind et Late"]
+const EXPLOIT_FAMILIES := ["Grands sauts", "Montagne", "Snowpark", "Toits", "Remontées", "Enchaînements"]
 # rang, points à réunir, ce qu'il débloque (Monde.WEAR et SkierBody.LENS, à la même place). Rythme mesuré : un snowpark sans faute rapporte 8 000 à 10 000 points, une balade avec quelques figures 500 à 1 000 par minute
 const RANKS := [["Débutant", 0, ""], ["Flocon", 2000, "tenue « Ardoise »"], ["Étoile de bronze", 12000, "masque « Cuivre »"], ["Étoile d'argent", 40000, "tenue « Bordeaux »"], ["Étoile d'or", 100000, "masque « Émeraude »"],
 	["Chamois", 220000, "tenue « Chamois »"], ["Freerider", 450000, "tenue « Crépuscule »"], ["Pisteur", 850000, "tenue « Pisteur »"], ["Guide", 1500000, "masque « Opale »"], ["Légende des Arcs", 2500000, "tenue « Légende »"]]
@@ -15,22 +15,27 @@ const LIST := [
 	["180", 0, 0, "180", "un demi-tour en l'air"], ["360", 0, 0, "360", "un tour complet"], ["360net", 0, 1, "360 posé net", "un tour, reçu bien dans l'axe"],
 	["540", 0, 1, "540", "un tour et demi"], ["720", 0, 1, "720", "deux tours : il faut de la hauteur"], ["900", 0, 2, "900", "deux tours et demi"], ["1080", 0, 2, "1080", "trois tours"],
 	["1260", 0, 3, "1260", "trois tours et demi : tenir un grab fait tourner plus vite"], ["1440", 0, 3, "1440", "quatre tours, ramassé sur le grab"], ["1620", 0, 3, "1620", "quatre tours et demi"], ["1800", 0, 4, "1800", "cinq tours : une très haute barre"],
-	["1980", 0, 4, "1980", "cinq tours et demi"], ["2160", 0, 4, "2160", "six tours : la plus grande falaise du domaine"],
+	["1980", 0, 4, "1980", "cinq tours et demi"], ["2160", 0, 4, "2160", "six tours : la plus grande falaise du domaine"], ["2340", 0, 4, "2340", "six tours et demi"], ["2520", 0, 4, "2520", "sept tours"], ["2700", 0, 4, "2700", "sept tours et demi"], ["2880", 0, 4, "2880", "huit tours"], ["3240", 0, 4, "3240", "neuf tours : arriver avec tout son élan"],
 	["front", 1, 0, "Frontflip", "↑ en l'air : salto avant"], ["back", 1, 0, "Backflip", "↓ en l'air : salto arrière"], ["salto180", 1, 1, "Salto 180", "un salto et un demi-tour"],
 	["dback", 1, 2, "Double backflip", "garder ↓ sur un très grand saut, et lâcher avant la fin du tour"], ["dfront", 1, 2, "Double frontflip", "garder ↑ sur un très grand saut, et lâcher avant la fin du tour"],
-	["tback", 1, 3, "Triple backflip", "garder ↓, et un grab dès le deuxième salto"], ["tfront", 1, 3, "Triple frontflip", "garder ↑, et un grab dès le deuxième salto"], ["qback", 1, 4, "Quad backflip", "quatre saltos arrière"], ["qfront", 1, 4, "Quad frontflip", "quatre saltos avant"],
+	["tback", 1, 3, "Triple backflip", "garder ↓, et un grab dès le deuxième salto"], ["tfront", 1, 3, "Triple frontflip", "garder ↑, et un grab dès le deuxième salto"], ["qback", 1, 4, "Quad backflip", "quatre saltos arrière"], ["qfront", 1, 4, "Quad frontflip", "quatre saltos avant"], ["cinqback", 1, 4, "Quintuple backflip", "cinq saltos arrière"],
 	["cork", 2, 1, "Cork 360", "salto et rotation en même temps"], ["cork540", 2, 1, "Cork 540", "un salto et un tour et demi"], ["cork720", 2, 2, "Cork 720", "un salto et deux tours"], ["cork900", 2, 2, "Cork 900", "un salto et deux tours et demi"], ["cork1080", 2, 3, "Cork 1080", "un salto et trois tours"],
 	["dcork720", 2, 2, "Double Cork 720", "deux saltos et deux tours"], ["dcork900", 2, 3, "Double Cork 900", "deux saltos et deux tours et demi"], ["dcork1080", 2, 3, "Double Cork 1080", "deux saltos et trois tours"], ["dcork1260", 2, 3, "Double Cork 1260", "deux saltos et trois tours et demi"], ["dcork1440", 2, 4, "Double Cork 1440", "deux saltos et quatre tours"],
 	["tcork1080", 2, 4, "Triple Cork 1080", "trois saltos et trois tours"], ["tcork1440", 2, 4, "Triple Cork 1440", "trois saltos et quatre tours"], ["tcork1620", 2, 4, "Triple Cork 1620", "trois saltos et quatre tours et demi"], ["qcork1440", 2, 4, "Quad Cork 1440", "quatre saltos et quatre tours"], ["qcork1800", 2, 4, "Quad Cork 1800", "quatre saltos et cinq tours"],
-	["safety", 3, 0, "Safety", "Espace tenu en l'air"], ["mute", 3, 0, "Mute", "deuxième appui sur Espace, ou en tournant"], ["tail", 3, 1, "Tail", "troisième appui, ou deuxième en tournant"], ["truck", 3, 2, "Truck Driver", "quatrième appui dans le même saut"],
-	["deuxgrabs", 3, 1, "Deux grabs", "deux grabs différents en un seul saut"], ["troisgrabs", 3, 2, "Trois grabs", "trois grabs différents en un seul saut"], ["360grab", 3, 1, "360 + grab", "attraper le ski pendant le tour"], ["saltograb", 3, 1, "Salto + grab", "attraper le ski la tête en bas"], ["720grab", 3, 2, "720 + grab", "deux tours et un grab"],
+	["safety", 3, 0, "Safety", "Espace tenu en l'air"], ["mute", 3, 0, "Mute", "deuxième appui sur Espace, ou en tournant"], ["tail", 3, 1, "Tail", "troisième appui, ou deuxième en tournant"], ["truck", 3, 2, "Truck Driver", "quatrième appui dans le même saut"], ["japan", 3, 0, "Japan", "V tenu en l'air"], ["nose", 3, 1, "Nose", "deuxième appui sur V"], ["blunt", 3, 2, "Blunt", "troisième appui sur V"], ["octo", 3, 3, "Octograb", "quatrième appui sur V dans le même saut"],
+	["deuxgrabs", 3, 1, "Deux grabs", "deux grabs différents en un seul saut"], ["troisgrabs", 3, 2, "Trois grabs", "trois grabs différents en un seul saut"], ["cinqgrabs", 3, 4, "Cinq grabs", "cinq grabs différents en un seul saut : Espace et V"], ["360grab", 3, 1, "360 + grab", "attraper le ski pendant le tour"], ["saltograb", 3, 1, "Salto + grab", "attraper le ski la tête en bas"], ["720grab", 3, 2, "720 + grab", "deux tours et un grab"],
 	["1080deux", 3, 3, "1080 + deux grabs", "trois tours et deux grabs différents"], ["1440deux", 3, 4, "1440 + deux grabs", "quatre tours et deux grabs différents"], ["dcorkdeux", 3, 3, "Double Cork + deux grabs", "deux saltos, au moins deux tours, deux grabs"], ["tcorkgrab", 3, 4, "Triple Cork + grab", "trois saltos, au moins trois tours, un grab"],
 	["sw", 4, 0, "Décollage en arrière", "sauter en skiant en arrière : au moins 5 m"], ["sw180", 4, 0, "Switch 180", "parti en arrière, reçu en avant"], ["sw360", 4, 1, "Switch 360", "parti et reçu en arrière"], ["sw540", 4, 2, "Switch 540", "un tour et demi, parti en arrière"], ["swsalto", 4, 2, "Switch salto", "un salto, parti en arrière"],
 	["sw720", 4, 2, "Switch 720", "deux tours, parti et reçu en arrière"], ["sw900", 4, 3, "Switch 900", "deux tours et demi, parti en arrière"], ["sw1260", 4, 3, "Switch 1260", "trois tours et demi, parti en arrière"], ["sw1620", 4, 4, "Switch 1620", "quatre tours et demi, parti en arrière"],
 	["swcork720", 4, 3, "Switch Cork 720", "un salto et deux tours, parti en arrière"], ["swdcork1080", 4, 4, "Switch Double Cork 1080", "deux saltos et trois tours, parti en arrière"], ["swtcork1440", 4, 4, "Switch Triple Cork 1440", "trois saltos et quatre tours, parti en arrière"],
 	["box", 5, 0, "50-50 sur box", "tout droit jusqu'au bout"], ["slidebox", 5, 0, "Slide sur box", "← ou → : skis en travers"], ["sliderail", 5, 0, "Slide sur rail", "sur la barre fine"], ["swap", 5, 1, "Swap", "changer de côté sur le rail"], ["swap2", 5, 2, "Double swap", "changer deux fois de côté"], ["swap3", 5, 3, "Triple swap", "changer trois fois de côté"], ["swrail", 5, 1, "Rail en arrière", "monter sur un rail ou un box en arrière"],
 	["in180", 5, 1, "180 in", "arriver sur le rail en tournant"], ["in270", 5, 2, "270 in", "trois quarts de tour, puis le rail"], ["in450", 5, 3, "450 in", "un tour et quart, puis le rail"], 
-	["out270", 5, 2, "270 out", "sauter du rail skis en travers, trois quarts de tour"]]
+	["out270", 5, 2, "270 out", "sauter du rail skis en travers, trois quarts de tour"], ["out450", 5, 3, "450 out", "sauter du rail skis en travers, un tour et quart"], ["saltout", 5, 3, "Salto out", "un salto en sautant d'un rail ou d'un box"],
+	["misty360", 6, 1, "Misty 360", "salto avant (↑) et un tour en même temps"], ["misty540", 6, 1, "Misty 540", "salto avant et un tour et demi"], ["misty720", 6, 2, "Misty 720", "salto avant et deux tours"], ["misty900", 6, 2, "Misty 900", "salto avant et deux tours et demi"], ["misty1080", 6, 3, "Misty 1080", "salto avant et trois tours"],
+	["dmisty720", 6, 3, "Double Misty 720", "deux saltos avant et deux tours"], ["dmisty1080", 6, 3, "Double Misty 1080", "deux saltos avant et trois tours"], ["tmisty1080", 6, 4, "Triple Misty 1080", "trois saltos avant et trois tours"], ["tmisty1440", 6, 4, "Triple Misty 1440", "trois saltos avant et quatre tours"],
+	["rodeo360", 6, 1, "Rodeo 360", "salto arrière d'abord, la vrille une fois la tête en bas"], ["rodeo540", 6, 2, "Rodeo 540", "salto arrière d'abord, puis un tour et demi"], ["rodeo720", 6, 3, "Rodeo 720", "salto arrière d'abord, puis deux tours"], ["drodeo720", 6, 3, "Double Rodeo 720", "deux saltos, la vrille lancée la tête en bas"], ["drodeo1080", 6, 4, "Double Rodeo 1080", "deux saltos et trois tours, la vrille lancée la tête en bas"],
+	["rewind360", 7, 1, "Rewind 360", "un demi-tour d'un côté, puis un demi-tour de l'autre"], ["rewind540", 7, 2, "Rewind 540", "tourner d'un côté, repartir de l'autre : un tour et demi en tout"], ["rewind720", 7, 2, "Rewind 720", "un tour d'un côté, un tour de l'autre"], ["rewind1080", 7, 3, "Rewind 1080", "trois tours en tout, en changeant de sens"], ["rewind1440", 7, 4, "Rewind 1440", "quatre tours en tout, en changeant de sens"], ["rewindsalto", 7, 3, "Rewind en salto", "changer de sens de vrille pendant un salto"],
+	["late360", 7, 1, "Late 360", "ne rien faire pendant la moitié du saut, puis un tour"], ["late720", 7, 3, "Late 720", "ne rien faire pendant la moitié du saut, puis deux tours"], ["lateback", 7, 2, "Late Backflip", "attendre la moitié du saut, puis ↓"], ["latefront", 7, 2, "Late Frontflip", "attendre la moitié du saut, puis ↑"], ["latecork", 7, 3, "Late en vrille", "attendre la moitié du saut, puis salto et vrille ensemble"], ["latedouble", 7, 4, "Late double", "attendre la moitié du saut, puis deux saltos"]]
 # ce qui n'est pas une figure : compté à part, page « Exploits » du carnet ; la règle est écrite en entier
 const EXPLOITS := [
 	["20m", 0, 0, "Saut de 20 m", "un vol d'au moins 20 m, reçu debout"], ["35m", 0, 1, "Saut de 35 m", "un vol d'au moins 35 m, reçu debout"], ["50m", 0, 2, "Saut de 50 m", "un vol d'au moins 50 m, reçu debout"], ["70m", 0, 3, "Saut de 70 m", "un vol d'au moins 70 m, reçu debout"],
@@ -40,7 +45,8 @@ const EXPLOITS := [
 	["Rouleaux", 2, 0, "Les Rouleaux", "ligne bleue : décoller d'un rouleau et voler 8 m"], ["Baleine", 2, 1, "La Baleine", "ligne bleue : une figure en décollant de son dos"], ["Hip", 2, 1, "Le Hip", "ligne rouge : une figure en décollant de sa lèvre"], ["Dôme", 2, 0, "Le Dôme", "ligne rouge : glisser au moins 10 m sur la box bombée"], ["Step-up", 2, 1, "Le Step-up", "ligne noire : une figure en décollant de sa lèvre"], ["Spine", 2, 2, "La Spine", "ligne noire : une figure en décollant de sa lèvre"],
 	["parc3000", 2, 1, "3 000 points au snowpark", "3 000 points en un seul passage, de l'entrée à la sortie"], ["parc8000", 2, 3, "8 000 points au snowpark", "8 000 points en un seul passage"],
 	["Toit", 3, 0, "Toit", "glisser 2,5 m sur le toit d'une maison, puis revenir sur la neige"], ["Toit à toit", 3, 2, "Toit à toit", "deux toits ou plus d'affilée, sans toucher la neige"], ["Gare", 3, 1, "Gare", "glisser 2,5 m sur le toit d'une remontée, puis revenir sur la neige"],
-	["Câble", 4, 1, "Câble", "glisser au moins 2,5 m sur le câble d'une remontée"], ["Siège", 4, 2, "Siège", "se poser sur un siège qui descend, et y rester 2,5 m"], ["Télésiège", 4, 1, "Télésiège", "monter au moins 60 m assis sur un siège"], ["Cabine", 4, 2, "Cabine", "se poser sur une cabine qui descend, et y rester 2,5 m"]]
+	["Câble", 4, 1, "Câble", "glisser au moins 2,5 m sur le câble d'une remontée"], ["Siège", 4, 2, "Siège", "se poser sur un siège qui descend, et y rester 2,5 m"], ["Télésiège", 4, 1, "Télésiège", "monter au moins 60 m assis sur un siège"], ["Cabine", 4, 2, "Cabine", "se poser sur une cabine qui descend, et y rester 2,5 m"],
+	["chaine3", 5, 1, "Trois à la suite", "trois figures dont l'élan dure encore"], ["chaine5", 5, 2, "Cinq à la suite", "cinq figures dont l'élan dure encore"], ["chaine8", 5, 4, "Huit à la suite", "huit figures dont l'élan dure encore"], ["plein", 5, 3, "Élan plein", "remplir la jauge : + 30 %"], ["dix", 5, 3, "Dix figures", "dix figures différentes dans la même descente"]]
 var done := {}                          # clef -> [nombre de fois, meilleur score]
 var points := 0
 var save := true
@@ -93,18 +99,29 @@ func _palier(pre: String, deg: int) -> Array:
 func jump(j: Dictionary, pts: int, free: bool, kinds: int) -> PackedStringArray:
 	var k: Dictionary = j.get("trick", {}); var nm := str(k.get("name", "")); var deg := int(k.get("deg", 0)); var fl := mini(4, int(k.get("flips", 0))); var back: bool = k.get("back", nm.contains("Backflip")); var sw: bool = k.get("switch", false); var d := float(j.get("d", 0.0)); var t := float(j.get("t", 0.0))
 	var g: Array = k.get("grabs", Skier.GRABS.filter(func(x): return nm.contains(x))); var got := []; var out := deg % 180 == 90
-	if out: got.append("out270")
-	elif fl == 0:
+	var genre := str(k.get("genre", "")); var rew: bool = k.get("rewind", false); var late: bool = k.get("late", false); var simple := not rew and not late      # Rewind et Late ont leurs propres lignes
+	if out: got.append("out450" if deg >= 450 else "out270")
+	elif simple and fl == 0:
 		if deg == 180: got.append("180")
 		else: got += _palier("", deg)
 		if deg == 360 and j.get("clean", false): got.append("360net")
-	elif deg < 360:
-		got.append(["back", "dback", "tback", "qback"][fl - 1] if back else ["front", "dfront", "tfront", "qfront"][fl - 1])
+	elif simple and deg < 360:
+		got.append((["back", "dback", "tback", "qback"] if back else ["front", "dfront", "tfront", "qfront"])[fl - 1])
+		if int(k.get("flips", 0)) >= 5 and back: got.append("cinqback")
 		if fl == 1 and deg == 180: got.append("salto180")
-	else: got += _palier(["cork", "dcork", "tcork", "qcork"][fl - 1], deg)
-	for e in [["Safety", "safety"], ["Mute", "mute"], ["Tail", "tail"], ["Truck Driver", "truck"]]: if g.has(e[0]): got.append(e[1])
+	elif simple: got += _palier(["", "d", "t", "q"][fl - 1] + {"Misty": "misty", "Rodeo": "rodeo"}.get(genre, "cork"), deg)
+	if rew: got += _palier("rewind", deg)
+	if rew and fl > 0: got.append("rewindsalto")
+	if late and fl == 0: got += _palier("late", deg)
+	if late and fl > 0:
+		if deg >= 360: got.append("latecork")
+		elif fl == 1: got.append("lateback" if back else "latefront")
+		if fl >= 2: got.append("latedouble")
+	if k.get("rail", false) and fl > 0: got.append("saltout")
+	for e in [["Safety", "safety"], ["Mute", "mute"], ["Tail", "tail"], ["Truck Driver", "truck"], ["Japan", "japan"], ["Nose", "nose"], ["Blunt", "blunt"], ["Octograb", "octo"]]: if g.has(e[0]): got.append(e[1])
 	if g.size() >= 2: got.append("deuxgrabs")
 	if g.size() >= 3: got.append("troisgrabs")
+	if g.size() >= 5: got.append("cinqgrabs")
 	if not g.is_empty() and not out:
 		if fl > 0: got.append("saltograb")
 		elif deg >= 360: got.append("720grab" if deg >= 720 else "360grab")
@@ -120,6 +137,9 @@ func jump(j: Dictionary, pts: int, free: bool, kinds: int) -> PackedStringArray:
 	for s in [2, 3, 4]: if t >= s: got.append("air%d" % s)
 	if free and pts > 0 and d >= 10.0: got.append("libre")
 	if kinds >= 5: got.append("cinq")
+	if kinds >= 10: got.append("dix")
+	for n in [3, 5, 8]: if int(j.get("chaine", 0)) >= n: got.append("chaine%d" % n)
+	if j.get("plein", false): got.append("plein")
 	var l := str(j.get("lieu", "")); if l in ["Baleine", "Hip", "Step-up", "Spine"] and pts > 0 or l == "Rouleaux" and d >= 8.0: got.append(l)
 	return _add(got, pts)
 

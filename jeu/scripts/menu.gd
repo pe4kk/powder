@@ -39,7 +39,7 @@ func _init(font: Font, font_bold: Font) -> void:
 	_box = VBoxContainer.new(); _box.set_anchors_preset(Control.PRESET_FULL_RECT); _box.offset_left = 114; _box.offset_right = -114; _box.offset_top = 70; _box.offset_bottom = -64
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box.add_theme_constant_override("separation", 0); add_child(_box)
 	_aide = Label.new(); _aide.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); _aide.grow_horizontal = Control.GROW_DIRECTION_BEGIN; _aide.grow_vertical = Control.GROW_DIRECTION_BEGIN; _aide.offset_right = -110; _aide.offset_bottom = -76; _aide.add_theme_font_size_override("font_size", 28); _aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _aide.add_theme_constant_override("line_spacing", 4)
-	_aide.text = "Tourner  ← →\nSchuss  ↑     Freiner  ↓\nSauter  Espace\nEn l'air : tourner  ← →     saltos  ↑ ↓     grab  Espace\nRevenir sur la piste  T     Repartir d'en haut  R\nPlan  M     Caméra  C     Son  N     Plein écran  F11"; add_child(_aide)
+	_aide.text = "Tourner  ← →\nSchuss  ↑     Freiner  ↓\nSauter  Espace\nEn l'air : tourner  ← →     saltos  ↑ ↓     grab  Espace ou V\nRevenir sur la piste  T     Repartir d'en haut  R\nPlan  M     Caméra  C     Son  N     Plein écran  F11"; add_child(_aide)
 	# qualité : -1 très légère, 0 légère, 1 moyenne, 2 haute (les réglages déjà enregistrés gardent leur sens)
 	var weak := RenderingServer.get_current_rendering_method() in ["mobile", "gl_compatibility"]; var chip := RenderingServer.get_video_adapter_type()      # version PC léger (tools/exporter.sh), ou puce intégrée au processeur
 	if weak or chip == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or (chip == RenderingDevice.DEVICE_TYPE_CPU and OS.get_cmdline_user_args().is_empty()): opts.quality = -1

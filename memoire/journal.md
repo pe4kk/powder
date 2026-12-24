@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Élan à 30 % sans relance, 42 figures de plus, pancartes doublées, écran plus sobre
+- **Écran** : nom de la piste seul au chrono, plus de phrase sous la jauge, nom des figures au milieu, sous les skis ; les nouveautés s'annoncent en haut.
+- **Élan** : 30 % au plus, un tiers de moins par figure, 20 s chacune, sans relancer les autres ; la jauge montre un morceau et un petit trait de temps par figure.
+- **Figures** (73 → 115, plus 5 exploits d'enchaînement) : Misty, Rodeo, Rewind, Late, rotations jusqu'au 3240, quatre grabs avec V (stick droit enfoncé à la manette). Corrigé : retaper vite Espace ne changeait pas de grab.
+- **Pancartes** : 723 → 1557, une tous les 84 m, numérotées jusqu'en bas.
+- Vérifié : `gain`, `fete`, `figures_neuves` (nouveau : chacune posée par le robot), `corps` pour les grabs, snowpark avec 32 % de vitesse en plus (0 chute sur 231 sauts), `etats`, `hasard`, `menu`, `collection`, `arriere`, `amis`, `batons`. `figures_rails` (nouveau) : 450 out et Salto out possibles. Pas joué à la main ; coût des pancartes en plus pas mesuré sur un vrai PC.
+
 ## 2026-12-24 · Jauge d'élan, figures fêtées selon leur difficulté
 - **Jauge** en haut à droite (sous le chrono quand il y en a un), seulement quand on a de l'élan : barre pleine à 20 %, trait fin pour le temps qui reste, battement les trois dernières secondes. Deux lignes l'expliquent aux trois premières figures de chaque partie. Remplace le petit pourcentage au-dessus de la vitesse.
 - **Fête** : cinq niveaux. 180 et 360 blancs et sans son ; puis jaune, or, orange, rose et or, nom plus grand et plus longtemps, reflet sur les lettres dès le Double Cork 720, accord de bois de plus en plus plein (1,3 à 4,4 s). Switch, grab et pourcentage passent sur une petite ligne sous le nom, qui ne touche plus le skieur.

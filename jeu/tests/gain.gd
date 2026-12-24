@@ -1,5 +1,5 @@
 extends SceneTree
-# gain.gd : une figure posée donne de la vitesse en plus pendant 15 s. Pourcentages, qualité de l'arrivée, répétition, plafond ; puis vraie descente (pente de 14°) avec et sans, dans plusieurs allures
+# gain.gd : une figure posée donne de la vitesse en plus pendant 20 s. Pourcentages, qualité de l'arrivée, répétition, plafond ; puis vraie descente (pente de 14°) avec et sans, dans plusieurs allures
 class Damee extends Mask:
 	func piste(_x: float, _z: float) -> float: return 1.0
 var bad := 0; var s: Skier
@@ -19,6 +19,14 @@ func _initialize() -> void:
 	_zero(); var r := []; for i in 3: r.append(_j(360, 0, 0.0).elan)
 	_ok(r[1] < r[0] * 0.51 and r[2] < r[0] * 0.34, "même figure trois fois : %s" % [r.map(m._pour_cent)]); for i in 4: _j(1080, 3 - i % 2, 1.0)
 	_ok(s.elan_total() == Skier.ELAN_MAX, "plafond : %s" % m._pour_cent(s.elan_total())); s._crash("essai"); _ok(s.elans.is_empty() and s.elan_k == 1.0, "chute : tout s'efface")
+	# chaque figure garde son propre compte à rebours : un backflip, puis un double cork 5 s plus tard
+	_zero(45.0); var f1: float = _j(0, 1, 1.0).elan
+	for i in int(5.0 / DT): s._elan_step(DT)
+	var f2: float = _j(720, 2, 1.0).elan; var a5 := s.elan_total()
+	for i in int(15.1 / DT): s._elan_step(DT)
+	var a20 := s.elan_total()
+	for i in int(5.0 / DT): s._elan_step(DT)
+	_ok(absf(a5 - f1 - f2) < 1e-4 and absf(a20 - f2) < 1e-4 and s.elan_total() == 0.0, "backflip puis double cork 5 s après : %s ; 20 s après le backflip : %s ; 20 s après le double cork : %s" % [m._pour_cent(a5), m._pour_cent(a20), m._pour_cent(s.elan_total())])
 	for c in [["en glisse", {}, 0.09], ["↑ tenue", {"tuck": 1.0, "push": 1.0}, 0.09], ["en virages", {"steer": 1.0}, 0.09], ["petit bonus", {}, 0.03]]:
 		var v := []; var z := []; var fin := []; var saut := 0.0
 		for avec in [false, true]:
@@ -31,5 +39,5 @@ func _initialize() -> void:
 				if i * DT > 2.0 and i * DT < 14.5: vm += s.speed(); n += 1
 				if i == int(15.0 / DT): z.append(s.pos.z - z0)
 			v.append(vm / n * 3.6); fin.append(s.speed() * 3.6)
-		_ok(absf(v[1] / v[0] - 1.0 - c[2]) < 0.012 and absf(fin[1] / fin[0] - 1.0) < 0.02, "%-12s bonus de %d %% : %.0f → %.0f km/h (%+.1f %%), %.0f m d'avance en 15 s, soit %.1f s ; revenu à l'allure normale ensuite (%.0f, %.0f) ; accélération la plus forte %.1f m/s²" % [c[0], roundi(c[2] * 100), v[0], v[1], 100.0 * (v[1] / v[0] - 1.0), z[1] - z[0], (z[1] - z[0]) / (v[0] / 3.6), fin[0], fin[1], saut])
+		_ok(absf(v[1] / v[0] - 1.0 - c[2]) < 0.012 and absf(fin[1] / fin[0] - 1.0) < 0.02, "%-12s bonus de %d %% : %.0f → %.0f km/h (%+.1f %%), %.0f m d'avance pendant le bonus, soit %.1f s ; revenu à l'allure normale ensuite (%.0f, %.0f) ; accélération la plus forte %.1f m/s²" % [c[0], roundi(c[2] * 100), v[0], v[1], 100.0 * (v[1] / v[0] - 1.0), z[1] - z[0], (z[1] - z[0]) / (v[0] / 3.6), fin[0], fin[1], saut])
 	print("GAIN bilan : %d défauts" % bad); quit()

@@ -91,7 +91,7 @@ var big := false               # saut assez long pour une figure
 var meant := false             # rotation voulue
 var spin_v := 0.0              # vitesse de rotation (rad/s)
 var grab := 0.0                # 0..1, main sur le ski
-var grab_kind := 0             # 0 safety, 1 mute, 2 tail, 3 truck driver
+var grab_kind := 0             # numéro dans GRABS
 var grabs := {}                # grabs tenus pendant ce saut : numéro -> secondes
 var _flips := 0.0              # total de salto du saut (rad)
 var _hold_flip := 0.0
@@ -102,6 +102,9 @@ var assiette := 0.0            # hors salto, ↑ ou ↓ penchent les spatules en
 var sol := Vector3.UP          # pente de l'endroit où il va se poser
 var _fresh := {}               # touches relâchées depuis le décollage
 var _grab_n := 0
+var _grab_app := false
+var _grab_nou := false
+var _grab_v := 0               # le même compte, pour V
 var _hang := 0.0               # secoué par les bosses
 var _shakes := 0
 var _sauts := 0                # sauts enchaînés d'une bosse à l'autre
@@ -424,7 +427,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		_tricks(dt, inp, steer)
 		var tw := _spin(dt, steer)
 		if inp.jump and not _popped and not _need_release and air_time < 0.15: _pop(normal); _need_release = true; eta = _air_left(); big = big or eta > 0.85; _measure()
-		yaw += tw; spin += tw
+		yaw += tw; spin += tw; _suivre_figure()
 		air_time += dt
 		pos += vel * dt
 		lean *= exp(-dt * 3.0)
@@ -677,7 +680,7 @@ func _leave(pop: bool) -> void:
 	var haut := rail.has("line")
 	if rail.has("arc"): _rail_no = 1.5; vel += Vector3(rail.f.x, 0, rail.f.y) * 3.5      # d'un siège, on s'élance vers l'avant, sans retomber dessus
 	rail = {}
-	var kept := _popped; _take_off(); _popped = kept; _travers = tv
+	var kept := _popped; _take_off(); _popped = kept; _travers = tv; _du_rail = not haut
 	if haut: _mou = 8.0
 	if L > 2.5: events.append("railed")
 
@@ -789,7 +792,7 @@ func _ground_soon(u: float) -> bool:
 	return pos.y + vel.y * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u)
 
 func _pop(n: Vector3) -> void:
-	_pop_v = (3.0 + 3.4 * clampf(compress, 0.0, 1.0)) * elan_k; vel += n * _pop_v;      # l'élan des figures sert aussi aux jambes : + 20 % donnent 44 % de hauteur en plus, comme la vitesse sur un tremplin
+	_pop_v = (3.0 + 3.4 * clampf(compress, 0.0, 1.0)) * elan_k; vel += n * _pop_v;      # l'élan des figures sert aussi aux jambes : + 20 % d'élan donnent 44 % de hauteur en plus, comme la vitesse sur un tremplin
 	pos.y += 0.05; compress = 0.0; _calme()
 	_jump_held = false; _popped = true; events.append("jump")
 
@@ -813,7 +816,7 @@ func _sur_toit(dt: float) -> void:
 func _take_off() -> void:
 	_mou = 6.0 if on_rock == 2 else 0.0; _calme()
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
-	assiette = 0.0; reste = false; amorce = 0.0; flip_v = 0.0; flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; boule = 0.0; _appui = 9.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
+	assiette = 0.0; reste = false; amorce = 0.0; flip_v = 0.0; flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; _grab_v = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; _du_rail = false; _sp_max = 0.0; _sp_min = 0.0; _sp_sens = 0.0; _t_rot = -1.0; _salto_dabord = false; boule = 0.0; _appui = 9.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
 
 ## ce qu'on peut faire de ce saut : la rotation vient de la vitesse (ou d'un vrai vide), le salto d'une vraie prise d'air
 func _measure() -> void:
@@ -838,7 +841,7 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 	big = big or air_time + eta > 0.95
 	var f: float = inp.get("flip", 0.0)
 	if absf(f) < 0.3: _fresh.f = true
-	if not inp.jump: _fresh.j = true
+	if not inp.jump and not inp.get("grab2", false): _fresh.j = true
 	# --- salto : la vitesse se règle sur le temps de vol, pour finir debout si on part à temps
 	var hold := absf(f) > 0.5 and _fresh.has("f")
 	if flip_way == 0:
@@ -869,11 +872,16 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 	# --- hors salto : ↑ et ↓ penchent les spatules ; touche lâchée, elles reviennent dans l'axe de la réception
 	assiette = move_toward(assiette, 0.5 * signf(f) if flip_way == 0 and absf(f) > 0.5 and _hold_flip == 0.0 or flip_way == 0 and _hold_flip > 0.07 else 0.0, dt * 2.6)
 	# --- grab : Espace, tant qu'il est tenu ; chaque nouvel appui change de grab
-	var want: bool = inp.jump and _fresh.has("j") and eta > 0.22 and (big or eta > 0.45)
+	var autre: bool = inp.get("grab2", false)                          # V : les quatre autres grabs, à la suite
+	var want: bool = (inp.jump or autre) and _fresh.has("j") and eta > 0.22 and (big or eta > 0.45)
+	var appui: bool = inp.jump or autre
+	if appui and not _grab_app and grab > 0.02: _grab_nou = true      # retapé vite : la main lâche d'abord, puis prend le grab suivant
+	_grab_app = appui; _grab_nou = _grab_nou and grab > 0.02 and appui; want = want and not _grab_nou
 	if want and grab <= 0.02 and eta < 0.42: want = false      # trop tard pour un grab qui compte : cet appui prépare le saut suivant
 	if want and grab <= 0.02:
 		grab_kind = _grab_n % 4 if flip_way == 0 else [1, 0][_grab_n % 2]
 		if absf(spin_v) > 2.0 and flip_way == 0: grab_kind = [1, 2, 0][_grab_n % 3]
+		if autre: grab_kind = 4 + _grab_v % 4; _grab_v += 1; _grab_n -= 1
 		_grab_n += 1; grab = 0.03; events.append("grab")
 	boule = move_toward(boule, 1.0 if grab > 0.6 and (absf(spin) > 3.0 * PI or absf(_flips) >= TAU) else 0.0, dt * 2.5)
 	grab = move_toward(grab, 1.0 if want else 0.0, dt * (6.5 if want else 7.5))
@@ -913,9 +921,9 @@ func _marge(choc: float, t: Array) -> float:
 	return t[4]
 
 # --- élan : une figure posée fait aller un peu plus vite, un moment
-const ELAN_T := 15.0                  # secondes
-const ELAN_MAX := 0.20                # en tout, si plusieurs figures s'ajoutent
-var elans := []                       # [part de vitesse, secondes restantes]
+const ELAN_T := 20.0                  # secondes
+const ELAN_MAX := 0.30                # en tout, si plusieurs figures s'ajoutent
+var elans := []                       # [part de vitesse, secondes restantes] : chaque figure a son propre compte à rebours
 var elan_k := 1.0                     # ce qui s'applique : monte et redescend en douceur
 var _faites := []                     # figures récentes : [clef, instant]
 func elan_total() -> float:
@@ -923,16 +931,15 @@ func elan_total() -> float:
 	for e in elans: o += e[0]
 	return minf(ELAN_MAX, o)
 
-## part de vitesse d'une figure bien difficile ou non : 180 → 1,2 %, 360 → 2 %, Backflip → 3 %, 720 → 4 %, Double Cork 720 → 9 %, Triple Cork 1080 → 13 % ; net = qualité de l'arrivée (0 à 1), qui multiplie par 1 à 1,5
-static func part(pts: float, net := 0.0) -> float: return 0.03 * pow(pts / 600.0, 0.75) * (1.0 + 0.5 * net)
+## part de vitesse d'une figure selon sa difficulté : 360 → 1,4 %, Backflip → 2 %, Double Cork 720 → 6 %, Triple Cork 1440 → 10 % ; net = qualité de l'arrivée (0 à 1), qui multiplie par 1 à 1,5
+static func part(pts: float, net := 0.0) -> float: return 0.02 * pow(pts / 600.0, 0.75) * (1.0 + 0.5 * net)
 
 func _bonus(j: Dictionary) -> void:
 	j["elan"] = 0.0; var k: Dictionary = j.trick
 	if k.pts <= 0 or (j.d < 3.0 and j.t < 1.2): return                         # sautiller sur place n'est pas une figure
-	var clef := "%d %d %s %s" % [k.deg, k.flips, k.back, k.switch]; _faites = _faites.filter(func(q): return t - q[1] < 60.0); var n := _faites.filter(func(q): return q[0] == clef).size(); _faites.append([clef, t])
+	var clef := "%d %d %s %s %s %s %s" % [k.deg, k.flips, k.back, k.switch, k.genre, k.rewind, k.late]; _faites = _faites.filter(func(q): return t - q[1] < 60.0); var n := _faites.filter(func(q): return q[0] == clef).size(); _faites.append([clef, t])
 	j.elan = part(k.pts, j.net) * clampf(maxf(j.d / 10.0, j.t / 1.2), 0.3, 1.0) / (1.0 + n)      # petit saut : moins ; la même refaite dans la minute : deux, puis trois fois moins
-	for e in elans: e[1] = ELAN_T                                              # une figure relance tout l'élan déjà gagné : on enchaîne, on monte, et on place la grosse
-	elans.append([j.elan, ELAN_T])
+	elans.append([j.elan, ELAN_T]); j["chaine"] = elans.size(); j["plein"] = elan_total() >= ELAN_MAX
 
 func _elan_step(dt: float) -> void:
 	if elans.is_empty() and elan_k == 1.0: return
@@ -943,23 +950,45 @@ func _elan_step(dt: float) -> void:
 const RESTE := [0.42, 0.62]           # vitesse de salto gardée en passant debout, à partir du deuxième : saltos seuls, puis avec au moins une vrille complète (un cork est plus dur à arrêter)
 func _elan_reste() -> float: return lerpf(RESTE[0], RESTE[1], smoothstep(PI, 1.8 * PI, absf(spin)))
 const CORK := 0.15                    # salto et vrille ensemble : part de vitesse perdue
-const GRABS := ["Safety", "Mute", "Tail", "Truck Driver"]
-## nom et points de la figure qui vient de se poser
+const GRABS := ["Safety", "Mute", "Tail", "Truck Driver", "Japan", "Nose", "Blunt", "Octograb"]      # les quatre premiers avec Espace, les autres avec V
+## nom et points de la figure qui vient de se poser. Salto et vrille ensemble : « Cork » en arrière, « Misty » en avant, « Rodeo » si le salto arrière part avant la vrille.
+## « Rewind » : un sens, puis l'autre (les deux comptent) ; « Late » : rien pendant la première moitié du saut, puis tout.
 func trick() -> Dictionary:
-	var deg := (_demi if _demi >= 0 else roundi(absf(spin) / PI)) * 180; var fl := roundi(absf(_flips) / TAU); var name := ""; var pts := 0
+	var deg := (_demi if _demi >= 0 else roundi(absf(spin) / PI)) * 180; var fl := roundi(absf(_flips) / TAU); var name := ""; var pts := 0; var genre := ""
+	var retour := absf((_sp_max if _sp_sens > 0.0 else _sp_min) - spin); var aller := absf(_sp_max if _sp_sens > 0.0 else _sp_min)
+	var rewind := _sp_sens != 0.0 and aller > 2.7 and retour > 2.7 and not _travers
+	if rewind: deg = (roundi(aller / PI) + roundi(retour / PI)) * 180
 	if fl > 0:
-		name = ["", "", "Double ", "Triple ", "Quad ", "Quintuple "][mini(fl, 5)] + ("Cork %d" % deg if deg >= 360 else "Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
+		if deg >= 360: genre = "Misty" if _flips > 0.0 else "Rodeo" if _salto_dabord else "Cork"
+		name = ["", "", "Double ", "Triple ", "Quad ", "Quintuple "][mini(fl, 5)] + ("%s %d" % [genre, deg] if genre != "" else "Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
 	elif _travers:                                           # sorti d'un rail skis en travers : les quarts de tour comptent, à partir de 270
 		deg = 180 * int(absf(spin) / PI) + 90; name = "%d out" % deg if deg >= 270 else ""; deg = deg if deg >= 270 else 0
 	elif deg > 0: name = str(deg)
 	if deg > 0: pts += deg + maxi(0, deg - 360) / 2 + maxi(0, deg - 900)
 	if fl > 0 and deg == 180: name += " 180"
+	var late := _t_rot >= 0.8 and _t_rot >= 0.45 * _t_vol and (fl > 0 or deg >= 360) and not _travers
+	if genre == "Rodeo": pts = roundi(pts * 1.1)
+	if rewind: name = "Rewind " + name; pts = roundi(pts * 1.35)
+	if late: name = "Late " + name; pts = roundi(pts * 1.3)
 	var g := []
 	for k in grabs:
 		if grabs[k] > 0.12: g.append(GRABS[k]); pts += 100 + int(minf(grabs[k], 1.2) * 200.0)
 	if not g.is_empty(): name += (" " if name != "" else "") + " + ".join(PackedStringArray(g))
 	if _sw0 and name != "": name = "Switch " + name; pts = roundi(pts * 1.2)
-	return {"name": name, "pts": pts, "deg": deg, "flips": fl, "back": _flips < 0.0, "grabs": g, "switch": _sw0}
+	return {"name": name, "pts": pts, "deg": deg, "flips": fl, "back": _flips < 0.0, "grabs": g, "switch": _sw0, "genre": genre, "rewind": rewind, "late": late, "rail": _du_rail}
+
+## ce qui distingue les figures entre elles : sens de vrille, ordre salto et vrille, moment où tout commence
+var _sp_max := 0.0
+var _sp_min := 0.0
+var _sp_sens := 0.0                   # premier sens où il a vraiment tourné
+var _t_rot := -1.0                    # instant du premier vrai mouvement
+var _t_vol := 0.0
+var _salto_dabord := false
+var _du_rail := false                 # sauté d'un rail ou d'un box
+func _suivre_figure() -> void:
+	_sp_max = maxf(_sp_max, spin); _sp_min = minf(_sp_min, spin); var tete := absf(_flips) + absf(flip)
+	if _sp_sens == 0.0 and absf(spin) > 0.5: _sp_sens = signf(spin); _salto_dabord = tete > 2.6
+	if _t_rot < 0.0 and (absf(spin) > 0.5 or tete > 0.5): _t_rot = air_time; _t_vol = air_time + eta
 
 func _collide(dt: float) -> void:
 	var lim := hf.half - EDGE
