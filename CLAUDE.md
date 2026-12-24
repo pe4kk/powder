@@ -60,7 +60,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   Refusés (« trop ai slop », « bizarre ») : cadres et boutons gris, panneaux de station, carnet de montagne, mots géants dans le paysage.
 - **Demandes du 2026-12-24** (faites et livrées, attendre son avis) : bord de piste réaliste, poudreuse un peu plus haute que la piste, coupure nette de la dameuse (pas d'ombre large et découpée) ;
   quitter un câble ou un rail (perte d'équilibre comprise) sans chute : il retombe debout ; gros saut : il se baisse et amortit, naturellement ; bâtons qui ne se téléportent jamais, surtout en gauche-droite tout droit.
-- **Neige** (2026-12-24) : il n'aime pas beaucoup l'actuelle ; il la veut magnifique, splendide, qui scintille. Lui montrer des maquettes et attendre son choix **avant** d'installer.
+- **Neige** (2026-12-24) : il n'aime pas beaucoup l'actuelle ; il la veut magnifique, splendide, qui scintille. Lui montrer des maquettes et attendre son choix **avant** d'installer. Cristaux très fins, peu nombreux, réalistes (demandé le même jour) : jamais de gros éclats. Trois maquettes à sa disposition : 1 Cristal, 2 Velours, 3 Diamant (`memoire/maquettes_neige/`).
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
   Demandé le 2026-12-23 : pouvoir y prendre plus de vitesse, bosses plus hautes, et remplir le vide entre les premières bosses et les rails avec des modules variés.
