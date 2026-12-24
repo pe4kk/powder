@@ -59,6 +59,7 @@ var _warned := false
 const RISE := 1.0              # durée du relevé
 var doll: Ragdoll = null       # le corps, pendant une chute
 var rising := false
+var choc_vu := 0.0             # force du dernier choc à la réception (m/s) : lue puis remise à zéro par l'image, pour l'amorti
 var wobble := 0.0              # déséquilibre 0..1
 var safe := 0.0                # un instant sans nouvelle chute après s'être relevé
 var force := 1.0               # violence de la dernière chute 0..1
@@ -376,7 +377,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		carve += (minf(1.0, abs_s * sp / 14.0) * (1.0 - sk) - carve) * minf(1.0, dt * 6.0)
 		var sgn := 1 if steer > 0.3 else (-1 if steer < -0.3 else 0)
 		if sgn != 0 and sgn != _turn_sign and sp > 2.5:
-			if not switch: plant = 0.0; plant_side = -1 if sgn > 0 else 1
+			if not switch and plant > 0.85: plant = 0.0; plant_side = -1 if sgn > 0 else 1
 			if mogul > 0.3: _mogul_turn(d, sp)
 			# en cadence dans la poudre, la neige tassée renvoie de l'élan à chaque changement de virage ; un vrai virage charge la neige, un simple frétillement ne rend presque rien
 			if deep > 0.5 and _since > 0.55 and _since < 2.4:
@@ -428,13 +429,14 @@ func step(dt: float, inp: Dictionary) -> void:
 		var ty := _h(pos.x, pos.z)
 		if pos.y <= ty:
 			var y0 := pos.y; pos.y = maxf(pos.y, ty - 0.3); var n := _n(); var hard := on_rock == 1 or on_rock == 3
+			if on_rock == 0 and mogul < 0.05 and (hf.parc == null or not hf.parc_box.has_point(Vector2(pos.x, pos.z))): n = hf.base_normal(pos.x, pos.z)      # bord de piste, aspérité : la neige s'écrase sous lui, un petit talus ne le jette pas de côté (les champs de bosses, si)
 			normal = n
 			var vn := vel.dot(n)
 			var impact := maxf(0.0, -vn)
 			vel -= n * vn
 			pos.y = minf(ty, minf(pos.y + 0.12, y0 + 0.3))              # arrivé loin sous le bord d'une paroi : le reste se monte en douceur
 			grounded = true; _popped = false; _jump_held = false
-			compress = -minf(1.0, impact / 9.0)
+			compress = -minf(1.0, impact / 9.0); choc_vu = impact
 			var d := Vector3(sin(yaw), 0, cos(yaw))
 			var hv := Vector3(vel.x, 0, vel.z)
 			var hs := hv.length()
@@ -606,9 +608,9 @@ func _equilibre(dt: float, steer: float) -> bool:
 	_equi_v += (9.0 * D * equi + 2.5 * D * (0.6 * sin(2.1 * _rail.t + _rail.p) + 0.4 * sin(3.7 * _rail.t + _rail.q)) + (20.0 if equi * steer < 0.0 else 1.0) * (0.35 if rail.box else 1.0) * steer) * dt      # se redresser est franc, se pencher tout seul est lent
 	_equi_v *= exp(-dt * 5.0); equi += _equi_v * dt
 	if absf(equi) < 1.0: return false
-	var out := Vector3(rail.w.x, 0, rail.w.y) * signf(equi); var haut := pos.y - _h(pos.x, pos.z); riding = false; rail = {}; _rail_no = 0.8; switch = cos(rail_side) < 0.0; equi = signf(equi)
-	if fil and haut > 2.5: _crash("Équilibre perdu !", vel * 0.9 + out * 1.8, out * 1.6); return true
-	vel = vel * 0.92 + out * 1.8 + Vector3.UP * 0.5; _jump_held = false; _need_release = true; _take_off(); _stagger(0.9)      # rail du snowpark : on glisse à côté, sans chute, mais la figure est perdue
+	var out := Vector3(rail.w.x, 0, rail.w.y) * signf(equi); riding = false; rail = {}; _rail_no = 0.8; switch = cos(rail_side) < 0.0; equi = signf(equi)
+	vel = vel * 0.92 + out * (3.0 if fil else 1.8) + Vector3.UP * 0.5; _jump_held = false; _need_release = true; _take_off(); _stagger(0.9)      # on glisse à côté et l'on retombe sur ses skis, sans chute ; la figure est perdue
+	if fil: _mou = 8.0; _rail_no = 1.5                                 # d'un câble, on tombe de haut : la neige pardonne, comme quand on en saute
 	return true
 
 ## ce que ferait un joueur attentif pour rester dessus, avec la flèche qu'il veut tenir par ailleurs (robots d'essai)

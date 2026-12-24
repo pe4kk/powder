@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Bords de piste, câbles, amorti, bâtons
+- **Bords** : la poudreuse dépasse maintenant la piste de 27 à 57 cm presque partout, avec la coupure de la dameuse et des petits blocs de neige ; l'ombre large et découpée est partie. Pas de marche autour des petits îlots (poteaux, arbres), des gares, des sauts ni du snowpark.
+- **Câbles et rails** : plus de chute quand on perd l'équilibre, il retombe debout (92 % des cas ; le reste heurte un pylône, un sapin, un rocher). **Amorti** : il se baisse selon la force du choc puis se redresse en 0,6 s. **Bâtons** : 412 téléportations dans l'essai avant, 0 après.
+- Trouvé en vérifiant : se poser près d'un bord jetait de côté ; la réception suit maintenant la pente générale.
+- Vérifié : une vingtaine de contrôles comparés à la version d'avant, images Haute, Légère et Très légère (rendu simplifié compris), pas de coût mesurable en Très légère, 16 parcours chronométrés à moins de 1 % près (médailles gardées). S'asseoir sur un siège montant : 64 réussites au lieu de 70 dans l'essai. Pas joué à la main.
+- Vu en passant : le rendu de secours OpenGL (non utilisé par nos versions) affiche mal le sol et les rochers, déjà le cas avant.
+
 ## 2026-12-24 · Toujours un moyen de se poser, même sur du plat
 - Demandé par l'utilisateur (sauts du télésiège du Clocheret). Cause : sur du plat, plus de 28 m de chute faisait toujours tomber, et dès 12 m un salto à 30° près était refusé, avec « Réception trop violente » pour tout message. Maintenant l'angle permis se resserre peu à peu avec le choc (`DROIT`, `AXE`, `_marge` dans `skier.gd`), sans limite de hauteur sur la neige ; le message dit ce qui manquait (salto trop court, trop long, de travers).
 - Joueur imprécis simulé (`tests/plat.gd`, nouveau) : double backflip d'un siège à 17 m, 57 → 85 % ; chute de 40 m, 0 → 100 %, mais presque la moitié de l'élan perdue. Snowpark inchangé (mêmes sauts réussis) ; grandes falaises plus indulgentes.

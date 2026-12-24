@@ -122,7 +122,7 @@ void fragment() {
 	float dist = length(CAMERA_POSITION_WORLD - p), m8 = max(abs(p.x), abs(p.z)), mc = core_reach(p.xz);
 	bool in_core = mc < core_half - 4.0, in_mid = m8 < mid_half - 100.0; vec2 cu = core_uv(p.xz), mu = (p.xz + mid_half) / (2.0 * mid_half), nid;
 	vec4 m = in_core ? texture(core_mask, cu) : vec4(0.0);
-	float piste = smoothstep(0.40, 0.60, m.r), id, pan = 0.0, slope, mog = 0.0, bshade = 0.0, ombre = 0.0, forest = 0.0, ground = 0.0, rock = 0.0; vec2 brel = vec2(0.0);
+	float piste = smoothstep(0.40, 0.60, m.r), id, pan = 0.0, slope, mog = 0.0, bshade = 0.0, ombre = 0.0, forest = 0.0, ground = 0.0, rock = 0.0, pied = 0.0; vec2 brel = vec2(0.0);
 	vec3 n = normalize(v_nrm), nw, vis;
 	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
 	if (in_core) {
@@ -132,8 +132,11 @@ void fragment() {
 			vec2 iz = 1.0 / vec2(textureSize(mogul, 0)); float bs = clamp(dist * 0.003, 0.7, 1.4), w = 0.035 + dist * 0.0012;
 			vec2 mb = textureLod(mogul, mm * iz, 0.0).ra; mog = mb.y; float bh = mb.x * 1.6;
 			vec2 bg = (mb.x - vec2(textureLod(mogul, (mm + vec2(bs, 0.0)) * iz, 0.0).r, textureLod(mogul, (mm + vec2(0.0, bs)) * iz, 0.0).r)) * (1.6 / bs) * (1.0 - smoothstep(300.0, 420.0, dist));
-			n = normalize(n / n.y + vec3(bg.x, 0.0, bg.y) * 1.5); fac *= (1.0 - smoothstep(0.03, 0.15, bh)) * (1.0 - step(0.01, mog));
+			float marche = (1.0 - smoothstep(0.0, 0.1, mog)) * smoothstep(0.0, 0.05, bh); float gl = length(bg), net = marche * smoothstep(0.14, 0.24, gl) * (1.0 - smoothstep(0.66, 0.90, m.r)) * (1.0 - smoothstep(90.0, 150.0, dist)), dc = (bh - 0.15) / max(gl, 0.1), large = 0.13 + dist * 0.0018;
+			pied = net * exp(-dc * dc / (large * large)) * min(1.0, 0.18 / large + 0.25); piste = mix(piste, 1.0 - smoothstep(-0.05, 0.05 + dist * 0.0014, dc), net);      // la tranche de neige coupée par la dameuse, sans ses détails
+			n = normalize(n / n.y + vec3(bg.x, 0.0, bg.y) * mix(1.5, 0.75, marche)); fac *= (1.0 - smoothstep(0.03, 0.15, bh)) * (1.0 - step(0.01, mog));
 			brel = vec2(dot(bg, normalize(g_sun.xz)), length(bg)) * (1.0 - smoothstep(0.0, 0.1, mog));
+			brel *= 1.0 - 0.6 * marche;
 			if (mog > 0.0) bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
 		} else if (dist > 700.0) {      // au loin, les pans taillés du relief se lisent au pixel : la normale par sommet serait molle
 			float st = max(2.0, dist * 0.0016), h0 = Hc(p.xz); n = normalize(vec3(h0 - Hc(p.xz + vec2(st, 0.0)), st, h0 - Hc(p.xz + vec2(0.0, st))));
@@ -162,7 +165,7 @@ void fragment() {
 	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * v_big.x + 0.25 * id) * mix(vec3(0.89, 0.93, 0.985) * (0.93 + 0.09 * id), vec3(1.0), piste);
 	alb *= mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(n.xz, normalize(g_sun.xz)) + pan * 0.45)) * (0.955 + 0.06 * smoothstep(0.47, 0.53, v_big.y));
 	float mk = mog * (1.0 - smoothstep(300.0, 420.0, dist)); alb *= mix(vec3(1.0), mix(vec3(1.03), vec3(0.74, 0.82, 0.95), bshade), mk);
-	alb *= 1.0 + (clamp(brel.x * 1.5, -0.17, 0.06) - min(brel.y, 0.10)) * vec3(1.2, 1.0, 0.6);
+	alb *= 1.0 + (clamp(brel.x * 1.5, -0.17, 0.06) - min(brel.y, 0.10)) * vec3(1.2, 1.0, 0.6); alb *= 1.0 - vec3(0.24, 0.17, 0.08) * pied;
 	float dame = piste * (1.0 - smoothstep(0.1, 0.4, mog));
 	if (dame > 0.01) {      // bandes de dameuse et joints
 		vec2 g = texture(groom, cu).rg, fall = normalize(n.xz + vec2(1e-4)); float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.5, g.g)), fw = fwidth(across), lane = abs(fract(across / 5.2) - 0.5) * 5.2;
@@ -170,7 +173,7 @@ void fragment() {
 		alb *= mix(1.0, 0.99 - 0.095 * band - 0.07 * seam, dame);
 	}
 	if (dist < 14.0) alb *= 1.0 + (hash12(floor(p.xz * 60.0)) - 0.5) * 0.05 * (1.0 - smoothstep(4.0, 14.0, dist));      // grain
-	if (in_core && m.r > 0.10 && m.r < 0.52 && dist < 300.0) {      // bord du damage : arête franche
+	if (in_core && m.r > 0.10 && m.r < 0.52 && dist > 110.0 && dist < 300.0) {      // bord du damage au loin : arête franche (de près, la vraie marche de neige)
 		float ts = 1.2 / (2.0 * core_half); vec2 gr = vec2(texture(core_mask, cu + vec2(ts, 0.0)).r - m.r, texture(core_mask, cu + vec2(0.0, ts)).r - m.r); float gl = length(gr);
 		if (gl > 0.01) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * smoothstep(0.10, 0.22, m.r) * (1.0 - smoothstep(0.50, 0.52, m.r)) * (m.r < 0.36 ? -0.42 : 0.42) * (1.0 - smoothstep(100.0, 300.0, dist)));
 	}
@@ -212,14 +215,22 @@ void fragment() {
 	// là où la maille est fine, ou quand la normale des facettes la remplace, celle des sommets suffit : quatre lectures du relief en moins
 	vec3 n = in_core && (level_info.x <= 2.0 || (m.r < 0.04 && dist < 600.0)) ? normalize(v_nrm) : normalize(vec3(H(p.xz - vec2(st, 0)) - H(p.xz + vec2(st, 0)), 2.0 * st, H(p.xz - vec2(0, st)) - H(p.xz + vec2(0, st))));
 	// bosses : relief fin ajouté à la normale, creux bleutés et crêtes claires
-	float mog = 0.0, bh = 0.0, bshade = 0.0; vec2 brel = vec2(0.0);
+	float mog = 0.0, bh = 0.0, bshade = 0.0, marche = 0.0, face = 0.0, bas = 0.0, dc = -9.0; vec2 aval = vec2(0.0); vec2 brel = vec2(0.0); vec3 nc = n;
 	vec2 mu = v_mog > 0.01 && in_core ? mogul_uv(p.xz) : vec2(-1.0);
 	if (mu.x >= 0.0) {
 		vec2 iz = 1.0 / vec2(textureSize(mogul, 0)); float bs = clamp(dist * 0.0025, 0.5, 1.4);
 		vec2 m0 = textureLod(mogul, (mu - vec2(bs, 0.0)) * iz, 0.0).ra, m1 = textureLod(mogul, (mu + vec2(bs, 0.0)) * iz, 0.0).ra, m2 = textureLod(mogul, (mu - vec2(0.0, bs)) * iz, 0.0).ra, m3 = textureLod(mogul, (mu + vec2(0.0, bs)) * iz, 0.0).ra, mb = (m0 + m1 + m2 + m3) * 0.25;
 		mog = mb.y; bh = mb.x * 1.6;
 		vec2 bg = vec2(m0.x - m1.x, m2.x - m3.x) * (0.8 / bs) * (1.0 - smoothstep(300.0, 420.0, dist));
-		n = normalize(n / n.y + vec3(bg.x, 0.0, bg.y) * 1.5);
+		marche = (1.0 - smoothstep(0.0, 0.1, mog)) * smoothstep(0.0, 0.05, bh); n = normalize(n / n.y + vec3(bg.x, 0.0, bg.y) * mix(1.5, 0.75, marche)); nc = mix(n, nc, marche);
+		// bord de piste : la dameuse a coupé la poudreuse. La tranche est dessinée au pixel, là où la marche atteint 15 cm ; dc : distance au trait (m), positive côté poudreuse
+		float gl = length(bg), net = (1.0 - smoothstep(0.0, 0.1, mog)) * smoothstep(0.14, 0.24, gl) * (1.0 - smoothstep(0.66, 0.90, m.r)) * (1.0 - smoothstep(90.0, 150.0, dist));
+		if (net > 0.0) {
+			aval = bg / gl; dc = (bh - 0.15) / gl + (vnoise(p.xz / 1.3) - 0.5) * 0.34; if (dist < 45.0) dc += (vnoise(p.xz / 0.34) - 0.5) * 0.17 + (vnoise(p.xz / 0.11) - 0.5) * 0.05;
+			float large = 0.09 + dist * 0.0016, fx = dc / (large * (dc > 0.0 ? 0.45 : 1.6)); face = net * exp(-fx * fx) * min(1.0, 0.13 / large + 0.25);      // arête vive en haut, plus douce au pied
+			 bas = net * smoothstep(-0.55, -0.10, dc) * (1.0 - smoothstep(-0.10, 0.0, dc));
+			piste = mix(piste, 1.0 - smoothstep(-0.03, 0.03 + dist * 0.0012, dc), net); n = normalize(n + vec3(aval.x, 0.0, aval.y) * 1.15 * face);
+		}
 		// aplats à bords francs : flanc opposé au soleil, et fond du creux
 		float w = 0.035 + dist * 0.0012;
 		brel = vec2(dot(bg, normalize(g_sun.xz)), length(bg)) * (1.0 - smoothstep(0.0, 0.1, mog));
@@ -271,7 +282,7 @@ void fragment() {
 	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * low + 0.25 * teinte);
 	alb *= mix(vec3(0.89, 0.93, 0.985) * (0.93 + 0.09 * teinte), vec3(1.0), piste);        // hors piste plus froid : la piste se lit d'un coup d'œil
 	// la pente se lit : versants tournés vers le soleil plus clairs, et grands pans de neige plus ou moins tassée
-	alb *= mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(n.xz, normalize(g_sun.xz)) + pan * 0.45));      // au soleil la neige plafonnait : la plage va maintenant jusqu'aux pentes raides
+	alb *= mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(nc.xz, normalize(g_sun.xz)) + pan * 0.45));      // au soleil la neige plafonnait : la plage va maintenant jusqu'aux pentes raides
 	alb *= 0.955 + 0.06 * smoothstep(0.47, 0.53, v_big.y);
 	// qualité Haute : les creux gardent une ombre bleue, les crêtes et les ruptures de pente accrochent la lumière (courbure du relief, à deux échelles)
 	if (g_beau > 0.5 && in_core && dist < 3500.0) {
@@ -284,7 +295,8 @@ void fragment() {
 	vec3 nw = n;
 	// --- piste damée : bandes de dameuse et velours, bord net
 	alb *= mix(vec3(1.0), mix(vec3(1.03), vec3(0.74, 0.82, 0.95), bshade), mog * (1.0 - smoothstep(300.0, 420.0, dist)));
-	alb *= 1.0 + (clamp(brel.x * 1.5, -0.17, 0.06) - min(brel.y * 1.0, 0.10)) * vec3(1.2, 1.0, 0.6);      // aspérités et rebords : flancs un peu bleutés, crête claire, à l'ombre aussi
+	alb *= 1.0 + (clamp(brel.x * 1.5, -0.17, 0.06) - min(brel.y * 1.0, 0.10)) * vec3(1.2, 1.0, 0.6) * (1.0 - 0.35 * marche);      // aspérités et bords : flancs un peu bleutés, crête claire, à l'ombre aussi
+	if (dc > -0.7 && dc < 0.5) { float voile = 1.0 - smoothstep(0.31, 0.85, dot(texture(sun_core, core_uv(p.xz)).rgb, g_mood)); alb *= (1.0 - vec3(0.17, 0.13, 0.07) * face * (1.0 + 1.1 * voile)) * (1.0 - vec3(0.06, 0.045, 0.02) * bas * (1.0 + 1.6 * voile)) * (1.0 + 0.07 * voile * smoothstep(0.02, 0.10, dc) * (1.0 - smoothstep(0.10, 0.45, dc))); }      // la tranche et son pied, où la lumière entre mal
 	float dame = piste * (1.0 - smoothstep(0.1, 0.4, mog));          // pas de trace de dameuse dans les bosses
 	if (dame > 0.01) {
 		vec2 g = texture(groom, core_uv(p.xz)).rg;
@@ -330,14 +342,23 @@ void fragment() {
 		float kd = 1.0 - smoothstep(60.0, 230.0, dist);
 		if (kd > 0.0) {      // vagues de vent larges (sastrugi) sur la poudreuse, neige ramenée sur les pistes
 			vec2 wq = vec2(p.x * 0.86 + p.z * 0.50, p.z * 0.86 - p.x * 0.50); wq += (vnoise(p.xz / 19.0) - 0.5) * vec2(4.0, 9.0);
-			vec2 r0 = wq * vec2(0.11, 0.62); float w0 = vnoise(r0), w1 = vnoise(r0 + vec2(0.0, 0.16)); w0 = w0 * w0 * (3.0 - 2.0 * w0); w1 = w1 * w1 * (3.0 - 2.0 * w1); float amp = mix(0.62, 0.15, piste) * (1.0 - 0.8 * smoothstep(0.0, 0.2, mog)) * mix(smoothstep(0.30, 0.70, vnoise(p.xz / 31.0 + 9.0)), 1.0, 0.35 * (1.0 - piste));
+			vec2 r0 = wq * vec2(0.11, 0.62); float w0 = vnoise(r0), w1 = vnoise(r0 + vec2(0.0, 0.16)); w0 = w0 * w0 * (3.0 - 2.0 * w0); w1 = w1 * w1 * (3.0 - 2.0 * w1); float amp = mix(0.62, 0.15, piste) * (1.0 - 0.8 * smoothstep(0.0, 0.2, mog)) * mix(smoothstep(0.30, 0.70, vnoise(p.xz / 31.0 + 9.0)), 1.0, 0.35 * (1.0 - piste)) * (1.0 - 0.75 * marche);      // la poudreuse du bord est lisse et gonflée
 			nw = normalize(nw + vec3(-0.50, 0.0, 0.86) * (w0 - w1) * amp * kd);
 		}
 		if (dist < 26.0) nw = normalize(nw + (vec3(vnoise(p.xz * 5.0), 0.0, vnoise(p.xz * 5.0 + 40.0)) - vec3(0.5, 0.0, 0.5)) * 0.13 * (1.0 - smoothstep(6.0, 26.0, dist)));      // grain de la neige : petites cuvettes
-		vec3 cl = normalize(vec3(g_sun.x, 0.55, g_sun.z)); float a = clamp((dot(n, cl) - cl.y) * 1.6, -1.0, 1.0), fin = clamp(dot(nw - n, cl) * 2.6, -1.0, 1.0);
+		vec3 cl = normalize(vec3(g_sun.x, 0.55, g_sun.z)); float a = clamp((dot(nc, cl) - cl.y) * 1.6, -1.0, 1.0), fin = clamp(dot(nw - n, cl) * 2.6, -1.0, 1.0);
 		alb *= a < 0.0 ? mix(vec3(1.0), vec3(0.76, 0.84, 0.95), -a) : mix(vec3(1.0), vec3(1.06, 1.03, 1.0), a);
 		alb *= fin < 0.0 ? mix(vec3(1.0), vec3(0.66, 0.76, 0.92), -fin) : mix(vec3(1.0), vec3(1.10, 1.07, 1.03), fin);
 		alb *= mix(vec3(0.95, 0.965, 0.99), vec3(1.0), smoothstep(0.25, 0.75, vnoise(p.xz / 3.1) * 0.6 + vnoise(p.xz / 0.9) * 0.4) * kd + 1.0 - kd);
+	}
+	if (dc > -0.95 && dc < 0.12 && dist < 38.0) {      // boulettes de neige tombées de la coupe : beaucoup au pied, de moins en moins vers la piste
+		float k = (1.0 - smoothstep(14.0, 38.0, dist)) * min(1.0, marche + face + bas), dens = 0.40 * smoothstep(-0.95, -0.02, dc) * smoothstep(0.30, 0.62, vnoise(p.xz / 1.1 + 5.0));
+		for (float t = 0.0; t < 2.0; t += 1.0) {
+			float sc = t < 0.5 ? 6.5 : 14.0; vec2 q = p.xz * sc + t * 13.7, c = floor(q); float h = hash12(c); if (h > dens) continue;
+			float an = h * 91.0; vec2 ax = vec2(cos(an), sin(an)), o = q - c - 0.5 - (vec2(hash12(c + 3.1), hash12(c + 7.9)) - 0.5) * 0.4; o = vec2(dot(o, ax), dot(o, vec2(-ax.y, ax.x)) * 1.35);
+			float ra = 0.15 + 0.17 * fract(h * 57.0), l = max(max(abs(o.x), abs(o.y)), (abs(o.x) + abs(o.y)) * 0.74) / ra, in_ = 1.0 - smoothstep(0.80, 1.05, l);      // petits blocs à pans coupés
+			vec2 pn = abs(o.x) > abs(o.y) ? ax * sign(o.x) : vec2(-ax.y, ax.x) * sign(o.y); nw = normalize(nw + vec3(pn.x, 0.0, pn.y) * 0.75 * smoothstep(0.30, 0.60, l) * in_ * k); alb *= 1.0 + 0.05 * in_ * k;
+		}
 	}
 	// en altitude, le vent fait courir des serpents de neige au ras du sol
 	float gale = smoothstep(2380.0, 2900.0, p.y) * (1.0 - smoothstep(120.0, 260.0, dist));
@@ -350,12 +371,12 @@ void fragment() {
 	}
 	if (dist < 16.0) alb *= 1.0 + (vnoise(p.xz * 23.0) * 0.6 + hash12(floor(p.xz * 90.0)) * 0.4 - 0.5) * 0.075 * (1.0 - smoothstep(4.0, 16.0, dist));      // grain
 	// bord du damage : bourrelet de neige repoussée par la dameuse, arête franche
-	if (in_core && m.r > 0.10 && m.r < 0.52 && dist < 400.0) {      // le bourrelet n'existe qu'entre ces deux valeurs
+	if (in_core && m.r > 0.10 && m.r < 0.52 && dist > 110.0 && dist < 400.0) {      // de loin seulement (de près, la vraie marche de neige) ; le bourrelet n'existe qu'entre ces deux valeurs
 		vec2 cu = core_uv(p.xz); float ts = 1.2 / (2.0 * core_half);
 		vec2 gr = vec2(texture(core_mask, cu + vec2(ts, 0.0)).r - texture(core_mask, cu - vec2(ts, 0.0)).r, texture(core_mask, cu + vec2(0.0, ts)).r - texture(core_mask, cu - vec2(0.0, ts)).r);
 		float side = smoothstep(0.10, 0.22, m.r) * (1.0 - smoothstep(0.50, 0.52, m.r)) * (m.r < 0.36 ? -1.0 : 1.0);
 		float gl = length(gr);
-		if (gl > 0.02) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * side * 0.42 * (1.0 - smoothstep(120.0, 400.0, dist)));
+		if (gl > 0.02) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * side * 0.42 * smoothstep(110.0, 180.0, dist) * (1.0 - smoothstep(180.0, 400.0, dist)));
 	}
 	// --- roche : facettes raides, strates horizontales
 	float lim = in_core ? 0.325 : 0.235;

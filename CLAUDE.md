@@ -58,7 +58,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   Affichage choisi le 2026-12-24, très sobre, tout en police Overpass blanche, sans cadre : vitesse seule en grand chiffre en bas à droite, nom de la figure juste au-dessus puis il s'efface, nom de la piste deux secondes à côté de la petite carte ; menu en liste simple à gauche ; réglages en texte rangé par sujet.
   L'option où l'on se trouve doit se voir au premier coup d'œil, avec des flèches de part et d'autre de la valeur. Réglages d'image : une qualité générale, plus des choix détaillés pour qui veut. Fait et livré le 2026-12-24, attendre son avis.
   Refusés (« trop ai slop », « bizarre ») : cadres et boutons gris, panneaux de station, carnet de montagne, mots géants dans le paysage.
-- **Demandes du 2026-12-24** : passage piste / poudreuse plus réaliste (l'ombre dure et découpée est « bizarre ») et bords plus tracés, la poudreuse un peu plus haute que la piste en général ;
+- **Demandes du 2026-12-24** (faites et livrées, attendre son avis) : bord de piste réaliste, poudreuse un peu plus haute que la piste, coupure nette de la dameuse (pas d'ombre large et découpée) ;
   quitter un câble ou un rail (perte d'équilibre comprise) sans chute : il retombe debout ; gros saut : il se baisse et amortit, naturellement ; bâtons qui ne se téléportent jamais, surtout en gauche-droite tout droit.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
@@ -108,7 +108,8 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - Relief affiché = relief de la physique. Toute forme ajoutée passe par `HeightField.height()`.
 - Dans le code, lire les images par `load()` : en version exportée, les `.png` d'origine n'existent plus.
 - Dossier des records : il porte encore l'ancien nom, « Les Arcs Ski » (`custom_user_dir_name` dans `project.godot`). **Ne pas le changer** : les records seraient perdus.
-- `moguls.bin` (format BOS2) : bosses, aspérités et rebords des pistes, refaits par `tools/make_asperites.py data` (relançable ; part de `tools/bosses_base.bin`).
+- `moguls.bin` (format BOS2) : bosses, aspérités et bords des pistes (marche de 27 à 57 cm), refaits par `tools/make_asperites.py data` (relançable ; part de `tools/bosses_base.bin`). La coupure du bord est dessinée au pixel dans `terrain.gdshader` (`dc`, `face`), deux versions.
+- Réception sur la neige : jugée sur la pente générale (`base_normal`), pas sur les petits talus, sinon le bord jette de côté ; les champs de bosses gardent leur effet.
 - `terrain.gdshader` a une version allégée (`#ifdef LEGER`) : toute couleur changée dans l'une doit l'être dans l'autre.
 - Très légère : la montagne est peinte dans une petite vue à part. Pour tout réglage de la vue 3D, passer par `aisance.vue()`, `aisance.carte()` et `aisance.coupe()`, jamais par `get_viewport()`.
 - Médailles : recalées le 2026-12-24 ; à refaire (`tools/make_medals.py`, marche à suivre en tête du fichier, environ 5 min en parallèle) dès que la glisse, les bosses, le relief ou les tracés changent.

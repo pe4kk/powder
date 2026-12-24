@@ -2,7 +2,7 @@
 """Petites formes de neige des pistes, ajoutées à la planche des bosses (data/moguls.bin), à lancer après stitch.py et make_parc.py :
   1. champs de bosses, un type par piste (BOSSES) : hautes, longues, serrées, en marches, sauvages… Les bosses d'origine ne disent plus que OÙ il y en a ; Crêtes et Tuffes : parties raides seulement ;
   2. aspérités : roulis, ruptures et petits paquets de neige, espacés et irréguliers, un petit envol à partir de 50 km/h environ ;
-  3. rebords : par longs tronçons, un bourrelet taillé juste à la limite de la piste, en pente douce côté piste et net côté poudreuse.
+  3. bords : le long de toutes les pistes, une marche de 27 à 57 cm vers la poudreuse, restée plus haute que la neige damée.
 Usage : make_asperites.py data/        Relançable sans empiler : les bosses d'origine sont gardées dans tools/bosses_base.bin
 (si data/moguls.bin sort de stitch.py, il devient la nouvelle base). Tirage fixe : mêmes données, même résultat.
 Seules les vraies bosses ont une « zone » (canal A) ; le reste n'est que du relief, sans l'effet des bosses sur le skieur.
@@ -147,42 +147,30 @@ for i in np.argsort([-len(p["pts"]) for p in LIGNES], kind="stable"):
             genre["paquet"] += 1
 print("aspérités :", len(pose), genre, {k: v for k, v in PAR.items() if v > 9})
 
-# ---- 3. rebords
-rng = RNG["rebords"]; long = 0.0; nt = 0; deja = np.zeros((0, 2))
-for i, p in enumerate(LIGNES):
-    if AXES[i] is None or p["diff"] not in ("easy", "intermediate", "advanced", "expert") or not p["name"] or p["name"].startswith(CHEMIN) or p["name"] in SANS[1:]: continue
-    s, c, t, pente, f = AXES[i]
-    if s[-1] < 90: continue
-    ok0 = seul(i, c, t, 34, True) & (not f[0] or s > 45) & (not f[1] or s < s[-1] - 45) & (pente > .05)
-    pts = {}
-    for k in (-1.0, 1.0):
-        w = np.stack([-t[:, 1], t[:, 0]], 1) * k; e = np.full(len(s), 99.0); q = np.zeros_like(c)
-        for r in np.arange(3.0, 26.0, .5):      # premier passage du bord en partant de l'axe
-            m = c + w * r; n_ = (e > 90) & (bord(m) < 0); e[n_] = r; q[n_] = m[n_]
-        pts[k] = (e, q, w)
-    for k in (-1.0, 1.0):
-        e, q, w = pts[k]; ok = ok0 & (e > 5.0) & (e < 25) & (e + pts[-k][0] > 13); ok &= np.abs(np.gradient(gaussian_filter(e, 2))) < .45
-        dehors = [bord(q + w * r) for r in (3.0, 6.0, 10.0)]; ok &= (dehors[0] < -1.5) & (dehors[1] < -3) & (dehors[2] < -3)      # vraiment du hors-piste derrière
-        h0, h1, h2 = (lire(G, q + w * r) for r in (-3.0, 3.0, 9.0)); ok &= ((h1 - h0) / 6 < .30) & ((h2 - h1) / 6 < .34) & ((h2 - h1) / 6 > -.72)      # ni contre un talus, ni au-dessus d'un vide
-        ok &= libre(q, 2) & (ARB.query(q + w * 1.0)[0] > 2.6) & (ZB.query(q)[0] > 9)
-        if len(deja): ok &= cKDTree(deja).query(q)[0] > 14
-        vrai = np.convolve(ok, np.ones(5), "same") >= 3; x = 0      # un trou d'un ou deux mètres ne coupe pas
-        while x < len(s):
-            if not vrai[x]: x += 1; continue
-            z = x
-            while z < len(s) and vrai[z]: z += 1
-            y = x + rng.integers(0, 14)
-            while z - y > 34:      # tronçons de 45 à 110 m, séparés par des passages libres
-                fin_ = min(z, y + int(rng.uniform(45, 110)))
-                if z - fin_ < 20: fin_ = z
-                u = np.arange(y, fin_); amp = (.52 + .05 * np.sin(u / 11.0 + y)) * smooth(0, 11, u - y) * smooth(0, 11, fin_ - 1 - u); B = q[u]; T = cKDTree(B)
-                x0, z0 = np.floor(B.min(0) - LO).astype(int) - 7; x1, z1 = np.ceil(B.max(0) - LO).astype(int) + 8; zz, xx = np.mgrid[z0:z1, x0:x1]; e_ = sd[z0:z1, x0:x1]; pr = np.abs(e_) < 6; dd, ii = T.query(np.stack([xx[pr] + LO, zz[pr] + LO], 1)); v = e_[pr]
-                # côté piste : montée de 4 m qui se redresse ; arête à 0,3 m dehors ; côté poudreuse : flanc de 1,7 m
-                g = np.where(v > -.3, np.clip(1 - (v + .3) / 4.2, 0, 1) ** 1.25, np.clip(1 + (v + .3) / 1.7, 0, 1)) * amp[ii] * (dd < 6.5)
-                b = out[z0:z1, x0:x1]; b[pr] = np.maximum(b[pr], g); long += fin_ - y; nt += 1; pts.setdefault("faits", []).append(B); y = fin_ + int(rng.uniform(26, 44))
-            x = z
-    if "faits" in pts: deja = np.vstack([deja] + pts["faits"])      # pas deux rebords l'un sur l'autre quand deux tracés se suivent
-print("rebords : %d tronçons, %.1f km" % (nt, long / 1000))
+# ---- 3. bords de piste : la dameuse a tassé la piste, la poudreuse d'à côté est restée plus haute. Une marche de neige tout le long, qui varie, puis la poudreuse
+# rejoint doucement son relief ; par longs tronçons, la marche est plus haute : on peut sauter dessus, ou s'en servir de tremplin.
+rng = RNG["rebords"]
+def bruit(pas):      # bruit doux de tout le domaine : tirages tous les « pas » mètres, entre -1 et 1
+    k = M // pas + 3; return rng.uniform(-1, 1, (k, k)).astype("f4")
+def lire_bruit(a, pas, z, x): return map_coordinates(a, [z / pas, x / pas], order=1)
+from scipy.ndimage import label
+il, nb_ = label(R <= SEUIL); t_ = np.bincount(il.ravel()) * 4.0; petit = (t_ < 420.0)[il] & (R <= SEUIL); ILOT = distance_transform_edt(~petit) * 2.0      # petit îlot non damé au milieu d'une piste (autour d'un poteau, d'un arbre) : pas de marche, on y verrait un trou
+print("îlots écartés :", int((t_[1:] < 420).sum())); del il, petit
+GR, MO, PE = bruit(46), bruit(13), bruit(4)
+RI = [(cKDTree(np.array([q for l in lifts for q in (l[0], l[-1])])), 20, 34), (cKDTree(fil(parc["axe"])), large - 6, large + 6), (cKDTree(np.array([av(k, d) for k in SUR + [q for q in S if q["lieu"] != "piste"] for d in (-12, 0, 12, 26)])), 7, 15),
+      (cKDTree(np.array([[g[k][0], g[k][2]] for g in (c["ghost"] for c in C.values()) for k in (0, -1)])), 12, 24), (cKDTree(np.concatenate([fil(c["pts"]) for c in J("couloirs.json") + W])), 5, 12)]      # gares, snowpark, sauts, départs et arrivées, itinéraires : pas de marche en travers
+RA = np.array([[r["x"], r["z"]] for r in J("rampes.json")]); RI.append((cKDTree(RA), 14, 22)); fait = 0; somme = 0.0
+for j in range(0, M, 512):
+    for i in range(0, M, 512):
+        e_ = sd[j:j + 512, i:i + 512]; zz, xx = np.nonzero((e_ > -11.0) & (e_ < 1.6))
+        if not len(zz): continue
+        z, x = zz + j, xx + i; P_ = np.stack([x + LO, z + LO], 1).astype("f4"); v = e_[zz, xx] + .34 * lire_bruit(MO, 13, z, x) + .22 * lire_bruit(PE, 4, z, x)      # le trait n'est jamais tiré à la règle
+        k = smooth(2.0, 8.0, lire(ILOT, P_)) * smooth(3.0, 9.0, lire(bat, P_)) * smooth(60, 90, 4096 - np.abs(P_ - 2048).max(1)); g = lire(G, P_ + [4, 0]) - lire(G, P_ - [4, 0]), lire(G, P_ + [0, 4]) - lire(G, P_ - [0, 4]); k *= 1 - smooth(.62, .85, np.hypot(*g) / 8)      # ni sous les murs, ni dans les pentes de roche
+        for t, a, b in RI: d = t.query(P_, distance_upper_bound=b + 1)[0]; k *= smooth(a, b, np.minimum(d, b))
+        haut = .34 + .07 * lire_bruit(MO, 13, z, x) + .16 * smooth(.05, .55, lire_bruit(GR, 46, z, x))      # 27 à 57 cm
+        h = haut * k * smooth(-.45, .80, -v) * (1 - smooth(3.0, 10.0, -v)) * (1 + .10 * lire_bruit(PE, 4, z, x))
+        h *= 1 - np.clip(zone[z, x] * 1.5, 0, 1); b = out[j:j + 512, i:i + 512]; b[zz, xx] = np.maximum(b[zz, xx], h); fait += len(zz); somme += (h > .2).sum()
+print("bords : %.0f ha touchés, marche sur %.0f ha" % (fait / 1e4, somme / 1e4))
 
 # ---- écriture
 del sd, H, G, OU; W_ = PAGE + 2 * EDGE; at = []; pages = []; X = np.zeros((M + 2 * EDGE, M + 2 * EDGE, 2), "u1")      # marge de 2 m tout autour

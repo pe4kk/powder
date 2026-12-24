@@ -847,6 +847,13 @@ func _update_body(dt: float) -> void:
 	if skier.riding: ct += 0.30
 	var ph := absf(skier.flip) / TAU; var fw := w_air if skier.flip_way != 0 or ph > 0.02 else 0.0; var land := w_air * (1.0 - smoothstep(0.16, 0.46, skier.eta)) if skier.big else 0.0
 	var arch := fw * (0.0 if skier.reste else 1.0) * (1.0 - smoothstep(0.05, 0.20, ph)) * (1.0 if skier.flip_way < 0 else 0.35); var grp := fw * smoothstep(0.07, 0.24, ph) * (1.0 - smoothstep(0.66, 0.90, ph)) if not skier.reste else 0.0; grp = maxf(grp, 0.9 * w_air * skier.amorce); arch = maxf(arch, 0.9 * w_air * -skier.amorce); var open := maxf(land, fw * (smoothstep(0.74, 0.94, ph) if not skier.reste else 1.0)) * (1.0 - skier.grab)
+	# réception : il s'enfonce dans ses jambes d'autant plus bas que le choc est fort, puis se redresse sans hâte (un ressort amorti, plus lent pour un gros choc)
+	if dt >= 0.99 or skier.doll != null: _amorti = 0.0; _amorti_v = 0.0; skier.choc_vu = 0.0
+	elif not tenu or skier.riding or assis: _amorti *= exp(-dt * 10.0); _amorti_v = 0.0; skier.choc_vu = 0.0
+	elif skier.choc_vu > 0.0:
+		var f := smoothstep(2.5, 15.0, skier.choc_vu); _amorti_w = lerpf(10.0, 6.0, f); _amorti_v = maxf(_amorti_v, f * _amorti_w * 2.3); skier.choc_vu = 0.0
+	for i in 4: _amorti_v += (-_amorti_w * _amorti_w * _amorti - 1.7 * _amorti_w * _amorti_v) * minf(dt, 0.05) / 4.0; _amorti += _amorti_v * minf(dt, 0.05) / 4.0
+	body.amorti = clampf(_amorti, -0.08, 1.0)
 	var ks := minf(1.0, dt * 14.0)
 	body.tr_arch = lerpf(body.tr_arch, arch, ks); body.tr_tuck = lerpf(body.tr_tuck, grp, ks); body.tr_open = lerpf(body.tr_open, open, minf(1.0, dt * 9.0))
 	body.tr_spin = lerpf(body.tr_spin, clampf(skier.spin_v / 5.5, -1.0, 1.0) * w_air * (1.0 - 0.7 * land) * (0.35 if fw > 0.0 else 1.0) if skier.big else (-sin(skier.rail_side) if skier.riding else 0.0), minf(1.0, dt * 10.0))
@@ -902,6 +909,9 @@ func _update_body(dt: float) -> void:
 var _back_t := 0.0
 var _back_told := false
 var _heap := 0.0
+var _amorti := 0.0               # flexion de réception : 0 debout .. 1 au plus bas
+var _amorti_v := 0.0
+var _amorti_w := 8.0
 var _fp_off := 0.0               # vue subjective : écart entre le regard et le corps (le regard reste vers l'aval)
 func _switch_pose(dt: float, vlean: float) -> void:
 	var on := skier.facing_back() and skier.crash_t <= 0.0
