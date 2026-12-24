@@ -8,7 +8,11 @@ func _initialize() -> void:
 	var b := Reseau.new(); b.fiche = [3, 2, 1, 1]; b.nom = "Léa"; root.add_child(b)
 	m.menu.opts.nom = "Zoé"; m._menu("amis"); ok(m.menu.page == "amis" and m.menu._box.get_child_count() > 5, "page ouverte")
 	if img != "": await photo(img + "_seul.png")
-	m._se_presenter(); m.reseau.inviter(true); m.reseau.code = "S222-62JE"; await process_frame; m.menu.open("amis"); b.rejoindre_adresse("127.0.0.1", m.reseau._port)
+	m._se_presenter()
+	if Relais.adresse() != "":
+		m._menu("inviter"); for i in 200: m._ensemble(0.016); OS.delay_msec(2)
+		ok(m.reseau.etat == "invite" and m.reseau.relaye(), "salle ouverte : " + m.reseau.code); m.menu.open("amis"); b.rejoindre(m.reseau.code)
+	else: m.reseau.inviter(true); m.reseau.code = "S222-62JE"; await process_frame; m.menu.open("amis"); b.rejoindre_adresse("127.0.0.1", m.reseau._port)
 	for i in 200: b.update(0.016); m._ensemble(0.016); OS.delay_msec(1)
 	ok(m.reseau.amis.size() == 1 and b.amis.has(1) and b.amis[1].nom == "Zoé", "réunis, noms échangés")
 	var u: Array = m.menu._box.get_children().filter(func(c): return c is Button and c.text.begins_with("Retrouver")); ok(u.size() == 1, "bouton « Retrouver Léa »")

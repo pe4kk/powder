@@ -166,20 +166,20 @@ func _saisie(t: String, key: String, vide: String, n: int, id := "") -> LineEdit
 	e.text_submitted.connect(func(_v): e.release_focus(); ecrire(OPTS, opts); if id != "": action.emit(id))
 	return e
 
-## skier à plusieurs : inviter donne un code de huit signes, qu'un ami tape chez lui
+## skier à plusieurs : inviter donne un code, qu'un ami tape chez lui
 func _page_amis() -> Button:
 	var b: Button; label("Avec des amis", 92, Color.WHITE, bold); _gap(26)
 	match reseau.etat:
 		"seul":
 			_saisie("Ton nom, vu par les autres", "nom", "Skieur", 16); _gap(18)
 			b = button("Inviter des amis", "inviter"); _gap(30)
-			_saisie("Ou le code donné par un ami", "code", "ABCD-EFGH", 12, "rejoindre"); button("Rejoindre", "rejoindre")
-		"ouvre": label("Ouverture du passage dans ta box, quelques secondes…", 36)
+			_saisie("Ou le code donné par un ami", "code", "ABC-DEF" if Relais.adresse() != "" else "ABCD-EFGH", 12, "rejoindre"); button("Rejoindre", "rejoindre")
+		"ouvre": label("Un instant…", 36)
 		"rejoint": label("Connexion…", 36)
 		"invite":
 			label("Donne ce code à tes amis :" if reseau.code != "" else "Code pour un ami sur le même wifi :", 36); label(reseau.code if reseau.code != "" else reseau.code_maison, 120, Color.WHITE, bold)
 			b = button("Copier le code", "code"); b.pressed.connect(func(): b.text = "Copié")
-			label(("Sur le même wifi, c'est plutôt " + reseau.code_maison + ". Le code contient ton adresse Internet : seulement à des amis.") if reseau.code != "" else "", 28, PALE)
+			label("Il marche partout, chacun chez soi, tant que ta partie reste ouverte." if reseau.relaye() else ("Sur le même wifi, c'est plutôt " + reseau.code_maison + ". Le code contient ton adresse Internet : seulement à des amis.") if reseau.code != "" else "", 28, PALE)
 	if reseau.souci != "": label(reseau.souci, 32)
 	if reseau.etat in ["invite", "ami"]:
 		_gap(18); label("Avec toi" if reseau.ensemble() else "Personne n'est encore là.", 36)

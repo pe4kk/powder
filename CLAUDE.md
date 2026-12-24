@@ -95,9 +95,10 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   - `scripts/main.gd` (scène, caméra, interface, boucle), `skier.gd` (glisse, sauts, figures, rails), `skier_body.gd` (corps et tenue),
     `ragdoll.gd` (chutes), `heightfield.gd` (relief), `mask.gd` (piste, forêt, bâtiments), `terrain.gd`, `forest.gd`, `rocks.gd`,
     `station.gd`, `crowd.gd` (autres skieurs), `chrono.gd`, `slalom.gd`, `monde.gd` (lieux et étoiles), `parc.gd` (snowpark),
-    `map_view.gd` et `plan.gd` (plan, pistes et noms selon le zoom), `figures.gd` (collection, exploits, points, rangs), `betes.gd` (animaux), `reseau.gd` (skier à plusieurs), `skis.gd` (skis de couleurs), `aisance.gd` (qualités, résolution automatique, limite d'images), `menu.gd` (menus et réglages), `mood.gd` (lumières), `ski_audio.gd`, `bench.gd` (test de fluidité).
+    `map_view.gd` et `plan.gd` (plan, pistes et noms selon le zoom), `figures.gd` (collection, exploits, points, rangs), `betes.gd` (animaux), `reseau.gd` (skier à plusieurs) et `relais.gd` (par Internet), `skis.gd` (skis de couleurs), `aisance.gd` (qualités, résolution automatique, limite d'images), `menu.gd` (menus et réglages), `mood.gd` (lumières), `ski_audio.gd`, `bench.gd` (test de fluidité).
   - `data/` : terrain et objets, produits par `tools/`. `tests/` : contrôles automatiques.
 - `prototype-web/` : tout premier prototype dans le navigateur (novembre 2026). Abandonné, gardé car `jeu/tools/prepare.py` lit ses données.
+- `relais/` : petit programme en ligne par lequel passent les joueurs qui ne sont pas sur le même wifi (mode d'emploi dans son README).
 - `memoire/` : chantiers et journal.
 
 ## Technique
@@ -157,7 +158,7 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 
 - Ses réponses du 2026-12-23 vers 23 h : continuer à **embellir la Haute** (bâtiments, rochers, ciel, skieur) ; continuer l'**optimisation, surtout « Très légère »** (30 images/s chez son ami sans carte graphique, but 40), sans abîmer le jeu ;
   snowpark (troisièmes sauts) : rapidement ; envols sur les cailloux : pas grave si très rare ; points : plus tard ; forêt vide : plus tard, avec lui, ne pas y toucher seul ; Fond Blanc et Bois de l'Ours sur le plan : libre.
-- **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord) ; première version faite. Règle (2026-12-24) : on doit pouvoir jouer ensemble **sans être sur le même wifi**, quelle que soit la box. **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
+- **Multijoueur** : lancé à sa demande le 2026-12-24 (balade à quelques amis d'abord) ; première version faite. Règle (2026-12-24) : on doit pouvoir jouer ensemble **sans être sur le même wifi**, quelle que soit la box. Relais écrit et essayé sur place (`relais/`, `relais.gd`) ; **reste à le mettre en ligne** (compte Cloudflare gratuit de l'utilisateur, puis `ADRESSE` dans `relais.gd` ; choisir un sous-domaine neutre, sans son nom). **Jeu Roblox** : l'idée lui plaît, plus tard, rien à construire sans son accord.
 - **Nuit du 24** : deux tours d'agents faits (artiste, skieur, optimisation) et livrés. Restes notés par eux : sillage pâle et sapins proches « papier plié » en Haute, parois à remodeler, Double Cork 720 encore facile pour un très bon joueur, un immeuble où l'on entre encore vers (-1745, 2442).
 
 Questions posées à l'utilisateur, sans réponse : le saut avec une flèche tenue qui fait un 180, largeur des couloirs, poudreuse trop

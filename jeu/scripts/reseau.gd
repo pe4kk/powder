@@ -1,6 +1,7 @@
 ## Skier à plusieurs. Un joueur invite : sa partie devient le point de rencontre et relaie les autres (étoile). Chacun garde sa propre montagne, identique
 ## partout ; on ne s'échange que la pose de son skieur, vingt fois par seconde, et quelques nouvelles (figure posée, tenue, horloge des remontées).
-## Rien ne passe par un serveur à nous. Le code d'invitation contient l'adresse Internet de celui qui invite : à ne donner qu'à des amis.
+## Deux chemins. Par Internet (relais.gd) : code de six signes, marche avec n'importe quelle box. Direct, si le relais ne répond pas : code de huit signes,
+## qui contient l'adresse Internet de celui qui invite et demande que sa box laisse entrer.
 class_name Reseau
 extends Node3D
 
@@ -11,6 +12,7 @@ const PORT := 24545
 const MAX := 8
 const CADENCE := 0.05                  # une pose toutes les 50 ms
 const RETARD := 0.13                   # on montre les autres avec ce petit retard, pour toujours avoir deux poses entre lesquelles glisser
+const RETARD_RELAIS := 0.2            # par le relais, les poses arrivent deux par deux
 const LETTRES := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"      # ni 0, O, 1, I : 32 signes, 5 bits
 enum {SALUT, ACCUEIL, FICHE, POSE, PARTI, NOUVELLE, HEURE, REFUS}
 
@@ -37,7 +39,7 @@ var moi := 1
 var horloge: Callable                  # () -> heure des remontées
 var regle: Callable                    # (heure) : suivre celle de l'hôte
 var police: Font
-var _pair: ENetMultiplayerPeer
+var _pair                              # ENetMultiplayerPeer (direct) ou Relais (Internet)
 var _fil: Thread
 var _upnp: UPNP
 var _port := 0
@@ -51,6 +53,7 @@ var _sales := {}                       # id -> paquets illisibles
 var _repos := {}                       # pose de repos des os
 
 func actif() -> bool: return etat != "seul"
+func relaye() -> bool: return _pair is Relais
 func ensemble() -> bool: return not amis.is_empty()
 
 # ---------------------------------------------------------------- codes d'invitation
@@ -95,10 +98,17 @@ static func propre(n: String) -> String:
 # ---------------------------------------------------------------- inviter, rejoindre, quitter
 func inviter(sans_box := false) -> bool:
 	if _fil != null: souci = "Encore un instant : la box répond à la demande d'avant."; change.emit(); return false
-	quitter(); _pair = ENetMultiplayerPeer.new()
+	quitter()
+	if not sans_box and Relais.adresse() != "":
+		_pair = Relais.new()
+		if _pair.ouvrir() == OK: _brancher(); moi = 1; etat = "ouvre"; _attente = 8.0; change.emit(); return true
+	return _inviter_direct(sans_box)
+
+func _inviter_direct(sans_box := false) -> bool:
+	_pair = ENetMultiplayerPeer.new()
 	for i in 16:
 		if _pair.create_server(PORT + i, MAX - 1) == OK: _port = PORT + i; break
-	if _port == 0: _pair = null; souci = "Impossible d'ouvrir la partie sur ce PC."; change.emit(); return false
+	if _port == 0: _pair = null; etat = "seul"; souci = "Impossible d'ouvrir la partie sur ce PC."; change.emit(); return false
 	_pair.host.compress(ENetConnection.COMPRESS_RANGE_CODER); _brancher(); moi = 1; code_maison = coder(_maison(), _port)
 	etat = "invite" if sans_box else "ouvre"; change.emit()
 	if not sans_box: _fil = Thread.new(); _fil.start(_ouvrir.bind(_port))
@@ -126,8 +136,13 @@ func _refermer() -> void:
 	if _upnp != null: _upnp.delete_port_mapping(_port_box, "UDP"); _upnp = null
 
 func rejoindre(c: String) -> bool:
+	var l := c.to_upper().replace("-", "").replace(" ", "")
+	if l.length() == 6 and Relais.adresse() != "" and Array(l.split("")).all(func(x): return LETTRES.contains(x)):
+		quitter(); _pair = Relais.new()
+		if _pair.rejoindre(l) != OK: _pair = null; souci = "Impossible de se connecter."; change.emit(); return false
+		_brancher(); etat = "rejoint"; _attente = 12.0; change.emit(); return true
 	var q := decoder(c)
-	if q.is_empty(): souci = "Ce code n'est pas bon : vérifie les huit signes."; change.emit(); return false
+	if q.is_empty(): souci = "Ce code n'est pas bon : vérifie chaque signe."; change.emit(); return false
 	return rejoindre_adresse(q[0], q[1])
 
 func rejoindre_adresse(ip: String, port: int) -> bool:
@@ -166,7 +181,9 @@ func _paquet(type: int, id: int) -> PackedByteArray:
 func _dire(b: PackedByteArray, a: int, sauf := 0, sur := true) -> void:
 	if _pair == null or _pair.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return
 	_pair.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if sur else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
-	if a == 0 and moi == 1:
+	if a == 0 and _pair is Relais and (moi == 1 or not sur):          # le relais distribue lui-même : un seul envoi pour tous
+		_pair.sauf = sauf; _pair.set_target_peer(0); _pair.put_packet(b)
+	elif a == 0 and moi == 1:
 		for id in amis:
 			if id != sauf: _pair.set_target_peer(id); _pair.put_packet(b)
 	else: _pair.set_target_peer(1 if a == 0 else a); _pair.put_packet(b)
@@ -180,7 +197,12 @@ func update(dt: float) -> void:
 	if _pair == null: return
 	_pair.poll()
 	if _pair == null: return
-	var st := _pair.get_connection_status()
+	var st: int = _pair.get_connection_status()
+	if etat == "ouvre" and _pair is Relais:
+		_attente -= dt
+		if st == MultiplayerPeer.CONNECTION_CONNECTED: code = _pair.code.substr(0, 3) + "-" + _pair.code.substr(3); etat = "invite"; change.emit()
+		elif st == MultiplayerPeer.CONNECTION_DISCONNECTED or _attente < 0.0: _pair.close(); _pair = null; _inviter_direct()      # le relais ne répond pas : on essaie par la box
+		return
 	if etat == "rejoint":
 		_attente -= dt
 		if st == MultiplayerPeer.CONNECTION_CONNECTED and _attente < 100.0:
@@ -189,7 +211,7 @@ func update(dt: float) -> void:
 			quitter("Pas de réponse. Le code est peut-être ancien, ou la partie fermée."); change.emit(); return
 	elif st == MultiplayerPeer.CONNECTION_DISCONNECTED: quitter("La partie est finie."); return
 	while _pair != null and _pair.get_available_packet_count() > 0:
-		var de := _pair.get_packet_peer(); var b := _pair.get_packet()
+		var de: int = _pair.get_packet_peer(); var b: PackedByteArray = _pair.get_packet()
 		if b.size() >= 5 and b.size() <= 2000: _lire(de, b)
 	if _pair == null: return
 	if moi == 1 and ensemble():
@@ -201,7 +223,10 @@ func _lire(de: int, b: PackedByteArray) -> void:
 	if hote:
 		id = de                                                       # un ami ne parle que pour lui-même
 		if b[0] in [ACCUEIL, REFUS, HEURE] or (b[0] != SALUT and not amis.has(de)): return
-	elif de != 1: return
+	elif de != 1:
+		if b[0] != POSE or not relaye(): return                       # par le relais, les poses arrivent droit de chacun
+		id = de
+	if etat == "rejoint" and not b[0] in [ACCUEIL, REFUS]: return
 	match b[0]:
 		SALUT:
 			if not hote or b.size() < 10 or amis.has(de): return
@@ -222,7 +247,7 @@ func _lire(de: int, b: PackedByteArray) -> void:
 			var p := lire_pose(b, 5)
 			if p.is_empty(): return
 			_recevoir(amis[id], p)
-			if hote: b.encode_u32(1, id); _dire(b, 0, id, false)
+			if hote and not relaye(): b.encode_u32(1, id); _dire(b, 0, id, false)
 		PARTI:
 			if hote: _depart(id); _dire(_paquet(PARTI, id), 0, id)
 			elif id == 1: quitter("La partie est finie."); change.emit(); annonce.emit("La partie est finie")
@@ -275,7 +300,7 @@ func montrer(cam: Vector3) -> void:
 	for id in amis:
 		var a: Ami = amis[id]; a.corps.visible = not a.poses.is_empty(); a.badge.visible = false
 		if a.poses.is_empty(): continue
-		var t := _t - a.ecart - RETARD
+		var t := _t - a.ecart - (RETARD if not relaye() else RETARD_RELAIS)
 		while a.poses.size() > 2 and a.poses[1].t <= t: a.poses.pop_front()
 		var p: Dictionary = a.poses[0]; var q: Dictionary = a.poses[mini(1, a.poses.size() - 1)]
 		var u := 1.0 if q.t <= p.t else clampf((t - p.t) / (q.t - p.t), 0.0, 1.0)

@@ -6,4 +6,4 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 | Depuis | Chantier | Fichiers touchés (binaires compris) | Où ça en est |
 |---|---|---|---|
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
-| 2026-12-24 | Multijoueur : jouer sans être sur le même wifi, quelle que soit la box (petit relais sur Internet) | nouveaux `relais/`, `jeu/scripts/relais.gd` ; `reseau.gd`, `menu.gd`, `main.gd` | en cours ; menus et affichage sobres livrés, attendre son avis |
+| 2026-12-24 | Multijoueur : jouer sans être sur le même wifi, quelle que soit la box (petit relais sur Internet) | nouveaux `relais/`, `jeu/scripts/relais.gd` ; `reseau.gd`, `menu.gd`, `main.gd` | relais écrit, essayé sur place et livré éteint ; attend le compte Cloudflare de l'utilisateur pour être mis en ligne |

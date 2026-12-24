@@ -21,8 +21,13 @@ func _initialize() -> void:
 	var heure := [100.0, 0.0]
 	R[0].horloge = func(): return heure[0]
 	R[1].regle = func(h): heure[1] = h
-	ok(R[0].inviter(true) and R[0].code_maison != "", "invitation ouverte, code maison %s" % R[0].code_maison)
-	R[1].rejoindre_adresse("127.0.0.1", R[0]._port); R[2].rejoindre_adresse("127.0.0.1", R[0]._port); tours(R, 120)
+	var relais := Relais.adresse() != ""      # -- --relais=ws://127.0.0.1:8787 (relais/README.md) : les mêmes contrôles, par Internet
+	if relais:
+		R[0].inviter(); tours(R, 200); ok(R[0].etat == "invite" and R[0].code.length() == 7 and R[0].relaye(), "salle ouverte sur le relais, code %s" % R[0].code)
+		R[1].rejoindre(R[0].code.to_lower()); R[2].rejoindre(R[0].code.replace("-", "")); tours(R, 250)
+	else:
+		ok(R[0].inviter(true) and R[0].code_maison != "", "invitation ouverte, code maison %s" % R[0].code_maison)
+		R[1].rejoindre_adresse("127.0.0.1", R[0]._port); R[2].rejoindre_adresse("127.0.0.1", R[0]._port); tours(R, 120)
 	ok(R.all(func(r): return r.amis.size() == 2), "chacun voit les deux autres : %s" % [R.map(func(r): return r.amis.values().map(func(a): return a.nom))])
 	ok(R[1].amis[1].fiche == [0, 1, 0, 0] and R[1].amis.values().any(func(a): return a.nom == "Tom" and a.fiche == [2, 3, 2, 0]), "noms et tenues transmis")
 	ok(heure[1] == 100.0, "horloge des remontées suivie")
@@ -45,14 +50,14 @@ func _initialize() -> void:
 	octets.sort(); ok(pire < 0.02 and pire_o < 0.02, "même pose chez l'autre : os à %.1f mm près, skis et bâtons à %.1f mm (%d images en l'air, %d en chute)" % [pire_o * 1000.0, pire * 1000.0, envols, chutes])
 	print("RESEAU        une pose : %d octets (max %d), soit %.1f ko/s par skieur" % [octets[octets.size() / 2], octets[-1], octets[octets.size() / 2] * 0.02])
 	# en ligne : fluidité du mouvement reçu, avec un réseau irrégulier
-	s.place(377, 807, -1.75); s.vel = Vector3(sin(-1.75), 0, cos(-1.75)) * 18.0; m._snap_view(); var avant := Vector3.INF; var sauts := 0.0; var n := 0
+	s.place(377, 807, -1.75); s.vel = Vector3(sin(-1.75), 0, cos(-1.75)) * 18.0; m._snap_view(); var avant := Vector3.INF; var sauts := 0.0; var n := 0; var t0 := Time.get_ticks_msec()
 	for i in 240:
 		for j in 2: s.step(1.0 / 120.0, {"steer": sin(i * 0.05) * 0.5, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false})
 		m._sync_view(1.0); m._update_body(1.0 / 60.0); R[1].envoyer(1.0 / 60.0, m.body, s.vel)
 		R[1].update(1.0 / 60.0); R[2].update(1.0 / 60.0); 
 		if randf() < 0.75: R[0].update(1.0 / 60.0)
 		else: R[0]._t += 1.0 / 60.0
-		OS.delay_msec(1)
+		OS.delay_msec(1 if not relais else maxi(1, 16 * (i + 1) - (Time.get_ticks_msec() - t0)))      # le relais vit à l'heure vraie
 		for r in [R[0], R[2]]: r.montrer(s.pos)
 		var a: Reseau.Ami = R[2].amis.values().filter(func(x): return x.nom == "Léa")[0]
 		if i > 60:
@@ -70,19 +75,23 @@ func _initialize() -> void:
 		var p := Reseau.lire_pose(x, 0)
 		if not p.is_empty(): pris += 1; if not p.pos.is_finite() or p.mat.any(func(t): return not t.is_finite()): ok(false, "pose folle acceptée"); break
 	for i in 3000: var x := PackedByteArray(); x.resize(5 + randi() % 60); for k in x.size(): x[k] = randi() % 256
-	for i in 1500:
+	for i in (300 if relais else 1500):
+		if relais: tours(R, 12)                                      # l'hôte répète aux autres ce qu'il croit : au rythme permis
 		var x := PackedByteArray(); x.resize(5 + randi() % 60); for k in x.size(): x[k] = randi() % 256
 		x[0] = randi() % 9; if x[0] in [Reseau.PARTI, Reseau.REFUS]: x[0] = 3
 		R[0]._lire(R[1].moi, x); R[1]._lire(1, x)
 	ok(true, "21 500 paquets abîmés lus sans erreur (%d encore plausibles)" % pris)
 	var tom: int = R[2].moi; R[2].quitter(); tours(R, 40); ok(not R[0].amis.has(tom) and not R[1].amis.has(tom) and R[2].etat == "seul", "un départ se voit chez les autres")
-	var vieux := ENetMultiplayerPeer.new(); vieux.create_client("127.0.0.1", R[0]._port); vieux.host.compress(ENetConnection.COMPRESS_RANGE_CODER); var refus := false
-	for i in 80:
+	var refus := false; var vieux = Relais.new() if relais else ENetMultiplayerPeer.new()
+	if relais: vieux.rejoindre(R[0].code.replace("-", ""))
+	else: vieux.create_client("127.0.0.1", R[0]._port); vieux.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+	for i in 200:
 		vieux.poll(); R[0].update(0.016); OS.delay_msec(2)
-		if vieux.get_connection_status() == 2 and i == 40: var b: PackedByteArray = R[0]._paquet(Reseau.SALUT, 5); b.append(99); b.append_array(PackedByteArray([0, 0, 0, 0, 65])); vieux.set_target_peer(1); vieux.put_packet(b)
-		while vieux.get_available_packet_count() > 0: refus = refus or vieux.get_packet()[0] == Reseau.REFUS
+		if vieux.get_connection_status() == 2 and i == 100: var b: PackedByteArray = R[0]._paquet(Reseau.SALUT, 5); b.append(99); b.append_array(PackedByteArray([0, 0, 0, 0, 65])); vieux.set_target_peer(1); vieux.put_packet(b)
+		while vieux.get_available_packet_count() > 0: refus = vieux.get_packet()[0] == Reseau.REFUS or refus
 	ok(refus and R[0].amis.size() == 1, "autre version du jeu : refusée poliment"); vieux.close()
 	R[0].quitter(); tours(R, 60); ok(R[1].etat == "seul" and R[1].souci != "", "l'hôte s'en va : « %s »" % R[1].souci)
-	R[1].rejoindre_adresse("127.0.0.1", 24599); for i in 900: R[1].update(0.016)
+	if relais: R[1].rejoindre("222-222"); tours([R[1]], 300)
+	else: R[1].rejoindre_adresse("127.0.0.1", 24599); for i in 900: R[1].update(0.016)
 	ok(R[1].etat == "seul" and R[1].souci.begins_with("Pas de réponse"), "personne au bout : « %s »" % R[1].souci)
 	print("RESEAU bilan : %d défauts" % mal); quit()
