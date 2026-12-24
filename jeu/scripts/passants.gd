@@ -131,6 +131,10 @@ func _ech() -> float: return crowd.who[0].n.visibility_range_end / Crowd.NEAR   
 func portee() -> float: return PORTEE * _ech()
 
 func cree(i: int, pos: Vector3, yaw: float, clip: String, sec := false) -> Un:
+	if i >= 24:                                              # pas deux fois la même tenue côte à côte
+		var pris := {}
+		for o in actifs: if o.pos.distance_squared_to(pos) < 400.0: pris[(o.i * 5 + o.i / 11) % Crowd.DRESS.size()] = 1
+		for k in 11: if not pris.has(((i + k) * 5 + (i + k) / 11) % Crowd.DRESS.size()): i += k; break
 	var u := Un.new(); u.i = i; _n += 1; u.id = crowd.nouveau(); u.n = Crowd.figure(i, 12.0, 40.0, PORTEE + 40.0, _mod); u.pieces = [u.n] + u.n.get_children(); var e := _ech()
 	for q: MeshInstance3D in u.pieces: q.set_meta("fin", Vector2(q.visibility_range_begin, q.visibility_range_end)); q.visibility_range_begin *= e; q.visibility_range_end *= e
 	u.size = 0.70 if i % 9 == 4 else 0.94 + 0.03 * (i * 7 % 5); u.pos = pos; u.yaw = yaw; u.cap = yaw; u.chez = Vector2(pos.x, pos.z); u.curieux = i % 4 != 3; add_child(u.n); actifs.append(u); joue(u, clip, 0.0)
@@ -218,7 +222,9 @@ func _installe(s: Array, coupe: bool) -> void:
 				if not coupe and crowd.vu(u.pos): u.f = 0.0; _voile(u)
 		"file":
 			var n := 1 + roundi((1 + _rng.randi() % 3) * few)
-			for i in range(_files[s[2]].size(), mini(maxi(n, _files[s[2]].size() + 1), gens.files[s[2]].place.size())): var q: Array = gens.files[s[2]].place[i]; if occupe(_la(q), 1.2) and not coupe: break
+			for i in range(_files[s[2]].size(), mini(maxi(n, _files[s[2]].size() + 1), gens.files[s[2]].place.size())):
+				var q: Array = gens.files[s[2]].place[i]
+				if not coupe and occupe(_la(q), 1.2): break
 				var u := cree(24 + s[4] * 3 + 4 * (_n % 5), _la(q), q[2], "debout_skis", coupe); u.spec = s; u.skis = true; u.file = s[2]; u.rang = i; u.etat = "attend"; u.pos.y = _sol(u, u.pos.x, u.pos.z); _files[s[2]].append(u); s[3].append(u); _pose(u)
 		_:
 			var q: Array = s[2]; var assis: bool = s[1] == "assis"; var u := cree(24 + s[4] * 3, _la(q), q[2], (["assis", "assis_boit"][int(q[4])] if assis else s[1]), coupe); u.fixe = "assis" if assis else s[1]; u.spec = s; u.skis = not assis; s[3].append(u)
@@ -307,7 +313,9 @@ func _suit(u: Un, dt: float) -> void:
 		var m0 := _sur(u, u.s); var d0 := (m0 - _sur(u, u.s - 0.6)).normalized(); var d1 := (_sur(u, u.s + 0.6) - m0).normalized(); k = clampf(1.0 - d1.dot(Vector2(-d0.y, d0.x)) / 0.6 * u.cote, 0.45, 2.5)
 	u.s += u.v * dt / k; u.s = fposmod(u.s, L) if u.tour else minf(u.s, L)
 	var p := _sur(u, u.s); var d := _sur(u, u.s + 0.45) - _sur(u, u.s - 0.25); if d.length() < 0.01: d = Vector2(sin(u.yaw), cos(u.yaw))
-	d = d.normalized(); p += Vector2(-d.y, d.x) * u.cote; var was := u.pos; u.pos = Vector3(p.x, hf.height(p.x, p.y) - 0.012, p.y); u.vel = (u.pos - was) / dt if dt > 0.0 else Vector3.ZERO
+	d = d.normalized(); p += Vector2(-d.y, d.x) * u.cote; var was := u.pos; var q := Vector2(was.x, was.z)
+	if dt > 0.0: p = q + (p - q).limit_length(u.v * 1.25 * dt)      # virage en épingle : il coupe, sans bond
+	u.pos = Vector3(p.x, hf.height(p.x, p.y) - 0.012, p.y); u.vel = (u.pos - was) / dt if dt > 0.0 else Vector3.ZERO
 	var y := atan2(d.x, d.y); u.yaw = lerp_angle(u.yaw, y, minf(1.0, dt * 7.0)) if dt > 0.0 else y
 func _sur(u: Un, s: float) -> Vector2:
 	var L := u.cum[-1]; s = fposmod(s, L) if u.tour else clampf(s, 0.0, L); var i := clampi(u.cum.bsearch(s) - 1, 0, u.cum.size() - 2)
@@ -475,10 +483,10 @@ func occupe(p: Vector3, r: float, sauf = null) -> bool:
 	return false
 ## rien sur la ligne droite de a à b ?
 func _degage(a: Vector3, b: Vector3) -> bool:
-	var n := maxi(1, ceili(a.distance_to(b) / 0.7))
+	var n := maxi(1, ceili(a.distance_to(b) / 0.35))
 	for i in range(1, n + 1):
 		var p := a.lerp(b, float(i) / n); var y := _sol_quai(p.x, p.z)
-		if not crowd.solids.wall(Vector2(p.x, p.z), 0.35, y + 0.35, y + 1.6).is_empty(): return false
+		if not crowd.solids.wall(Vector2(p.x, p.z), 0.45, y + 0.35, y + 1.6).is_empty(): return false
 	return true
 func nombre(p: Vector2, r: float) -> int:
 	var n := 0
@@ -488,7 +496,7 @@ func nombre(p: Vector2, r: float) -> int:
 func _pousse(u: Un) -> void:
 	var mur := not crowd.solids.wall(Vector2(u.pos.x, u.pos.z), 0.4, u.pos.y + 0.35, u.pos.y + 1.6).is_empty(); if not mur and not occupe(u.pos, 1.15, u): return
 	var f := Vector3(sin(u.yaw), 0, cos(u.yaw)); var g := Vector3(f.z, 0, -f.x)
-	for k in 40:                                             # de plus en plus loin, devant d'abord
+	for k in 88:                                             # de plus en plus loin, devant d'abord
 		var a: float = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 0.0][k % 8]; var p := u.pos + (f * cos(a) + g * sin(a)) * (1.5 + 1.1 * (k / 8)); p.y = hf.height(p.x, p.z)
 		if absf(p.y - u.pos.y) > 1.6 or occupe(p, 1.15, u) or not _degage(p if mur else u.pos, p): continue
 		_va(u, [p.x, p.z, u.yaw]); return

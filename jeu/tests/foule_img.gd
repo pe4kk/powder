@@ -1,6 +1,6 @@
 extends SceneTree
 # images des gens de la station. VUES = fichier, une vue par ligne : nom x z cap recul hauteur attente(s) images(nombre) pas(s) ; écrit OUTF_nom_000.png…
-#   la caméra regarde (x, z) depuis « recul » mètres en arrière du cap ; le joueur reste derrière elle (ou en « jx jz » s'ils sont donnés)
+#   la caméra regarde (x, z) depuis « recul » mètres en arrière du cap ; le joueur reste derrière elle (ou en « jx jz » s'ils sont donnés) ; --fondu=0.5 : tous à moitié effacés
 class Oeil extends Node:
 	var m; var t := Transform3D(); var on := false; var la := Vector3.ZERO
 	func _process(_d: float) -> void:
@@ -15,6 +15,7 @@ func _initialize() -> void:
 		o.on = false; m._depart(Vector3(j.x, 0, j.y), y); o.la = m.skier.pos; var e := Vector3(c.x, m._ground(c.x, c.y) + float(a[5]), c.y); o.t = Transform3D(Basis(), e).looking_at(Vector3(p.x, m._ground(p.x, p.y) + 1.0, p.y)); o.on = true
 		for i in 8: await process_frame
 		for i in int(float(a[6]) / 0.05): m.station._t += 0.05; m.crowd.update(0.05, m.skier.pos)
+		if m.args.has("fondu"): for u in m.crowd.passants.actifs: u.f = float(m.args.fondu); u.but = u.f; u.calme = false; m.crowd.passants._voile(u)      # tous à moitié effacés
 		for i in 6: await process_frame
 		for i in int(a[7]):
 			for k in maxi(1, int(float(a[8]) * 30.0)): await process_frame

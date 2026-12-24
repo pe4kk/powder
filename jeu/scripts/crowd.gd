@@ -263,7 +263,7 @@ func vu(p: Vector3, loin := 0.0) -> bool:
 	var r := f.cross(Vector3.UP).normalized(); var u := r.cross(f)
 	if z < 0.0 or absf(d.dot(r)) > z * tx * 1.06 + 2.0 or absf(d.dot(u)) > z * ty * 1.06 + 2.0: return false
 	var q := p + Vector3(0, 1.8, 0); var n := clampi(int(l / 8.0), 3, 36)
-	for i in range(1, n): var a := o.lerp(q, float(i) / n); if hf.height(a.x, a.z) > a.y + 0.5: return false
+	for i in range(1, n): var a := o.lerp(q, float(i) / n); if hf.height(a.x, a.z) > a.y + 0.8: return false
 	return true
 
 func _parti(w: One) -> void: w.path = -1; w.fresh = false; w.wait = _rng.randf_range(0.6, 1.4); w.n.visible = false; w.vel = Vector3.ZERO; w.frein = 0.0; w.f = 1.0; w.but = 1.0; w.fall = 0.0
@@ -286,9 +286,14 @@ func _respawn(w: One, me: Vector3) -> void:
 		if tries < 3 and not _mine.is_empty() and not paths[_mine[0]].bout and _rng.randf() < 0.6:                  # sur la même piste, plus bas (on les rattrape) ou plus haut
 			k = _mine[0]; s = _mine[1] + (_rng.randf_range(28.0 if _coupe else 70.0, 260.0) if _rng.randf() < 0.75 else -_rng.randf_range(60.0, 160.0))
 			if s < 5.0 or s > paths[k].len - 40.0: continue
-		if paths[k].bout or not _room(k) or not bon.call(k, s): continue
+		if paths[k].bout or not _room(k) or not _coupe and _plein(k) or not bon.call(k, s): continue
 		w.path = k; w.s = s; w.v = _rng.randf_range(6.5, 13.5); w.amp = _rng.randf_range(2.0, 6.0); w.wl = _rng.randf_range(26.0, 46.0); w.off = _rng.randf_range(-4.0, 4.0); w.halte = _rng.randf_range(12.0, 110.0)
 		_put(w); return
+
+## déjà du monde au bout de cette piste : inutile d'y envoyer quelqu'un de plus
+func _plein(k: int) -> bool:
+	for i in 6: if not paths[k].suite.is_empty(): k = paths[k].suite[0]
+	return passants.nombre(paths[k].pts[-1], 14.0) > 5
 
 func _put(w: One) -> void:
 	var q := _pt(paths[w.path], w.s); w.pos = Vector3(q.x, hf.height(q.x, q.y), q.y); w.fresh = true; w.n.visible = false; w.slow = 1.0; w.shift = Vector2.ZERO; w.cle = nouveau()
@@ -348,7 +353,7 @@ func _one(w: One, dt: float, me: Vector3) -> void:
 	w.halte -= dt
 	if w.halte < 0.0 and w.frein == 0.0: _souffler(w, p)
 	var reste := p.len - w.s; var fini := p.suite.is_empty() and reste < (4.0 + (w.i % 3) * 1.7 if p.bout else 45.0 + (w.i % 4) * 3.0)
-	if p.bout and p.suite.is_empty(): w.v = minf(w.v, maxf(1.1, 0.8 + (reste - 4.0) * 0.30)); w.amp = move_toward(w.amp, 0.3, dt * 2.0); w.off = move_toward(w.off, ((w.i % 5) - 2) * 0.9, dt)
+	if p.bout and p.suite.is_empty(): w.v = minf(w.v, maxf(1.1, 0.8 + (reste - 4.0) * 0.30)); w.amp = move_toward(w.amp, 0.25, dt * 4.0); w.off = move_toward(w.off, ((w.i % 5) - 2) * 0.4, dt * 1.5)
 	if p.bout and p.suite.is_empty() and reste < 26.0:            # quelqu'un devant : il s'arrête derrière, ou le suit doucement
 		var dv := w.pos + Vector3(sin(w.yaw), 0, cos(w.yaw)) * 1.9; if passants.occupe(dv, 1.6): fini = true
 		for o in who: if o != w and o.path >= 0 and o.arret == null and o.pos.distance_squared_to(dv) < 3.2: w.v = minf(w.v, o.v * 0.75)
