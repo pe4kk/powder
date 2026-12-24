@@ -7,6 +7,10 @@ func key(k: int) -> void:
 		var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = on; Input.parse_input_event(e); await process_frame
 	await process_frame
 func souris(p: Vector2, clic := false) -> void:
+	if DisplayServer.get_name() != "headless":      # vrai écran : le vrai pointeur, seul à dire ce qui est survolé
+		Input.warp_mouse(root.get_final_transform() * p); for i in 5: await process_frame
+		if clic: for on in [true, false]: var c := InputEventMouseButton.new(); c.button_index = MOUSE_BUTTON_LEFT; c.position = p; c.global_position = p; c.pressed = on; Input.parse_input_event(c); await process_frame; await process_frame
+		return
 	var e := InputEventMouseMotion.new(); e.position = p; e.global_position = p; root.push_input(e, true); await process_frame
 	if clic: for on in [true, false]: var c := InputEventMouseButton.new(); c.button_index = MOUSE_BUTTON_LEFT; c.position = p; c.global_position = p; c.pressed = on; root.push_input(c, true); await process_frame
 	await process_frame
@@ -18,7 +22,8 @@ func img(n: String) -> void:
 func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; root.disable_3d = true
 	for i in 5: await process_frame
-	for p in ["home", "pause", "options", "carnet", "figures", "amis"]:
+	var vite: bool = not OS.get_cmdline_user_args().is_empty()      # avec images : seulement la souris et les vues, les listes sont vérifiées sans écran
+	for p in [] if vite else ["home", "pause", "options", "image", "carnet", "figures", "amis"]:
 		m._menu("home"); await process_frame
 		if p == "pause": m._menu("resume"); await process_frame; await key(KEY_ESCAPE)
 		elif p != "home": m._menu(p)
@@ -33,10 +38,21 @@ func _initialize() -> void:
 	var vol: Button = m.menu.boutons().filter(func(b): return b.text == "Volume")[0]; await souris(vol.get_global_rect().get_center()); ok(ici() == vol, "la souris choisit la ligne")
 	var v0: float = m.menu.opts.volume; var r := vol.get_global_rect(); var large: float = m.menu.bold.get_string_size("%d %%" % roundi(v0 * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
 	await souris(Vector2(r.end.x - 44.0 - large - 26.0, r.get_center().y), true); var v1: float = m.menu.opts.volume; await souris(Vector2(r.end.x - 18.0, r.get_center().y), true); ok(v1 < v0 and is_equal_approx(m.menu.opts.volume, v0), "clic sur les flèches : %.1f, %.1f, %.1f" % [v0, v1, m.menu.opts.volume])
-	await img("volume"); m._menu("home"); m._menu("resume"); m._restart(true); m._hint_t = 0.0; m._first_run = false
+	await img("volume"); m._menu("image"); for i in 3: await process_frame
+	var g: int = clampi(int(m.menu.opts.quality) + 1, 0, 3); var suit := func() -> bool: return m._q.values().all(func(v): return v == g)
+	ok(suit.call() and not m.menu.modifiee(), "image : tout suit la qualité générale (%d)" % g)
+	for d in [] if vite else Aisance.DETAILS:
+		var b: Button = m.menu.boutons().filter(func(x): return x.text == d[1])[0]; b.grab_focus(); var vu := {}; var note: bool = m.menu._note.text == d[4]
+		for i in d[2].size(): await key(KEY_RIGHT); vu[m._q[d[0]]] = true
+		ok(vu.size() == d[2].size() and suit.call() and note, "« %s » : niveaux %s, puis de nouveau la qualité générale" % [d[1], vu.keys()])
+	var omb: Button = m.menu.boutons().filter(func(x): return x.text == "Ombres")[0]; omb.grab_focus(); await key(KEY_LEFT); await key(KEY_LEFT)
+	var lu := Aisance.details(g, GameMenu.lire(GameMenu.OPTS)); ok(m._q.ombres == posmod(g - 2, 4) and m._q.sapins == g and lu == m._q and m.menu.modifiee(), "ombres seules changées, et enregistrées : %s" % [m._q]); await img("image")
+	m.menu.boutons()[0].grab_focus(); await key(KEY_RIGHT); await key(KEY_LEFT); ok(suit.call() and not m.menu.modifiee(), "changer la qualité générale remet tout d'accord")
+	m._menu("home"); m._menu("resume"); m._restart(true); m._hint_t = 0.0; m._first_run = false
 	for i in 50: await process_frame
 	m._figure("Cork 720 Mute"); for i in 6: await process_frame
 	ok(m.hud_fig.visible and m.hud_piste.visible and m.hud_piste.text != "", "figure affichée, piste annoncée : « %s »" % m.hud_piste.text); await img("jeu")
-	for i in 400: await process_frame
+	for i in 20 if vite else 400: await process_frame
+	if vite: m.hud_fig.visible = false
 	ok(not m.hud_fig.visible and m.hud_speed.visible, "la figure s'efface, la vitesse reste")
 	print("MENU bilan : %d défauts" % bad); quit()

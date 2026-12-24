@@ -3,6 +3,10 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Choix d'image détaillés
+- Réglages → « Choix détaillés » : qualité générale, puis résolution, contours, neige et matières, ombres, sapins, décor au loin, neige soulevée, autres skieurs. Chaque ligne s'explique en une phrase ; la montagne reste visible à droite, avec les images par seconde. Un détail changé affiche « Haute modifiée » ; changer la qualité générale remet tout d'accord.
+- Vérifié : `tests/menu.gd` (clavier, souris, enregistrement), `etats`, `hasard`, sauvegardes, et trois mélanges de niveaux en image, rendus complet et simplifié. Le gain de chaque choix en images par seconde n'est pas mesuré.
+
 ## 2026-12-24 · Nouvel affichage et nouveau menu (figure 1, menu 1)
 - Tout en Overpass blanche, sans cadre : vitesse seule en bas à droite, nom de la figure au-dessus (1,8 s), nom de la piste près de la petite carte (2,6 s) ; chrono, messages et découvertes sans fond non plus. Les points ne s'affichent plus à chaque figure, ils sont dans le Carnet.
 - Menus : liste à gauche, l'option choisie grossit entre deux flèches ; réglages en deux colonnes, « ◀ valeur ▶ », ← et → changent, clic sur les flèches aussi. L'Aiguille Rouge n'est plus à l'accueil : elle se prend sur le plan. Fond flou : `shaders/voile.gdshader`.

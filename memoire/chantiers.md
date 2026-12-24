@@ -6,4 +6,4 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 | Depuis | Chantier | Fichiers touchés (binaires compris) | Où ça en est |
 |---|---|---|---|
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
-| 2026-12-24 | Multijoueur (balade entre amis) ; affichage et menus à redessiner (propositions d'abord) | nouveau `reseau.gd`, `main.gd`, `menu.gd` | première version du multijoueur livrée le 2026-12-24, à essayer entre deux maisons ; première série d'affichages refusée, sauf le chiffre de vitesse ; affichage sobre choisi (figure 1, menu 1) : en cours de construction dans `main.gd`, `menu.gd`, puis choix d'image détaillés (`aisance.gd`) |
+| 2026-12-24 | Multijoueur (balade entre amis) ; affichage et menus à redessiner (propositions d'abord) | nouveau `reseau.gd`, `main.gd`, `menu.gd` | première version du multijoueur livrée le 2026-12-24, à essayer entre deux maisons ; première série d'affichages refusée, sauf le chiffre de vitesse ; affichage sobre, menus et choix d'image détaillés livrés, attendre son avis |

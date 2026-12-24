@@ -56,7 +56,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   Il écoute sur son téléphone : envoyer des vidéos mp4, un fichier HTML joint s'y ouvre en texte.
 - **Interface** : messages discrets. Pas de message « tremplin », pas de porte d'arrivée, rien qui mette le jeu en pause.
   Affichage choisi le 2026-12-24, très sobre, tout en police Overpass blanche, sans cadre : vitesse seule en grand chiffre en bas à droite, nom de la figure juste au-dessus puis il s'efface, nom de la piste deux secondes à côté de la petite carte ; menu en liste simple à gauche ; réglages en texte rangé par sujet.
-  L'option où l'on se trouve doit se voir au premier coup d'œil, avec des flèches de part et d'autre de la valeur. Réglages d'image : une qualité générale, plus des choix détaillés pour qui veut.
+  L'option où l'on se trouve doit se voir au premier coup d'œil, avec des flèches de part et d'autre de la valeur. Réglages d'image : une qualité générale, plus des choix détaillés pour qui veut. Fait et livré le 2026-12-24, attendre son avis.
   Refusés (« trop ai slop », « bizarre ») : cadres et boutons gris, panneaux de station, carnet de montagne, mots géants dans le paysage.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
@@ -109,6 +109,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - `terrain.gdshader` a une version allégée (`#ifdef LEGER`) : toute couleur changée dans l'une doit l'être dans l'autre.
 - Très légère : la montagne est peinte dans une petite vue à part. Pour tout réglage de la vue 3D, passer par `aisance.vue()`, `aisance.carte()` et `aisance.coupe()`, jamais par `get_viewport()`.
 - Médailles : recalées le 2026-12-24 ; à refaire (`tools/make_medals.py`, marche à suivre en tête du fichier, environ 5 min en parallèle) dès que la glisse, les bosses, le relief ou les tracés changent.
+- Qualité : chaque détail a son niveau (`Aisance.DETAILS`, lu dans `main.gd` par `_q.ombres`, `_q.sapins`…) ; ne plus écrire de code qui suppose un seul niveau. Menus : `tests/menu.gd`, à relancer après tout changement de `menu.gd`.
 - Motif sur le corps du skieur : le fixer aux UV, jamais à `VERTEX`, qui suit la pose.
 - Le snowpark se pose en dernier sur le terrain (`tools/make_parc.py data`, relançable : il repart de `tools/parc_base.npz`). Après un changement de relief : `bake_sun.py data`, puis `make_map.py`.
 - Une correction de position (sortir d'un mur, remonter sur un toit) ne doit jamais devenir de la vitesse : c'était la cause des envols à 250 km/h.

@@ -56,7 +56,7 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 
 - **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
 - Le point doré de la petite carte montre le lieu inconnu le plus proche ; sur le plan (M), un « ? » marque chaque lieu à trouver.
-- Menu → **Carnet de découvertes** : le compte par secteur. Les **tenues** sont toutes libres (Réglages → Tenue ; `Monde.FREE_WEAR`).
+- Menu → **Carnet** : le compte par secteur. Les **tenues** sont toutes libres (Réglages → Tenue ; `Monde.FREE_WEAR`).
 - Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir, et cinq autres à gagner).
 - Au pied d'une remontée, **E** (manette : RB) t'emmène en haut.
 - **8 itinéraires hors-piste** chronométrés, balisés de fanions orange : Face est de l'Aiguille Rouge, Grand Col – La Gurraz, Combe du Mont de la Gurraz, Glacier de Turia, Col d'Entreporte, Combe des Frettes, Bois de Planchamp, Forêt de Pierre Grosse.
@@ -106,7 +106,7 @@ Deux plongeons raides donnent l'élan, avant les premiers sauts et après les ra
 ## Hors-piste
 
 Près de 1000 sauts naturels (deux petits fanions orange à la lèvre), dans les couloirs en forêt et sur les pentes vierges (`tools/make_jumps.py`), et plus de 200 petits tremplins et des séries d'ondulations sur les pistes qui n'en avaient pas.
-Frôler trois sapins ou plus à la suite rapporte des points de style. Le menu Échap montre tes médailles et tes exploits.
+Frôler trois sapins ou plus à la suite rapporte des points de style. Le Carnet montre tes points, tes médailles et tes exploits.
 
 ## Chrono
 
@@ -152,7 +152,7 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 
 **Tester la fluidité** (Réglages) : le jeu descend seul à cinq endroits, synchro verticale coupée, et donne images par seconde, pire centième, temps de la carte et du processeur (`scripts/bench.gd`). Le rapport donne aussi la qualité et le nombre de pixels calculés.
 
-**Qualité** (Réglages, ou `--qualite=0..3`) : Très légère (d'office sur une puce intégrée et dans la version PC léger), Légère, Moyenne, Haute. Tout ce qui change est dans `main.gd:_quality` et `scripts/aisance.gd` : nombre de pixels au plus, distances d'affichage, ombres, finesse du terrain, particules. Aux deux premiers niveaux, la résolution de la 3D baisse toute seule sous 42 images/s et remonte quand ça va mieux. « Très légère » a sa version du shader de terrain (`LEGER` dans `terrain.gdshader`) : changer l'un sans l'autre fait diverger les couleurs.
+**Qualité** (Réglages, ou `--qualite=0..3`) : Très légère (d'office sur une puce intégrée et dans la version PC léger), Légère, Moyenne, Haute. Réglages → « Choix détaillés » règle huit points un par un (`Aisance.DETAILS`, enregistrés en `d_…` ; changer la qualité générale les efface). Tout ce qui change est dans `main.gd:_quality` et `scripts/aisance.gd` : nombre de pixels au plus, distances d'affichage, ombres, finesse du terrain, particules. Aux deux premiers niveaux, la résolution de la 3D baisse toute seule sous 42 images/s et remonte quand ça va mieux. « Très légère » a sa version du shader de terrain (`LEGER` dans `terrain.gdshader`) : changer l'un sans l'autre fait diverger les couleurs.
 **Petite vue** : en Très légère (et en Légère avec le rendu simplifié), la montagne est peinte dans une petite image à part (`Aisance.petite`), lissage et couleurs compris, puis agrandie sous l'interface. Pour régler ou mesurer la vue 3D, passer par `aisance.vue()`, `aisance.carte()` et `aisance.coupe()` (plan ouvert), jamais par `get_viewport()`. Dans cette qualité, l'ombre des rochers vient de `Rocks.suit` : les rochers à moins de 78 m, posés à part. Celle des sapins vient de `Forest._pick` (`solo`) : un par un, seulement ceux dont l'ombre peut tomber à moins de 50 m. Si l'image reste sous 42 images/s avec la résolution au plancher, le décor s'allège en deux fois (`Aisance.secours`, appliqué par `main.gd:_secours`) ; on revient en arrière au plus tôt cinq minutes après.
 **Petite carte** : ses tracés sont dessinés une fois sur une feuille plus grande que le disque, qui glisse (`MapView._mini_traces`) ; appeler `refresh()` et non `queue_redraw()` quand son contenu change.
 **Forêt au loin** : `Forest.DENSE` (0 comme relevée, 1 un peu plus dense, 2 nettement), ou `--foret=0..2` pour comparer. Les silhouettes de loin sont taillées par `scripts/sapin_loin.gd` ; au-delà de 300 m, des sapins d'appoint sans collision

@@ -3,6 +3,21 @@ class_name Aisance
 extends Node
 
 const NAMES := ["Très légère", "Légère", "Moyenne", "Haute"]
+## choix détaillés : clef, nom, valeurs proposées, niveau (0 à 3) de chacune, ce que ça change. Sans choix, chacun suit la qualité générale.
+const DETAILS := [
+	["res", "Résolution", ["Très basse", "Basse", "Bonne", "Pleine"], [0, 1, 2, 3], "Le nombre de points calculés. C'est ce qui compte le plus si le jeu saccade."],
+	["bords", "Contours", ["Simples", "Lissés", "Très lissés"], [1, 2, 3], "Adoucit les bords en escalier."],
+	["neige", "Neige et matières", ["Simples", "Normales", "Détaillées", "Très belles"], [0, 1, 2, 3], "Le grain de la neige, de la pierre et des façades, et la lumière."],
+	["ombres", "Ombres", ["Très courtes", "Courtes", "Longues", "Très longues"], [0, 1, 2, 3], "Jusqu'où l'on voit les ombres, et leur finesse."],
+	["sapins", "Sapins", ["Simples", "Légers", "Détaillés", "Très détaillés"], [0, 1, 2, 3], "Jusqu'où les sapins gardent toutes leurs branches."],
+	["decor", "Décor au loin", ["Proche", "Moyen", "Lointain"], [0, 1, 3], "Jusqu'où l'on voit les maisons, les rochers et les remontées."],
+	["effets", "Neige soulevée", ["Légère", "Moyenne", "Complète"], [0, 1, 3], "La neige projetée par les skis, les flocons et l'éclat du soleil."],
+	["monde", "Autres skieurs", ["Rares", "Quelques-uns", "Tous"], [0, 1, 3], "Le nombre de skieurs sur les pistes."]]
+## niveau de chaque détail : le choix du joueur, sinon la qualité générale q
+static func details(q: int, opts: Dictionary) -> Dictionary:
+	var o := {}
+	for d in DETAILS: var v := int(opts.get("d_" + d[0], -1)); o[d[0]] = v if v >= 0 and v <= 3 else q
+	return o
 const CAPS := [0, 30, 60, 90, 120, 144, -1]      # 0 : celle de l'écran (synchro verticale) ; -1 : sans limite
 const SCALE := [1.0, 0.67, 0.85, 1.0]            # part de la définition de l'écran, au plus
 const PIXELS := [0.5184e6, 1.3e6, 1e9, 1e9]        # et nombre de pixels calculés, au plus : un écran plus grand ne coûte pas plus cher
@@ -13,7 +28,9 @@ const GOAL := 42.0                               # images par seconde sous lesqu
 const NEAR := [0.55, 0.8, 1.0, 1.0]              # petits objets (affichés à moins de 1 500 m)
 const FAR := [0.7, 0.9, 1.0, 1.0]                # grands
 const VALLEY := [3500.0, 5000.0, 0.0, 0.0]        # immeubles de la vallée, un ou deux pixels à cette distance (0 : toujours)
-var level := 3
+var level := 3               # résolution
+var loin := 3                # distance du décor
+var nom := ""                # qualité générale, pour le test de fluidité
 var k := 1.0                 # résolution dynamique : facteur en cours
 var cap := 0
 var hold: Callable           # () -> bool : menu ou plan ouvert, on ne mesure pas
@@ -84,7 +101,7 @@ func limit(c: int) -> void:
 ## description pour le test de fluidité
 func label() -> String:
 	var w := Vector2(get_window().size) * echelle()
-	return "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [NAMES[level], roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_method())] + (" · décor allégé %d / %d" % [secours, SECOURS] if secours > 0 else "")
+	return "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [nom, roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_method())] + (" · décor allégé %d / %d" % [secours, SECOURS] if secours > 0 else "")
 
 ## Sous 42 images/s pendant plus d'une seconde (ou sous la limite choisie, si elle est plus basse), les pixels baissent d'un palier ; ils remontent après six secondes à l'aise.
 ## En Très légère, une fois la résolution au plancher, le décor s'allège à son tour.
@@ -127,10 +144,10 @@ func reach(roots: Array) -> void:
 			if g is Label3D: continue
 			if not g.has_meta("fin"): g.set_meta("fin", Vector2(g.visibility_range_begin, g.visibility_range_end))
 			var v: Vector2 = g.get_meta("fin"); g.visibility_range_begin = _cut(v.x); g.visibility_range_end = _cut(v.y)
-			if level == 0 and g.has_meta("sobre"): g.visibility_range_end = minf(g.visibility_range_end, float(g.get_meta("sobre")))
-			if v.y == 0.0 and g is MeshInstance3D and r is Station and g.get_aabb().size.x > 300.0: g.visibility_range_end = VALLEY[level]
+			if loin == 0 and g.has_meta("sobre"): g.visibility_range_end = minf(g.visibility_range_end, float(g.get_meta("sobre")))
+			if v.y == 0.0 and g is MeshInstance3D and r is Station and g.get_aabb().size.x > 300.0: g.visibility_range_end = VALLEY[loin]
 
-func _cut(v: float) -> float: return v * (NEAR[level] if v <= 1500.0 else FAR[level])
+func _cut(v: float) -> float: return v * (NEAR[loin] if v <= 1500.0 else FAR[loin])
 
 ## un maillage étendu à tout le domaine (portes des chronos) était dessiné en entier à chaque image : on le coupe en carrés de 512 m, éliminés hors champ
 func split(r: Node) -> void:

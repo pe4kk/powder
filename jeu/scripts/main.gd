@@ -408,7 +408,7 @@ func _apply_options() -> void:
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
 	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(0, 3))
-	_quality(clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3)); aisance.limit(int(menu.opts.get("cap", 0)))
+	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
 	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
@@ -418,7 +418,7 @@ func _apply_options() -> void:
 
 ## qualité Haute embellie : modelé de la neige, cristaux, sapins nuancés (g_beau dans les shaders), lumière moins brûlée, ombres plus fines
 func _beau(on: bool) -> void:
-	RenderingServer.global_shader_parameter_set("g_beau", 1.0 if on else 0.0); wake.fin = on; on = _q > 1      # la lumière embellie ne coûte rien : Moyenne en profite aussi
+	RenderingServer.global_shader_parameter_set("g_beau", 1.0 if on else 0.0); wake.fin = on; on = _q.neige > 1      # la lumière embellie ne coûte rien : Moyenne en profite aussi
 	sun.shadow_blur = 0.9 if on else 0.6
 	var o: Dictionary = Mood.M[int(args.get("mood", menu.opts.mood))]
 	env.tonemap_exposure = o.expo * (0.83 if on else 1.0); env.adjustment_contrast = 1.14 if on else 1.05; env.adjustment_saturation = o.sat * ((0.90 if o.el < 10.0 else 0.99) if on else 1.0)
@@ -427,35 +427,36 @@ func _beau(on: bool) -> void:
 	if on: RenderingServer.global_shader_parameter_set("g_haze", Mood._v(o.haze, o.dens * 0.78))
 	sun.light_energy = o.power * (0.88 if on else 1.0); env.tonemap_white = 7.0 if on else 6.0      # la neige au soleil garde son modelé au lieu de plafonner
 	env.glow_intensity = 0.38 if on else 0.25; env.glow_bloom = 0.03 if on else 0.0
-var _q := -1
+var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
 var _fournies := 1.0
 func _secours(n: int) -> void:
-	forest.reach([0.0, 26.0, 62.0, 220.0, 2000.0, 12.0] if n > 0 else SAPINS[0]); crowd.few = 0.2 if n > 0 else 0.4
+	if _q.sapins == 0: forest.reach([0.0, 26.0, 62.0, 220.0, 2000.0, 12.0] if n > 0 else SAPINS[0])      # un détail relevé exprès par le joueur reste comme il l'a choisi
+	if _q.monde == 0: crowd.few = 0.2 if n > 0 else 0.4
 	_fournies = 0.5 if n > 1 else 1.0
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]]
-func _quality(q: int) -> void:
+func _quality(q: Dictionary) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
-	_beau.call_deferred(q > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
+	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
-	_q = q; terrain.setup([96, 128, 144, 160][q], q == 0)
+	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0)
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats, tracks.material)
-	aisance.setup(q); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.mesh_lod_threshold = [4.0, 2.0, 1.0, 1.0][q]      # pixels d'écart permis aux modèles simplifiés
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][q], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])
-	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q]
-	sun.directional_shadow_max_distance = [50.0, 180.0, 320.0, 420.0][q]
+	aisance.loin = q.decor; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q.bords]
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q.bords < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.mesh_lod_threshold = [4.0, 2.0, 1.0, 1.0][q.decor]      # pixels d'écart permis aux modèles simplifiés
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][q.ombres], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q.ombres])
+	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q.ombres]
+	sun.directional_shadow_max_distance = [50.0, 180.0, 320.0, 420.0][q.ombres]
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
-	sun.directional_shadow_blend_splits = q > 2
-	env.glow_enabled = q > 1
-	forest.reach(SAPINS[q]); _fournies = 1.0
-	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q]; crowd.pas = 0.067 if q == 0 else 0.0334; rocks.ombres_courtes(q == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q]; station.close = [45.0, 110.0, 160.0, 160.0][q]; station.sobre = [260.0, 700.0, 1e9, 1e9][q]; station.marge = [5.0, 35.0, 35.0, 35.0][q]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q]
-	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q]))
+	sun.directional_shadow_blend_splits = q.ombres > 2
+	env.glow_enabled = q.effets > 1
+	forest.reach(SAPINS[q.sapins]); _fournies = 1.0
+	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
+	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not menu.visible:
@@ -485,7 +486,7 @@ func _process(dt: float) -> void:
 			if Input.is_action_just_pressed("quit") or Input.is_action_just_pressed("map"): bench.stop(); _apply_options(); _restart(true); menu.open("options")
 		elif Input.is_action_just_pressed("quit") or ((menu.visible or map_view.visible) and Input.is_action_just_pressed("ui_cancel")):
 			if map_view.visible: _toggle_map(false)
-			elif menu.page in ["options", "bench", "carnet", "figures", "exploits", "amis"]: _menu("back")
+			elif menu.page in ["options", "image", "bench", "carnet", "figures", "exploits", "amis"]: _menu("back")
 			elif menu.page == "pause": _menu("resume")
 			elif not menu.visible: _open_pause()
 		if Input.is_action_just_pressed("map") and not menu.visible and not bench.on: _toggle_map(not map_view.visible)
@@ -1163,7 +1164,7 @@ func _build_ui() -> void:
 	hud_panel = VBoxContainer.new(); hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud_panel.add_theme_constant_override("separation", -8); hud_panel.visible = false; _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-70, 44))
 	hud_title = _label(34, Color.WHITE, police); hud_time = _label(84, Color.WHITE, police_gras); hud_info = _label(32, Color.WHITE, police)
 	for l in [hud_title, hud_time, hud_info]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud_panel.add_child(l)
-	hud_fps = _label(28, Color.WHITE); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(36, 24))
+	hud_fps = _label(28, Color.WHITE); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(114, 26)); hud_fps.z_index = 1      # au-dessus du menu : on lit l'effet de chaque choix
 	# découvertes : une ligne en bas, au milieu
 	hud_find = _label(36, Color.WHITE, police); hud_find.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_find, Control.PRESET_CENTER_BOTTOM, Vector2(0, -118)); hud_find.visible = false; hud_found = hud_find
 	# rappel des commandes, seulement au début
@@ -1277,12 +1278,12 @@ func _menu(id: String) -> void:
 			if home: _restart(true)                          # l'affiche avait tourné le skieur : plan refermé sans choisir, il part face à la pente
 			_toggle_map(true)
 		"options": menu.stars = monde.total_stars().x; menu.open("options")
-		"carnet", "figures", "exploits", "amis": menu.open(id)
+		"carnet", "figures", "exploits", "amis", "image": menu.open(id)
 		"inviter", "rejoindre", "separer": _amis(id)
 		"code": DisplayServer.clipboard_set(reseau.code if reseau.code != "" else reseau.code_maison)
 		"bench": slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0; bench.start()
 		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
-		"back": menu.open("options") if menu.page == "bench" else menu.open("carnet") if menu.page in ["figures", "exploits"] else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
+		"back": menu.open("options") if menu.page in ["bench", "image"] else menu.open("carnet") if menu.page in ["figures", "exploits"] else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
 		"apply": _apply_options()
 		"home": slalom.stop(); _restart(true); menu.open("home", {"best": slalom.best.get("time", 0.0)})
 		"quit": get_tree().quit()
@@ -1736,7 +1737,7 @@ func _update_hud(dt: float) -> void:
 		elif slalom.split_t > 0.0: hud_msg.text = slalom.split_msg; _msg_t = 0.05
 	if _first_run and not menu.visible and not map_view.visible and slalom.state == "off": _first_run = false; _hint_t = 12.0      # première fois sur les skis, d'où qu'on parte
 	_hint_t -= dt; hud.modulate.a = clampf(_hint_t, 0.0, 1.0); hud.visible = not hide and _hint_t > 0.0
-	hud_fps.visible = bench.on or bool(menu.opts.fps)
+	hud_fps.visible = bench.on or bool(menu.opts.fps) or menu.page == "image"
 	if hud_fps.visible: hud_fps.text = bench.label() if bench.on else "%d images/s" % Engine.get_frames_per_second()
 	_find_t -= dt; hud_find.visible = _find_t > 0.0 and not hide and not map_view.visible; hud_find.modulate.a = clampf(_find_t * 2.5, 0.0, 1.0); hud_find.position.x = (hud_find.get_parent_control().size.x if hud_find.get_parent_control() != null else get_viewport().get_visible_rect().size.x) / 2.0 - hud_find.size.x / 2.0
 	if _msg_t > 0.0:
@@ -1745,7 +1746,7 @@ func _update_hud(dt: float) -> void:
 	hud_msg.visible = hud_msg.text != "" and not hide
 	if hud_msg.offset_left != 0.0 or hud_msg.offset_right != 0.0: hud_msg.offset_left = 0.0; hud_msg.offset_right = 0.0
 	var at := Vector2(skier.pos.x, skier.pos.z)      # redessinée seulement quand elle a bougé d'un tiers de pixel ou tourné d'un degré
-	if at.distance_squared_to(mini_map.center) > (0.5 if _q > 1 else 4.0) or absf(angle_difference(skier.heading(), mini_map.player_yaw)) > 0.02:
+	if at.distance_squared_to(mini_map.center) > (0.5 if _q.res > 1 else 4.0) or absf(angle_difference(skier.heading(), mini_map.player_yaw)) > 0.02:
 		mini_map.center = at; mini_map.player = skier.pos; mini_map.player_yaw = skier.heading(); mini_map.queue_redraw()
 	if map_view.visible:
 		map_view.player = skier.pos; map_view.player_yaw = skier.heading()

@@ -12,6 +12,7 @@ var result := ""
 var bold: Font
 var _box: VBoxContainer
 var _shade: ColorRect
+var _note: Label                        # à quoi sert le réglage choisi
 var _aide: Label                        # rappel des touches, à droite de la pause
 var stars := 0                          # étoiles déjà ramassées (tenues)
 var reseau: Reseau
@@ -78,7 +79,7 @@ func _fleche(c: CanvasItem, p: Vector2, sens: float, r: float) -> void:
 ## toutes les lignes de la page, de haut en bas (essais automatiques)
 func boutons() -> Array: return _box.find_children("*", "Button", true, false)
 ## l'affiche : le skieur pose devant la vallée
-func affiche() -> bool: return page == "home" or (_from == "home" and page == "options")
+func affiche() -> bool: return page == "home" or (_from == "home" and page in ["options", "image"])
 
 func close() -> void:
 	visible = false; page = ""
@@ -88,7 +89,7 @@ func open(p: String, data := {}) -> void:
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
 	var first: Button; var liste := p in ["home", "pause"]
 	_box.add_theme_constant_override("separation", 0); _box.alignment = BoxContainer.ALIGNMENT_END if liste else BoxContainer.ALIGNMENT_BEGIN
-	(_shade.material as ShaderMaterial).set_shader_parameter("plein", 0.0 if p == "home" else 1.0); _aide.visible = p == "pause"
+	(_shade.material as ShaderMaterial).set_shader_parameter("plein", 0.0 if p == "home" else 2.0 if p == "image" else 1.0); _aide.visible = p == "pause"
 	if is_instance_valid(_sheet): _sheet.queue_free()
 	match p:
 		"home":
@@ -127,7 +128,7 @@ func open(p: String, data := {}) -> void:
 			for cote in 2:
 				_box = VBoxContainer.new(); _box.add_theme_constant_override("separation", 0); _box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(_box)
 				if cote == 0:
-					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
+					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
 					_gap(26); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow")
 				else:
 					_titre("Skieur"); _cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis")
@@ -135,6 +136,14 @@ func open(p: String, data := {}) -> void:
 					_gap(26); _titre("Son"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume")
 					_gap(60); _ligne("Tester la fluidité", 38, 46, 58, "bench"); _ligne("Retour", 38, 46, 58, "back")
 			_box = tout; _enchaine()
+		"image":      # la montagne reste visible à droite : chaque choix se voit tout de suite
+			label("Image", 92, Color.WHITE, bold); _gap(14); first = _cycle("Qualité générale", Aisance.NAMES, "quality"); _gap(22)
+			var dit := func(b: Button, t: String): b.focus_entered.connect(func(): _note.text = t)
+			dit.call(first, "Règle tout d'un coup. Les lignes du dessous permettent ensuite de choisir une par une.")
+			for d in Aisance.DETAILS: dit.call(_cycle(d[1], d[2], "d_" + d[0]), d[4])
+			_gap(14); _note = label("", 30, Color(1, 1, 1, 0.92)); _note.custom_minimum_size = Vector2(760, 96); dit.call(_ligne("Retour", 38, 46, 58, "back"), "")
+			for c in _box.get_children(): if c is Button and c.text != "Retour": c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; c.custom_minimum_size.x = 804
+			_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		"amis": first = _page_amis()
 		"bench":
 			result = data.get("text", ""); label("Fluidité", 92, Color.WHITE, bold); _gap(14); label(result, 28, Color(1, 1, 1, 0.92)); _gap(26)
@@ -210,10 +219,14 @@ func _gap(h: int) -> void:
 
 ## un réglage : son nom à gauche, sa valeur à droite. Dessus : deux flèches autour de la valeur ; ← et → (ou un clic sur une flèche) la changent, Entrée passe à la suivante
 var _sens := 1
+func _detail(key: String) -> Array: return Aisance.DETAILS.filter(func(d): return "d_" + d[0] == key)[0]
+func _niveau(key: String) -> int: return Aisance.details(clampi(int(opts.quality) + 1, 0, 3), opts)[key.substr(2)]
+func modifiee() -> bool: return Aisance.DETAILS.any(func(d): return opts.has("d_" + d[0]))
 func _cycle(t: String, names: Array, key: String) -> Button:
 	var b := Button.new(); b.text = t; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size = Vector2(0, 55); b.size_flags_horizontal = Control.SIZE_FILL; b.add_theme_font_size_override("font_size", 38); _box.add_child(b)
 	b.mouse_entered.connect(b.grab_focus); b.focus_entered.connect(func(): b.add_theme_font_override("font", bold)); b.focus_exited.connect(func(): b.remove_theme_font_override("font"))
 	var idx := func() -> int:
+		if key.begins_with("d_"): var p := _detail(key); return maxi(0, p[3].rfind(p[3].filter(func(v): return v <= maxi(_niveau(key), p[3][0]))[-1]))
 		match key:
 			"fps": return int(opts.fps)
 			"shake": return int(opts.shake)
@@ -229,9 +242,10 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"sens": return [0.75, 1.0, 1.3].find(snappedf(opts.sens, 0.01)) if [0.75, 1.0, 1.3].has(snappedf(opts.sens, 0.01)) else 1
 			"cap": return maxi(0, Aisance.CAPS.find(int(opts.get("cap", 0))))
 		return clampi(int(opts.quality) + 1, 0, 3)
-	var gauche := func() -> float: return b.size.x - bold.get_string_size(str(names[idx.call()]), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x - 86.0      # où commence la valeur, flèche comprise
+	var valeur := func() -> String: return str(names[idx.call()]) + (" modifiée" if key == "quality" and modifiee() else "")
+	var gauche := func() -> float: return b.size.x - bold.get_string_size(valeur.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x - 86.0      # où commence la valeur, flèche comprise
 	b.draw.connect(func():
-		var v := str(names[idx.call()]); var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x := b.size.x - 44.0 - f.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x; var y := b.size.y * 0.5 + 11.5
+		var v: String = valeur.call(); var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x := b.size.x - 44.0 - f.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x; var y := b.size.y * 0.5 + 11.5
 		b.draw_string_outline(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 7, OMBRE); b.draw_string(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE if on else Color(1, 1, 1, 0.86))
 		if on: _fleche(b, Vector2(x - 26.0, b.size.y * 0.5 - 1.0), -1.0, 12.0); _fleche(b, Vector2(b.size.x - 18.0, b.size.y * 0.5 - 1.0), 1.0, 12.0))
 	b.gui_input.connect(func(e: InputEvent):
@@ -239,7 +253,9 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 		for d in [["ui_left", -1], ["ui_right", 1]]: if e.is_action_pressed(d[0], true): _sens = d[1]; b.pressed.emit(); b.accept_event())
 	b.pressed.connect(func():
 		var i: int = posmod(idx.call() + _sens, names.size()); _sens = 1
-		match key:
+		if key.begins_with("d_"):      # choisir la même chose que la qualité générale, c'est la suivre de nouveau
+			var p := _detail(key); var n: int = p[3][i]; opts.erase(key); if p[3].filter(func(v): return v <= maxi(_niveau(key), p[3][0]))[-1] != n: opts[key] = n
+		else: match key:
 			"fps": opts.fps = i == 1
 			"shake": opts.shake = i == 1
 			"slow": opts.slow = i
@@ -253,8 +269,10 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"volume": opts.volume = i / 5.0
 			"sens": opts.sens = [0.75, 1.0, 1.3][i]
 			"cap": opts.cap = Aisance.CAPS[i]
-			_: opts.quality = i - 1
-		b.queue_redraw()
+			_:
+				opts.quality = i - 1
+				for d in Aisance.DETAILS: opts.erase("d_" + d[0])
+		for x in boutons(): x.queue_redraw()
 		ecrire(OPTS, opts)
 		action.emit("apply"))
 	return b
