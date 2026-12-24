@@ -34,6 +34,12 @@ const SP := 4
 const CAP := 256
 var RS := 999.0                    # au-delà, l'ombre d'un arbre de près vient du modèle « tuile », moins ajouré (qualité, voir reach)
 var sun: DirectionalLight3D
+## Très légère : l'ombre s'arrête à 50 m, mais chaque carré de 64 m qui en approchait y passait en entier (90 000 triangles en forêt). Seuls les arbres dont l'ombre peut
+## tomber dans ces 50 m la projettent, un par un, avec le modèle « tuile ».
+const OMBRE := 52.0
+var _nu := false                    # « Très légère »
+var solo := false                   # et la famille choisie a des modèles de près
+var _ombre_mat: ShaderMaterial
 const FADE := """uniform vec3 eye;
 uniform vec3 focus;
 void fragment() {
@@ -114,11 +120,12 @@ func restyle(meshes: Array) -> void:
 		_far_mat[l].set_shader_parameter("w_near", W_NEAR if real else Vector4.ONE); _far_mat[l].set_shader_parameter("large", LARGE[dense])
 	for t in _open.values():
 		for e in t.groups: e.mm.mesh = meshes[e.sp]
-	_detail = meshes.size() > SP * 3
+	_detail = meshes.size() > SP * 3; solo = _nu and _detail; _cast_t = 0.0
 	for i in SP:
+		_near_mi[i * 5 + 3].material_override = _ombre_mat if solo else _near_mat[1]
 		for q in 5:
 			if _detail:
-				var me: Mesh = meshes[SP * [4, 4, 4, 0, 3][q] + i]; var weld: Mesh = me.shadow_mesh if me is ArrayMesh and q in [1, 2] else null
+				var me: Mesh = meshes[SP * [4, 4, 4, 0, 3][q] + i]; var weld: Mesh = me.shadow_mesh if me is ArrayMesh and (q in [1, 2] or q == 3 and solo) else null
 				_near[i * 5 + q].mesh = weld if weld != null else me
 			else: _near[i * 5 + q].visible_instance_count = 0
 	for m in [_mat, _fade]: (m as ShaderMaterial).set_shader_parameter("r_in", R2 if _detail else 0.0)
@@ -152,7 +159,8 @@ func _tree_xf(id: int) -> Transform3D:
 ## Un arbre hors champ dont l'ombre ne peut pas entrer dans l'image n'est pas envoyé du tout.
 func _pick(eye: Vector3, dir: Vector3) -> void:
 	if _more or Vector2(eye.x - _at.x, eye.z - _at.y).length_squared() > 36.0: _stream(eye)
-	var far := R2 + 7.0; var far2 := far * far; var near2 := (R1 + 6.0) * (R1 + 6.0) if R1 > 0.0 else -1.0; var cast2 := RS * RS; var half := _hf.half
+	var pres2 := (R2 + 7.0) * (R2 + 7.0); var long := 0.0 if sun == null else clampf(14.0 * Vector2(sun.global_basis.z.x, sun.global_basis.z.z).length() / maxf(0.05, sun.global_basis.z.y), 0.0, 90.0)      # longueur de l'ombre d'un sapin
+	var far := R2 + 7.0 if not solo else OMBRE + long; var far2 := far * far; var near2 := (R1 + 6.0) * (R1 + 6.0) if R1 > 0.0 else -1.0; var cast2 := RS * RS; var half := _hf.half
 	# champ de vision vu de dessus, élargi de 15° et de M mètres : f.q > -M et |r.q| < T f.q + M
 	const M := 9.0
 	var flat := Vector2(dir.x, dir.z); var c := flat.length(); var f := flat / maxf(c, 0.001); var tv := 1.0; var th := 1.8; var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -174,11 +182,16 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 				for k in range(g[1], g[2]):
 					var ox := _px[k] - eye.x; var oz := _pz[k] - eye.z; var d2 := ox * ox + oz * oz
 					if d2 > far2: continue
-					var a := ox * f.x + oz * f.y; var w := oz * f.x - ox * f.y
+					var a := ox * f.x + oz * f.y; var w := oz * f.x - ox * f.y; var porte := true
+					if solo:
+						var t2 := clampf(-ox * l.x - oz * l.y, 0.0, long); var qx := ox + l.x * t2; var qz := oz + l.y * t2; porte = qx * qx + qz * qz < OMBRE * OMBRE
+						if d2 > pres2 and not porte: continue
 					if all or (a > -M and absf(w) < T * maxf(a, 0.0) + M):
 						if d2 < near2: _near_ids[s + 4].append(k)
-						_near_ids[s].append(k); _near_ids[s + (1 if d2 < cast2 else 3)].append(k)
+						if d2 <= pres2: _near_ids[s].append(k)
+						if porte: _near_ids[s + (1 if d2 < cast2 else 3)].append(k)
 						continue
+					if not porte: continue
 					if l != Vector2.ZERO:                     # demi-droite d'ombre contre les trois bords du champ
 						var lo := 0.0; var hi := 1e9; var p0 := a + M; var p1 := T * a - w + M; var p2 := T * a + w + M
 						if p0 < 0.0: lo = maxf(lo, -p0 / b0) if b0 > 0.0 else 1e10
@@ -219,8 +232,8 @@ func _casters(eye: Vector3, f: Vector2, T: float, l: Vector2) -> void:
 		for tx in range(c.x - 5, c.x + 6):
 			var k := Vector2i(tx, tz); var t: Dictionary = _tiles.get(k, NONE)
 			if not t.has("mi"): continue
-			var ox := (tx + 0.5) * TILE - half + _hf.cx - eye.x; var oz := (tz + 0.5) * TILE - half + _hf.cz - eye.z; var on := true
-			if T < 1e8:
+			var ox := (tx + 0.5) * TILE - half + _hf.cx - eye.x; var oz := (tz + 0.5) * TILE - half + _hf.cz - eye.z; var on := not solo
+			if on and T < 1e8:
 				if not _reach.has(k): _reach[k] = _shadow_reach(k, l)
 				var a := ox * f.x + oz * f.y; var w := oz * f.x - ox * f.y; var lo := 0.0; var hi: float = _reach[k]; var p0 := a + M; var p1 := T * a - w + G; var p2 := T * a + w + G
 				if p0 < 0.0: lo = maxf(lo, -p0 / b0) if b0 > 0.0 else 1e10
@@ -379,7 +392,7 @@ func build(base: Material, meshes: Array) -> void:
 	for l in 2:
 		var m: ShaderMaterial = _fade.duplicate(); m.set_shader_parameter("r_in", 0.0 if l == 0 else R1); m.set_shader_parameter("r_out", R1 if l == 0 else R2); m.set_shader_parameter("shadow_all", float(l)); if l == 0: var near := Shader.new(); near.code = sh.code.replace("//AIGUILLES", NEEDLES); m.shader = near
 		_near_mat.append(m); _eye_mats.append(m)
-	cast_mat = ShaderMaterial.new(); cast_mat.shader = Shader.new(); cast_mat.shader.code = CAST; cast_mat.set_shader_parameter("r_out", R2)
+	cast_mat = ShaderMaterial.new(); cast_mat.shader = Shader.new(); cast_mat.shader.code = CAST; cast_mat.set_shader_parameter("r_out", R2); _ombre_mat = cast_mat.duplicate(); _ombre_mat.set_shader_parameter("r_out", 1e6)
 	for i in SP:
 		for q in 5:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.instance_count = CAP; mm.set_instance_transform(0, Transform3D()); mm.visible_instance_count = 0
@@ -416,6 +429,7 @@ func reach(d: Array) -> void:
 	var bare: bool = d[0] == 0.0      # « Très légère » : des silhouettes plus larges, mais aucun sapin d'appoint
 	for n in _far_all: n[0].visible_instance_count = n[1] if bare else -1
 	_near_mat[0].set_shader_parameter("r_out", R1); _near_mat[1].set_shader_parameter("r_in", R1); _near_mat[1].set_shader_parameter("r_out", R2); cast_mat.set_shader_parameter("r_out", R2)
+	_nu = bare
 	restyle(_meshes)
 
 ## arbres a..b, toutes espèces, en un seul groupe

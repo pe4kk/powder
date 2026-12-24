@@ -5,9 +5,10 @@ extends Node
 const NAMES := ["Très légère", "Légère", "Moyenne", "Haute"]
 const CAPS := [0, 30, 60, 90, 120, 144, -1]      # 0 : celle de l'écran (synchro verticale) ; -1 : sans limite
 const SCALE := [1.0, 0.67, 0.85, 1.0]            # part de la définition de l'écran, au plus
-const PIXELS := [0.52e6, 1.3e6, 1e9, 1e9]        # et nombre de pixels calculés, au plus : un écran plus grand ne coûte pas plus cher
+const PIXELS := [0.5184e6, 1.3e6, 1e9, 1e9]        # et nombre de pixels calculés, au plus : un écran plus grand ne coûte pas plus cher
 const LOW := [0.77, 0.77]                        # résolution dynamique (deux premiers niveaux) : bornes, en part de la valeur de départ
 const HIGH := [1.25, 1.0]
+const SECOURS := 2                               # Très légère, résolution au plancher et toujours trop lent : le décor s'allège en deux fois (voir main.gd, _secours)
 const GOAL := 42.0                               # images par seconde sous lesquelles la résolution baisse
 const NEAR := [0.55, 0.8, 1.0, 1.0]              # petits objets (affichés à moins de 1 500 m)
 const FAR := [0.7, 0.9, 1.0, 1.0]                # grands
@@ -23,11 +24,13 @@ var _good := 0.0
 var _wait := 0.0
 var _shut := {}              # palier qui n'a pas tenu -> secondes avant de le réessayer
 var _step := 0
+var secours := 0             # allègements en cours (0 à SECOURS)
+var allege: Callable         # (n: int) : applique l'allègement n
 var _size := Vector2i.ZERO
 
 ## niveau de qualité choisi (0 à 3)
 func setup(l: int) -> void:
-	level = l; _step = 0; k = 1.0; _shut.clear(); _wait = 3.0; _good = 0.0; _t = 0.0; _n = 0; _petite(l == 0 or (l == 1 and RenderingServer.get_current_rendering_method() != "forward_plus")); _fit()      # en rendu complet, Légère garde son agrandissement FSR, plus net
+	level = l; _step = 0; k = 1.0; secours = 0; _shut.clear(); _wait = 3.0; _good = 0.0; _t = 0.0; _n = 0; _petite(l == 0 or (l == 1 and RenderingServer.get_current_rendering_method() != "forward_plus")); _fit()      # en rendu complet, Légère garde son agrandissement FSR, plus net
 
 ## Niveaux légers : la montagne est peinte dans une petite image à part, lissage et couleurs compris, puis agrandie d'un coup sous l'interface.
 ## Dans la vue ordinaire, ces dernières passes couvrent tout l'écran : quatre fois plus de pixels en 1080p, sept en QHD.
@@ -81,10 +84,11 @@ func limit(c: int) -> void:
 ## description pour le test de fluidité
 func label() -> String:
 	var w := Vector2(get_window().size) * echelle()
-	return "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [NAMES[level], roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_method())]
+	return "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [NAMES[level], roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_method())] + (" · décor allégé %d / %d" % [secours, SECOURS] if secours > 0 else "")
 
 ## Sous 42 images/s pendant plus d'une seconde (ou sous la limite choisie, si elle est plus basse), les pixels baissent d'un palier ; ils remontent après six secondes à l'aise.
-## Un palier qui n'a pas tenu n'est retenté qu'une minute plus tard : pas de va-et-vient. Rien ne baisse quand c'est le processeur qui peine.
+## En Très légère, une fois la résolution au plancher, le décor s'allège à son tour.
+## Un palier qui n'a pas tenu n'est retenté qu'une minute plus tard (cinq pour le décor) : pas de va-et-vient. Rien ne baisse quand c'est le processeur qui peine.
 func _process(dt: float) -> void:
 	if get_window().size != _size: _fit()
 	if level > 1 or dt > 0.25 or (hold.is_valid() and hold.call()): _t = 0.0; _n = 0; _g = 0.0; return
@@ -99,14 +103,22 @@ func _process(dt: float) -> void:
 	var goal := minf(GOAL, top * 0.9)
 	if ms > 1000.0 / goal:
 		_good = 0.0
-		if (gpu <= 0.0 or gpu > ms * 0.55) and k * 0.92 > LOW[level]: _shut[_step] = 60.0; _move(_step - 1)
+		if (gpu <= 0.0 or gpu > ms * 0.55) and _step > _bas(): _shut[_step] = 60.0 if _step > -_plancher() else 300.0; _move(_step - 1)
 	elif ms < 1000.0 / minf(top * 0.95, GOAL * 1.3):
 		_good += 1.2
-		if _good > 6.0 and k / 0.92 < HIGH[level] + 0.001 and _shut.get(_step + 1, 0.0) <= 0.0 and (gpu < ms * 0.7 if gpu > 0.0 else k < 0.99): _good = 0.0; _move(_step + 1)
+		if _good > 6.0 and (secours > 0 or k / 0.92 < HIGH[level] + 0.001) and _shut.get(_step + 1, 0.0) <= 0.0 and (gpu < ms * 0.7 if gpu > 0.0 else k < 0.99): _good = 0.0; _move(_step + 1)
 	else: _good = 0.0
 
 func _move(s: int) -> void:
-	_step = s; k = pow(0.92, -s); _wait = 0.6; _fit()
+	_step = s; k = pow(0.92, mini(-s, _plancher())); _wait = 0.6; var n := maxi(0, -s - _plancher())
+	if n != secours:
+		secours = n; _wait = 1.5
+		if allege.is_valid(): allege.call(n)
+	_fit()
+
+## paliers de résolution sous la valeur de départ, puis palier le plus bas de tous
+func _plancher() -> int: return int(log(LOW[level]) / log(0.92))
+func _bas() -> int: return -_plancher() - (SECOURS if level == 0 else 0)
 
 ## distances d'affichage du décor, raccourcies aux niveaux légers ; les valeurs d'origine sont gardées avec chaque objet
 func reach(roots: Array) -> void:

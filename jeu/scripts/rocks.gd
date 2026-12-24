@@ -16,10 +16,11 @@ var _vol: PackedFloat32Array
 
 var _job := -1
 
-## Très légère : l'ombre s'arrête à 50 m, mais chaque carré de 512 m qui en approche y passait en entier (jusqu'à 118 000 triangles, un cinquième de l'image).
+## Très légère : l'ombre s'arrête à 50 m, mais chaque carré qui en approche y passait en entier (jusqu'à 118 000 triangles, un cinquième de l'image).
 ## Les rochers des environs, seuls, la projettent, avec le même modèle (même ombre au pixel près) ; choisis de nouveau tous les 12 m.
 const OMBRE := 78.0                 # 50 m, plus la longueur d'une ombre rasante
 var _porteurs := []
+var _petits := []
 var _ombres := []
 var _ou := Vector2(1e9, 0)
 func ombres_courtes(on: bool) -> void:
@@ -34,8 +35,12 @@ func ombres_courtes(on: bool) -> void:
 
 func suit(oeil: Vector3) -> void:
 	var p := Vector2(oeil.x, oeil.z)
-	if _ombres.is_empty() or _job >= 0 or p.distance_squared_to(_ou) < 144.0: return
-	_ou = p; var l := [[], [], [], [], [], [], [], []]; var c := Vector2i(floori(p.x / GCELL), floori(p.y / GCELL)); var n := ceili(OMBRE / GCELL)
+	if _job >= 0 or p.distance_squared_to(_ou) < 144.0: return
+	_ou = p
+	if _ombres.is_empty():      # autres qualités : au-delà de 230 m, l'ombre d'un caillou (moins de 1,30 m de haut) ne fait plus que deux ou trois points dans la carte des ombres
+		for n in _petits: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if p.distance_squared_to(p.clamp(n.get_meta("lo"), n.get_meta("hi"))) < 52900.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return
+	var l := [[], [], [], [], [], [], [], []]; var c := Vector2i(floori(p.x / GCELL), floori(p.y / GCELL)); var n := ceili(OMBRE / GCELL)
 	for i in range(-n, n + 1): for j in range(-n, n + 1):
 		for q in _grid.get(c + Vector2i(i, j), PackedInt32Array()): if p.distance_squared_to(Vector2(xs[q], zs[q])) < OMBRE * OMBRE: l[int(_raw[q * 6 + 5]) + (4 if _raw[q * 6 + 2] < 1.6 else 0)].append(q)
 	for k in 8:
@@ -56,29 +61,35 @@ func _init(path: String, hf: HeightField, mat: Material, meshes: Array, talus: M
 	xs.resize(n); zs.resize(n); hs.resize(n); rs.resize(n)
 	for i in n: var r := raw[i * 6 + 2]; xs[i] = raw[i * 6]; zs[i] = raw[i * 6 + 1]; hs[i] = r * 0.8; rs[i] = r * 0.62
 	_job = WorkerThreadPool.add_task(_index, true)
-	# par carrés de 512 m, chacun sur le premier cœur libre : [clé, numéros, transformations]
+	# par carrés de 256 m, chacun sur le premier cœur libre : [clé, numéros, transformations]. Au-delà de 750 m, par carrés de 512 m : bien moins d'appels de dessin.
+	# De près, un carré de 512 m entrait presque toujours en entier dans les quatre passes d'ombre (jusqu'à 600 000 triangles de rochers en Haute).
 	var cells := {}
 	for i in n:
-		var k := Vector2i(floori(xs[i] / 512.0), floori(zs[i] / 512.0))
+		var k := Vector2i(floori(xs[i] / 256.0), floori(zs[i] / 256.0))
 		if not cells.has(k): cells[k] = PackedInt32Array()
 		cells[k].append(i)
 	var keys := cells.keys(); var out := []; out.resize(keys.size())
 	var g := WorkerThreadPool.add_group_task(func(q: int): out[q] = _cell(keys[q], cells[keys[q]]), keys.size(), -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
-	for cell in out:
-		for e in cell:
-			var kz: int = e[0]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-			mm.mesh = talus if kz == 20 else meshes[kz % 10 + (4 if kz >= 10 else 0)]; mm.instance_count = e[2].size() / 16; mm.buffer = e[2]
-			var mi := MultiMeshInstance3D.new()
-			mi.multimesh = mm; mi.material_override = mat; mi.position = e[1]
-			mi.visibility_range_end = 2600.0 if kz < 10 else (700.0 if kz < 20 else 900.0)
-			if kz == 20: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var loins := {}                                  # carré de 512 m et modèle -> [groupe, transformations]
+	for q in keys.size():
+		var gros := Vector2i(keys[q].x >> 1, keys[q].y >> 1); var c := Vector3((gros.x + 0.5) * 512.0, 0, (gros.y + 0.5) * 512.0); c.y = hf.height(c.x, c.z)
+		for e in out[q]:
+			var kz: int = e[0]; var mi := _groupe(talus if kz == 20 else meshes[kz % 10 + (4 if kz >= 10 else 0)], e[2]); mi.position = e[1]
+			if kz == 20: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 900.0
 			else: _porteurs.append(mi)
-			add_child(mi)
+			if kz >= 10 and kz < 20: mi.visibility_range_end = 700.0; _petits.append(mi); mi.set_meta("lo", Vector2(keys[q]) * 256.0); mi.set_meta("hi", Vector2(keys[q] + Vector2i.ONE) * 256.0)
 			if kz < 10:                              # gradins de près ; au loin, le même bloc sans gradins ni ombre portée
-				mi.visibility_range_end = 750.0
-				var m2 := MultiMesh.new(); m2.transform_format = mm.transform_format; m2.use_custom_data = true; m2.mesh = meshes[kz + 4]; m2.instance_count = mm.instance_count; m2.buffer = e[2]
-				var loin := MultiMeshInstance3D.new(); loin.multimesh = m2; loin.material_override = mat; loin.position = e[1]; loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				loin.visibility_range_begin = 750.0; loin.visibility_range_end = 2600.0; add_child(loin)
+				var k := Vector3i(gros.x, gros.y, kz); var b: PackedFloat32Array = e[2].duplicate(); var d: Vector3 = e[1] - c
+				for o in range(0, b.size(), 16): b[o + 3] += d.x; b[o + 7] += d.y; b[o + 11] += d.z
+				if not loins.has(k): loins[k] = [c, PackedFloat32Array(), []]
+				loins[k][1].append_array(b); loins[k][2].append(mi)
+	for k: Vector3i in loins:
+		var loin := _groupe(meshes[k.z + 4], loins[k][1]); loin.position = loins[k][0]; loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; loin.visibility_range_begin = 750.0; loin.visibility_range_end = 2600.0
+		for mi: MultiMeshInstance3D in loins[k][2]: RenderingServer.instance_set_visibility_parent(mi.get_instance(), loin.get_instance())      # visible exactement quand le bloc lointain se cache
+
+func _groupe(modele: Mesh, places: PackedFloat32Array) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = modele; mm.instance_count = places.size() / 16; mm.buffer = places
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat; add_child(mi); return mi
 
 ## cases de recherche (collisions)
 func _index() -> void:
@@ -97,7 +108,7 @@ func finish() -> void:
 
 ## un carré : petits et gros blocs séparés (les petits disparaissent bien avant) ; numéro de modèle, +10 = petits, 20 = talus de neige
 func _cell(cell: Vector2i, all: PackedInt32Array) -> Array:
-	var sets := {}; var out := []; var c := Vector3((cell.x + 0.5) * 512.0, 0, (cell.y + 0.5) * 512.0); c.y = _hf.height(c.x, c.z)
+	var sets := {}; var out := []; var c := Vector3((cell.x + 0.5) * 256.0, 0, (cell.y + 0.5) * 256.0); c.y = _hf.height(c.x, c.z)
 	for i in all:
 		var r := _raw[i * 6 + 2]; var k := int(_raw[i * 6 + 5]) + (10 if r < 1.6 else 0)
 		if not sets.has(k): sets[k] = PackedInt32Array()
