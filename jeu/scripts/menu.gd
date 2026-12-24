@@ -129,7 +129,7 @@ func open(p: String, data := {}) -> void:
 				_box = VBoxContainer.new(); _box.add_theme_constant_override("separation", 0); _box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(_box)
 				if cote == 0:
 					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
-					_gap(26); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow")
+					_gap(26); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow"); _cycle("Chemin des itinéraires", Voie.GENRES, "voie")
 				else:
 					_titre("Skieur"); _cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis")
 					_cycle("Masque", range(SkierBody.LENS.size()).map(func(i): return SkierBody.LENS[i][0] if lens_ok(i) else "%s (%s)" % [SkierBody.LENS[i][0], "%d réussites" % SkierBody.LENS[i][3] if SkierBody.LENS[i][3] > 0 else "rang " + str(Figures.RANKS[SkierBody.LENS[i][4]][0])]), "lens"); _cycle("Sac à dos", ["Non", "Oui"], "bag")
@@ -232,6 +232,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"shake": return int(opts.shake)
 			"slow": return clampi(int(opts.get("slow", 1)), 0, 1)
 			"skis": return clampi(int(opts.get("skis", 0)), 0, Skis.LISTE.size() - 1)
+			"voie": return clampi(int(opts.get("voie", 0)), 0, Voie.GENRES.size() - 1)
 			"bag": return clampi(int(opts.get("bag", 1)), 0, 1)
 			"lens": return clampi(int(opts.get("lens", 0)), 0, SkierBody.LENS.size() - 1)
 			"cam": return clampi(int(opts.get("cam", 0)), 0, 2)
@@ -260,6 +261,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"shake": opts.shake = i == 1
 			"slow": opts.slow = i
 			"skis": opts.skis = i
+			"voie": opts.voie = i
 			"bag": opts.bag = i
 			"lens": opts.lens = i
 			"cam": opts.cam = i
