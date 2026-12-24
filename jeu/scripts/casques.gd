@@ -15,7 +15,7 @@ const LISTE := [["Noir"],
 	["Course rouge", "Course", Color("b3121f"), Color("f1f2f3"), Color("1a1b1f"), Color("1a1b1f"), 2, 0.0],
 	["Course marine", "Course", Color("14264a"), Color("e9edf1"), Color("b3121f"), Color("101a30"), 4, 0.0],
 	["Bonnet anthracite", "Bonnet", Color("2b2d33"), Color("2b2d33"), Color("2b2d33"), Color("15161a"), 0, 1.0],
-	["Bonnet écru", "Bonnet", Color("cfc3ab"), Color("9c4a30"), Color("cfc3ab"), Color("2a2320"), 6, 1.0, Color("9c4a30")],
+	["Bonnet rayé", "Bonnet", Color("cfc3ab"), Color("9c4a30"), Color("cfc3ab"), Color("2a2320"), 6, 1.0, Color("9c4a30")],
 	["Bonnet sapin", "Bonnet", Color("1f4a38"), Color("1f4a38"), Color("1f4a38"), Color("16201b"), 0, 1.0, Color("e3dccb")]]      # avec pompon : sa couleur à la fin
 static var _formes := {}
 
