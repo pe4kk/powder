@@ -1,6 +1,7 @@
 // Ciel peint : dégradé, disque et halo du soleil, longs nuages d'altitude à bords nets. Sans animation : rien à recalculer à chaque image.
 shader_type sky;
 #include "res://shaders/air.gdshaderinc"
+global uniform float g_beau;          // 1 en qualité Haute
 uniform vec3 zenith; uniform vec3 middle; uniform vec3 streak; uniform float streaks = 0.6; uniform float power = 1.0; uniform float high = 0.0;      // altitude : 0 dans la vallée, 1 au sommet
 void sky() {
 	vec3 d = EYEDIR; float h = max(d.y, 0.0);
@@ -16,7 +17,12 @@ void sky() {
 		float k = (smoothstep(0.57, 0.68, n) * 0.6 + smoothstep(0.66, 0.74, n) * 0.4) * smoothstep(0.03, 0.16, h) * (1.0 - smoothstep(0.22, 0.48, h));
 		c = mix(c, mix(mix(mix(streak, middle, 0.35) * 1.35, streak * 1.6, smoothstep(0.66, 0.70, n)), g_glow * 1.6, s * s * 0.6), k * streaks);
 	}
-	c += g_glow * (pow(s, 40.0) * 0.35 + pow(s, 400.0) * 0.8);
-	c = mix(c, vec3(6.0, 5.4, 4.4) * g_glow, smoothstep(0.99955, 0.9997, s));
+	if (g_beau > 0.5) {      // Haute : soleil plus petit, qui se fond dans son éclat
+		c += g_glow * (pow(s, 24.0) * 0.16 + pow(s, 260.0) * 0.45 + pow(s, 2600.0) * 1.9);
+		c = mix(c, vec3(7.5, 6.9, 5.9) * g_glow, smoothstep(0.99966, 0.99990, s));
+	} else {
+		c += g_glow * (pow(s, 40.0) * 0.35 + pow(s, 400.0) * 0.8);
+		c = mix(c, vec3(6.0, 5.4, 4.4) * g_glow, smoothstep(0.99955, 0.9997, s));
+	}
 	COLOR = mix(c, low, step(d.y, 0.0)) * power;
 }

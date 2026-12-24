@@ -3,6 +3,7 @@ shader_type spatial;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 global uniform vec3 g_mood;
+global uniform float g_beau;          // 1 en qualité Haute
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 varying flat vec4 v_air;
 varying flat float v_sunlit;
@@ -31,6 +32,15 @@ void fragment() {
 		float b = y / 1.25, fw = fwidth(b), q = air_hash(vec2(floor(b), 3.0)), run = smoothstep(0.42, 0.50, air_noise(vec2(floor(b) * 7.3, dot(v_w.xz, vec2(0.7)) / 3.5))), sh = 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, g_sun));
 		c *= mix(1.0, 0.84 + 0.34 * q - 0.30 * run * (1.0 - smoothstep(0.05, 0.05 + max(0.04, fw), fract(b))), rk * (1.0 - smoothstep(0.35, 1.1, fw)));
 		c *= mix(vec3(1.0), vec3(1.42, 1.12, 0.80), sh * rk);
+		if (g_beau > 0.5) {      // Haute : grain de la pierre, fissures franches qui coupent les bancs, plaques de lichen, givre sur les bords
+			vec3 nw = abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec2 p = nw.x > nw.z ? v_w.zy : v_w.xy; if (nw.y > 0.75) p = v_w.xz; p += v_id * 17.0;
+			float px = max(fwidth(p.x), fwidth(p.y)), pr = 1.0 - smoothstep(0.03, 0.14, px), mi = 1.0 - smoothstep(0.12, 0.55, px);
+			c *= 1.0 + ((air_noise(p * 2.2) - 0.5) * 0.34 * mi + (air_noise(p * 11.0) - 0.5) * 0.30 * pr);
+			float fi = abs(air_noise(vec2(p.x * 0.75 + p.y * 0.22, p.y * 0.16)) - 0.5), fj = abs(air_noise(vec2(p.x * 0.5 - p.y * 0.35, p.y * 0.4 + 40.0)) - 0.5);
+			c *= 1.0 - 0.62 * mi * max(1.0 - smoothstep(0.010, 0.022 + px * 0.10, fi), 0.7 * (1.0 - smoothstep(0.006, 0.016 + px * 0.10, fj)));
+			c = mix(c, vec3(0.20, 0.17, 0.075), 0.42 * mi * smoothstep(0.62, 0.74, air_noise(p * 0.9 + 60.0)) * smoothstep(0.40, 0.60, air_noise(p * 6.0)));
+			vire = max(vire, 0.55 * mi * smoothstep(0.60, 0.78, air_noise(p * vec2(0.55, 1.7) + 90.0)) * smoothstep(0.30, 0.62, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * smoothstep(0.35, 0.65, air_noise(p * 5.0 + 11.0)));
+		}
 		vire = cliff * step(0.72, q) * run * (1.0 - smoothstep(0.24, 0.24 + max(0.03, fw), fract(b))) * (1.0 - smoothstep(0.5, 1.2, fw)) * smoothstep(0.30, 0.42, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);      // neige retenue sur les vires
 	}
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;

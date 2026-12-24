@@ -76,6 +76,7 @@ func reach(roots: Array) -> void:
 			if g is Label3D: continue
 			if not g.has_meta("fin"): g.set_meta("fin", Vector2(g.visibility_range_begin, g.visibility_range_end))
 			var v: Vector2 = g.get_meta("fin"); g.visibility_range_begin = _cut(v.x); g.visibility_range_end = _cut(v.y)
+			if level == 0 and g.has_meta("sobre"): g.visibility_range_end = minf(g.visibility_range_end, float(g.get_meta("sobre")))
 			if v.y == 0.0 and g is MeshInstance3D and r is Station and g.get_aabb().size.x > 300.0: g.visibility_range_end = VALLEY[level]
 
 func _cut(v: float) -> float: return v * (NEAR[level] if v <= 1500.0 else FAR[level])

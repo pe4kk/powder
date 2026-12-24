@@ -22,6 +22,9 @@ var labels: Array[Label3D] = []
 var edges: Array = []            # points au bord des pistes (jeunes sapins)
 var lift_near := 1e9             # distance de la caméra au pylône ou à la gare la plus proche (bruit de poulies)
 var close := 160.0               # sièges détaillés, avec leurs passagers, en deçà de cette distance
+var sobre := 1e9                 # au-delà, tous les sièges prennent le modèle le plus simple, sans passagers
+var portee := 1300.0             # au-delà, une remontée n'a plus de sièges
+var marge := 35.0                # siège hors de l'écran de plus que ça : pas dessiné (son ombre, elle, peut encore entrer dans l'image)
 var lazy := 1.0                  # sièges du loin déplacés moins souvent (qualité)
 var _t := 0.0
 var _job := -1
@@ -215,7 +218,7 @@ func _lift(l: Dictionary) -> void:
 			pylons[key].append(Vector2(q.x, q.z)); if hf.parc != null: hf.parc.poses[Vector2(q.x, q.z)] = true
 			if maxf(maxf(mask.piste(q.x - 4.0, q.z), mask.piste(q.x + 4.0, q.z)), maxf(mask.piste(q.x, q.z - 4.0), mask.piste(q.x, q.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(q.x, gy, q.z)), Color(0.75, 0.05, 0.04)])
 	if futs.size() > 0:
-		_many("Fut", futs, 3000.0, root); _many("TetePerche" if drag else "Tete", heads, 2200.0, root)
+		_many("Fut", futs, 3000.0, root); _many("TetePerche" if drag else "Tete", heads, 2200.0, root, true).set_meta("sobre", 800.0)
 	if pads.size() > 0: _many("Matelas", pads, 900.0, root)
 	var path := PackedVector3Array(up); down.reverse()
 	if drag: path.append_array(_tour_poulie(up[-1], down[0], ld))
@@ -466,7 +469,7 @@ func update(dt: float, cam: Vector3) -> void:
 	for l in lines:
 		var near: Vector3 = cam.clamp(l.box.position, l.box.end)
 		var dc := near.distance_to(cam)
-		var vis := dc < 1300.0
+		var vis := dc < portee
 		if dc < 90.0:
 			for q in l.knots: lift_near = minf(lift_near, cam.distance_to(q))
 		if not vis:
@@ -490,7 +493,7 @@ func update(dt: float, cam: Vector3) -> void:
 			l.mms[0].visible_instance_count = 2; continue
 		var s := fmod(_t * l.speed, l.len)
 		var k := cum.bsearch(s) - 1
-		var multi: bool = l.mms.size() > 1
+		var multi: bool = l.mms.size() > 1; var trie := dc < 260.0 and planes.size() == 6      # déplacée à chaque image : seuls les sièges à l'écran, ou assez près pour y jeter leur ombre, sont dessinés
 		var used := PackedInt32Array(); used.resize(l.mms.size()); var mine: int = nacelle.i if not nacelle.is_empty() and is_same(nacelle.l, l) else -1
 		for i in l.n:
 			while cum[k + 1] < s:
@@ -499,12 +502,16 @@ func update(dt: float, cam: Vector3) -> void:
 			var p := path[k].lerp(path[k + 1], (s - cum[k]) / maxf(0.001, cum[k + 1] - cum[k]))
 			var tr := Transform3D(turn[k], p)
 			if i == mine: tr = nacelle.T                # le siège du joueur : exactement là où il est assis, balancement compris
-			var v := 0
+			var v := 0; var d2 := p.distance_squared_to(cam)
+			if trie and d2 > 14400.0 and (planes[2].distance_to(p) > marge or planes[4].distance_to(p) > marge or planes[0].distance_to(p) > marge):
+				s += step
+				if s >= l.len: s -= l.len; k = 0
+				continue
 			if multi:
 				# à la montée : sièges occupés ; à la descente : sièges vides
 				var full: bool = s < l.half and i % 5 != 4
-				if p.distance_squared_to(cam) < close * close: v = (3 + i % 2) if full else 2
-				else: v = 1 if full else 0
+				if d2 < close * close: v = (3 + i % 2) if full else 2
+				else: v = 1 if full and d2 < sobre * sobre else 0
 			l.mms[v].set_instance_transform(used[v], tr); used[v] += 1
 			s += step
 			if s >= l.len: s -= l.len; k = 0

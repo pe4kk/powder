@@ -66,7 +66,7 @@ LINES = {"bleue": dict(v=25., tuck=0.), "rouge": dict(v=1., tuck=.35), "noire": 
 MODS = [
     table(182, 11., 16, 37, .5, 3, 29, 3.2, 5.8, ligne="bleue"), table(184, 15., 17.5, 43, .7, 3, 33, 3.4, 7.0, ligne="rouge"), table(186, 19., 17.5, 47, .9, 3, 35, 3.6, 8.0, ligne="noire"),
     table(523, 12., 15.5, 38, .5, 3, 31, 3.2, 5.8, ligne="bleue"), table(523, 15., 17, 43, .7, 3, 34, 3.4, 7.0, ligne="rouge"), table(523, 19., 17, 47, .9, 3, 36, 3.6, 8.2, ligne="noire"),
-    table(606, 13., 15.5, 39, .5, 3, 32, 3.2, 6.0, ligne="bleue"), table(606, 17., 16.5, 43, .7, 3, 35, 3.4, 7.2, ligne="rouge"), table(606, 21., 16, 47, .9, 3, 37, 3.6, 8.4, ligne="noire")]
+    table(606, 13., 19.5, 36, .8, 4, 34, 3.2, 6.0, ligne="bleue"), table(606, 17., 20.5, 40, 1.0, 4, 37, 3.4, 7.2, ligne="rouge"), table(606, 21., 20.5, 44, 1.2, 4, 39, 3.6, 8.4, ligne="noire")]
 # entre les premières tables et les rails : deux rangées de modules
 MODS += [
     rouleaux(256, 3, 11.0, .95, wk=4.2, wl=4.2, fl=[.7, .7], bord=.9, ligne="bleue", nom="Rouleaux"), arrete(266, 14, 36, 14., .45, 7, 24, wk=3.4, wl=.8, fl=[1.0, .42], bord=.8, ligne="rouge", nom="Hip"), montee(268, 16, 36, .7, 10.0, .8, 5.0, 25, wk=3.6, wl=5.5, ligne="noire", nom="Step-up"),

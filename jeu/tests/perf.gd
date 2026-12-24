@@ -18,7 +18,7 @@ func _initialize() -> void:
 		var o := await _measure(n, r); _row(p[0], o, 0.0)
 		if m.args.has("image"): root.get_texture().get_image().save_png("%s_%s.png" % [m.args.image, k])
 		for g in String(m.args.get("sans", "")).split(",", false):
-			var back := _hide(g); await process_frame; var a := await _measure(n, r)
+			var back := _hide(g); await process_frame; await _measure(1, r); var a := await _measure(n, r)
 			if m.args.has("image") and m.args.has("toutes"): root.get_texture().get_image().save_png("%s_%s_%s.png" % [m.args.image, k, g])
 			back.call(); _row("   sans " + g, a, o[0])
 	var i := RenderingServer; print("PERF fini ; mémoire : textures %d Mo, total carte %d Mo, processeur %d Mo" % [i.get_rendering_info(i.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, i.get_rendering_info(i.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, OS.get_static_memory_usage() / 1048576])
