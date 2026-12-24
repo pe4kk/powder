@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Skieurs qui ne disparaissent plus, vie dans la station
+- **Sur les pistes** : chacun va jusqu'en bas, puis rejoint la file et monte sur un siège, déchausse et part à pied, ou s'arrête au bord ; il souffle parfois en route. On ne retire quelqu'un que hors de vue, sinon en fondu de 1,4 s. Disparitions visibles en 25 min simulées : 68 → 0 ; apparitions : 65 → 0.
+- **Dans la station** (`passants.gd`) : marcheurs (skis sur l'épaule), groupes qui parlent, terrasses, files qui avancent ; ils nous regardent, s'écartent, tombent si on les percute. Corps des skieurs, mouvements faits par nous (`tools/bake_passants.gd`).
+- Vérifié : `foule`, `passants` (nouveaux), `etats`, `hasard`, `traces`, `telesiege`, `croisement`, `voisins`, `amis`, `sauvegardes`, `menu`, `casques`. `siege_etats` : un défaut (« Pylône ! »), déjà là avant. Calcul en Très légère : un peu moins sur piste, + 0,1 ms par image en station ; image entière, pas de différence mesurable en rendu logiciel. Pas joué à la main, pas mesuré sur une vraie carte.
+- Reste : 52 fins de piste sans rien autour (on s'y arrête au bord), passagers des sièges qui changent d'un coup sous le toit des gares, personne n'a de tasse en terrasse.
+
 ## 2026-12-24 · Chemins des itinéraires : « Bords » au départ
 - Choix de l'utilisateur sur maquettes : deux bords, « la zone entre les barres un tout petit peu éclairée ». `Voie.DEPART` = Bords ; lumière du milieu 0,16 → 0,27 (`milieu` dans `voie.gdshaderinc`), après comparaison de trois niveaux, et vraie lumière chaude à l'ombre (`eclat`) : la teinte seule y virait au mauve.
 - Vérifié : `voie`, `menu`, images en Haute et en Très légère avec le rendu simplifié (forêt et haute montagne, ombre et soleil). Pas joué à la main.

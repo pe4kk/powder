@@ -70,7 +70,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   élan : 30 % au plus, un tiers de moins par figure, **20 s par figure, chacune son propre compte à rebours** (une nouvelle ne relance plus les anciennes) ;
   deux fois plus de pancartes sur chaque piste (une de plus dans chaque intervalle) ;
   **rochers** (gros chantier) : plus réalistes ou au moins plus compréhensibles, ne clignotent plus, neige bien posée dessus ; choisi sur maquettes : **C**, roche brute en bancs, fissurée, avec coussins de neige et fort contraste, « optimise bien comme il faut » ;
-  skieurs du domaine : ne s'arrêtent pas en chemin et ne disparaissent jamais d'un coup (au pire, en fondu) ; ceux du bas, dans la station, immobiles : leur donner de la vie ;
+  skieurs du domaine : ne s'arrêtent pas en chemin et ne disparaissent jamais d'un coup (au pire, en fondu) ; ceux du bas, dans la station, immobiles : leur donner de la vie ; fait (`tests/foule.gd` compte les apparitions et disparitions visibles : 0), attendre son avis, surtout sur le nombre de gens près des remontées (`few` dans `passants.gd`) ;
   skins, notamment de **casques** : fait, 15 casques et bonnets, 22 tenues, tous libres ; **plus de figures** à faire (un 2700 lui paraît assez facile) : fait, 111 figures (Misty, Rodeo, Rewind, Late, grabs sur V) ; règle : toute figure de la collection doit être posée par un robot (`figures_dures`, `figures_neuves`, `figures_rails`) ;
   itinéraires peu clairs (Forêt 1, Forêt 2…) : indiquer le chemin par un film transparent un peu fluo sur la neige, vert en forêt, orange ailleurs ; montrer des images d'abord. Fait : trois dessins au choix dans Réglages → « Chemin des itinéraires » (Film, Bords, Vagues, Non) ; il a choisi **Bords**, avec l'espace entre les deux « un tout petit peu éclairé » (`milieu` dans `voie.gdshaderinc`), c'est le choix de départ (`Voie.DEPART`).
 - **Traces de ski** (demandé le 2026-12-24) : elles restent sur la neige, comme si des gens étaient vraiment passés ; celles des autres joueurs aussi, en multijoueur. Fait (`tracks.gd` : trois jeux de traces, les nôtres, les amis, les skieurs du domaine), attendre son avis.
@@ -109,7 +109,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - `jeu/` : le jeu (projet Godot, à ouvrir par `jeu/project.godot`). Sa notice complète : `jeu/README.md`.
   - `scripts/main.gd` (scène, caméra, interface, boucle), `skier.gd` (glisse, sauts, figures, rails), `skier_body.gd` (corps et tenue),
     `ragdoll.gd` (chutes), `heightfield.gd` (relief), `mask.gd` (piste, forêt, bâtiments), `terrain.gd`, `forest.gd`, `rocks.gd`,
-    `station.gd`, `crowd.gd` (autres skieurs), `chrono.gd`, `slalom.gd`, `monde.gd` (lieux et étoiles), `parc.gd` (snowpark),
+    `station.gd`, `crowd.gd` (autres skieurs), `passants.gd` (gens à pied, en file, en terrasse), `chrono.gd`, `slalom.gd`, `monde.gd` (lieux et étoiles), `parc.gd` (snowpark),
     `map_view.gd` et `plan.gd` (plan, pistes et noms selon le zoom), `figures.gd` (collection, exploits, points, rangs), `jauge.gd` (élan), `betes.gd` (animaux), `reseau.gd` (skier à plusieurs) et `relais.gd` (par Internet), `skis.gd` (skis de couleurs), `casques.gd` (casques et bonnets, modèles faits par `tools/make_casques.py`), `voie.gd` (film coloré des itinéraires), `aisance.gd` (qualités, résolution automatique, limite d'images), `menu.gd` (menus et réglages), `mood.gd` (lumières), `ski_audio.gd`, `bench.gd` (test de fluidité).
   - `data/` : terrain et objets, produits par `tools/`. `tests/` : contrôles automatiques.
 - `prototype-web/` : tout premier prototype dans le navigateur (novembre 2026). Abandonné, gardé car `jeu/tools/prepare.py` lit ses données.
@@ -133,6 +133,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - Qualité : chaque détail a son niveau (`Aisance.DETAILS`, lu dans `main.gd` par `_q.ombres`, `_q.sapins`…) ; ne plus écrire de code qui suppose un seul niveau. Menus : `tests/menu.gd`, à relancer après tout changement de `menu.gd`.
 - Motif sur le corps du skieur : le fixer aux UV, jamais à `VERTEX`, qui suit la pose.
 - Le snowpark se pose en dernier sur le terrain (`tools/make_parc.py data`, relançable : il repart de `tools/parc_base.npz`). Après un changement de relief : `bake_sun.py data`, puis `make_map.py`.
+- Gens du domaine : `data/gens.json` (`tools/place_gens.gd`, environ 6 min) à refaire si le relief, les pistes, les remontées ou le village changent, sinon ils ne savent plus où aller.
 - Une correction de position (sortir d'un mur, remonter sur un toit) ne doit jamais devenir de la vitesse : c'était la cause des envols à 250 km/h.
 - Sapins de loin : `sapin_loin.gd` ; densité au fond par `Forest.DENSE` (1 par défaut, 2 plus dense). Sièges montants : réglages `PRISE` dans `skier.gd`, quais `QUAIS` dans `station.gd`.
 - Essais automatiques : `Relais.coupe = true` pour ne pas aller sur Internet ; `-- --relais=ws://…` pour passer par un relais (`relais/README.md`).
@@ -167,7 +168,7 @@ Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec 
 
 - Prochaine étape acceptée : tenues assorties (manteau + pantalon), puis vrais personnages. La chasse aux bugs qui devait passer avant est faite.
 - Fluidité, pistes notées : lissage 2X en Haute (à juger sur son PC), immeubles proches et falaises encore lourds.
-- Vie dans Arc 1950 : boutiques, passants, terrasses (prochaine étape proposée).
+- Vie dans Arc 1950 : boutiques (prochaine étape proposée ; passants et terrasses sont faits).
 - Bas de Peisey-Vallandry coupés par le bord du terrain.
 - Six sommets pointus atteints seulement en cliquant sur le plan.
 - Fluidité à mesurer chez les deux joueurs avec la version du 2026-12-24 (« Tester la fluidité » ; la ligne « décor allégé » dit si le dernier recours s'est déclenché).
