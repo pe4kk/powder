@@ -39,12 +39,12 @@ void fragment() {
 			c *= 1.0 + ((air_noise(p * 2.2) - 0.5) * 0.34 * mi + (air_noise(p * 11.0) - 0.5) * 0.20 * pr);
 			// la grande face se casse en éclats : triangles inégaux, chacun penché à sa façon, à deux tailles ; la neige tient sur ceux qui regardent le ciel
 			vec3 nm = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, ta = normalize(cross(vec3(0.13, 1.0, 0.07), nm)), tb = cross(nm, ta); vec2 ec = vec2(0.0); float te = 0.0;
-			vec2 q0 = (p + (vec2(air_noise(p * 0.45), air_noise(p * 0.45 + 31.0)) - 0.5) * 0.9) * vec2(1.0, 0.62);
+			vec2 q0 = (p + (vec2(air_noise(p * 0.45), air_noise(p * 0.45 + 31.0)) - 0.5) * 1.1); float tr = fract(dot(nm, vec3(3.1, 1.7, 2.3))) * 6.28; q0 = vec2(q0.x * cos(tr) - q0.y * sin(tr), q0.x * sin(tr) + q0.y * cos(tr)) * vec2(1.0, 0.58);      // chaque face a son propre sens d'éclatement
 			for (int k = 0; k < 2; k++) {
-				float T = k == 0 ? 2.3 : 0.75, a = (k == 0 ? 0.95 : 0.55) * (1.0 - smoothstep(T * 0.12, T * 0.5, px)); if (a <= 0.0) continue;
+				float T = k == 0 ? 2.3 : 0.75, a = (k == 0 ? 0.95 : 0.42) * mix(0.62, 1.0, cliff) * (1.0 - smoothstep(T * 0.12, T * 0.5, px)); if (a <= 0.0) continue;
 				vec2 u = q0 / T, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, f = u - v0, id = i * 1.7 + (f.x > f.y ? 11.0 : 47.0) + v_id * 90.0; vec2 h = vec2(air_hash(id), air_hash(id + 23.0)) - 0.5; ec += h * a; te += h.x * a;
 			}
-			eclat = normalize(nm + ta * ec.x + tb * ec.y * 0.9); casse = rk; c *= 1.0 + 0.42 * te;
+			eclat = normalize(nm + ta * ec.x + tb * ec.y * 0.9); casse = rk; c *= 1.0 + 0.34 * te;
 			c = mix(c, vec3(0.20, 0.17, 0.075), 0.30 * mi * smoothstep(0.62, 0.74, air_noise(p * 0.9 + 60.0)) * smoothstep(0.40, 0.60, air_noise(p * 6.0)));
 			vire = max(vire, 0.95 * mi * smoothstep(0.55, 0.59, eclat.y + (air_noise(p * 7.0 + 11.0) - 0.5) * 0.12) * smoothstep(0.10, 0.34, nm.y));
 		}

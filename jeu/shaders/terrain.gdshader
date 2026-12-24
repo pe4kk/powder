@@ -299,8 +299,8 @@ void fragment() {
 			vec2 gd = vec2(textureLod(groom, gu + vec2(te, 0.0), 0.0).r - textureLod(groom, gu - vec2(te, 0.0), 0.0).r, textureLod(groom, gu + vec2(0.0, te), 0.0).r - textureLod(groom, gu - vec2(0.0, te), 0.0).r) / 8.0;
 			float net = mix(1.0, smoothstep(0.15, 0.45, length(gd)), step(0.5, g.g));
 			if (g_beau > 0.5) {      // Haute : vrai velours, un sillon étroit tous les 6 cm, plus ou moins marqué selon le passage de la machine
-				float x = across / 0.062, f = abs(fract(x) - 0.5) * 2.0, aa = min(fw / 0.031, 1.0); cord = net * mix(0.70 - 1.7 * smoothstep(0.62 - aa * 0.5, 0.92 + aa * 0.3, f), 0.0, smoothstep(0.35, 0.80, aa));
-				cord *= (0.55 + 0.45 * smoothstep(0.25, 0.6, vnoise(p.xz / vec2(3.7, 2.9)))) * (0.8 + 0.4 * hash12(vec2(floor(x), 5.0))); vel = net * sin(fract(x) * 6.2832) * (1.0 - smoothstep(0.30, 0.75, aa));
+				float x = across / 0.062, f = abs(fract(x) - 0.5) * 2.0, aa = min(fw / 0.031, 1.0); net *= mix(smoothstep(0.80, 0.96, length(gd)) * smoothstep(1.35, 1.12, length(gd)), 1.0, step(g.g, 0.5)); cord = net * mix(0.70 - 1.7 * smoothstep(0.62 - aa * 0.5, 0.92 + aa * 0.3, f), 0.0, smoothstep(0.30, 0.66, aa));
+				cord *= (0.55 + 0.45 * smoothstep(0.25, 0.6, vnoise(p.xz / vec2(3.7, 2.9)))) * (0.8 + 0.4 * hash12(vec2(floor(x), 5.0))); vel = net * sin(fract(x) * 6.2832) * (1.0 - smoothstep(0.26, 0.62, aa));
 			} else cord = net * cos(across * 42.0) * (1.0 - smoothstep(0.015, 0.05, fw)) * (1.0 - smoothstep(12.0, 34.0, dist));
 		}
 		float lane = abs(fract(across / 5.2) - 0.5) * 5.2;                          // joint entre deux passages

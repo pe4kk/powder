@@ -20,7 +20,7 @@ void fragment() {
 	if (g_beau > 0.5) {      // Haute : de la neige brassée, en mottes et en miettes, et non des plaques de carton
 		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; vec2 q = w.xz + w.y * vec2(0.6, -0.5) + vec2(0.0, flow); float pr = 1.0 - smoothstep(0.01, 0.06, fwidth(w.x) + fwidth(w.z));
 		float h = air_noise(q * 9.0) + 0.5 * air_noise(q * 24.0); vec2 d = vec2(air_noise((q + vec2(0.03, 0.0)) * 9.0) + 0.5 * air_noise((q + vec2(0.03, 0.0)) * 24.0), air_noise((q + vec2(0.0, 0.03)) * 9.0) + 0.5 * air_noise((q + vec2(0.0, 0.03)) * 24.0)) - h;
-		nw = normalize(mix(nw, vec3(0.0, 1.0, 0.0), 0.35) - vec3(d.x, 0.0, d.y) * 2.6 * pr); NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz); mie = pr * smoothstep(0.75, 0.30, h);
+		nw = normalize(mix(nw, vec3(0.0, 1.0, 0.0), mix(0.80, 0.45, step(0.001, wave))) - vec3(d.x, 0.0, d.y) * 2.0 * pr); NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz); mie = pr * smoothstep(0.75, 0.30, h);
 	}
 	float s = dot(nw.xz, normalize(g_sun.xz));
 	ALBEDO = vec3(0.70, 0.765, 0.88) * mix(vec3(0.88, 0.92, 0.975), vec3(1.05), smoothstep(-0.35, 0.80, s)) * mix(vec3(1.0), vec3(0.74, 0.82, 0.95), mie);
