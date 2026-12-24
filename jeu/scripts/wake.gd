@@ -92,7 +92,7 @@ func _trace_fin(p: Vector3, side: Vector3, deep: float, turn: float, out: float)
 	for k: float in [-1.0, 1.0]:
 		var o := 37.0 * k; var jet := maxf(0.0, k * out); var lent := _bruit.get_noise_2d(_dist * 0.42, o); var vif := _bruit.get_noise_2d(_dist * 1.5, o + 9.0)
 		# la neige rejetée s'entasse par paquets, surtout du côté extérieur ; en ligne droite, le bord s'efface par endroits
-		var h := 0.0 if n0 else deep * maxf(0.0, (0.055 + 0.030 * turn + 0.16 * turn * jet) * (1.0 + 0.75 * lent + 0.55 * vif) - 0.018)
+		var h := 0.0 if n0 else deep * maxf(0.0, (0.055 + 0.030 * turn + 0.16 * turn * jet) * (1.0 + 0.95 * lent + 0.35 * vif) - 0.018)
 		var x := 0.27 + 0.10 * turn + 0.05 * _bruit.get_noise_2d(_dist * 0.8, o + 21.0); var l := 0.20 + h * (2.0 + 1.1 * _bruit.get_noise_2d(_dist * 0.9, o + 33.0))
 		var i := 0
 		for q: Vector2 in [Vector2(0.06, 0.012), Vector2(x, 0.010 + 0.18 * h), Vector2(x + 0.05 + 0.12 * h, 0.72 * h), Vector2(x + 0.07 + l * 0.34, h), Vector2(x + 0.07 + l * 0.68, h * 0.42), Vector2(x + 0.07 + l, -0.015)]:
