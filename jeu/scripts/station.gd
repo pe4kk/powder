@@ -751,7 +751,7 @@ func hit(p: Vector2, r: float, y := -INF) -> Array:
 			for i in poly.size(): var e := Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]); var de := e.distance_squared_to(p); if de < near: near = de; w = e
 			near = sqrt(near); if near >= r or near < 0.0001: continue
 			var nw := (p - w) / near; var to := w + nw * r
-			if list.any(func(h2): return h2 != house and Geometry2D.is_point_in_polygon(to, h2.poly)): continue
+			if list.any(func(h2): return h2 != house and _sous_toit(h2, to, y)): continue
 			return [to, nw, "Bâtiment !"]
 		var best := []; var bd := INF; var any := []; var ad := INF
 		for i in poly.size():
@@ -760,10 +760,13 @@ func hit(p: Vector2, r: float, y := -INF) -> Array:
 			if d < ad: ad = d; any = [q + n * r, n, "Bâtiment !"]
 			if d >= bd: continue
 			var out := q + n * r                  # façade commune à deux immeubles : on ne sort pas par là
-			if list.any(func(h2): return h2 != house and Geometry2D.is_point_in_polygon(out, h2.poly)): continue
+			if list.any(func(h2): return h2 != house and _sous_toit(h2, out, y)): continue
 			bd = d; best = [out, n, "Bâtiment !"]
 		return best if not best.is_empty() else any
 	return pylon(p, r)
+
+## un point est-il dans les murs de cet immeuble ? Pas si l'on est sur son toit : un immeuble plus haut qui en sort garde sa façade (sinon on entrait dedans)
+func _sous_toit(h: Dictionary, q: Vector2, y: float) -> bool: return Geometry2D.is_point_in_polygon(q, h.poly) and y <= _roof(h, q) - 0.3
 
 func _in_park(q: Vector2) -> bool: return hf.parc != null and hf.parc.where(q).x > 0.0
 

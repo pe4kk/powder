@@ -243,7 +243,7 @@ func _place_libre() -> Vector3:
 			if absf(y - pos.y) > 0.6 + r or not _tient(x, y, z): continue
 			var ok := true                                     # jamais de l'autre côté d'un mur
 			if solids != null:
-				for u in ceili(r / 0.5): var q := Vector2(pos.x, pos.z) + o * ((u + 0.5) / ceilf(r / 0.5)); ok = ok and (u == 0 or solids.wall(q, 0.05, maxf(y, pos.y) + 0.5, maxf(y, pos.y) + 1.5).is_empty())
+				for u in ceili(r / 0.5): var q := Vector2(pos.x, pos.z) + o * ((u + 0.5) / ceilf(r / 0.5)); ok = ok and (u == 0 or solids.wall(q, 0.05, maxf(y, pos.y) + 0.5, maxf(y, pos.y) + 1.1).is_empty())      # à hauteur de hanches : tombé entre une machine et la coque d'une gare, il en ressort courbé
 			if ok: return Vector3(x, y, z)
 	return Vector3.INF
 
