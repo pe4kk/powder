@@ -55,7 +55,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   Règle (2026-12-23) : que de la neige. Ni métal dans les virages (c'était le bâton planté), ni vent qui « hurle » (le sapin frôlé). Refaits, vidéo avant/après envoyée ; attendre s'il en trouve d'autres.
   Il écoute sur son téléphone : envoyer des vidéos mp4, un fichier HTML joint s'y ouvre en texte.
 - **Interface** : messages discrets. Pas de message « tremplin », pas de porte d'arrivée, rien qui mette le jeu en pause.
-  Il n'aime pas les menus ni l'affichage de la vitesse et des figures : « trop ai slop » (2026-12-24). Lui proposer d'autres directions en images, attendre son choix avant de tout refaire. Trois envoyées le 2026-12-24 : A panneaux de station, B carnet de montagne, C film (mots dans le paysage).
+  Il n'aime pas les menus ni l'affichage de la vitesse et des figures : « trop ai slop » (2026-12-24). Lui proposer d'autres directions en images, attendre son choix avant de tout refaire. Refusées le 2026-12-24 (« bizarre ») : panneaux de station, carnet de montagne, film (mots dans le paysage). Gardé : la vitesse en grand chiffre blanc (police Overpass), sans cadre, en bas à droite. Deuxième série, très sobre, dans l'écriture de ce chiffre : attendre son choix.
 - **Peu de monde** sur les pistes. Se téléporter partout en cliquant sur le plan.
 - **Snowpark** : à sa vraie place, trois lignes. Ralenti **léger**, sur les grosses figures du snowpark seulement, jamais dans la nature.
   Demandé le 2026-12-23 : pouvoir y prendre plus de vitesse, bosses plus hautes, et remplir le vide entre les premières bosses et les rails avec des modules variés.
