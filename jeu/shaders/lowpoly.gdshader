@@ -32,7 +32,7 @@ void fragment() {
 		if (g_beau > 0.5) y += (air_noise(v_w.xz * 0.9 + v_w.y * 0.6) - 0.5) * 0.55 + (air_noise(v_w.zx * 3.1 + v_w.y * 1.7) - 0.5) * 0.14;      // de près, des bancs ébréchés et non des planches
 		float b = y / 1.25, fw = fwidth(b), q = air_hash(vec2(floor(b), 3.0)), rn = air_noise(vec2(floor(b) * 7.3, dot(v_w.xz, vec2(0.7)) / 3.5)), run = mix(smoothstep(0.42, 0.50, rn), smoothstep(0.42, 0.80, rn), g_beau), sh = 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, g_sun));
 		c *= mix(1.0, 0.84 + 0.34 * q - 0.30 * run * (1.0 - smoothstep(0.05, 0.05 + max(0.04, fw), fract(b))), rk * (1.0 - smoothstep(0.35, 1.1, fw)));
-		c *= mix(vec3(1.0), vec3(1.42, 1.12, 0.80), sh * rk);
+		c *= mix(vec3(1.0), mix(vec3(1.42, 1.12, 0.80), vec3(1.16, 1.04, 0.92), g_beau), sh * rk);
 		if (g_beau > 0.5) {      // Haute : grain de la pierre, fissures franches qui coupent les bancs, plaques de lichen, givre sur les bords
 			vec3 nw = abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec2 p = nw.x > nw.z ? v_w.zy : v_w.xy; if (nw.y > 0.75) p = v_w.xz; p += v_id * 17.0;
 			float px = max(fwidth(p.x), fwidth(p.y)), pr = 1.0 - smoothstep(0.03, 0.14, px), mi = 1.0 - smoothstep(0.12, 0.55, px);
@@ -64,10 +64,15 @@ void fragment() {
 		vec2 q = v_w.xz; float px = max(fwidth(q.x), fwidth(q.y)), pr = 1.0 - smoothstep(0.05, 0.4, px);
 		vec2 e = vec2(0.12, 0.0); float h = air_noise(q * vec2(0.9, 0.55)) + 0.35 * air_noise(q * 2.6 + 9.0);
 		vec2 d = vec2(air_noise((q + e.xy) * vec2(0.9, 0.55)) + 0.35 * air_noise((q + e.xy) * 2.6 + 9.0) - h, air_noise((q + e.yx) * vec2(0.9, 0.55)) + 0.35 * air_noise((q + e.yx) * 2.6 + 9.0) - h) / e.x;
-		vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.28) - vec3(d.x, 0.0, d.y) * 0.20 * pr);
+		vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.45) - vec3(d.x, 0.0, d.y) * 0.24 * pr); eclat = n;
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(n, 0.0)).xyz, max(s, white)));
 	}
 	ALBEDO = mix(c, vec3(0.83, 0.86, 0.91) * mix(mix(vec3(1.0), vec3(0.84, 0.89, 0.97), cliff), vec3(1.0), v_sunlit), s);      // à l'ombre, la neige des vires a le bleu de celle du sol
+	if (g_beau > 0.5 && max(s, white) > 0.4) {      // même teinte que la neige du sol autour : le talus d'un rocher ne se voit plus comme une plaque rapportée
+		vec3 cl = normalize(vec3(g_sun.x, 0.55, g_sun.z)); float a = clamp((dot(eclat, cl) - cl.y) * 1.6, -1.0, 1.0);
+		vec3 sn = vec3(0.70, 0.765, 0.88) * mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(eclat.xz, normalize(g_sun.xz)))) * (a < 0.0 ? mix(vec3(1.0), vec3(0.76, 0.84, 0.95), -a) : mix(vec3(1.0), vec3(1.06, 1.03, 1.0), a));
+		ALBEDO = mix(ALBEDO, sn, smoothstep(0.4, 1.0, max(s, white)));
+	}
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0; FOG = v_air;
 }

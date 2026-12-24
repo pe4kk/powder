@@ -122,6 +122,10 @@ func _gear() -> void:
 		var cuff: Node3D = part.call("Tige" + side)
 		cuff.position = ANKLE
 		ski.add_child(cuff); cuffs.append(cuff)
+		for o: MeshInstance3D in [ski.get_child(1), cuff]:      # coque noire et satinée : au soleil, la chaussure paraissait grise sous le pantalon
+			for f in o.mesh.get_surface_count():
+				var mt := o.mesh.surface_get_material(f) as StandardMaterial3D
+				if mt != null and mt.resource_name == "mat_v": mt = mt.duplicate(); mt.albedo_color = Color(0.62, 0.62, 0.64); mt.roughness = 0.5; o.set_surface_override_material(f, mt)
 		add_child(ski); skis.append(ski)
 		var pole: Node3D = part.call("Baton")
 		add_child(pole); poles.append(pole)

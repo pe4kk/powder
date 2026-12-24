@@ -331,7 +331,7 @@ void fragment() {
 		float kd = 1.0 - smoothstep(60.0, 230.0, dist);
 		if (kd > 0.0) {      // vagues de vent larges (sastrugi) sur la poudreuse, neige ramenée sur les pistes
 			vec2 wq = vec2(p.x * 0.86 + p.z * 0.50, p.z * 0.86 - p.x * 0.50); wq += (vnoise(p.xz / 19.0) - 0.5) * vec2(4.0, 9.0);
-			vec2 r0 = wq * vec2(0.11, 0.62); float w0 = vnoise(r0), w1 = vnoise(r0 + vec2(0.0, 0.16)); w0 = w0 * w0 * (3.0 - 2.0 * w0); w1 = w1 * w1 * (3.0 - 2.0 * w1); float amp = mix(0.42, 0.14, piste) * (1.0 - 0.8 * smoothstep(0.0, 0.2, mog)) * smoothstep(0.30, 0.70, vnoise(p.xz / 31.0 + 9.0));
+			vec2 r0 = wq * vec2(0.11, 0.62); float w0 = vnoise(r0), w1 = vnoise(r0 + vec2(0.0, 0.16)); w0 = w0 * w0 * (3.0 - 2.0 * w0); w1 = w1 * w1 * (3.0 - 2.0 * w1); float amp = mix(0.62, 0.15, piste) * (1.0 - 0.8 * smoothstep(0.0, 0.2, mog)) * mix(smoothstep(0.30, 0.70, vnoise(p.xz / 31.0 + 9.0)), 1.0, 0.35 * (1.0 - piste));
 			nw = normalize(nw + vec3(-0.50, 0.0, 0.86) * (w0 - w1) * amp * kd);
 		}
 		if (dist < 26.0) nw = normalize(nw + (vec3(vnoise(p.xz * 5.0), 0.0, vnoise(p.xz * 5.0 + 40.0)) - vec3(0.5, 0.0, 0.5)) * 0.13 * (1.0 - smoothstep(6.0, 26.0, dist)));      // grain de la neige : petites cuvettes
@@ -385,7 +385,7 @@ void fragment() {
 			float dot_ = step(th, dens) * (1.0 - smoothstep(0.13 + 0.10 * fract(th * 23.0), 0.17 + 0.10 * fract(th * 23.0) + max(0.06, fwt), length((fract(tq) - 0.5 - (vec2(fract(th * 57.0), fract(th * 91.0)) - 0.5) * 0.4) * vec2(1.0, 1.25))));
 			cover = mix(cover, mix(dot_, dens * 0.22, smoothstep(0.25, 0.7, fwt)), ring);
 		}
-		alb = mix(alb, mix(vec3(0.042, 0.082, 0.085), vec3(0.055, 0.100, 0.098), step(0.5, vnoise(p.xz / 210.0))) * (0.85 + 0.3 * id), cover * (1.0 - rock));
+		alb = mix(alb, mix(vec3(0.042, 0.082, 0.085), vec3(0.055, 0.100, 0.098), step(0.5, vnoise(p.xz / 210.0))) * mix(vec3(1.0), vec3(1.12, 0.92, 0.70), g_beau) * (0.85 + 0.3 * id), cover * (1.0 - rock));
 	}
 	float line = 1000.0 + 250.0 * (low - 0.5) + 150.0 * max(0.0, n.z);
 	float ground = in_core ? 0.0 : 1.0 - smoothstep(line - 90.0, line + 90.0, p.y + (id - 0.5) * 160.0);

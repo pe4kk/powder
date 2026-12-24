@@ -11,11 +11,11 @@ void sky() {
 	float s = max(dot(d, g_sun), 0.0);
 	if (g_beau > 0.5) {      // Haute : voiles d'altitude effilochés par le vent, en vraie perspective, avec un côté au soleil et un côté à l'ombre
 		if (h > 0.012) {
-			vec2 q = d.xz / (h + 0.16), v = vec2(dot(q, vec2(0.83, 0.56)), dot(q, vec2(-0.56, 0.83))); v += (vec2(air_noise(q * 0.55 + 4.0), air_noise(q * 0.55 + 27.0)) - 0.5) * vec2(1.1, 1.5);
-			float place = air_noise(q * 0.33 + 8.4), gros = nues(v * vec2(0.62, 1.55), 5), fil = nues(v * vec2(1.5, 8.5) + gros * 1.8, 4);
-			float a = smoothstep(0.60, 1.02, gros + (place - 0.5) * 0.62 + (fil - 0.47) * 0.42); a = a * (0.62 + 0.75 * fil) * smoothstep(0.012, 0.10, h) * (1.0 - 0.55 * smoothstep(0.45, 0.95, h));
-			vec2 ls = normalize(vec2(dot(g_sun.xz, vec2(0.83, 0.56)), dot(g_sun.xz, vec2(-0.56, 0.83)))); float om = clamp(0.62 + (gros - nues(v * vec2(0.62, 1.55) + ls * 0.22, 3)) * 2.6, 0.0, 1.0);
-			c = mix(c, mix(mix(mix(streak, middle, 0.55) * 1.05, streak * 1.75, om), g_glow * 2.1, s * s * s * 0.7), clamp(a, 0.0, 1.0) * min(1.0, streaks * 1.1 + 0.25));
+			vec2 q = d.xz / (h + 0.16) + streaks * 23.0, v = vec2(dot(q, vec2(0.83, 0.56)), dot(q, vec2(-0.56, 0.83))); v += (vec2(air_noise(q * 0.55 + 4.0), air_noise(q * 0.55 + 27.0)) - 0.5) * vec2(1.1, 1.5);
+			float place = air_noise(q * 0.33 + 8.4), gros = nues(v * vec2(0.85, 1.40), 5), fil = nues(v * vec2(2.4, 7.5) + gros * 2.6, 4);
+			float a = smoothstep(0.63, 1.08, gros + (place - 0.5) * 0.62 + (fil - 0.47) * 0.42); a = a * (0.62 + 0.75 * fil) * smoothstep(0.012, 0.10, h) * (1.0 - 0.55 * smoothstep(0.45, 0.95, h));
+			vec2 ls = normalize(vec2(dot(g_sun.xz, vec2(0.83, 0.56)), dot(g_sun.xz, vec2(-0.56, 0.83)))); float om = clamp(0.62 + (gros - nues(v * vec2(0.85, 1.40) + ls * 0.20, 3)) * 2.6, 0.0, 1.0);
+			c = mix(c, mix(mix(mix(streak, middle, 0.55) * 1.05, mix(streak, vec3(1.0), 0.25) * 1.75, om), g_glow * 2.1, s * s * s * 0.7), clamp(a, 0.0, 1.0) * min(1.0, streaks * 1.1 + 0.25));
 		}
 	} else if (h > 0.03 && h < 0.48) {      // plus bas et plus haut, aucune bande
 		// bandes horizontales enroulées autour du ciel (aucune convergence vers l'horizon)
