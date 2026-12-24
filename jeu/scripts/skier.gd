@@ -5,6 +5,8 @@ class_name Skier
 extends RefCounted
 
 const G := 9.81
+const GV := G * 1.05            # pesanteur en l'air, un peu plus forte : il s'envolait trop (demandé le 2026-12-24)
+const DETENTE := 0.975         # jambes : 5 % de hauteur en moins
 const SLOPE_BOOST := 1.45     # réglage de jeu : la pente « tire » plus que dans la réalité
 const BOOST_LENT := 1.18      # la même chose à petite vitesse : l'élan se construit
 const DERAPE := 0.85          # flèche et frein ensemble, skis en travers et vite : part du freinage des spatules perdue, car les carres freinent déjà (sinon il s'arrêtait en 16 m depuis 70 km/h)
@@ -420,7 +422,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		if not inp.jump: compress *= exp(-dt * 6.0)
 	else:
 		var sp := vel.length()
-		vel.y -= G * dt
+		vel.y -= GV * dt
 		var cda := 0.5 - 0.25 * tuck
 		vel *= 1.0 - (0.5 * 1.2 * cda / 80.0) * sp * dt
 		_appui = _appui + dt if inp.jump else 0.0
@@ -566,7 +568,7 @@ func _catch(dt: float, list: Array) -> bool:
 		var side: float = (clampf(-v * 6.0, -3.0, 3.0) - vw) * minf(1.0, dt * 9.0); vel += Vector3(r.w.x, 0, r.w.y) * side      # un peu d'aide pour viser
 		if absf(v) > r.hw + 0.5: continue
 		if _popped and flip_way == 0 and flip == 0.0 and rel > 0.05 and u > -2.0:                  # sauté trop fort pour la longueur : on retombe un peu plus vite, pour se poser dessus
-			var T := (vel.y + sqrt(maxf(0.0, vel.y * vel.y + 2.0 * G * rel))) / G
+			var T := (vel.y + sqrt(maxf(0.0, vel.y * vel.y + 2.0 * GV * rel))) / GV
 			if u + vf * T > lerpf(r.a, r.b, 0.55): vel.y -= 13.0 * dt
 		if u < r.a - 0.15: continue
 		var slope := (Parc.rail_y(r, u + 0.3) - Parc.rail_y(r, u)) / 0.3
@@ -784,15 +786,15 @@ func _lifts_off(sp: float) -> bool:
 	var b := 1.2 / sp
 	var vy := maxf(vel.y, (hf.height(pos.x, pos.z) - hf.height(pos.x - vel.x * b, pos.z - vel.z * b)) / b) if on_rock == 0 else vel.y      # pente de la neige seule : le bord d'une dalle sous les skis n'est pas une rampe
 	for u in [0.05, 0.11, 0.2]:
-		if h0 + vy * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
+		if h0 + vy * u - 0.5 * GV * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u) + 0.8 * u: return false
 	vel.y = vy; vel = vel.limit_length(sp)               # la pente redresse l'élan, elle n'en donne pas : sans ça, un talus raide pris vite catapultait (60 -> 73 km/h en montant)
 	return true
 
 func _ground_soon(u: float) -> bool:
-	return pos.y + vel.y * u - 0.5 * G * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u)
+	return pos.y + vel.y * u - 0.5 * GV * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u)
 
 func _pop(n: Vector3) -> void:
-	_pop_v = (3.0 + 3.4 * clampf(compress, 0.0, 1.0)) * elan_k; vel += n * _pop_v;      # l'élan des figures sert aussi aux jambes : + 20 % d'élan donnent 44 % de hauteur en plus, comme la vitesse sur un tremplin
+	_pop_v = (3.0 + 3.4 * clampf(compress, 0.0, 1.0)) * DETENTE * (1.0 + (elan_k - 1.0) * 2.0 / 3.0); vel += n * _pop_v;      # l'élan des figures sert aussi aux jambes, pour les deux tiers : + 30 % d'élan, 20 % d'impulsion en plus
 	pos.y += 0.05; compress = 0.0; _calme()
 	_jump_held = false; _popped = true; events.append("jump")
 
@@ -821,7 +823,7 @@ func _take_off() -> void:
 ## ce qu'on peut faire de ce saut : la rotation vient de la vitesse (ou d'un vrai vide), le salto d'une vraie prise d'air
 func _measure() -> void:
 	var pop := _pop_v if _popped else 0.0
-	var real := eta - 2.0 * pop / G                                            # temps de vol que le terrain ajoute à l'impulsion des jambes
+	var real := eta - 2.0 * pop / GV                                            # temps de vol que le terrain ajoute à l'impulsion des jambes
 	var fall := -(vel.y - pop * normal.y)                                      # pente assez raide et assez de vitesse : on s'éloigne du sol
 	_prise = maxf(smoothstep(0.12, 0.45, real), smoothstep(2.6, 4.2, fall))
 	_elan = maxf(smoothstep(4.0, 9.0, Vector2(vel.x, vel.z).length()), 0.8 * smoothstep(0.3, 1.0, real))
