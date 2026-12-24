@@ -4,6 +4,7 @@ render_mode cull_disabled;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 global uniform vec3 g_mood;
+global uniform float g_beau;          // 1 en qualité Haute
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform vec3 snow_sun : source_color = vec3(0.945, 0.95, 0.965);
 uniform vec3 snow_cool : source_color = vec3(0.86, 0.905, 0.965);
@@ -36,6 +37,13 @@ void fragment() {
 	}
 	g *= 0.80 + 0.35 * (vnoise(p.xz * 9.0) - 0.5) + 0.2 * (vnoise(p.xz * 31.0) - 0.5);
 	alb = mix(alb, teinte * 0.55, clamp(g * 1.15, 0.0, 1.0) * 0.95);
+	if (g_beau > 0.5) {      // Haute : même teinte que la neige autour, surface soufflée et marquée par les passages au lieu d'un carton blanc
+		vec3 cl = normalize(vec3(g_sun.x, 0.55, g_sun.z)); float a = clamp((dot(v_n, cl) - cl.y) * 1.6, -1.0, 1.0), kd = 1.0 - smoothstep(60.0, 230.0, dist);
+		float w0 = vnoise(p.xz * vec2(0.45, 0.8)), w1 = vnoise(p.xz * vec2(0.45, 0.8) + vec2(0.12, 0.12)), f0 = vnoise(vec2(u * 0.35, v * 5.0)), f1 = vnoise(vec2(u * 0.35, v * 21.0));
+		alb *= vec3(0.93, 0.955, 0.985) * (a < 0.0 ? mix(vec3(1.0), vec3(0.76, 0.84, 0.95), -a) : mix(vec3(1.0), vec3(1.06, 1.03, 1.0), a));
+		alb *= mix(vec3(1.0), vec3(0.88, 0.925, 0.975), kd * (0.6 * smoothstep(0.35, 0.70, w0) + top * (0.55 * smoothstep(0.55, 0.75, f0) + 0.45 * smoothstep(0.62, 0.80, f1) * (1.0 - smoothstep(20.0, 60.0, dist)))));
+		n = normalize(n + vec3(w0 - w1, 0.0, w0 - w1) * 0.5 * kd);
+	}
 	if (dist < 16.0) alb *= 1.0 + (vnoise(p.xz * 23.0) * 0.6 + hash12(floor(p.xz * 90.0)) * 0.4 - 0.5) * 0.075 * (1.0 - smoothstep(4.0, 16.0, dist));
 	ALBEDO = alb; ROUGHNESS = 0.72; SPECULAR = 0.06; FOG = v_air; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }

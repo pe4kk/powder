@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode cull_disabled, shadows_disabled, specular_disabled;
 #include "res://shaders/carte.gdshaderinc"
 global uniform vec3 g_mood;
+global uniform float g_beau;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 varying flat float v_sunlit;
 varying flat vec3 v_n;
@@ -10,6 +11,7 @@ varying flat vec3 v_c;
 void vertex() {
 	float h = fract(float(INSTANCE_ID) * 0.6180339), g = fract(h * 57.0);
 	VERTEX *= g < 0.85 ? 0.20 + 0.18 * h : 0.42 + 0.20 * h;      // des grains, pas des confettis
+	VERTEX *= mix(1.0, 0.62, g_beau);      // Haute : de la poudre plus fine
 	VERTEX *= smoothstep(1.5, 7.0, -(MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).z) * 0.7 + 0.3;      // près de l'œil, jamais de grands triangles
 	v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(MODEL_MATRIX[3].xz), 0.0).rgb, g_mood));
 	if (-(MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).z < 1.9) VERTEX = vec3(0.0);      // collé à l'œil : pas dessiné

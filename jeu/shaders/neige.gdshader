@@ -4,6 +4,7 @@ render_mode cull_disabled;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 global uniform vec3 g_mood;
+global uniform float g_beau;          // 1 en qualité Haute
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform float flow = 0.0;      // bourrelet : distance parcourue, la neige défile sous le skieur
 uniform float wave = 0.0;
@@ -15,8 +16,15 @@ void vertex() {
 }
 void fragment() {
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); if (dot(n, VIEW) < 0.0) n = -n; NORMAL = n;
-	float s = dot((INV_VIEW_MATRIX * vec4(n, 0.0)).xz, normalize(g_sun.xz));
-	ALBEDO = vec3(0.70, 0.765, 0.88) * mix(vec3(0.88, 0.92, 0.975), vec3(1.05), smoothstep(-0.35, 0.80, s));
+	vec3 nw = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz; float mie = 0.0;
+	if (g_beau > 0.5) {      // Haute : de la neige brassée, en mottes et en miettes, et non des plaques de carton
+		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 an = abs(nw); vec2 q = (an.y > 0.55 ? w.xz : (an.x > an.z ? w.zy : w.xy)) + vec2(0.0, flow);      // mottes jamais étirées, même sur un bord raide
+		 float pr = 1.0 - smoothstep(0.01, 0.06, fwidth(w.x) + fwidth(w.z));
+		float h = air_noise(q * 9.0) + 0.5 * air_noise(q * 24.0); vec2 d = vec2(air_noise((q + vec2(0.03, 0.0)) * 9.0) + 0.5 * air_noise((q + vec2(0.03, 0.0)) * 24.0), air_noise((q + vec2(0.0, 0.03)) * 9.0) + 0.5 * air_noise((q + vec2(0.0, 0.03)) * 24.0)) - h;
+		nw = normalize(mix(nw, vec3(0.0, 1.0, 0.0), mix(0.80, 0.45, step(0.001, wave))) - vec3(d.x, 0.0, d.y) * 1.3 * pr); NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz); mie = pr * smoothstep(0.75, 0.30, h);
+	}
+	float s = dot(nw.xz, normalize(g_sun.xz));
+	ALBEDO = vec3(0.70, 0.765, 0.88) * mix(vec3(0.88, 0.92, 0.975), vec3(1.05), smoothstep(-0.35, 0.80, s)) * mix(vec3(1.0), vec3(0.80, 0.865, 0.96), mie);
 	ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air;
 }
 void light() {

@@ -7,6 +7,7 @@ shader_type spatial;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 global uniform vec3 g_mood;
+global uniform float g_beau;          // 1 en qualité Haute
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform sampler2D table : filter_nearest, repeat_disable;      // ligne 2 k : position ; 2 k + 1 : normale (alpha : couleur, 3 x 8 bits)
 global uniform vec3 g_eye;
@@ -31,6 +32,7 @@ void vertex() {
 void fragment() {
 	vec3 c = COLOR.rgb; float white = step(0.5, min(c.r, min(c.g, c.b)));
 	ALBEDO = c * mix(v_tint, vec3(1.0), white);
+	if (g_beau > 0.5 && white < 0.5) { c = ALBEDO; float l = dot(c, vec3(0.30, 0.59, 0.11)); ALBEDO = c.g > c.r ? mix(c, l * vec3(0.72, 1.08, 0.50), 0.62) * 0.92 : mix(c, l * vec3(1.12, 0.98, 0.84), 0.55); }      // comme sapin.gdshader
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.0; FOG = v_air;
 }
