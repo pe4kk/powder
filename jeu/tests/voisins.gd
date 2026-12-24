@@ -21,7 +21,7 @@ func _initialize() -> void:
 					couples["%s %s" % [a.c, b.c]] = true
 					for saut in [false, true]:
 						var d := (-nn).rotated(rng.randf_range(-1.0, 1.0)); var p := q - d * rng.randf_range(1.5, 5.0); if not Geometry2D.is_point_in_polygon(p, a.rp): continue
-						if Geometry2D.is_point_in_polygon(p, b.poly): continue
+						if st._polys.get(Vector2i(floori(p.x / 24.0), floori(p.y / 24.0)), []).any(func(h): return h != a and Geometry2D.is_point_in_polygon(p, h.poly) and st._roof(h, p) > st._roof(a, p) + 0.4): continue      # déjà dans un troisième immeuble
 						n += 1; var v := rng.randf_range(3.0, 16.0); s.place(p.x, p.y, atan2(d.x, d.y)); s.pos.y = st._roof(a, p) + 0.02; s.vel = Vector3(d.x, 0.0, d.y) * v; s.events.clear(); var long := 0.0; var haut := s.pos.y; var tr := []
 						for j in 420:
 							s.step(DT, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 1.0, "jump": saut and j < 20, "flip": 0.0}); var at := Vector2(s.pos.x, s.pos.z)
