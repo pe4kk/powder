@@ -893,7 +893,7 @@ func _devant_les_murs(p: Vector3, target: Vector3) -> Vector3:
 	if c > target.y - 0.7 and c < target.y + 5.0: target.y = c + 0.7
 	return target
 
-var _creux := 0.0                      # la caméra encaisse la réception avec les jambes du skieur : elle s'enfonce (22 cm au plus), puis remonte (m)
+var _creux := 0.0                      # la caméra encaisse la réception avec les jambes du skieur : elle s'enfonce (15 cm au plus), puis remonte (m)
 var _creux_v := 0.0
 func _update_camera(dt: float, snap: bool) -> void:
 	var p := v_pos

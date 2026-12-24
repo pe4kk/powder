@@ -825,21 +825,21 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 	var hold := absf(f) > 0.5 and _fresh.has("f")
 	if flip_way == 0:
 		_hold_flip = _hold_flip + dt if hold else 0.0
-		if _hold_flip > 0.07 and (Vector2(vel.x, vel.z).length() > 7.0 or eta > 0.9 and _prise > 0.5) and eta > lerpf(1.7, 0.45 if _popped else 0.8, _prise): flip_way = 1 if f > 0.0 else -1; _hold_flip = 0.0; flip_v = 2.5; events.append("trick")
+		if _hold_flip > 0.07 and (Vector2(vel.x, vel.z).length() > 7.0 or eta > 0.9 and _prise > 0.5) and eta > lerpf(1.7, 0.55 if _popped else 0.8, _prise): flip_way = 1 if f > 0.0 else -1; _hold_flip = 0.0; flip_v = 2.5; events.append("trick")
 	if flip_way != 0:
 		var a := absf(flip); var left := TAU - a; var same := hold and signf(f) == float(flip_way)
 		var need := left / maxf(0.12, eta - 0.16)
 		var w := lerpf(clampf(need, 7.4, 8.8), 8.8, boule if same else 0.0)      # touche tenue : groupé, il tourne à sa vitesse ; un peu plus vite si le sol approche
 		if not same:
 			if absf(f) > 0.5 and a > 0.5: w = 0.7                           # touche inverse : il s'ouvre en grand et tient sa position, pour choisir son moment
-			elif a < 0.9: w = -7.0                                           # simple tape : il revient, rien de grave
+			elif a < 0.9 or a < 1.9 and need > 7.0: w = -7.0                 # simple tape, ou tour qu'il n'a plus le temps de finir : il revient, rien de grave
 			else: w = clampf(need, 2.4, 6.6)                                 # touche lâchée : il s'ouvre, et finit debout s'il en a le temps
 		if w > 0.7: w = maxf(w * (1.0 - CORK * smoothstep(0.3, 1.2, absf(spin))), minf(w, need))      # salto et vrille ensemble : plus lent, sauf s'il ne restait plus le temps de finir
 		flip_v = move_toward(flip_v, w, dt * (34.0 if w > flip_v else 24.0))      # il se lance, se groupe, s'ouvre : jamais d'un coup
 		var a2 := maxf(0.0, a + flip_v * dt)
 		if a2 >= TAU:
 			_flips += TAU * flip_way
-			if same and eta > 0.66: a2 -= TAU; events.append("trick")        # touche tenue : on enchaîne tant qu'il reste de quoi finir un tour
+			if same and (eta > 0.66 or absf(_flips) > 1.5 * TAU): a2 -= TAU; events.append("trick")        # touche tenue : on enchaîne tant qu'il reste de quoi finir un tour ; au premier salto le jeu arrête à temps, à partir du deuxième c'est au joueur de lâcher
 			else: a2 = 0.0; flip_way = 0; _fresh.erase("f")
 		elif a2 == 0.0 and not same: flip_way = 0
 		flip = a2 * (flip_way if flip_way != 0 else 1)

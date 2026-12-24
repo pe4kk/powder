@@ -43,6 +43,10 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace pour un grab. La rotation dépend de l'élan : à l'arrêt, un petit 180 au plus ;
 un 360 demande environ 30 km/h et un saut préparé ; un salto demande un tremplin, une bosse, une rupture de pente, ou une vraie pente à bonne vitesse.
 
+**Enchaîner** : Espace appuyé juste avant de se poser (moins d'une demi-seconde) prépare déjà le saut suivant. Au premier salto, ↓ ou ↑ gardée ne fait pas tomber : le jeu s'arrête debout à temps. À partir du deuxième, il faut lâcher soi-même.
+
+**Freiner en tournant** : ↓ et une flèche ensemble serrent le virage en dérapant, de quoi contourner un obstacle ; tenues longtemps, elles arrêtent.
+
 **Skier en arrière** : un 180 (petit saut et flèche) laisse le skieur dos à la pente. On tourne, freine et saute comme d'habitude, sans schuss complet.
 Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les figures lancées en arrière s'appellent « Switch… » et rapportent un peu plus.
 
@@ -117,7 +121,7 @@ Snowpark : `tests/banc.sh parc_fou [i/3] [--quoi=relief,hasard]` (relief affich�
 Collisions : `DUREE=200 tests/banc.sh envol [i/n] [--pres=x,z,rayon] [--graine=1] [--duree=60]` (skieurs lancés contre les bâtiments et les gares ; signale vitesses, hauteurs et positions impossibles).
 Chutes et corps : `tests/banc.sh chutes [i/n] [--sorte=blocs,murs,…] [--espace]` (chutes contre chaque sorte d'obstacle, relevé compris), `cailloux` (Espace martelé dans les rochers), `DUREE=400 tests/banc.sh corps [--filtre=grab] [--planche=/tmp/p.var]` (toutes les poses et leurs passages : membres trop pliés, bâtons dans la neige, à-coups), puis `. tests/env.sh; ecran -s $T/planche.gd -- /tmp/p.var /tmp/p.png "grab Mute 1.2|schuss 1.2"` (les mêmes poses en images, de trois côtés).
 
-Glisse : `tests/banc.sh tout_droit` (cap sans toucher à rien), `bosses_droit` (tout droit, freiné, en cadence), `elan` (figures selon vitesse et pente), `arriere` (ski en arrière).
+Glisse : `tests/banc.sh tout_droit` (cap sans toucher à rien), `bosses_droit` (tout droit, freiné, en cadence), `elan` (figures selon vitesse et pente), `arriere` (ski en arrière), `DUREE=600 tests/banc.sh ressenti pur|figures|descente` (temps de réponse, esquive, rotations, touches données trop tôt ; réussite de chaque figure par un débutant, un moyen et un bon joueur ; temps entre deux moments forts).
 
 ## Agrandir le terrain
 
