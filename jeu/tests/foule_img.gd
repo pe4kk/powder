@@ -2,8 +2,9 @@ extends SceneTree
 # images des gens de la station. VUES = fichier, une vue par ligne : nom x z cap recul hauteur attente(s) images(nombre) pas(s) ; écrit OUTF_nom_000.png…
 #   la caméra regarde (x, z) depuis « recul » mètres en arrière du cap ; le joueur reste derrière elle (ou en « jx jz » s'ils sont donnés)
 class Oeil extends Node:
-	var m; var t := Transform3D(); var on := false
-	func _process(_d: float) -> void: if on: m.camera.global_transform = t; m.camera.fov = 50.0
+	var m; var t := Transform3D(); var on := false; var la := Vector3.ZERO
+	func _process(_d: float) -> void:
+		if on: m.camera.global_transform = t; m.camera.fov = 50.0; m.skier.vel = Vector3.ZERO; m.skier.pos = la      # le joueur ne glisse pas dans l'image
 func _initialize() -> void:
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.close(); m._first_run = false; m._hint_t = 0.0
 	if m.args.has("qualite"): m.menu.opts.quality = int(m.args.qualite); m._apply_options()
@@ -11,7 +12,7 @@ func _initialize() -> void:
 	for n in m.get_children(): if n is CanvasLayer: n.visible = false
 	for l in FileAccess.get_file_as_string(OS.get_environment("VUES")).strip_edges().split("\n"):
 		var a := l.split(" ", false); var p := Vector2(float(a[1]), float(a[2])); var y := deg_to_rad(float(a[3])); var f := Vector2(sin(y), cos(y)); var c := p - f * float(a[4]); var j := c - f * 5.0 if a.size() < 11 else Vector2(float(a[9]), float(a[10]))
-		o.on = false; m._depart(Vector3(j.x, 0, j.y), y); m.skier.vel = Vector3.ZERO; var e := Vector3(c.x, m._ground(c.x, c.y) + float(a[5]), c.y); o.t = Transform3D(Basis(), e).looking_at(Vector3(p.x, m._ground(p.x, p.y) + 1.0, p.y)); o.on = true
+		o.on = false; m._depart(Vector3(j.x, 0, j.y), y); o.la = m.skier.pos; var e := Vector3(c.x, m._ground(c.x, c.y) + float(a[5]), c.y); o.t = Transform3D(Basis(), e).looking_at(Vector3(p.x, m._ground(p.x, p.y) + 1.0, p.y)); o.on = true
 		for i in 8: await process_frame
 		for i in int(float(a[6]) / 0.05): m.station._t += 0.05; m.crowd.update(0.05, m.skier.pos)
 		for i in 6: await process_frame

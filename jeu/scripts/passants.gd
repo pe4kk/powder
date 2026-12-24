@@ -48,7 +48,10 @@ class Un:
 	var porte := false
 	var halte := 20.0            # secondes avant la prochaine pause
 	var cote := 0.0              # écart à son chemin, pour laisser passer
+	var va := 0.0                # écart voulu, pour contourner quelqu'un d'arrêté
+	var va_t := 0.0
 	var file := -1
+	var file_v := -1             # file pleine : il attend à côté
 	var rang := 0
 	var ligne := {}
 	var siege := -1
@@ -161,9 +164,8 @@ func _voile(u: Un) -> void:
 	for q in 3: (u.pieces[q] as MeshInstance3D).material_override = _fondus[q] if on else null
 	if on: _met(u, "fondu", u.f)
 
-func _sol(u: Un, x: float, z: float) -> float:
-	var y := hf.height(x, z)
-	return maxf(y, crowd.solids.ground(x, z, y + 3.8)[0]) if u.file >= 0 and crowd.solids != null else y
+func _sol(u: Un, x: float, z: float) -> float: return _sol_quai(x, z) if u.file >= 0 and crowd.solids != null else hf.height(x, z)
+func _sol_quai(x: float, z: float) -> float: var y := hf.height(x, z); return maxf(y, crowd.solids.ground(x, z, y + 3.8)[0])
 
 func _pose(u: Un) -> void:
 	if u.etat == "siege": return
@@ -176,7 +178,7 @@ func _pose(u: Un) -> void:
 
 # ------------------------------------------------------------------ qui est là
 func _voisins(me: Vector3, coupe: bool) -> void:
-	var R := portee(); var q := Vector2(me.x, me.z); var n := _specs.size(); var part := n if coupe else ceili(n / 12.0)      # un douzième des lieux par image, et une arrivée au plus
+	var R := portee(); var q := Vector2(me.x, me.z); var n := _specs.size(); var part := n if coupe else ceili(n / (32.0 if crowd.pas > 0.05 else 12.0))      # un douzième des lieux par image (un trente-deuxième en Très légère), et une arrivée au plus
 	for i in part:
 		_tete_l = (_tete_l + 1) % n if n > 0 else 0; var s: Array = _specs[_tete_l]
 		var renfort: bool = s[1] == "file" and _files[s[2]].size() < 2      # la file s'est vidée : d'autres arrivent, quand personne ne regarde
@@ -191,7 +193,7 @@ func _voisins(me: Vector3, coupe: bool) -> void:
 		var d := u.pos.distance_to(me)
 		if u.spec != null and not _garde(u.spec) and not crowd.vu(u.pos): _parti(u)
 		elif d > R + 2.0 and (d > R + 60.0 or u.spec == null or u.spec[1] != "boucle"): _parti(u)
-		elif u.spec == null and u.skieur == null and u.etat in ["marche", "attend", "souffle", "siege", "arret"] and u.t > 3.0 and d > 30.0 and not crowd.vu(u.pos): _parti(u)      # il a fini sa journée : il s'en va quand personne ne regarde
+		elif u.spec == null and u.skieur == null and u.etat in ["marche", "attend", "souffle", "siege", "arret"] and u.t > 3.0 and d > 30.0 and (not crowd.vu(u.pos) or u.etat == "souffle" and u.t > 30.0 and d > 110.0): _parti(u)      # il a fini sa journée : il s'en va quand personne ne regarde
 var _tete_l := 0
 
 ## moins de monde quand la qualité baisse ; les files restent, plus courtes
@@ -207,16 +209,17 @@ func _installe(s: Array, coupe: bool) -> void:
 	match s[1]:
 		"groupe":
 			for i in s[2].size():
-				var q: Array = s[2][i]; var u := cree(24 + s[4] * 3 + i, _la(q), q[2], "debout", coupe); u.fixe = "cause"; u.spec = s; u.t = _rng.randf() * 3.0; s[3].append(u)
+				var q: Array = s[2][i]; var u := cree(24 + s[4] * 3 + 4 * i, _la(q), q[2], "debout", coupe); u.fixe = "cause"; u.spec = s; u.t = _rng.randf() * 3.0; s[3].append(u)
 		"boucle":
 			var b: Dictionary = s[2]; var L: float = b.c[-1]
 			for i in int(b.n):
-				var u := cree(24 + s[4] * 3 + i, Vector3.ZERO, 0.0, "marche_porte" if b.porte == 1 and i == 0 else "marche", true); u.spec = s; u.porte = b.porte == 1 and i == 0; u.pts = b.p; u.cum = b.c; u.tour = true; u.etat = "marche"; u.allure = 0.98 + 0.05 * (s[4] % 4); u.v = u.allure; u.s = fposmod(heure * u.allure + s[4] * 17.0 + L * i / b.n, L); u.halte = _rng.randf_range(6.0, 40.0)
+				var u := cree(24 + s[4] * 3 + 4 * i, Vector3.ZERO, 0.0, "marche_porte" if b.porte == 1 and i == 0 else "marche", true); u.spec = s; u.porte = b.porte == 1 and i == 0; u.pts = b.p; u.cum = b.c; u.tour = true; u.etat = "marche"; u.allure = 0.98 + 0.05 * (s[4] % 4); u.v = u.allure; u.s = fposmod(heure * u.allure + s[4] * 17.0 + L * i / b.n, L); u.halte = _rng.randf_range(6.0, 40.0)
 				_suit(u, 0.0); joue(u, u.clip, 0.0, -1.0, clips[u.clip][2] * 0.0 + PAS * u.size / u.v); s[3].append(u); _pose(u)
 				if not coupe and crowd.vu(u.pos): u.f = 0.0; _voile(u)
 		"file":
 			var n := 1 + roundi((1 + _rng.randi() % 3) * few)
-			for i in range(_files[s[2]].size(), mini(maxi(n, _files[s[2]].size() + 1), gens.files[s[2]].place.size())): var q: Array = gens.files[s[2]].place[i]; var u := cree(24 + s[4] * 3 + _n % 7, _la(q), q[2], "debout_skis", coupe); u.spec = s; u.skis = true; u.file = s[2]; u.rang = i; u.etat = "attend"; u.pos.y = _sol(u, u.pos.x, u.pos.z); _files[s[2]].append(u); s[3].append(u); _pose(u)
+			for i in range(_files[s[2]].size(), mini(maxi(n, _files[s[2]].size() + 1), gens.files[s[2]].place.size())): var q: Array = gens.files[s[2]].place[i]; if occupe(_la(q), 1.2) and not coupe: break
+				var u := cree(24 + s[4] * 3 + 4 * (_n % 5), _la(q), q[2], "debout_skis", coupe); u.spec = s; u.skis = true; u.file = s[2]; u.rang = i; u.etat = "attend"; u.pos.y = _sol(u, u.pos.x, u.pos.z); _files[s[2]].append(u); s[3].append(u); _pose(u)
 		_:
 			var q: Array = s[2]; var assis: bool = s[1] == "assis"; var u := cree(24 + s[4] * 3, _la(q), q[2], (["assis", "assis_boit"][int(q[4])] if assis else s[1]), coupe); u.fixe = "assis" if assis else s[1]; u.spec = s; u.skis = not assis; s[3].append(u)
 			if assis: u.pos.y = q[3] + 0.02; u.size = 1.0
@@ -232,7 +235,10 @@ func update(dt: float, me: Vector3, coupe: bool) -> void:
 	if _tour > 30: _prets = []
 	if coupe: for u: Un in actifs.duplicate(): if u.pos.distance_to(me) > portee() + 2.0 or u.spec == null: _ote(u)
 	_voisins(me, coupe)
-	for k in _files: if not _files[k].is_empty(): _file(k, dt)
+	_files_t -= dt
+	if _files_t <= 0.0:                                      # six fois par seconde suffisent
+		_files_t = 0.16
+		for k in _files: if not _files[k].is_empty(): _file(k)
 	var bouge := 2 if crowd.pas > 0.05 else 1
 	for i in range(actifs.size() - 1, -1, -1):
 		var u := actifs[i]
@@ -259,11 +265,13 @@ func _vit(u: Un, dt: float, me: Vector3, d2: float) -> void:
 	if u.fuite_t > 0.0: _pas_de_cote(u, dt, me); return
 	match u.etat:
 		"marche":
-			if d2 < 100.0: _croise(u, dt, me)
+			if u.va_t > 0.0: u.va_t -= dt; u.cote = move_toward(u.cote, u.va, dt * 0.9)
+			elif d2 < 100.0: _croise(u, dt, me)
 			else: u.cote = move_toward(u.cote, 0.0, dt * 0.5)
 			u.halte -= dt; _suit(u, dt); _pose(u)
 			if u.halte <= 0.0 and (u.tour or u.spec == null) and absf(u.cote) < 0.05 and u.v > 0.5: _pause(u, _rng.randf_range(4.0, 11.0))
 			if not u.tour and u.s >= u.cum[-1] - 0.05: _rejoint(u)
+			if (_tour + u.id) % 8 < 2 and u.etat == "marche" and u.va_t <= 0.0: _derriere(u)
 		"arret":
 			if d2 < 36.0: _evite(u, me)
 			if u.t > u.halte: _repart(u)
@@ -278,9 +286,26 @@ func _vit(u: Un, dt: float, me: Vector3, d2: float) -> void:
 			if u.clip == "droit" and u.dmele == 0.0 and u.skieur != null: crowd.rends(u)
 		"tombe": _tombe(u, dt)
 
+## quelqu'un d'arrêté juste devant : il attend un peu, il ne passe pas au travers
+func _derriere(u: Un) -> void:
+	var f := Vector3(sin(u.yaw), 0, cos(u.yaw)); var droit := (_sur(u, u.s + 3.0) - _sur(u, u.s + 2.0)).normalized().dot(Vector2(f.x, f.z)) > 0.93
+	for o in actifs:
+		if o == u or o.pos.distance_squared_to(u.pos) > 4.0 or o.etat in ["siege", "tombe"]: continue
+		var d := o.pos - u.pos; var dev := d.dot(f)
+		if dev < 0.15 or absf(d.x * f.z - d.z * f.x) > 0.55: continue
+		if o.etat != "marche":                               # il passe à côté, s'il y a la place
+			if droit: for e in [-1.1, 1.1] if d.x * f.z - d.z * f.x > 0.0 else [1.1, -1.1]:
+				var p: Vector3 = u.pos + d + Vector3(-f.z, 0, f.x) * float(e)
+				if crowd.solids.wall(Vector2(p.x, p.z), 0.4, u.pos.y + 0.35, u.pos.y + 1.6).is_empty() and not occupe(p, 0.7, u): u.va = e; u.va_t = 3.2; return
+			_pause(u, 2.5); return
+		if cos(o.yaw - u.yaw) > 0.3 and o.v < u.v + 0.01 and dev < 1.2: _pause(u, 1.2); return
+
 ## avance sur son chemin : il ralentit dans les demi-tours, jamais plus vite que ses pieds
 func _suit(u: Un, dt: float) -> void:
-	var L := u.cum[-1]; u.s += u.v * dt; u.s = fposmod(u.s, L) if u.tour else minf(u.s, L)
+	var L := u.cum[-1]; var k := 1.0
+	if absf(u.cote) > 0.05:                                  # décalé dans un virage : le tour est plus court ou plus long, les pieds suivent
+		var m0 := _sur(u, u.s); var d0 := (m0 - _sur(u, u.s - 0.6)).normalized(); var d1 := (_sur(u, u.s + 0.6) - m0).normalized(); k = clampf(1.0 - d1.dot(Vector2(-d0.y, d0.x)) / 0.6 * u.cote, 0.45, 2.5)
+	u.s += u.v * dt / k; u.s = fposmod(u.s, L) if u.tour else minf(u.s, L)
 	var p := _sur(u, u.s); var d := _sur(u, u.s + 0.45) - _sur(u, u.s - 0.25); if d.length() < 0.01: d = Vector2(sin(u.yaw), cos(u.yaw))
 	d = d.normalized(); p += Vector2(-d.y, d.x) * u.cote; var was := u.pos; u.pos = Vector3(p.x, hf.height(p.x, p.y) - 0.012, p.y); u.vel = (u.pos - was) / dt if dt > 0.0 else Vector3.ZERO
 	var y := atan2(d.x, d.y); u.yaw = lerp_angle(u.yaw, y, minf(1.0, dt * 7.0)) if dt > 0.0 else y
@@ -377,11 +402,15 @@ func _croise(u: Un, dt: float, me: Vector3) -> void:
 
 # ------------------------------------------------------------------ file du télésiège
 ## la file avance d'une place quand le premier s'est assis ; elle laisse le quai au joueur s'il est tout près
-func _file(k: int, dt: float) -> void:
+var _files_t := 0.0
+func _file(k: int) -> void:
 	var q: Array = _files[k]; var f: Dictionary = gens.files[k]
 	for i in q.size():
 		var u: Un = q[i]
-		if u.rang != i and u.etat == "attend" and u.t > 0.5 + 0.35 * i: u.rang = i; _va(u, f.place[i])
+		if u.rang != i and u.etat == "attend" and u.t > 0.5 + 0.35 * i:
+			_va(u, f.place[i], f.place[-1] if u.rang < 0 else []); u.rang = i      # un nouveau venu entre par le bout de la file
+	if q.size() < f.place.size():                            # il y a de la place : celui qui attendait à côté vient
+		for o in actifs: if o.file_v == k and o.etat == "souffle" and o.t > 1.0 and o.but > 0.0 and _degage(o.pos, _la(f.place[-1])): o.file_v = -1; o.file = k; o.rang = -1; o.etat = "attend"; o.t = 0.0; q.append(o); break
 	var u: Un = q[0]
 	if u.etat != "attend" or u.t < 2.0 or u.f < 1.0: return
 	var o := Vector2(f.o[0], f.o[1]); var ax := Vector2(f.f[0], f.f[1]); var l: Dictionary = station.lines[int(f.l)]
@@ -394,21 +423,22 @@ func _file(k: int, dt: float) -> void:
 	for i in l.n:
 		if station.occupe(i) != 0: continue
 		var e := fposmod(s1 - station.abscisse(l, i, s1), l.len) / float(l.speed)
-		if e > trajet and e < trajet + 0.25: u.siege = i; u.px = px; u.ligne = l; q.remove_at(0); _va(u, [but.x, but.y, atan2(ax.x, ax.y)]); u.set_meta("s1", s1); return
+		if e > trajet and e < trajet + 0.35: u.siege = i; u.px = px; u.ligne = l; q.remove_at(0); _va(u, [but.x, but.y, atan2(ax.x, ax.y)]); u.set_meta("s1", s1); return
 
 func _bout(l: Dictionary, p: Vector2) -> float: var a: Vector3 = l.path[0]; var f := Vector2(l.knots[1].x - l.knots[0].x, l.knots[1].z - l.knots[0].z).normalized(); return maxf(0.2, (p - Vector2(a.x, a.z)).dot(f) - Station.PIEDS.z)
 
-func _va(u: Un, place: Array) -> void:
-	var a := Vector2(u.pos.x, u.pos.z); u.pts = PackedVector2Array([a, Vector2(place[0], place[1])]); u.cum = _cumul(u.pts, false); u.s = 0.0; u.cap = place[2]; u.etat = "patine"; u.t = 0.0; u.v = 0.0; joue(u, "patine", 0.3, 0.05)
+func _va(u: Un, place: Array, par := []) -> void:
+	var a := Vector2(u.pos.x, u.pos.z); u.pts = PackedVector2Array([a, Vector2(place[0], place[1])]); if not par.is_empty() and par != place: u.pts.insert(1, Vector2(par[0], par[1]))
+	u.cum = _cumul(u.pts, false); u.s = 0.0; u.cap = place[2]; u.etat = "patine"; u.t = 0.0; u.v = 0.0; joue(u, "patine", 0.3, 0.05)
 func _patine(u: Un, dt: float) -> void:
-	var L := u.cum[-1]; u.v = move_toward(u.v, minf(PATINE, 0.25 + (L - u.s) * 1.6), dt * 2.5); u.s = minf(L, u.s + u.v * dt); var p := _sur(u, u.s); var d := u.pts[-1] - u.pts[0]
-	u.pos = Vector3(p.x, 0, p.y); u.pos.y = _sol(u, p.x, p.y); u.yaw = lerp_angle(u.yaw, atan2(d.x, d.y) if L - u.s > 0.6 and d.length() > 1.0 else u.cap, minf(1.0, dt * 4.0)); u.vel = Vector3(sin(u.yaw), 0, cos(u.yaw)) * u.v; _pose(u)
+	var L := u.cum[-1]; u.v = move_toward(u.v, minf(PATINE, 0.25 + (L - u.s) * 1.6), dt * 2.5); u.s = minf(L, u.s + u.v * dt); var p := _sur(u, u.s); var d := _sur(u, u.s + 0.35) - _sur(u, u.s - 0.15)
+	u.pos = Vector3(p.x, 0, p.y); u.pos.y = _sol(u, p.x, p.y); u.yaw = lerp_angle(u.yaw, atan2(d.x, d.y) if L - u.s > 0.6 and L > 1.0 and d.length() > 0.05 else u.cap, minf(1.0, dt * 4.0)); u.vel = Vector3(sin(u.yaw), 0, cos(u.yaw)) * u.v; _pose(u)
 	if u.siege >= 0:
 		var s: float = u.get_meta("s1")
 		if station.abscisse(u.ligne, u.siege, s) >= s and u.t > 0.5:
 			if L - u.s < 0.5: u.etat = "siege"; u.t = 0.0; u.vel = Vector3.ZERO; joue(u, "siege", 0.3); u.ligne.get_or_add("pris", {})[u.siege] = u.px; u.set_meta("de", u.n.transform); return
 			u.siege = -1; _files[u.file].push_front(u)      # raté : il attend le suivant
-	if u.s >= L - 0.02 and absf(wrapf(u.cap - u.yaw, -PI, PI)) < 0.1 and u.siege < 0: u.etat = "attend"; u.t = 0.0; u.vel = Vector3.ZERO; joue(u, "debout_skis", 0.5)
+	if u.s >= L - 0.02 and absf(wrapf(u.cap - u.yaw, -PI, PI)) < 0.1 and u.siege < 0: u.etat = "attend" if u.file >= 0 else "souffle"; u.t = 0.0; u.vel = Vector3.ZERO; joue(u, "debout_skis", 0.5)
 	elif u.s >= L - 0.02 and u.clip == "patine": joue(u, "debout_skis", 0.4)
 
 ## assis, il monte avec le siège ; loin d'ici, il n'est plus notre affaire
@@ -425,16 +455,43 @@ func accueille(w, but: String, id) -> Un:
 	match but:
 		"file":
 			var q: Array = _files[int(id)]; var f: Dictionary = gens.files[int(id)]
-			if q.size() < f.place.size() and not _specs.filter(func(s): return s[1] == "file" and s[2] == int(id))[0][3].is_empty() or q.is_empty(): u.file = int(id); u.rang = -1; q.append(u); u.etat = "attend"; u.t = 0.0; joue(u, "debout_skis", 0.5)
-			else: u.etat = "souffle"; u.halte = 1e9; joue(u, "debout_skis", 0.6)
-		"pied": var b: Dictionary = gens.boucles[int(id[0])]; u.pts = b.p; u.cum = b.c; u.s = b.c[int(id[1])]; u.tour = true; u.allure = 1.0; u.etat = "dechausse"; u.t = 0.0; joue(u, "dechausse", 0.4, 0.0)
+			if (q.size() < f.place.size() and not _specs.filter(func(s): return s[1] == "file" and s[2] == int(id))[0][3].is_empty() or q.is_empty()) and _degage(u.pos, _la(f.place[-1])): u.file = int(id); u.rang = -1; q.append(u); u.etat = "attend"; u.t = 0.0; joue(u, "debout_skis", 0.5)
+			else: u.etat = "souffle"; u.halte = 1e9; u.file_v = int(id); joue(u, "debout_skis", 0.6)
+		"pied" when not occupe(w.pos, 1.0, u): var b: Dictionary = gens.boucles[int(id[0])]; u.pts = b.p; u.cum = b.c; u.s = b.c[int(id[1])]; u.tour = true; u.allure = 1.0; u.etat = "dechausse"; u.t = 0.0; joue(u, "dechausse", 0.4, 0.0)
 		_: u.etat = "souffle"; u.halte = 1e9; joue(u, "debout_skis", 0.6)
+	if u.etat == "souffle": _pousse(u)
 	_pose(u); return u
 
 ## il s'arrête au bord de la piste, puis repartira
 func souffle(w, sec: float) -> void:
 	var u := cree(w.i, w.pos, w.yaw, "droit", true); u.id = w.cle; u.size = w.size; u.skis = true; u.skieur = w; w.arret = u; u.etat = "souffle"; u.halte = sec; joue(u, "debout_skis", 0.6); u.f = w.f; if u.f < 1.0: _voile(u)
-	_pose(u)
+	_pousse(u); _pose(u)
+
+## quelqu'un (d'autre) à moins de r ?
+func occupe(p: Vector3, r: float, sauf = null) -> bool:
+	for u in actifs:
+		if u == sauf: continue
+		if u.pos.distance_squared_to(p) < r * r or u.etat == "patine" and u.pts[-1].distance_squared_to(Vector2(p.x, p.z)) < r * r: return true      # là, ou en route pour y être
+	return false
+## rien sur la ligne droite de a à b ?
+func _degage(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 0.7))
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n); var y := _sol_quai(p.x, p.z)
+		if not crowd.solids.wall(Vector2(p.x, p.z), 0.35, y + 0.35, y + 1.6).is_empty(): return false
+	return true
+func nombre(p: Vector2, r: float) -> int:
+	var n := 0
+	for u in actifs: if Vector2(u.pos.x, u.pos.z).distance_to(p) < r: n += 1
+	return n
+## arrivé trop près d'un autre : il glisse d'un pas ou deux jusqu'à une place libre
+func _pousse(u: Un) -> void:
+	var mur := not crowd.solids.wall(Vector2(u.pos.x, u.pos.z), 0.4, u.pos.y + 0.35, u.pos.y + 1.6).is_empty(); if not mur and not occupe(u.pos, 1.15, u): return
+	var f := Vector3(sin(u.yaw), 0, cos(u.yaw)); var g := Vector3(f.z, 0, -f.x)
+	for k in 40:                                             # de plus en plus loin, devant d'abord
+		var a: float = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 0.0][k % 8]; var p := u.pos + (f * cos(a) + g * sin(a)) * (1.5 + 1.1 * (k / 8)); p.y = hf.height(p.x, p.z)
+		if absf(p.y - u.pos.y) > 1.6 or occupe(p, 1.15, u) or not _degage(p if mur else u.pos, p): continue
+		_va(u, [p.x, p.z, u.yaw]); return
 
 # ------------------------------------------------------------------ chocs
 func choc(p: Vector3, v: Vector3) -> Vector3:

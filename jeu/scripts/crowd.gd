@@ -34,6 +34,7 @@ class One:
 	var halte := 40.0                # secondes avant d'avoir envie de souffler
 	var frein := 0.0                 # 0 il skie .. 1 arrêté au bord
 	var cote := 1.0
+	var bord := 8.5                  # où il s'arrête : mètres du milieu
 	var n: MeshInstance3D
 	var size := 1.0
 	var lean := 0.0
@@ -314,7 +315,7 @@ func update(dt: float, me: Vector3) -> void:
 	_mine_t -= dt
 	if _mine_t <= 0.0 or _coupe: _mine_t = 0.5; _locate(me)
 	# à plus de 45 m : calcul complet 30 fois par seconde (15 en Très légère) (chacun son tour), glissade entre deux ; l'écart est rattrapé en glissant, jamais d'un coup
-	_turn += 1; _budget = 5; _yeux = 3; var every := clampi(int(pas / dt + 0.1), 1, 16) if dt > 0.0 else 1
+	_turn += 1; _budget = 5; _yeux = 1 if pas > 0.05 else 3; var every := clampi(int(pas / dt + 0.1), 1, 16) if dt > 0.0 else 1
 	for i in who.size():
 		var w := who[i]; w.wait -= dt; w.acc += dt
 		var off := w.path >= 0 and w.fall <= 0.0 and not w.fresh and every > 1 and w.pos.distance_squared_to(me) > 2025.0
@@ -346,10 +347,13 @@ func _one(w: One, dt: float, me: Vector3) -> void:
 	if dt > 0.0 and not new: _evite(w, dt, me)
 	w.halte -= dt
 	if w.halte < 0.0 and w.frein == 0.0: _souffler(w, p)
-	var reste := p.len - w.s; var fini := p.suite.is_empty() and reste < (4.0 + (w.i % 3) * 1.7 if p.bout else 45.0)
+	var reste := p.len - w.s; var fini := p.suite.is_empty() and reste < (4.0 + (w.i % 3) * 1.7 if p.bout else 45.0 + (w.i % 4) * 3.0)
 	if p.bout and p.suite.is_empty(): w.v = minf(w.v, maxf(1.1, 0.8 + (reste - 4.0) * 0.30)); w.amp = move_toward(w.amp, 0.3, dt * 2.0); w.off = move_toward(w.off, ((w.i % 5) - 2) * 0.9, dt)
+	if p.bout and p.suite.is_empty() and reste < 26.0:            # quelqu'un devant : il s'arrête derrière, ou le suit doucement
+		var dv := w.pos + Vector3(sin(w.yaw), 0, cos(w.yaw)) * 1.9; if passants.occupe(dv, 1.6): fini = true
+		for o in who: if o != w and o.path >= 0 and o.arret == null and o.pos.distance_squared_to(dv) < 3.2: w.v = minf(w.v, o.v * 0.75)
 	if p.bout and fini: _pose_ailleurs(w, p); return
-	if fini and w.frein == 0.0: w.halte = -1.0; w.frein = 0.001; w.cote = 1.0 if w.off + w.shift.x * 0.0 > 0.0 else -1.0
+	if fini and w.frein == 0.0: var n := passants.nombre(p.pts[-1], 60.0); w.frein = 0.001; w.cote = 1.0 if n % 2 == 0 else -1.0; w.bord = 8.5 - 1.4 * (n / 2 % 4)
 	if w.frein > 0.0:                                            # il vient au bord en ralentissant, puis se met en travers
 		w.frein = minf(1.0, w.frein + dt / 3.4)
 		if w.frein >= 1.0:
@@ -376,7 +380,7 @@ func _souffler(w: One, p: Path) -> void:
 	w.halte = 6.0; if p.bout or w.s < 40.0 or p.len - w.s < 70.0 or hf.normal(w.pos.x, w.pos.z, 4.0).y < 0.968: return
 	var l := _tight(p, int((w.s + 20.0) / 4.0)); w.cote = 1.0 if l.y > -l.x else -1.0
 	if maxf(l.y, -l.x) < 5.5: return
-	w.frein = 0.001; w.halte = _rng.randf_range(50.0, 160.0)
+	w.frein = 0.001; w.halte = _rng.randf_range(50.0, 160.0); w.bord = 8.5 - (w.i % 3) * 1.1
 
 ## reposé, il repart (passants.gd)
 func rends(u) -> void:
@@ -429,7 +433,7 @@ func _line(p: Path, w: One) -> Array:
 	# direction prise sur 16 m : elle tourne sans à-coup aux angles du tracé
 	var dir := (_pt(p, minf(w.s + 8.0, p.len)) - _pt(p, maxf(w.s - 8.0, 0.0))).normalized(); var side := Vector2(-dir.y, dir.x); var ph := w.s / w.wl * TAU
 	var fade := clampf(minf(w.s, p.len - w.s) / 25.0, 0.0, 1.0)
-	var u := (sin(ph) * w.amp + w.off) * fade; var ed := smoothstep(0.0, 0.8, w.frein); if ed > 0.0: u = lerpf(u, w.cote * 8.5, ed)
+	var u := (sin(ph) * w.amp + w.off) * fade; var ed := smoothstep(0.0, 0.8, w.frein); if ed > 0.0: u = lerpf(u, w.cote * w.bord, ed)
 	var k := w.s / 4.0; var i := int(k)
 	var l := _tight(p, i).lerp(_tight(p, i + 1.0), k - i)          # interpolé : la trace s'écarte en douceur
 	return [_pt(p, w.s) + side * clampf(u, l.x, l.y), (dir + side * (cos(ph) * w.amp * TAU / w.wl)).normalized(), ph]
