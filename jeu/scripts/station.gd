@@ -50,7 +50,7 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	_job = WorkerThreadPool.add_task(func(): _far = _shapes(features["farBuildings"], 2048.0, false), true)      # 0,6 s de calcul pur : sur un autre cœur, posé par finish()
 	_marks(features["pistes"]); finish_near(); _life()
 
-## lampadaires, râteliers, tables, bonshommes de neige et gens arrêtés (data/village.json, tools/make_village.py)
+## lampadaires, râteliers, tables, bonshommes de neige (data/village.json, tools/make_village.py) ; les gens : passants.gd
 func _life() -> void:
 	var v: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/village.json")); var i := 0
 	for e in [["lampes", "Lampadaire", 700.0], ["rateliers", "Ratelier", 420.0], ["tables", "Table", 520.0], ["bonshommes", "Bonhomme", 300.0]]:
@@ -60,11 +60,6 @@ func _life() -> void:
 			if not sets.has(k): sets[k] = []
 			sets[k].append([Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], _ground(q[0], q[1]) - 0.06, q[1])), [Color(0.50, 0.05, 0.05), Color(0.62, 0.32, 0.04), Color(0.04, 0.16, 0.36), Color(0.06, 0.28, 0.20)][i % 4]])
 		for k in sets: _many(e[1], sets[k], e[2])
-	for q in v["gens"]:
-		i += 1; var mi := Crowd.figure(i, 12.0, 40.0, 380.0); var p := Vector3(q[0], _ground(q[0], q[1]) - 0.02, q[1]); var up := hf.normal(q[0], q[1], 1.5); var f := Vector3(sin(q[2]), 0, cos(q[2])); f = (f - up * f.dot(up)).normalized()
-		mi.transform = Transform3D(Basis(up.cross(f), up, f).scaled_local(Vector3.ONE * (0.70 if i % 6 == 0 else 0.97)), p)
-		add_child(mi); Crowd.bend(mi, [0.0, 0.12, -0.10][i % 3])
-		solids.box(Transform3D(Basis(), p), Vector2.ZERO, Vector2(0.22, 0.22), -0.3, 1.7, "Pardon !")
 
 func _ground(x: float, z: float) -> float:
 	return hf.height(x, z) if hf.inside(x, z, 10.0) else mid.height(x, z)
@@ -403,7 +398,8 @@ func siege_pres(p: Vector3) -> Dictionary:
 		var i := roundi((s - _tm() * l.speed) / step); var at: float = i * step + _tm() * l.speed; i = posmod(i, l.n)
 		if absf(at - s) > 4.0 or at < 0.0 or at > l.half - 14.0: continue
 		var best := INF; var px := 0.0
-		for n in LIBRES[l.places][occupe(i)]: var e := place_x(l, n); if absf(e - x) < absf(best): best = x - e; px = e
+		var deja: float = l.get("pris", {}).get(i, INF)      # quelqu'un de la file s'y est assis (passants.gd)
+		for n in LIBRES[l.places][occupe(i)]: var e := place_x(l, n); if absf(e - x) < absf(best) and absf(e - deja) > 0.3: best = x - e; px = e
 		var y := p.y - cable(l, at).y - PIEDS.y
 		if absf(best) + absf(y) >= top: continue
 		top = absf(best) + absf(y); out = {"l": l, "i": i, "s": at, "px": px, "x": best, "z": s - at - PIEDS.z, "y": y, "f": r.f, "w": r.w}

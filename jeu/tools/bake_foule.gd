@@ -12,6 +12,7 @@ func _initialize() -> void:
 			b.sk.set_bone_pose_position(i, pinv * want); b._set_q("pelvis", g.basis.rotated(b.m2s.basis.x.normalized(), -0.42))
 			for s in 2: b._leg(s, b.m2s * b.skis[s].transform, b.m2s.basis.z + b.m2s.basis.y)
 			for s in 2: b.poles[s].visible = false
+		if k == 0: _pose(b, inv)
 		for mi in b.meshes: _skin(b, mi, inv, parts, k)
 		for s in 2:
 			for c in b.skis[s].get_children(): _solid(String(c.name) + str(s), c, b.skis[s].transform * c.transform, parts, k)
@@ -21,6 +22,14 @@ func _initialize() -> void:
 		for k in 4: f.store_buffer(p[k][0].to_byte_array()); f.store_buffer(p[k][1].to_byte_array())
 		f.store_buffer(p[5].to_byte_array())
 	print("FOULE ", parts.keys()); quit()
+
+## la place des os dans la pose « droit », pour les mouvements des gens de la station (tools/bake_passants.gd, à relancer ensuite)
+func _pose(b: SkierBody, inv: Transform3D) -> void:
+	var o: Array[Transform3D] = []; var S = load("res://tools/bake_passants.gd").SQUEL
+	for n in S: o.append(inv * b.sk.get_bone_global_pose(b.bi[n]))
+	for q in [func(s): return Transform3D(), func(s): return (b.skis[s].get_child(2) as Node3D).transform, func(s): return Transform3D()]: for s in 2: o.append(b.skis[s].transform * q.call(s))
+	for s in 2: o.append(b.poles[s].transform)
+	var f := FileAccess.open("res://tools/foule_pose.json", FileAccess.WRITE); f.store_string(JSON.stringify(o.map(func(t): return [t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z].map(func(v): return snappedf(v, 0.00001)))))
 
 func _solid(nm: String, n: Node, t: Transform3D, parts: Dictionary, k: int) -> void:
 	var mi := n as MeshInstance3D
