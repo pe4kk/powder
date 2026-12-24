@@ -3,6 +3,9 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-24 · Médailles recalées (sur la branche)
+- 152 parcours refaits par les deux robots sur la glisse finale : médiane + 3 % ; pistes à bosses + 20 à 30 % (Tuffes 60,9 → 79,9 s), Fond Blanc 47 → 35 s (départ déplacé), quelques forêts − 20 à − 27 %. Slalom vérifié, inchangé.
+
 ## 2026-12-24 · Tour 2 de l'artiste, les deux tours réunis (sur la branche)
 - **Haute** : nuages réécrits (plus d'éventail), parois en bancs de neige couchés, bourrelet irrégulier dans la poudreuse (`sillage.gdshader`), volutes, tissu lisible à l'ombre ; lointains plus contrastés (Moyenne aussi). **Partout** : crépuscule bleu et orange au lieu de violet.
 - Repris après l'agent : le bourrelet couvre de nouveau le milieu des skis ; neige détaillée des branches lointaines non gardée (coût en forêt non prouvé, gain à peine visible).
