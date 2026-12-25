@@ -74,7 +74,12 @@ with open(OUT, 'wb') as f:
         f2 = lambda *a: np.concatenate(a, 1).astype('<f2').tobytes(); z = np.zeros((n, 1)); print("foule", n0 // 3, "triangles", n, "sommets", "écart penché", np.abs(Y[1:3, 0] - Y[0, 0]).max().round(2))
         f.write(np.array([n, n0], '<u4').tobytes()); f.write(Y[0, 0].astype('<f4').tobytes()); f.write(Y[0, 1].astype('<f4').tobytes()); f.write(f2(Y[1, 0] - Y[0, 0], z)); f.write(f2(Y[2, 0] - Y[0, 0], z)); f.write(f2(octa(Y[1, 1]), octa(Y[2, 1]))); f.write(uv.astype('<f4').tobytes())
         f.write(np.concatenate([np.round(np.clip(c, 0, 1) ** (1 / 2.2) * 255), s[:, None]], 1).astype('u1').tobytes()); f.write(inv.astype('<i4').tobytes())
+def soude(Q, d=.006):
+    """la réduction laisse des fentes de quelques millimètres entre les pièces : les points presque confondus n'en font qu'un, sinon le ciel perce en petits points blancs"""
+    from scipy.spatial import cKDTree; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    e = cKDTree(Q).query_pairs(d, output_type='ndarray'); k, g = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(Q), len(Q))), directed=False)
+    return np.stack([np.bincount(g, Q[:, i]) / np.bincount(g) for i in range(3)], 1)[g]
 Y, uv, c, s = build(SEAT, False); P = Y[3, 0]; pz = PART['Pantalon_0'][0][3, 0]; hip = pz[pz[:, 2] < pz[:, 2].min() + .22]; drop = hip[:, 1].min(); rear = pz[:, 2].min(); shade = {JACKET, HOOD, PANTS}
 c = np.where(np.isin(s, list(shade))[:, None], .45 + .75 * np.sqrt(c[:, :1]), c); c = c.reshape(-1, 3, 3).mean(1); s = s[::3]; s = np.where(s == HOOD, JACKET, s); c[s == LENS] = (.55, .22, .05); s = np.where(s == LENS, FIX, s)
-Q = np.stack([P[:, 0], -(P[:, 2] - rear) + .20, P[:, 1] - drop - 2.325], 1); print("assis", len(P) // 3)
+Q = soude(np.stack([P[:, 0], -(P[:, 2] - rear) + .20, P[:, 1] - drop - 2.325], 1)); print("assis", len(P) // 3)
 json.dump({"p": np.round(Q, 4).ravel().tolist(), "c": np.round(c, 3).tolist(), "s": s.tolist()}, open(SIT, 'w'), separators=(',', ':'))

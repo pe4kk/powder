@@ -6,7 +6,7 @@ signal action(id: String)
 signal chez(id: int)                    # se retrouver à côté d'un ami
 const PALE := Color(1, 1, 1, 0.72)       # ce qui n'est pas choisi
 const OMBRE := Color(0.08, 0.12, 0.27, 0.42)
-var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": true, "mood": 1, "trees": 0, "trees_v": 0, "cam": 0, "slow": 1, "bag": 1, "lens": 0}
+var opts := {"quality": 2, "fps": false, "volume": 0.8, "sens": 1.0, "shake": true, "mood": 1, "trees": 0, "trees_v": 0, "cam": 0, "slow": 1, "bag": 1, "lens": 0, "souris": 0}
 var page := ""
 var result := ""
 var bold: Font
@@ -39,13 +39,15 @@ func _init(font: Font, font_bold: Font) -> void:
 	_box = VBoxContainer.new(); _box.set_anchors_preset(Control.PRESET_FULL_RECT); _box.offset_left = 114; _box.offset_right = -114; _box.offset_top = 70; _box.offset_bottom = -64
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box.add_theme_constant_override("separation", 0); add_child(_box)
 	_aide = Label.new(); _aide.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); _aide.grow_horizontal = Control.GROW_DIRECTION_BEGIN; _aide.grow_vertical = Control.GROW_DIRECTION_BEGIN; _aide.offset_right = -110; _aide.offset_bottom = -76; _aide.add_theme_font_size_override("font_size", 28); _aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _aide.add_theme_constant_override("line_spacing", 4)
-	_aide.text = "Tourner  ← →\nSchuss  ↑     Freiner  ↓\nSauter  Espace\nEn l'air : tourner  ← →     saltos  ↑ ↓     grab  Espace ou V\nRevenir sur la piste  T     Repartir d'en haut  R\nPlan  M     Caméra  C     Son  N     Plein écran  F11"; add_child(_aide)
+	_aide.text = "Tourner  ← →\nSchuss  ↑     Freiner  ↓\nSauter  Espace\nEn l'air : tourner  ← →     saltos  ↑ ↓     grab  Espace ou V\nRevenir sur la piste  T     Repartir d'en haut  R\nPlan  M     Caméra  C     Regarder un ami  F\nSon  N     Plein écran  F11"; add_child(_aide)
 	# qualité : -1 très légère, 0 légère, 1 moyenne, 2 haute (les réglages déjà enregistrés gardent leur sens)
 	var weak := RenderingServer.get_current_rendering_method() in ["mobile", "gl_compatibility"]; var chip := RenderingServer.get_video_adapter_type()      # version PC léger (tools/exporter.sh), ou puce intégrée au processeur
 	if weak or chip == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or (chip == RenderingDevice.DEVICE_TYPE_CPU and OS.get_cmdline_user_args().is_empty()): opts.quality = -1
 	var j := lire(OPTS)
 	for c in j: if typeof(j[c]) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT] and is_finite(float(j[c])): opts[c] = j[c]
 	opts.mood = clampi(int(opts.mood), 0, Mood.NAMES.size() - 1); opts.volume = clampf(float(opts.volume), 0.0, 1.0); opts.sens = clampf(float(opts.sens), 0.5, 2.0)      # un fichier abîmé ne doit pas empêcher de jouer
+	if j.get("nom") is String and String(j.nom).strip_edges() != "": opts.nom = Reseau.propre(j.nom)      # le pseudo est gardé d'une partie à l'autre
+	else: opts.nom = au_hasard()
 	if not Aisance.CAPS.has(int(opts.get("cap", 0))): opts.cap = 0
 	if int(opts.get("quality_v", 0)) < 1:      # la version PC léger d'avant enregistrait « Légère », sa plus basse qualité
 		opts.quality_v = 1
@@ -129,12 +131,12 @@ func open(p: String, data := {}) -> void:
 				_box = VBoxContainer.new(); _box.add_theme_constant_override("separation", 0); _box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(_box)
 				if cote == 0:
 					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
-					_gap(26); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow"); _cycle("Limite d'élan", ["Non", "Oui"], "elan"); _cycle("Chemin des itinéraires", Voie.GENRES, "voie")
+					_gap(26); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Souris", ["Tourne la caméra", "Tourne doucement", "Avec le clic droit", "Ne fait rien"], "souris"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow"); _cycle("Limite d'élan", ["Non", "Oui"], "elan")
 				else:
-					_titre("Skieur"); _cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Casque", Casques.LISTE.map(func(l): return l[0]), "casque"); _cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis")
+					_titre("Skieur"); _pseudo(); _cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Casque", Casques.LISTE.map(func(l): return l[0]), "casque"); _cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis")
 					_cycle("Masque", range(SkierBody.LENS.size()).map(func(i): return SkierBody.LENS[i][0] if lens_ok(i) else "%s (%s)" % [SkierBody.LENS[i][0], "%d réussites" % SkierBody.LENS[i][3] if SkierBody.LENS[i][3] > 0 else "rang " + str(Figures.RANKS[SkierBody.LENS[i][4]][0])]), "lens"); _cycle("Sac à dos", ["Non", "Oui"], "bag")
-					_gap(26); _titre("Son"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume")
-					_gap(60); _ligne("Tester la fluidité", 38, 46, 58, "bench"); _ligne("Retour", 38, 46, 58, "back")
+					_gap(18); _titre("Montagne et son"); _cycle("Voir à travers les arbres", ["Non", "Oui"], "perce"); _cycle("Chemin des itinéraires", Voie.GENRES, "voie"); _cycle("Traces partagées", ["Non", "Oui"], "traces"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume")
+					_gap(18); _ligne("Tester la fluidité", 38, 46, 58, "bench"); _ligne("Retour", 38, 46, 58, "back")
 			_box = tout; _enchaine()
 		"image":      # la montagne reste visible à droite : chaque choix se voit tout de suite
 			label("Image", 92, Color.WHITE, bold); _gap(14); first = _cycle("Qualité générale", Aisance.NAMES, "quality"); _gap(22)
@@ -145,6 +147,9 @@ func open(p: String, data := {}) -> void:
 			for c in _box.get_children(): if c is Button and c.text != "Retour": c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; c.custom_minimum_size.x = 804
 			_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		"amis": first = _page_amis()
+		"pseudo":
+			label("Pseudo", 92, Color.WHITE, bold); _gap(26); var e := _saisie("Affiché au-dessus de toi, sur le plan et avec tes figures, chez tes amis", "nom", "Skieur", 16, "pris"); _gap(40); button("Au hasard", "").pressed.connect(func(): opts.nom = au_hasard(); e.text = opts.nom; ecrire(OPTS, opts))
+			button("Retour", "back"); (func(): if is_instance_valid(e) and e.is_inside_tree(): e.grab_focus(); e.caret_column = e.text.length()).call_deferred()
 		"bench":
 			result = data.get("text", ""); label("Fluidité", 92, Color.WHITE, bold); _gap(14); label(result, 28, Color(1, 1, 1, 0.92)); _gap(26)
 			first = button("Copier le résultat", "copy"); first.pressed.connect(func(): first.text = "Copié"); button("Refaire le test", "bench"); button("Retour", "back")
@@ -171,7 +176,7 @@ func _page_amis() -> Button:
 	var b: Button; label("Avec des amis", 92, Color.WHITE, bold); _gap(26)
 	match reseau.etat:
 		"seul":
-			_saisie("Ton nom, vu par les autres", "nom", "Skieur", 16); _gap(18)
+			_saisie("Ton pseudo", "nom", "Skieur", 16); _gap(18)
 			b = button("Inviter des amis", "inviter"); _gap(30)
 			_saisie("Ou le code donné par un ami", "code", "ABC-DEF" if Relais.adresse() != "" else "ABCD-EFGH", 12, "rejoindre"); button("Rejoindre", "rejoindre")
 		"ouvre": label("Un instant…", 36)
@@ -184,9 +189,21 @@ func _page_amis() -> Button:
 	if reseau.etat in ["invite", "ami"]:
 		_gap(18); label("Avec toi" if reseau.ensemble() else "Personne n'est encore là.", 36)
 		for a: Reseau.Ami in reseau.amis.values(): var c := button("Retrouver " + a.nom, ""); var id := a.id; c.pressed.connect(func(): close(); chez.emit(id)); if b == null: b = c
+	if reseau.ensemble(): button("Regarder tes amis skier", "regarder")
 	_gap(8)
 	if reseau.actif(): button("Quitter la partie à plusieurs", "separer")
 	var r := button("Retour", "back"); return b if b != null else r
+
+## une ligne des réglages qui montre le pseudo, et ouvre la page pour le changer
+func _pseudo() -> void:
+	var b := Button.new(); b.text = "Pseudo"; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size = Vector2(0, 55); b.size_flags_horizontal = Control.SIZE_FILL; b.add_theme_font_size_override("font_size", 38); _box.add_child(b); b.pressed.connect(func(): action.emit("pseudo"))
+	b.mouse_entered.connect(b.grab_focus); b.focus_entered.connect(func(): b.add_theme_font_override("font", bold)); b.focus_exited.connect(func(): b.remove_theme_font_override("font"))
+	b.draw.connect(func():
+		var v := Reseau.propre(str(opts.get("nom", ""))); var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x := b.size.x - 44.0 - f.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x; var y := b.size.y * 0.5 + 11.5
+		b.draw_string_outline(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 7, OMBRE); b.draw_string(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE if on else Color(1, 1, 1, 0.86))
+		if on: _fleche(b, Vector2(b.size.x - 18.0, b.size.y * 0.5 - 1.0), 1.0, 12.0))
+## un pseudo de montagne, tant qu'on n'a pas choisi le sien : deux amis ne s'appellent plus tous les deux « Skieur »
+static func au_hasard() -> String: return "%s %d" % [["Flocon", "Chamois", "Bouquetin", "Marmotte", "Mélèze", "Edelweiss", "Avalanche", "Poudreuse", "Lagopède", "Névé", "Cristal", "Piolet"].pick_random(), randi_range(2, 99)]
 
 ## tenues et masques gagnés : étoiles, collection ou rang
 func wear_ok(i: int) -> bool: var w: Array = Monde.WEAR[i]; return Monde.FREE_WEAR or stars >= int(w[1]) and (w.size() < 3 or (figures != null and figures.rank() >= int(w[2])))
@@ -232,12 +249,15 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"shake": return int(opts.shake)
 			"slow": return clampi(int(opts.get("slow", 1)), 0, 1)
 			"elan": return 0 if int(opts.get("elan_libre", 0)) == 1 else 1
+			"traces": return clampi(int(opts.get("traces", 1)), 0, 1)
+			"perce": return clampi(int(opts.get("perce", 1)), 0, 1)
 			"skis": return clampi(int(opts.get("skis", 0)), 0, Skis.LISTE.size() - 1)
 			"casque": return clampi(int(opts.get("casque", 0)), 0, Casques.LISTE.size() - 1)
 			"voie": return clampi(int(opts.get("voie", Voie.DEPART)), 0, Voie.GENRES.size() - 1)
 			"bag": return clampi(int(opts.get("bag", 1)), 0, 1)
 			"lens": return clampi(int(opts.get("lens", 0)), 0, SkierBody.LENS.size() - 1)
 			"cam": return clampi(int(opts.get("cam", 0)), 0, 2)
+			"souris": return clampi(int(opts.get("souris", 0)), 0, 3)
 			"mood": return int(opts.mood)
 			"wear": return clampi(int(opts.get("wear", 0)), 0, Monde.WEAR.size() - 1)
 			"trees": return clampi(int(opts.trees), 0, 5)
@@ -263,12 +283,15 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"shake": opts.shake = i == 1
 			"slow": opts.slow = i
 			"elan": opts.elan_libre = 1 - i
+			"perce": opts.perce = i
+			"traces": opts.traces = i
 			"skis": opts.skis = i
 			"casque": opts.casque = i
 			"voie": opts.voie = i
 			"bag": opts.bag = i
 			"lens": opts.lens = i
 			"cam": opts.cam = i
+			"souris": opts.souris = i
 			"mood": opts.mood = i
 			"trees": opts.trees = i
 			"wear": opts.wear = i

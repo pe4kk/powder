@@ -3,6 +3,36 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Caméra sans clic, mode spectateur, pseudos, figures légendaires
+- **Caméra** : la souris la tourne sans clic, un frôlement ne compte pas, et elle revient seule derrière (Réglages → Souris). À l'arrêt elle garde la route puis glisse vers le bas de la pente ; un mur derrière : elle passe à côté. Mesuré (`cadrage`) : skieur mal cadré à l'arrêt près d'un mur, 47 % des images avant, 9 % après ; en descente, inchangée.
+- **Spectateur** (`spectateur.gd`) : F ou le menu ; derrière l'ami ou par ses yeux, sa vitesse, sa carte, ses figures ; notre skieur attend et retrouve son élan. Format du réseau inchangé : les versions d'avant peuvent encore jouer avec.
+- **Pseudos** : page à part, gardé d'une partie à l'autre, au hasard au départ ; changer de nom ou de tenue en route se voit tout de suite chez les autres (la tenue ne suivait pas).
+- **Légendaire** : sixième niveau de fête et de difficulté (Quad Cork 1440 et 1800, 2880, Switch Triple Cork 1440), aurore boréale et accord `bravo_5`.
+- Réglages : la page dépassait en bas, trois lignes passées à droite. Vérifié : `amis`, `reseau`, `camera` (69 030 images, aucun mur), `cadrage`, `regard`, `menu`, `fete`, `etats`, `libre`, `camera_bosses`, `siege_etats`, `telesiege`. Pas essayé : une vraie souris sous Windows, un vrai ami par Internet.
+
+## 2026-12-25 · Montagnes du fond et paysage lointain
+- Au-delà de la zone skiable (`loin.gd`, `loin*.gdshader`, `tools/make_loin.py`) : vrai relief, vraies forêts et vraies roches tirés des données de l'IGN, 97 000 arbres au bord ; la zone skiable vue de loin prend les mêmes couleurs. Relief proche et glisse inchangés.
+- Accepté sur images ; la tache verte floue du bord sud est devenue de vrais sapins.
+- **Coût**, rendu logiciel, cinq vues : Très légère −1 à −2 % en moyenne, Haute −2 % en moyenne et +12 % sur le grand panorama vers l'est ; 14 Mo de données, environ 36 Mo de mémoire graphique en plus.
+- Contrôles refaits après assemblage avec les bâtiments : `figures_cables`, `etats`, `sol`, `masquage`, `empreintes`, `arbres`, `memoire` sans défaut, `telesiege` normal ; images en Haute et en Très légère.
+- Reste : Mont-Blanc noyé dans la brume depuis l'Aiguille Rouge (à voir avec la lumière) ; versant boisé un peu uni au loin en Très légère ; vu en images fixes seulement, rien ne dit encore si ça scintille en mouvement.
+
+## 2026-12-25 · Bâtiments en relief, porte-skis, télésièges et cabines refaits
+- **Façades** (`facade.gdshaderinc`, `building.gdshader`) : bardage, planches, crépi et pierre d'après de vraies matières (`tools/make_murs.py`), trois genres selon le lieu, travées réparties sur toute la façade, fenêtres éclairées, bois mat au soleil.
+- **Vrai relief de près** (`reliefs.gd`) : fenêtres creusées, volets à barres, linteaux, balcons à barreaux ajourés sur corbeaux, chevrons, socle, neige sur les appuis et au pied, stalactites. Construit par cases, sur un autre cœur ; tout le détail jusqu'à 45 m environ, plus rien au-delà de 70 m (Haute), 45 m (Moyenne), aucun relief en Légère et Très légère.
+- **Remontées et porte-skis** (`make_station.py`) : sièges, pinces, cabines vitrées à deux finesses, râteliers ; passagers sans points blancs (`make_foule.py`).
+- **Son avis** : accepté sur images ; règle : très détaillé de près, peu importe de loin.
+- **Coût**, rendu logiciel, ancienne et nouvelle version : Très légère −7 à +7 % (dans le bruit) ; Haute +8 à +13 %, et +34 % devant Arc 1950 (première version du relief : +99 %). Le relief fait surtout des triangles, qui pèsent bien moins sur une vraie carte graphique : à confirmer par son « Tester la fluidité ».
+- Vérifié : `toits` identique à avant, `batiments` 0 anomalie, `masquage` 0 faute, `etats` 0, `telesiege`, `rampes` 38/46 et `envol` 2 sauts de position au bord de la carte, comme avant. Pas vu sur un vrai écran, seulement en images fixes.
+
+## 2026-12-25 · Bosses justes, liberté en l'air, figures sur câble, traces gardées et partagées
+- **Bosses** (`_moguls` dans `skier.gd`) : on n'est secoué que par un vrai choc, la bosse qui monte d'un coup sous les skis ; plus jamais par une touche, ni à côté du champ. Gauche et droite tapotées sans tourner ne protègent plus. 71 départs de 12 s : tout schuss, 70 chutes (même sans choc) → 32 ; tapoter, 0 → 13 ; vrais virages en cadence, 1. À chaque chute, la bosse qui l'a causée fait 85 cm en médiane.
+- **En l'air** : une touche tenue fait tourner jusqu'au bout, le jeu n'arrête plus au 180 ni après un salto. Robot qui garde la touche jusqu'au sol : vrille posée 15 fois sur 19, salto 6 sur 19 ; qui lâche une demi-seconde avant, sans regarder où il en est : vrille 17 sur 19 (avant : 19), salto 13 sur 19 (avant : 16 sur 18). Toutes les grosses figures restent possibles, jusqu'au 2160 et au Quad Cork 1800 (`figures_dures --extremes`).
+- **Figures finies sur un câble, un siège, un rail ou un box** : comptées (« 360 sur câble »), payées 15 à 30 % de plus ; l'aide vise le câble sous la trajectoire. Contrôle `figures_cables`.
+- **Réglages** : « Voir à travers les arbres » (Non : les sapins restent entiers, seules les branches collées à la caméra s'effacent) et « Traces partagées ».
+- **Traces** (`memoire_neige.gd`, `relais/neige.js`) : gardées d'une partie à l'autre et mises en commun, anonymes ; 5 à 8 ko par km, moins de 4 ms dans une image au pire. Relais mis en ligne, lu depuis le jeu ; un envoi réel n'a été essayé que sur un relais local.
+- Médailles recalées (152 parcours). Vérifié : `memoire`, `figures_cables`, `libre`, `arriere`, `menu`, `traces`, `empreintes`, `hasard` 1 à 3, `parc`, `figures_neuves`, relais (deux essais), images en Haute ; robots de chrono : 181 descentes sans chute sur 206, les chutes surtout tout schuss dans les bosses. Pas joué à la main, ni sur le PC de son ami.
+
 ## 2026-12-25 · Collisions et chutes plus réalistes
 - **Chutes** (`ragdoll.gd`) : des réflexes au lieu d'un corps mou (jambes qui résistent, mains devant, ramassé en l'air, étalé en glissade, pieds ramenés vers l'aval, roulades), tirés au hasard pour chaque chute ; fixations qui lâchent une par une quand leur ski force ; sur piste il glisse au lieu de s'arrêter net. Corrigé : tombé la tête en bas, il se redressait un court instant.
 - **Contre un obstacle** (`CHAIR`, `_bute`, `_choc` dans `ragdoll.gd`) : le corps n'était touché qu'en 13 points, un tronc passait entre les deux épaules et il retombait derrière l'arbre. Poitrine, ventre, cuisses, tibias et bras comptent maintenant ; plus le choc est fort, plus il accroche ; léger rebond ; la chute part de l'instant où la poitrine touche (`recule`). À 40 km/h, 10 cm à côté du centre du tronc : il repartait à 23 km/h, il s'arrête au pied. Contre un bâtiment, les points d'origine seulement (sinon corps étiré).

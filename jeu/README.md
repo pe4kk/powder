@@ -40,7 +40,8 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Recommencer d'en haut (dernier départ choisi) | R | X |
 | Revenir sur la piste | T | LB |
 | Caméra (proche, large, première personne) | C | Y |
-| Regarder autour | clic droit maintenu | stick droit |
+| Regarder autour | bouger la souris, sans clic (Réglages → Souris) ; la caméra revient seule derrière | stick droit |
+| Regarder un ami skier | F (← → un autre ami, C la vue, Échap revenir) | |
 | Zoom | molette | |
 | Plan des pistes (clic n'importe où : partir de là) | M | Select |
 | Prendre la remontée (au pied) | E | RB |
@@ -56,14 +57,14 @@ un 360 demande environ 30 km/h et un saut préparé ; un salto demande un trempl
 
 **En arrière**, l'allure plafonne 15 % plus bas qu'à l'endroit (`ARRIERE`).
 
-**Enchaîner** : Espace appuyé juste avant de se poser (moins d'une demi-seconde) prépare déjà le saut suivant. ↓ ou ↑ gardée enchaîne les saltos s'il reste assez de hauteur ; après un seul, le jeu s'arrête debout à temps, mais à partir du deuxième il faut lâcher soi-même. Un double salto (ou un cork de plus d'un tour) garde un reste de rotation : lâché tôt, il arrive debout en douceur ; lâché tard, il bascule trop loin, et la touche inverse le redresse. Une touche de salto donnée sans assez d'air : il se groupe un instant, puis y renonce.
+**Enchaîner** : Espace appuyé juste avant de se poser (moins d'une demi-seconde) prépare déjà le saut suivant. ↓ ou ↑ gardée enchaîne les saltos s'il reste assez de hauteur ; le jeu n'arrête plus la rotation à la place du joueur : c'est à lui de lâcher à temps (seule aide : un premier salto déjà debout juste avant le sol se pose). Un double salto (ou un cork de plus d'un tour) garde un reste de rotation : lâché tôt, il arrive debout en douceur ; lâché tard, il bascule trop loin, et la touche inverse le redresse. Une touche de salto donnée sans assez d'air : il se groupe un instant, puis y renonce.
 
 **Freiner en tournant** : ↓ et une flèche ensemble serrent le virage en dérapant, de quoi contourner un obstacle ; tenues longtemps, elles arrêtent.
 
 **Skier en arrière** : un 180 (petit saut et flèche) laisse le skieur dos à la pente. On tourne, freine et saute comme d'habitude, sans schuss complet.
 Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les figures lancées en arrière s'appellent « Switch… » et rapportent un peu plus.
 
-**Bosses** : tout schuss, on est secoué, freiné, puis on tombe. Enchaîner les virages en cadence (un changement de côté toutes les 0,5 à 2 s) rend l'équilibre et relance un peu.
+**Bosses** : tout schuss, on est secoué, freiné, puis on tombe. Seul un vrai choc secoue (la bosse qui monte d'un coup sous les skis, `AVALE` et `_secoue` dans `skier.gd`), jamais une touche ; gauche et droite tapotées sans tourner ne comptent pas. Enchaîner les virages en cadence (un changement de côté toutes les 0,5 à 2 s) rend l'équilibre et relance un peu.
 
 ## Explorer
 
@@ -89,7 +90,7 @@ le nombre de fois. Du 180 au **2880**, jusqu'aux quadruples corks. Une nouvelle 
 - **De la vitesse en plus** : chaque figure posée fait aller un peu plus vite pendant 20 s, partout, course ou non : 360 → 1,4 %, Backflip → 2 %, 720 → 2,7 %, Double Cork 720 → 5,8 %, Triple Cork 1080 → 8,6 % (`Skier.part`),
   multiplié par 1 (posé de justesse) à 1,5 (parfaitement dans l'axe). Un petit saut donne moins, la même figure refaite dans la minute deux puis trois fois moins. Les bonus s'ajoutent, 30 % au plus, et chacun garde son propre compte à rebours ; plus de vitesse donne plus de hauteur sur un tremplin, et l'impulsion des jambes monte des deux tiers (+ 30 % d'élan, + 20 % d'impulsion) ; une chute efface tout. Le nom de la figure
   affiche le gain. Contrôle : `tests/banc.sh gain`.
-**Jauge « Élan »** (en haut à droite, `jauge.gd`) : la barre est la vitesse gagnée (pleine à 30 %), un morceau par figure ; le trait fin sous chacun est son temps qui reste ; il bat ses trois dernières secondes, puis s'en va. **Fête** : cinq niveaux selon la difficulté (`Figures.PALIERS`, `TEINTES`), du blanc muet d'un 180 au nom rose et or d'un Triple Cork ; accords `sounds/bravo_1..4.wav` faits par `tools/make_bravo.py`. Contrôle : `tests/banc.sh fete`.
+**Jauge « Élan »** (en haut à droite, `jauge.gd`) : la barre est la vitesse gagnée (pleine à 30 %), un morceau par figure ; le trait fin sous chacun est son temps qui reste ; il bat ses trois dernières secondes, puis s'en va. **Fête** : six niveaux selon la difficulté (`Figures.PALIERS`, `TEINTES`), du blanc muet d'un 180 au nom rose et or d'un Triple Cork, puis « légendaire » (Quad Cork 1800, 2880 avec un grab) aux couleurs d'aurore boréale ; accords `sounds/bravo_1..5.wav` faits par `tools/make_bravo.py`. Contrôle : `tests/banc.sh fete`.
 - **Tourner plus vite** : après un tour et demi, ou après un premier salto, tenir un grab (Espace) accélère peu à peu la rotation. Il faut lâcher à temps pour se poser dans l'axe.
 - Salto et vrille ensemble (cork) tournent 15 % moins vite qu'une vrille ou un salto seul (`CORK`, dans `skier.gd`).
 - Les rotations au-delà de 1440 et les triples corks demandent une falaise ou une rupture de pente, en hors-piste.
@@ -143,9 +144,15 @@ chronométrées, ton record et le temps à battre. Médailles : `tools/make_meda
 environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
 Snowpark : `tests/banc.sh parc_fou [i/3] [--quoi=relief,hasard]` (relief affiché contre relief touché, puis skieurs lancés de tous les côtés sur chaque module) ; `apres_chute` (rien ne reste d'un saut interrompu).
 Collisions : `DUREE=200 tests/banc.sh envol [i/n] [--pres=x,z,rayon] [--graine=1] [--duree=60]` (skieurs lancés contre les bâtiments et les gares ; signale vitesses, hauteurs et positions impossibles).
+Traces : `tests/banc.sh memoire` (traces gardées d'une partie à l'autre, relues, triées ; avec `-- --relais=ws://127.0.0.1:8787`, partagées par un relais d'essai) ; figures sur câble, siège ou rail : `figures_cables` ; corps qui tombe : `articulations`.
 Chutes et corps : `tests/banc.sh chutes [i/n] [--sorte=blocs,murs,…] [--espace]` (chutes contre chaque sorte d'obstacle, relevé compris), `cailloux` (Espace martelé dans les rochers), `DUREE=400 tests/banc.sh corps [--filtre=grab] [--planche=/tmp/p.var]` (toutes les poses et leurs passages : membres trop pliés, bâtons dans la neige, à-coups), puis `. tests/env.sh; ecran -s $T/planche.gd -- /tmp/p.var /tmp/p.png "grab Mute 1.2|schuss 1.2"` (les mêmes poses en images, de trois côtés).
 
 Glisse : `tests/banc.sh tout_droit` (cap sans toucher à rien), `bosses_droit` (tout droit, freiné, en cadence), `elan` (figures selon vitesse et pente), `arriere` (ski en arrière), `DUREE=600 tests/banc.sh ressenti pur|poudre|figures|descente` (temps de réponse, esquive, rotations, touches données trop tôt ; poudreuse contre piste ; réussite de chaque figure par un débutant, un moyen et un bon joueur ; temps entre deux moments forts), `camera_bosses` (la caméra monte-t-elle et descend-elle trop dans les bosses ?). Murs : `batiments`, `voisins` (immeubles qui se chevauchent, abordés depuis le toit du plus bas).
+
+## Traces gardées et partagées
+
+`scripts/memoire_neige.gd` garde les traces par secteur de 256 m dans le dossier du joueur (`user://neige/`), 96 ko au plus par secteur : les plus vieilles s'effacent, et là où beaucoup sont passés chaque trace est plus légère. Elles se redessinent au chargement
+et en route, calculées sur un autre cœur. Avec « Traces partagées » (réglages, Oui au départ), elles partent vers le relais (`relais/neige.js`) par petits paquets anonymes, et celles des autres arrivent secteur par secteur. Sans Internet, tout marche avec les seules traces de l'ordinateur.
 
 ## Agrandir le terrain
 
@@ -159,11 +166,12 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 
 ## Données et licences
 
-- Relief : © IGN (RGE ALTI®) ; massifs lointains : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
+- Relief : © IGN (RGE ALTI®) ; paysage lointain (`data/loin*`) : © IGN, RGE ALTI®, modèle de surface, hauteur des arbres LiDAR HD et Corine Land Cover 2018 (Union européenne, SDES), pris sur la Géoplateforme (data.geopf.fr), licence ouverte Etalab 2.0 ; au-delà de la frontière : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
 - Pistes, remontées, bâtiments : © contributeurs OpenStreetMap (ODbL).
 - Sapins, rochers, remontées, matériel de ski : modélisés pour ce jeu dans Blender (`tools/make_nature.py`, `make_station.py`, `make_outfit.py`).
 - Arbres de la qualité Haute (`models/arbres_*.webp`, `data/arbres.bin`) : branches composées par `tools/make_arbres.py` à partir des rameaux et écorces scannés « Fir Tree 01 » et « Pine Tree 01 », Poly Haven, CC0 ; les branches nues du mélèze sont dessinées par l'outil.
 - Textures de roche `data/roche_bancs.webp` et `data/roche_dalle.webp` : tirées de « Cliff Side » (James Ray Cock, Jenelle van Heerden, Dario Barresi) et « Dark Rock 02 » (Amal Kumar), Poly Haven, CC0. Rouge et vert : la pente ; bleu : la clarté.
+- Matières des murs `data/mur_*.webp` (`tools/make_murs.py`) : tirées de « Weathered Plank Siding » (Dimitrios Savva), « Old Planks 02 » et « Yellow Plaster » (Rob Tuytel), « Old Stone Wall » (Charlotte Baglioni), Poly Haven, CC0. Rouge et vert : la pente ; bleu : la clarté.
 - Police : Barlow Condensed (OFL, `fonts/OFL.txt`).
 - Sons : synthétisés par `tools/make_sounds.py` (aucun enregistrement tiers).
 - Personnage : MakeHuman / MPFB2 (assets système CC0), généré par `tools/make_human.py`, habillé par `tools/tenue/` (tissus simulés dans Blender) puis `tools/make_outfit.py` ; tout est relancé par `tools/tenue/fabrique.sh`.
@@ -173,6 +181,16 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 - Gens à pied, à table, en file ou qui discutent : `scripts/passants.gd`. Même corps que les skieurs ; les mouvements sont composés par `tools/bake_passants.gd -- DOSSIER` puis rangés par `tools/make_passants.py DOSSIER data/foule.bin data/passants.bin` (à relancer après tout nouveau `foule.bin`, avec `tools/foule_pose.json`, que `bake_foule.gd` réécrit) et joués par la carte graphique (`foule.gdshaderinc`).
 - Contrôles : `tests/banc.sh foule --duree=150` compte les apparitions et disparitions visibles, les gens figés ou dans un mur ; `tests/foule_img.gd` fait des images.
 
+## Paysage lointain
+
+Au-delà de la zone skiable (8 × 8 km), la montagne est une maille fixe faite d'avance, plus vraie et moins chère que l'ancienne : `scripts/loin.gd`, `shaders/loin.gdshader`.
+- `data/loin.bin` : le vrai relief sur 82 km, en deux finesses (263 000 triangles, 50 000 en « Légère » et « Très légère »). `make_loin.py` calcule d'abord ce qui se voit depuis la zone skiable (un cinquième du paysage) et les crêtes qui s'y découpent : les points vont là, presque aucun derrière.
+- `data/loin_pente.jpg` (pentes à 6 m près du bord, puis de plus en plus larges), `loin_sol.jpg` (rouge : part de roche, d'après la pente, la forme et l'exposition ; vert : part de forêt, relevée au lidar ; bleu : part de ciel visible), `loin_soleil.jpg` (ombres, une ambiance par couleur). La formule qui place un point dans ces images est écrite deux fois : `loin_uv` dans `shaders/loin.gdshaderinc` et `vers_m` dans l'outil.
+- `shaders/loin.gdshaderinc` découpe ces parts en vraies taches de roche, de neige et d'arbres tant qu'un pixel est assez petit, puis rend leur moyenne : rien ne clignote. La zone skiable vue de loin (`terrain.gdshader`, `kl`) s'en sert aussi, au-delà de 2 800 m.
+- `data/loin_arbres.bin` : 97 000 arbres à leur vraie place, jusqu'à 1 400 m au-delà du bord (une image par arbre en Haute, `loin_arbre.gdshader` ; sapins à facettes, moins loin, dans les autres qualités, `loin_sapin.gdshader`).
+- `data/mid_low.f32` (16 km, 16 m) est relevé sur cette maille : les maisons de la vallée sont posées dessus. Au bord même, l'altitude n'a pas bougé.
+Tout refaire (environ 15 min et 5 Go de mémoire) : `tools/fetch_loin.sh DOSSIER` (800 Mo), puis `python3 tools/make_loin.py DOSSIER data`. Après un changement de relief de la zone skiable, `python3 tools/make_loin.py DOSSIER data vue soleil` suffit pour les ombres.
+
 ## Pour le développement
 
 - **Rochers** : `scripts/rocks.gd` (pose, collisions, quatre finesses choisies bloc par bloc selon la distance : `PRES`, `MOYEN`, `LOIN`), `shaders/rocher.gdshader` (blocs, talus de neige, parois ; version allégée `LEGER` quand la neige est au niveau le plus bas) et `shaders/roche.gdshaderinc` (pose sur le sol affiché, neige commune avec le sol).
@@ -180,7 +198,7 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
   Après tout changement de `cliffs.bin` : `python3 tools/make_bords_parois.py data`. Contrôles : `tests/banc.sh roches` (ce qu'on touche est ce qu'on voit), `tests/banc.sh cailloux`.
   Tout nouveau shader se vérifie avec une vraie image : sans écran, Godot n'annonce ni un nom d'uniform repris en paramètre, ni un `POSITION` écrit dans une seule branche.
 - `tools/prepare.py` régénère `data/` ; `tools/make_lowpoly_terrain.py` taille le relief en facettes ; `tools/place_rocks.py` pose les rochers et les bosquets d'altitude (les vrais sapins sont dans `data/trees.f32`, les ajoutés dans `data/groves.f32`).
-- `tools/bake_sun.py` calcule les ombres des montagnes et des nuages pour chaque ambiance (à relancer si le relief change) ; `tools/bake_mains.gd` tire du skieur les mains de la vue « dans ses yeux ».
+- `tools/bake_sun.py` calcule les ombres des montagnes et des nuages de la zone skiable pour chaque ambiance (à relancer si le relief change, puis `make_loin.py DOSSIER data soleil`) ; `tools/bake_mains.gd` tire du skieur les mains de la vue « dans ses yeux ».
 - Capture : `godot --path . -- --shot=out.png --sim=25 --route=Belvédère,Cachette --vmax=70` (`--mood=0|1|2` : ambiance ; `--profil=1 --frames=999` : triangles par famille d'objets ; `--mesure=1 --frames=999` : temps de rendu, `--sans=rochers` pour masquer une famille).
 - Essai du slalom par le pilote automatique : `godot --headless --path . -- --sim=300 --log=1 --slalom=1 --vmax=65`.
 

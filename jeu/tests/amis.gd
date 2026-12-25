@@ -32,12 +32,26 @@ func _initialize() -> void:
 	await pas.call(60, false); if u.size() == 1: u[0].pressed.emit()
 	ok(not m.menu.visible and m.skier.pos.distance_to(s.pos) < 45.0, "retrouvée : à %.0f m" % m.skier.pos.distance_to(s.pos))
 	await pas.call(50, true); ok(m.reseau.amis.values()[0].pos.distance_to(s.pos) < 8.0 and m.reseau.amis.values()[0].corps.visible, "elle se voit descendre")
+	# mode spectateur : la caméra la suit, notre skieur attend et retrouve son élan
+	m.skier.vel = Vector3(3, 0, 4); var ici: Vector3 = m.skier.pos; m.menu.open("amis"); var rg: Array = m.menu.boutons().filter(func(q): return q.text.begins_with("Regarder")); ok(rg.size() == 1, "bouton « Regarder tes amis skier »"); if rg.size() == 1: rg[0].pressed.emit()
+	ok(m.spect.on() and not m.menu.visible, "spectateur ouvert"); var loin := 0.0; var pres := 99.0; var hors := 0; var vite := 0.0; var cav := Vector3.INF; var secousse := 0.0
+	for k in 60:
+		await pas.call(1, true); var a: Reseau.Ami = m.reseau.amis.values()[0]; var d: float = m.camera.position.distance_to(a.pos); loin = maxf(loin, d); pres = minf(pres, d); var q: Vector3 = m.camera.global_transform.affine_inverse() * (a.pos + Vector3(0, 0.9, 0)); hors += int(q.z > -0.5 or absf(q.y / q.z) > 0.55 or absf(q.x / q.z) > 0.9); vite = maxf(vite, float(m.hud_speed.text))
+		var rel: Vector3 = m.camera.position - a.pos; if cav != Vector3.INF and k > 5: secousse = maxf(secousse, rel.distance_to(cav)); cav = rel
+	ok(loin < 9.0 and pres > 1.5 and hors == 0, "elle reste à l'écran, à %.1f - %.1f m ; saccade au plus %.2f m par image" % [pres, loin, secousse]); ok(vite > 5.0 and m.spect.nom.visible and m.spect.nom.text == "Léa", "son nom et sa vitesse affichés (%d km/h)" % vite)
+	ok(m.skier.pos == ici and m.skier.speed() == 0.0, "notre skieur attend sans bouger"); ok(m.mini_map.center.distance_to(Vector2(m.reseau.amis.values()[0].pos.x, m.reseau.amis.values()[0].pos.z)) < 6.0, "la petite carte la suit")
+	if img != "": await photo(img + "_regard.png")
+	b.nouvelle("Triple Cork 1440"); await pas.call(20, true); ok(m.hud_fig.text == "Triple Cork 1440" and m._fig_n == 4, "sa figure s'affiche comme la nôtre")
+	m.cam_mode = 2; await pas.call(10, true); ok(m.reseau.amis.values()[0].corps._fp and m.camera.position.distance_to(m.reseau.amis.values()[0].pos) < 2.2, "vue par ses yeux")
+	if img != "": await photo(img + "_yeux.png")
+	m.cam_mode = 0; m.spect.sort(); ok(not m.spect.on() and m.skier.vel == Vector3(3, 0, 4) and not m.reseau.amis.values()[0].corps._fp and not m.spect.nom.visible and m.camera.position.distance_to(m.skier.pos) < 9.0, "retour à notre skieur, élan rendu")
+	m.menu.opts.nom = "Zoé 2"; m._apply_options(); await pas.call(8, true); ok(b.amis[1].nom == "Zoé 2", "pseudo changé en route, vu chez l'autre : " + b.amis[1].nom); m.menu.opts.nom = "Zoé"; m._apply_options(); await pas.call(8, true)
 	ok(m.mini_map.amis.size() == 1, "sur la petite carte"); m._toggle_map(true); await process_frame; ok(m.map_view.amis.size() == 1, "sur le grand plan"); m._toggle_map(false)
 	var recu := []; b.annonce.connect(func(t): recu.append(t)); m.reseau.nouvelle("Backflip"); b.nouvelle("Cork 720"); m._find_t = 0.0; await pas.call(12 if Relais.adresse() == "" else 30, false)
 	ok(recu == ["Zoé : Backflip"] and (m.hud_found.text == "Léa : Cork 720" or "Léa : Cork 720" in m._dits), "figures annoncées des deux côtés : %s" % [recu])
 	if img != "":
 		m.skier.place(s.pos.x - sin(s.yaw) * 2.0 + cos(s.yaw) * 2.6, s.pos.z - cos(s.yaw) * 2.0 - sin(s.yaw) * 2.6, s.yaw); m._snap_view(); m._update_camera(1.0, true); await pas.call(2, true); await photo(img + "_jeu.png")
-	m._menu("separer"); for i in 30: b.update(0.016); OS.delay_msec(1 if Relais.adresse() == "" else 20)
+	m.skier.vel = Vector3(3, 0, 4); m._regarder(); ok(m.spect.on(), "de nouveau spectateur"); m._menu("separer"); await process_frame; ok(not m.spect.on() and m.skier.speed() > 0.0, "elle part pendant qu'on la regarde : retour à notre skieur"); for i in 30: b.update(0.016); OS.delay_msec(1 if Relais.adresse() == "" else 20)
 	ok(b.etat == "seul" and m.reseau.amis.is_empty(), "partie quittée"); await process_frame; ok(m.map_view.amis.is_empty(), "cartes nettoyées")
 	print("AMIS bilan : %d défauts" % mal); quit()
 func photo(p: String) -> void:

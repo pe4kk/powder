@@ -25,7 +25,7 @@ func _initialize() -> void:
 				var d: float = Vector2(q.x, q.z).distance_to(Vector2(f.pts[0][0], f.pts[0][1]))
 				if d < pres: pres = d; l = e
 	if l.is_empty() or pres > 40.0: print("LIBRE ligne inconnue : ", but, " ", pres); quit(); return
-	for c in ["rien", "un salto tapé", "salto tenu", "vrille tenue", "salto et vrille", "salto, contré à 0,5 s du sol"]:
+	for c in ["rien", "un salto tapé", "salto tenu", "vrille tenue", "salto et vrille", "salto, contré à 0,5 s du sol", "salto tenu jusqu'au sol", "vrille tenue jusqu'au sol"]:
 		var x := 60.0; var ok := 0; var n := 0; var why := {}; var plats := []; var noms := {}; var hs := []; var im := 0.0
 		while x < l.half - 60.0:
 			x += 60.0
@@ -39,6 +39,8 @@ func _initialize() -> void:
 					"un salto tapé": o.flip = -1.0 if t < 0.45 else 0.0
 					"salto tenu": o.flip = -1.0 if t < 0.05 or s.eta > 0.5 else 0.0
 					"vrille tenue": o.steer = 1.0 if s.eta > 0.45 else 0.0
+					"salto tenu jusqu'au sol": o.flip = -1.0
+					"vrille tenue jusqu'au sol": o.steer = 1.0
 					"salto et vrille": o.flip = -1.0 if s.eta > 0.5 else 0.0; o.steer = 1.0 if s.eta > 0.5 else 0.0
 					"salto, contré à 0,5 s du sol": o.flip = -1.0 if s.eta > 0.5 else (1.0 if s.flip_way != 0 else 0.0)
 				if t < 0.02: o = {}

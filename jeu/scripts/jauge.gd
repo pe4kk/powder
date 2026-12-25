@@ -15,7 +15,7 @@ func _init(p: Font, g: Font) -> void: police = p; gras = g; mouse_filter = Contr
 
 ## la jauge prend les couleurs des figures, de plus en plus chaude jusqu'au plein
 static func teinte(k: float) -> Color:
-	var x := clampf(k, 0.0, 1.0) * (Figures.TEINTES.size() - 1); var i := mini(int(x), Figures.TEINTES.size() - 2); return Figures.TEINTES[i].lerp(Figures.TEINTES[i + 1], x - i)
+	var x := clampf(k, 0.0, 1.0) * 4.0; var i := mini(int(x), 3); return Figures.TEINTES[i].lerp(Figures.TEINTES[i + 1], x - i)
 
 func suivre(s: Skier, dt: float) -> void:
 	var k := s.elan_total() / Skier.ELAN_MAX; var plus := maxf(Skier.ELAN_MAX, s.elan_total())      # sans limite : au-delà du maximum, la barre reste pleine et chacune y prend sa part

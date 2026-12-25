@@ -3,11 +3,12 @@
 class_name Terrain
 extends Node3D
 
-const LEVELS := 10
+var LEVELS := 8           # assez pour couvrir toute la zone skiable depuis son bord ; au-delà, maille fixe (loin.gd)
 var N := 192              # mailles par côté et par niveau, multiple de 8 (moitié moins : quatre fois moins de triangles)
 const BASE := 1.0         # taille de maille du niveau 0 (m)
 
 var material: ShaderMaterial
+var loin := Loin.new()     # montagnes du fond
 var Q := N / 4            # côté d'un bloc
 var vive := ShaderMaterial.new()          # même matière, pour le carré de neige fine autour du skieur (neige_vive.gd)
 var trou := Vector4.ZERO                  # ce carré : milieu et demi-côté ; le sol ordinaire y plonge
@@ -24,9 +25,9 @@ var _h: Array = []
 func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionary) -> void:
 	material = ShaderMaterial.new()
 	material.shader = load("res://shaders/terrain.gdshader")
-	_tex = {"core_h": core.texture, "mid_h": mid.texture, "far_h": far.texture, "mid_half": mid.half, "far_half": far.half}; _tex.merge(tex)
+	_tex = {"core_h": core.texture, "mid_h": mid.texture, "mid_half": mid.half}; _tex.merge(tex); for k in Loin.IMAGES: _tex[k] = load("res://data/%s.jpg" % k)
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
-	_h = [core, mid, far]
+	_h = [core, mid, far]; add_child(loin)
 	_rings(); _vive()
 
 ## finesse du maillage (qualité) ; on : version légère, matériau allégé (LEGER dans terrain.gdshader) et aucune ombre portée par le terrain
@@ -38,7 +39,7 @@ func setup(n: int, on: bool) -> void:
 	material.shader = sh; _tex.core_mask = _allege() if on else load("res://data/core_mask_low.png")
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	for r in rings: for b in r: b[0].queue_free()
-	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _rings(); _vive()
+	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _rings(); _vive(); loin.regle(on, n); mats.append_array(loin.mats)
 
 func _vive() -> void:
 	var s := Shader.new(); s.code = (material.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define VIVE"); vive.shader = s
@@ -55,6 +56,7 @@ func _allege() -> Texture2D:
 func _ordered() -> bool: return RenderingServer.get_current_rendering_method() != "forward_plus"
 
 func _rings() -> void:
+	LEVELS = 1; while N * BASE * pow(2.0, LEVELS - 1) * 0.5 < 8330.0: LEVELS += 1
 	mats = [material]
 	if _ordered():
 		mats = []
@@ -153,10 +155,11 @@ func update(cam: Vector3) -> void:
 		if me or moved:
 			for b in rings[l]:
 				var mi: MeshInstance3D = b[0]
+				if first: mi.set_instance_shader_parameter("level_info", Vector4(s, e, 0, 0))
+				if l > 4: var r: Rect2i = b[1]; mi.visible = Rect2(c + Vector2(r.position) * s, Vector2(r.size) * s).grow(2.0 * s).intersects(Rect2(-2048, -2048, 8192, 8192)); if not mi.visible: continue      # tout entier hors de la zone skiable
 				if me:
 					mi.position = Vector3(c.x, 0.0, c.y)
 					mi.custom_aabb = _bounds(l, b, s, c)
-					if first: mi.set_instance_shader_parameter("level_info", Vector4(s, e, 0, 0))
 				mi.set_instance_shader_parameter("inner_info", Vector4(prev_c.x, prev_c.y, prev_e, 0) if l > 0 else trou)
 		_last[l] = c
 		moved = me

@@ -112,6 +112,10 @@ var _grab_nou := false
 var _grab_v := 0               # le même compte, pour V
 var _hang := 0.0               # secoué par les bosses
 var _shakes := 0
+var _cap_vir := 0.0             # direction au début du virage en cours
+var _bos_h := -9.0              # neige sous les skis au pas précédent (bosse seule), sa vitesse de montée, et le plus bas de celle-ci
+var _bos_v := 0.0
+var _bos_bas := 0.0
 var _sauts := 0                # sauts enchaînés d'une bosse à l'autre
 var jump_info := {}           # dernier saut : durée, longueur, rotation
 var _stuck := 0.0
@@ -193,7 +197,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	doll = null; rising = false; wobble = 0.0; safe = 0.0
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; _hisse = false; spin = 0.0; _need_release = false
-	assiette = 0.0; flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; riding = false; pivot = false; _stand = false; switch = false; _sw0 = false; mogul_turns = 0; _work = 0.0; _toit = {}; _mou = 0.0
+	assiette = 0.0; flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; _bos_h = -9.0; _bos_v = 0.0; _bos_bas = 0.0; riding = false; pivot = false; _stand = false; switch = false; _sw0 = false; mogul_turns = 0; _work = 0.0; _toit = {}; _mou = 0.0
 	_popped = false; meant = false; floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0; _lache(); assise = 0.0; equi = 0.0
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
@@ -472,7 +476,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			var choc := impact - _mou; var vise := maxf(align, absf(d.dot(av)) / av.length()) if av.length() > 3.0 else align      # de très haut, une neige à peine penchée dévie la trajectoire : droit par rapport à celle qu'il avait suffit
 			var de_cote := acos(minf(vise, 1.0)) / lerpf(1.6, 1.0, smoothstep(3.0, 9.0, hs))      # presque à la verticale, le sens des skis compte moins
 			var ecart := maxf(up_err / _marge(choc, DROIT), de_cote / _marge(choc, AXE)) if choc > 15.0 else 0.0
-			if (impact > 10.0 if hard else ecart > 1.0) or (hs > 8.0 and align < (0.64 if meant and absf(spin) > 2.0 else 0.42) and air_time > 0.8):
+			if (impact > 10.0 if hard else ecart > 1.0) or (align < 0.64 and hs > 4.5 and air_time > 0.6 if meant and absf(spin) > 2.0 else hs > 8.0 and align < 0.42 and air_time > 0.8):
 				var f := vel
 				if on_rock >= 2: f.y = minf(f.y, 5.0)                                  # tombé sur le talus d'un quai : il n'est pas relancé vers le ciel
 				var penche := up_err / _marge(choc, DROIT) > de_cote / _marge(choc, AXE)
@@ -530,23 +534,35 @@ func step(dt: float, inp: Dictionary) -> void:
 	compress += (0.0 - compress) * minf(1.0, dt * 4.0)
 	_moguls(dt, inp)
 
-## bosses : foncer droit secoue, freine, puis fait tomber si on insiste ; tourner en cadence remet d'aplomb
+## bosses : ce sont les vrais chocs qui secouent, du creux à la face de la suivante. Les jambes en avalent une part ; au-delà, chacun déséquilibre un peu plus, et c'est sur un choc de trop qu'on tombe.
+## Aucune touche ne fait tomber : le schuss raidit seulement les jambes. De vrais virages (le skieur change de direction, pas seulement de touche) les assouplissent et remettent d'aplomb.
+const AVALE := 2.8                                                  # choc (m/s) que les jambes avalent, droites sur les skis
 func _moguls(dt: float, inp: Dictionary) -> void:
-	var sh := speed(); var st := float(grounded) * minf(1.0, absf(inp.steer) * 1.7) * (1.0 - smoothstep(1.7, 2.6, _since))      # une flèche tenue sans fin n'est pas un virage de bosses
-	_work += (st - _work) * minf(1.0, dt * 2.2)
-	var calm := clampf(maxf(_work * 1.25, brake), 0.0, 1.0)
-	var load := smoothstep(7.2, 11.8, sh + 2.0 * tuck + (1.2 if switch else 0.0)) * (1.0 + 0.5 * smoothstep(16.0, 25.0, sh)) * (1.0 + 0.35 * tuck) if mogul > 0.3 else 0.0
-	_hang = clampf(_hang + dt * (load * (1.0 - 0.95 * calm) - 0.14 - 0.9 * calm - (1.0 if mogul < 0.3 else 0.0)), 0.0, 3.7)
+	var sh := speed(); var hv := Vector3(vel.x, 0, vel.z); var cap := atan2(vel.x, vel.z)
+	if _since <= dt * 1.5 or sh < 2.0: _cap_vir = cap                  # nouveau virage : on repart de sa direction
+	var vrai := smoothstep(0.14, 0.34, absf(wrapf(cap - _cap_vir, -PI, PI))) * (1.0 - smoothstep(1.7, 2.6, _since)) * float(grounded)      # de 8 à 20° ; une flèche tenue sans fin n'est plus un virage de bosses
+	_work += (vrai - _work) * minf(1.0, dt * (5.0 if vrai > _work else 0.9))
+	_hang = maxf(0.0, _hang - dt * (0.24 + 0.6 * _work + 0.6 * brake + (1.0 if mogul < 0.3 else 0.0)))
+	if grounded and mogul > 0.3 and sh > 3.0 and on_rock == 0:
+		var u := hv / sh * 0.6; var b := (hf.bump(pos.x + u.x, pos.z + u.z) + hf.bump(pos.x - u.x, pos.z - u.z)) * 0.5
+		var mont := (b - _bos_h) / dt if _bos_h > -1.0 else 0.0; _bos_h = b
+		if mont < _bos_v:                                               # fin de la montée : tout le choc, du creux à la face, est passé dans les jambes
+			var g := _bos_v - _bos_bas - (AVALE + 3.9 * _work + 1.0 * brake - 0.5 * tuck - 0.7 * float(switch)); _bos_bas = mont
+			if g > 0.0: vel *= 1.0 - minf(0.10, 0.03 * g); heurt -= hv / sh * g; _secoue(0.62 * g)
+		_bos_v = mont
+	else: _bos_h = -9.0; _bos_v = 0.0; _bos_bas = 0.0
 	if _hang <= 0.0: _shakes = 0; _sauts = 0
 	_out = _out + dt if mogul < 0.3 else 0.0
 	if mogul_turns > 0 and (_since > 2.4 or _out > 0.8):               # la série s'arrête : rythme rompu, ou sortie du champ
 		if mogul_turns >= 3: mogul_run = mogul_turns; events.append("moguls")
 		mogul_turns = 0
-	if crash_t > 0.0 or _hang <= 0.45: return
-	wobble = maxf(wobble, 0.75 * smoothstep(0.35, 2.4, _hang))          # le déséquilibre se voit venir
-	if not grounded: return
-	if _hang > 1.0 + 0.7 * _shakes: _shakes += 1; vel *= 0.92; events.append("stagger")
-	if _hang > 3.2 and sh > 8.0 and safe <= 0.0: _crash("Secoué par les bosses !", vel, normal * 0.6 + vel * 0.06)
+	if crash_t <= 0.0 and _hang > 0.45: wobble = maxf(wobble, 0.75 * smoothstep(0.35, 2.4, _hang))          # le déséquilibre se voit venir
+
+## un choc encaissé dans les bosses ; on ne tombe que là, au moment où l'on tape
+func _secoue(x: float) -> void:
+	_hang = minf(3.7, _hang + x)
+	if _hang > 0.8 + 0.7 * _shakes: _shakes += 1; events.append("stagger")
+	if _hang > 3.0 and speed() > 7.0 and safe <= 0.0 and crash_t <= 0.0: _crash("Secoué par les bosses !", vel, normal * 0.6 + vel * 0.06)
 
 ## se poser dans les bosses : au dos d'une bosse, ça passe ; dans la face de la suivante, ça tape ; en arrière et sauts enchaînés, de plus en plus dur
 func _pose_bosse(hv: Vector3, hs: float, turned: bool) -> void:
@@ -554,12 +570,13 @@ func _pose_bosse(hv: Vector3, hs: float, turned: bool) -> void:
 	_sauts += 1
 	var choc := clampf(0.42 + 1.6 * face, 0.0, 1.0) * smoothstep(3.0, 8.5, hs) * (1.25 if turned else 1.0) * (1.0 + 0.3 * minf(_sauts - 1, 3.0))
 	if choc < 0.2: _hang *= 0.35; _sauts = maxi(0, _sauts - 2); return      # bien posé : on repart d'aplomb
-	_hang += 1.7 * choc; vel *= 1.0 - minf(0.3, 0.20 * choc)
+	vel *= 1.0 - minf(0.3, 0.20 * choc)
 	if choc > 0.5: _stagger(minf(0.9, choc * 0.7))
+	_secoue(1.7 * choc)
 
 ## changement de virage dans les bosses : en cadence, la bosse renvoie de l'élan et l'équilibre revient
 func _mogul_turn(d: Vector3, sp: float) -> void:
-	if _since < 0.45: return
+	if _since < 0.45 or absf(wrapf(atan2(vel.x, vel.z) - _cap_vir, -PI, PI)) < 0.20: return      # un frétillement n'est pas un virage
 	if _since > 2.2: mogul_turns = 1; return
 	mogul_turns += 1; _hang *= 0.4
 	vel += d * 1.0 * (1.0 - brake) * (1.0 - smoothstep(12.5, 17.0, sp)); events.append("bounce")
@@ -587,12 +604,26 @@ func _catch(dt: float, list: Array) -> bool:
 		var slope := (Parc.rail_y(r, u + 0.3) - Parc.rail_y(r, u)) / 0.3
 		if not (rel <= 0.05 and vel.y - slope * vf <= 0.5) and not (not _popped and air_time < 0.4 and rel < 0.5): continue
 		if absf(wrapf(flip, -PI, PI)) > 1.15: _crash("Salto trop court !", vel * 0.8, normal * 0.5); return true
-		if absf(flip) > PI: _flips += TAU * signf(flip)
-		var tr := trick()
-		if tr.flips > 0: jump_info = {"t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": true, "trick": tr}; events.append("jumped")
-		_grimpe(r, maxf(u, r.a), v, rel, vf * sqrt(1.0 + slope * slope), roundi(absf(spin) / (PI / 2.0)) * 90 if tr.flips == 0 else 0)
+		_grimpe(r, maxf(u, r.a), v, rel, vf * sqrt(1.0 + slope * slope), _figure_sur(r))
 		return true
 	return false
+
+## figure finie sur un câble, un rail ou un siège : comptée dès qu'on y est, et un peu mieux payée que sur la neige. Rend les degrés à dire dans le nom du passage (« 270 in ») quand il n'y a pas de salto
+const SUR := {"câble": 1.3, "siège": 1.3, "rail": 1.2, "box": 1.15}
+func _figure_sur(r: Dictionary) -> int:
+	var ecart := absf(wrapf(flip, -PI, PI))
+	if absf(flip) > PI: _flips += TAU * signf(flip)
+	var ou := "box" if r.get("box", false) else "siège" if r.has("arc") else "câble" if r.has("line") else "rail"
+	var q := roundi(absf(spin) / (PI / 2.0)); var tr := trick()
+	if tr.flips == 0 and not tr.rewind and q % 2 == 1:                 # posé en travers : on compte les quarts de tour
+		var plein := int(q / 2.0) * 180; var g := " + ".join(PackedStringArray(tr.grabs)); var trop: int = tr.deg - plein
+		if trop > 0: tr.pts = maxi(0, tr.pts - trop); tr.deg = plein
+		tr.name = ("%d" % (q * 90) if q > 1 else "") + (" " if q > 1 and g != "" else "") + g
+	if tr.pts > 0 and tr.name != "":
+		tr.pts = roundi(tr.pts * SUR[ou]); tr.name += " sur " + ou; tr["sur"] = ou
+		jump_info = {"net": 1.0 - smoothstep(0.07, 0.38, ecart), "t": air_time, "d": Vector2(pos.x - takeoff.x, pos.z - takeoff.z).length(), "spin": absf(spin), "clean": ecart < 0.55, "trick": tr}
+		_bonus(jump_info); events.append("jumped")
+	return q * 90 if tr.flips == 0 else 0
 
 func _grimpe(r: Dictionary, u: float, v: float, rel: float, sp: float, deg := 0) -> void:
 	rail = r; riding = true; rail_u = u; rail_v = sp; rail_side = wrapf(yaw - r.yaw, -PI, PI)
@@ -614,7 +645,7 @@ func _cable(dt: float) -> bool:
 			continue
 		var hv := Vector2(vel.x, vel.z); var x := station.ecart(r, u)
 		if absf(q.dot(r.w)) > r.hw or absf(x) > 1.4 or rel > 0.35 or vel.y > 0.5 or absf(hv.dot(r.w)) > 7.0 or absf(hv.dot(r.f) - r.line.speed) > 14.0 or absf(wrapf(flip, -PI, PI)) > 1.15: continue
-		_grimpe(r, u - x, q.dot(r.w), rel, r.line.speed); _rail.x = x; return true
+		_figure_sur(r); _grimpe(r, u - x, q.dot(r.w), rel, r.line.speed); _rail.x = x; return true
 	return not best.is_empty() and _catch(dt, [best])
 
 const BOX := {"bleue": 1.0, "rouge": 1.15, "noire": 1.15}
@@ -846,8 +877,20 @@ func _air_left() -> float:
 	var u := 0.1
 	while u < 4.0:
 		if _ground_soon(u): sol = hf.normal(pos.x + vel.x * u, pos.z + vel.z * u); return u - 0.05
+		if _fil_soon(u): return u - 0.05
 		u += 0.1
 	return u
+
+## un câble, un rail ou un box sous la trajectoire : c'est lui qui finit le vol ; la figure se règle dessus, pas sur la neige en dessous
+func _fil_soon(u: float) -> bool:
+	if _rail_no > 0.0 or vel.y - GV * u > 0.0: return false
+	var p := pos + vel * u + Vector3.DOWN * 0.5 * GV * u * u; var avant := p.y - (vel.y - GV * u) * 0.12; var hv := Vector2(vel.x, vel.z); var k := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
+	for l in [parc.rails_at(p.x, p.z) if parc != null else [], station.cables.get(k, []) if station != null else []]:
+		for r in l:
+			var q := Vector2(p.x, p.z) - (r.o as Vector2); var x := q.dot(r.f); var vf := hv.dot(r.f)
+			if r.has("arc") or x < r.a - 0.3 or x > r.b or absf(q.dot(r.w)) > 1.0 or vf < 2.0 or absf(hv.dot(r.w)) > vf * 0.7: continue
+			var y := Parc.rail_y(r, maxf(x, r.a)); if p.y <= y + 0.05 and avant > y - 0.4: return true
+	return false
 
 ## figures : tout part d'un appui donné en l'air, jamais d'une touche déjà tenue au décollage
 func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
@@ -878,7 +921,7 @@ func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 		var a2 := maxf(0.0, a + flip_v * dt)
 		if a2 >= TAU:
 			_flips += TAU * flip_way
-			if same and (eta > 0.66 or absf(_flips) > 1.5 * TAU): a2 -= TAU; events.append("trick")        # touche tenue : on enchaîne tant qu'il reste de quoi finir un tour ; au premier salto le jeu arrête à temps, à partir du deuxième c'est au joueur de lâcher
+			if same and (eta > 0.3 or absf(_flips) > 1.5 * TAU): a2 -= TAU; events.append("trick")        # touche tenue : il repart pour un tour, le jeu ne l'arrête pas ; c'est au joueur de lâcher (sauf le premier, debout juste avant le sol : il se pose)
 			elif absf(_flips) > 1.5 * TAU or absf(spin) > 2.0 * PI and absf(spin_v) > 3.0: a2 -= TAU; reste = true; flip_v *= _elan_reste() * (1.0 if absf(_flips) > 1.5 * TAU else 0.75); _fresh.erase("f")      # ouvert tôt, il arrive lentement et tient presque debout ; ouvert tard, il continue de basculer
 			else: a2 = 0.0; flip_way = 0; _fresh.erase("f")
 		elif a2 == 0.0 and not same: flip_way = 0; reste = false; _fresh.erase("f")
@@ -912,8 +955,7 @@ func _spin(dt: float, steer: float) -> float:
 	meant = meant or (big and absf(steer) >= 0.12 and (_popped or _fresh.has("s"))) or (_popped and absf(steer) > 0.5 and air_time > 0.08)      # rotation voulue : saut préparé, ou flèche appuyée en l'air
 	if absf(steer) >= 0.12:
 		goal = -steer * minf(top if meant else minf(top, 4.4), 1.8 + (lerpf(6.0, 13.0 if air_time + eta < 1.4 else 10.0, _elan) if meant else 4.0) * air_time)      # petit saut : il se lance plus sec, sinon un 360 bien préparé passait une fois sur quatre
-		if air_time > 0.3 and eta < 0.42 and (not meant or absf(off) < 0.30 and PI - signf(goal) * off > top * 1.05 * eta): goal = clampf(off * 14.0, -_aide(), _aide())      # presque dans l'axe : on finit
-		elif meant and (_elan < 0.9 or air_time + eta < 1.25) and eta < 0.45 and signf(off) != signf(spin_v) and PI - absf(off) > top * 1.15 * eta: goal = clampf(off * 14.0, -_aide(), _aide())      # petit saut : le demi-tour suivant est trop loin, on se pose sur celui-ci
+		if not meant and air_time > 0.3 and eta < 0.42: goal = clampf(off * 14.0, -_aide(), _aide())      # flèche gardée d'un simple virage, sans figure voulue : on finit dans l'axe. Rotation voulue et touche tenue : il continue de tourner, c'est au joueur de lâcher à temps
 	else:
 		var go := off
 		if meant and absf(spin) > 0.6 and absf(spin_v) > 1.0 and signf(off) != signf(spin_v):

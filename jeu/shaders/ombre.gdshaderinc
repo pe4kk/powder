@@ -9,5 +9,8 @@ void light() {
 #ifdef TISSU
 		* v_lustre      // vêtements : le reflet suit la matière
 #endif
+#ifdef MUR
+		* mix(1.0, 0.22, smoothstep(0.80, 0.90, ROUGHNESS))      // bois et crépi : mats, sinon ils pâlissent en plein soleil
+#endif
 		;
 }
