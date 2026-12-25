@@ -156,7 +156,7 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 
 ## Données et licences
 
-- Relief : © IGN (RGE ALTI®) ; massifs lointains : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
+- Relief : © IGN (RGE ALTI®) ; paysage lointain (`data/loin*`) : © IGN, RGE ALTI®, modèle de surface, hauteur des arbres LiDAR HD et Corine Land Cover 2018 (Union européenne, SDES), pris sur la Géoplateforme (data.geopf.fr), licence ouverte Etalab 2.0 ; au-delà de la frontière : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
 - Pistes, remontées, bâtiments : © contributeurs OpenStreetMap (ODbL).
 - Sapins, rochers, remontées, matériel de ski : modélisés pour ce jeu dans Blender (`tools/make_nature.py`, `make_station.py`, `make_outfit.py`).
 - Arbres de la qualité Haute (`models/arbres_*.webp`, `data/arbres.bin`) : branches composées par `tools/make_arbres.py` à partir des rameaux et écorces scannés « Fir Tree 01 » et « Pine Tree 01 », Poly Haven, CC0 ; les branches nues du mélèze sont dessinées par l'outil.
@@ -171,6 +171,16 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 - Gens à pied, à table, en file ou qui discutent : `scripts/passants.gd`. Même corps que les skieurs ; les mouvements sont composés par `tools/bake_passants.gd -- DOSSIER` puis rangés par `tools/make_passants.py DOSSIER data/foule.bin data/passants.bin` (à relancer après tout nouveau `foule.bin`, avec `tools/foule_pose.json`, que `bake_foule.gd` réécrit) et joués par la carte graphique (`foule.gdshaderinc`).
 - Contrôles : `tests/banc.sh foule --duree=150` compte les apparitions et disparitions visibles, les gens figés ou dans un mur ; `tests/foule_img.gd` fait des images.
 
+## Paysage lointain
+
+Au-delà de la zone skiable (8 × 8 km), la montagne est une maille fixe faite d'avance, plus vraie et moins chère que l'ancienne : `scripts/loin.gd`, `shaders/loin.gdshader`.
+- `data/loin.bin` : le vrai relief sur 82 km, en deux finesses (263 000 triangles, 50 000 en « Légère » et « Très légère »). `make_loin.py` calcule d'abord ce qui se voit depuis la zone skiable (un cinquième du paysage) et les crêtes qui s'y découpent : les points vont là, presque aucun derrière.
+- `data/loin_pente.jpg` (pentes à 6 m près du bord, puis de plus en plus larges), `loin_sol.jpg` (rouge : part de roche, d'après la pente, la forme et l'exposition ; vert : part de forêt, relevée au lidar ; bleu : part de ciel visible), `loin_soleil.jpg` (ombres, une ambiance par couleur). La formule qui place un point dans ces images est écrite deux fois : `loin_uv` dans `shaders/loin.gdshaderinc` et `vers_m` dans l'outil.
+- `shaders/loin.gdshaderinc` découpe ces parts en vraies taches de roche, de neige et d'arbres tant qu'un pixel est assez petit, puis rend leur moyenne : rien ne clignote. La zone skiable vue de loin (`terrain.gdshader`, `kl`) s'en sert aussi, au-delà de 2 800 m.
+- `data/loin_arbres.bin` : 97 000 arbres à leur vraie place, jusqu'à 1 400 m au-delà du bord (une image par arbre en Haute, `loin_arbre.gdshader` ; sapins à facettes, moins loin, dans les autres qualités, `loin_sapin.gdshader`).
+- `data/mid_low.f32` (16 km, 16 m) est relevé sur cette maille : les maisons de la vallée sont posées dessus. Au bord même, l'altitude n'a pas bougé.
+Tout refaire (environ 15 min et 5 Go de mémoire) : `tools/fetch_loin.sh DOSSIER` (800 Mo), puis `python3 tools/make_loin.py DOSSIER data`. Après un changement de relief de la zone skiable, `python3 tools/make_loin.py DOSSIER data vue soleil` suffit pour les ombres.
+
 ## Pour le développement
 
 - **Rochers** : `scripts/rocks.gd` (pose, collisions, quatre finesses choisies bloc par bloc selon la distance : `PRES`, `MOYEN`, `LOIN`), `shaders/rocher.gdshader` (blocs, talus de neige, parois ; version allégée `LEGER` quand la neige est au niveau le plus bas) et `shaders/roche.gdshaderinc` (pose sur le sol affiché, neige commune avec le sol).
@@ -178,7 +188,7 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
   Après tout changement de `cliffs.bin` : `python3 tools/make_bords_parois.py data`. Contrôles : `tests/banc.sh roches` (ce qu'on touche est ce qu'on voit), `tests/banc.sh cailloux`.
   Tout nouveau shader se vérifie avec une vraie image : sans écran, Godot n'annonce ni un nom d'uniform repris en paramètre, ni un `POSITION` écrit dans une seule branche.
 - `tools/prepare.py` régénère `data/` ; `tools/make_lowpoly_terrain.py` taille le relief en facettes ; `tools/place_rocks.py` pose les rochers et les bosquets d'altitude (les vrais sapins sont dans `data/trees.f32`, les ajoutés dans `data/groves.f32`).
-- `tools/bake_sun.py` calcule les ombres des montagnes et des nuages pour chaque ambiance (à relancer si le relief change) ; `tools/bake_mains.gd` tire du skieur les mains de la vue « dans ses yeux ».
+- `tools/bake_sun.py` calcule les ombres des montagnes et des nuages de la zone skiable pour chaque ambiance (à relancer si le relief change, puis `make_loin.py DOSSIER data soleil`) ; `tools/bake_mains.gd` tire du skieur les mains de la vue « dans ses yeux ».
 - Capture : `godot --path . -- --shot=out.png --sim=25 --route=Belvédère,Cachette --vmax=70` (`--mood=0|1|2` : ambiance ; `--profil=1 --frames=999` : triangles par famille d'objets ; `--mesure=1 --frames=999` : temps de rendu, `--sans=rochers` pour masquer une famille).
 - Essai du slalom par le pilote automatique : `godot --headless --path . -- --sim=300 --log=1 --slalom=1 --vmax=65`.
 
