@@ -13,7 +13,7 @@ const STAND: Array[Vector3] = [
 	Vector3(-0.13, 0.02, 0.88), Vector3(0.13, 0.02, 0.88), Vector3(-0.13, 0.02, -0.76), Vector3(0.13, 0.02, -0.76)]
 const RAD: Array[float] = [0.15, 0.15, 0.13, 0.13, 0.15, 0.06, 0.06, 0.06, 0.06, 0.08, 0.08, 0.10, 0.10, 0.02, 0.02, 0.02, 0.02]
 const INV: Array[float] = [0.35, 0.35, 0.4, 0.4, 0.9, 1.6, 1.6, 2.0, 2.0, 0.9, 0.9, 1.2, 1.2, 2.5, 2.5, 2.5, 2.5]      # 1 / masse
-const BRAKE := 5.2
+const BRAKE := [4.0, 5.4]                  # freinage du corps entier : neige damée, poudreuse
 const BOOT := [0.20, -0.12]                # bout et talon de la chaussure, une fois le ski déchaussé
 
 var p: Array[Vector3] = []
@@ -24,12 +24,15 @@ var vel := Vector3.ZERO
 var t := 0.0
 var calm := 0.0
 var thud := 0.0                            # plus gros choc au sol depuis la dernière lecture
-var released := false
-var free := []                             # skis déchaussés : [position, vitesse, cap, rotation du cap, penché]
+var released := false                      # au moins un ski est parti
+var free := [[], []]                       # skis déchaussés, vide tant que le ski tient : [position, vitesse, cap, rotation du cap, penché]
+var _tient := [6.5, 9.0]                   # effort (m/s) au-delà duquel chaque fixation lâche ; jamais les deux au même instant
+var _alea := PackedFloat32Array()          # sa façon à lui de tomber, tirée une fois : deux chutes ne se ressemblent pas
+var poudre := 0.0                          # 0 piste, 1 poudreuse
 var hf: HeightField
 var _mass := 0.0
-var down := 0                              # points posés sur quelque chose
-var _rest := 0                             # points posés sur un rocher
+var down := 0                              # points poses sur quelque chose
+var _rest := 0                             # points poses sur un rocher
 var _dur := false                          # porte sur autre chose que la neige pendant ce pas
 var _so: Solids = null                     # surfaces dures autour, s'il y en a
 var _links := []                           # [a, b, min, max]
@@ -37,10 +40,14 @@ var _links := []                           # [a, b, min, max]
 func _link(a: int, b: int, lo := 1.0, hi := 1.0) -> void:
 	var d := STAND[a].distance_to(STAND[b]); _links.append([a, b, d * lo, d * hi])
 
-func _init(h: HeightField, pos: Vector3, basis: Basis, v: Vector3) -> void:
+## plie : 0 debout, 1 ramassé (schuss, salto) ; le corps tombe depuis la pose qu'il avait
+var renverse := false                      # tombé la tête en bas : l'image passe tout de suite à la chute, sans se redresser
+func _init(h: HeightField, pos: Vector3, basis: Basis, v: Vector3, plie := 0.0) -> void:
 	hf = h
 	for i in COUNT:
-		p.append(pos + basis * STAND[i]); prev.append(p[i]); q.append(p[i] - v / 120.0)
+		var o := STAND[i]; if i <= WRI_L: o += (Vector3(0, -0.24, -0.16) if i <= HIP_L else Vector3(0, -0.34, 0.12)) * plie
+		elif i <= KNE_L: o += Vector3(0, -0.06, 0.09) * plie
+		p.append(pos + basis * o); prev.append(p[i]); q.append(p[i] - v / 120.0)
 	for e in [[HIP, HIP_L], [SHO, SHO_L], [HIP, SHO], [HIP_L, SHO_L], [HIP, SHO_L], [HIP_L, SHO], [HEAD, SHO], [HEAD, SHO_L]]: _link(e[0], e[1])
 	_link(HEAD, HIP, 0.90, 1.04); _link(HEAD, HIP_L, 0.90, 1.04)
 	for s in 2:
@@ -52,6 +59,10 @@ func _init(h: HeightField, pos: Vector3, basis: Basis, v: Vector3) -> void:
 		_link(KNE + s, TIP + s, 0.90, 1.10); _link(KNE + s, TAIL + s, 0.92, 1.12)           # la chaussure bloque la cheville
 	_links.append([KNE, KNE_L, 0.20, 0.75]); _links.append([ANK, ANK_L, 0.22, 0.95]); _links.append([TIP, TIP_L, 0.20, 1.7]); _links.append([TAIL, TAIL_L, 0.20, 1.7]); _links.append([WRI, WRI_L, 0.22, 2.0])
 	com = pos + basis * Vector3(0, 0.95, 0); vel = v
+	var r := RandomNumberGenerator.new(); r.seed = hash(Vector2i(roundi(pos.x * 50.0), roundi(pos.z * 50.0)))
+	for i in 6: _alea.append(r.randf_range(-1.0, 1.0))
+	if _alea[0] > 0.0: _tient = [9.0, 6.5]
+	if v.length() > 3.0: for i in COUNT: q[i] -= (basis.y * (2.6 * _alea[2])).cross(p[i] - com) / 120.0      # il part toujours un peu en vrille, d'un côté ou de l'autre
 	for w in INV: _mass += 1.0 / w
 
 ## élan ajouté au haut du corps (choc à hauteur d'épaules) ou aux pieds (skis arrêtés net)
@@ -60,29 +71,71 @@ func push(high: Vector3, low := Vector3.ZERO) -> void:
 		var k := clampf((p[i] - com).y + 0.5, 0.0, 1.0)
 		q[i] -= (high * k + low * (1.0 - k)) / 120.0
 
-## gros choc : les fixations lâchent, les skis filent de leur côté
+## les fixations lâchent, une par une ou ensemble : le ski file de son côté
 func release() -> void:
-	if released: return
+	for s in 2: _lache_ski(s)
+
+func _lache_ski(s: int) -> void:
+	if not free[s].is_empty(): return
 	released = true
-	for s in 2:
-		var f := (p[TIP + s] - p[TAIL + s]).normalized(); var a := p[ANK + s]; var v := (a - q[ANK + s]) * 120.0
-		free.append([a - Vector3(0, 0.15, 0), v * 0.9 + Vector3(0.6 * (s * 2 - 1), 0.8, 0.0), atan2(f.x, f.z), (s * 2 - 1) * minf(3.0, v.length() * 0.18), 0.5 * (s * 2 - 1)])
-		var dn := (p[TIP + s] + p[TAIL + s]) * 0.5
-		var low := dn + f * (a - dn).dot(f)
-		for e in [[TIP + s, BOOT[0]], [TAIL + s, BOOT[1]]]: p[e[0]] = low + f * e[1]; q[e[0]] = p[e[0]] - v / 120.0
+	var f := (p[TIP + s] - p[TAIL + s]).normalized(); var a := p[ANK + s]; var v := (a - q[ANK + s]) * 120.0
+	free[s] = [a - Vector3(0, 0.15, 0), v * 0.9 + Vector3(0.6 * (s * 2 - 1), 0.8, 0.0), atan2(f.x, f.z), (s * 2 - 1) * minf(3.0, v.length() * 0.18), 0.5 * (s * 2 - 1)]
+	var dn := (p[TIP + s] + p[TAIL + s]) * 0.5
+	var low := dn + f * (a - dn).dot(f)
+	for e in [[TIP + s, BOOT[0]], [TAIL + s, BOOT[1]]]: p[e[0]] = low + f * e[1]; q[e[0]] = p[e[0]] - v / 120.0
 	for l in _links:
-		if l[1] >= TIP or l[0] >= TIP:
-			var d := p[l[0]].distance_to(p[l[1]])
-			if l[0] >= TIP and l[1] - l[0] == 1: l[2] = 0.12; l[3] = 1.2
-			elif l[0] == KNE or l[0] == KNE_L: l[2] = d * 0.88; l[3] = d * 1.12
-			else: l[2] = d; l[3] = d
+		var x: int = l[0]; var y: int = l[1]
+		if y != TIP + s and y != TAIL + s and x != TIP + s: continue
+		var d := p[x].distance_to(p[y])
+		if (x == TIP and y == TIP_L) or (x == TAIL and y == TAIL_L): l[2] = 0.12; l[3] = 1.7
+		elif x == KNE + s: l[2] = d * 0.88; l[3] = d * 1.12
+		else: l[2] = d; l[3] = d
+
+## une spatule ou un talon qui se plante, ou un ski pris en travers, tord la jambe : la fixation est faite pour céder avant elle
+func _fixations(n: Vector3, dt: float) -> void:
+	for s in 2:
+		if not free[s].is_empty(): continue
+		var ax := (p[TIP + s] - p[TAIL + s]).normalized(); var effort := 0.0
+		for i in [TIP + s, TAIL + s]:
+			if (p[i].y - _floor(p[i])) * n.y > RAD[i] + 0.02: continue
+			var v := (p[i] - q[i]) / dt; var vn := v.dot(n); var vt := v - n * vn; effort = maxf(effort, maxf(0.0, -vn) + 0.55 * (vt - ax * vt.dot(ax)).length())
+		if effort > _tient[s]: _lache_ski(s)
+
+## les réflexes : il n'est jamais mou. D'abord les jambes résistent et les mains partent devant ; en l'air il se ramasse ; en glissade il s'étale et ramène peu à peu les pieds vers l'aval.
+## Rien que des forces internes : elles changent sa forme, jamais son élan.
+func _reflexes(dt: float, n: Vector3, mean: Vector3, sol: bool, poses: int) -> void:
+	var v := mean.length() / dt; var ton := smoothstep(0.8, 4.0, v); if ton <= 0.0: return
+	var debut := 1.0 - smoothstep(0.12, 0.45, t); var glisse := smoothstep(2.0, 6.0, float(poses)) * (1.0 - debut); var boule := (1.0 - glisse) * (1.0 - debut)
+	for s in 2:
+		var a: float = _alea[1 + s]; var b: float = _alea[3 + s]
+		_vers(HIP + s, ANK + s, 0.84 * debut + (0.72 + 0.13 * a) * glisse + (0.62 + 0.08 * a) * boule, ton * (0.05 + 0.10 * debut))
+		_vers(KNE + s, SHO + s, 0.88 * debut + (0.80 + 0.14 * b) * glisse + 0.62 * boule, ton * 0.04)
+		_vers(SHO + s, WRI + s, 0.44 * debut + (0.42 + 0.08 * b) * glisse + 0.33 * boule, ton * 0.06)
+		_vers(WRI + s, HEAD, 0.62 * debut + (0.52 + 0.16 * a) * glisse + 0.30 * boule, ton * 0.04)
+	_vers(ANK, ANK_L, 0.30 * debut + (0.55 + 0.15 * _alea[5]) * glisse + 0.30 * boule, ton * 0.04); _vers(KNE, KNE_L, 0.24 * debut + 0.40 * glisse + 0.26 * boule, ton * 0.04)
+	if glisse > 0.0 and sol and v > 2.5:            # il pivote sur la neige pour finir les pieds en bas, comme on l'apprend
+		var bas := (p[ANK] + p[ANK_L] - p[SHO] - p[SHO_L]); bas -= n * bas.dot(n); var av := mean - n * mean.dot(n)
+		if bas.length() > 0.2 and av.length() > 0.0001:
+			var ang := bas.normalized().signed_angle_to(av.normalized(), n); var w := n * (clampf(ang, -1.2, 1.2) * lerpf(2.5, 9.0, _alea[0] * 0.5 + 0.5) * glisse * dt * dt)
+			for i in COUNT: q[i] -= w.cross(p[i] - com)
+		if _alea[5] > -0.25 and t < 1.6:      # deux fois sur trois, il roule sur le dos ou sur le côté au lieu de rester à plat ventre
+			var tronc := (p[SHO] + p[SHO_L] - p[HIP] - p[HIP_L]).normalized(); var face := (p[HIP_L] - p[HIP]).cross(tronc).normalized(); var h := n - tronc * n.dot(tronc)
+			if h.length() > 0.3:
+				var a := face.signed_angle_to(h.normalized() , tronc); if absf(a) > 2.4: a = 2.4 * signf(_alea[1])      # à plat ventre, les deux côtés se valent
+				var r := tronc * (clampf(a, -1.0, 1.0) * lerpf(60.0, 85.0, _alea[5]) * glisse * dt * dt)
+				for i in COUNT: q[i] -= r.cross(p[i] - com)
+
+func _vers(a: int, b: int, d: float, k: float) -> void:
+	var e := p[b] - p[a]; var l := e.length(); if l < 0.001: return
+	e *= clampf(l - d, -0.10, 0.10) * k / l / (INV[a] + INV[b]) * 0.10; p[a] += e * INV[a]; p[b] -= e * INV[b]
 
 func step(dt: float, world: Skier = null) -> void:
 	t += dt; _rest = 0; _dur = false
 	_so = world.solids if world != null and world.solids != null and world.solids.near(com.x, com.z) else null
 	for i in COUNT: prev[i] = p[i]
 	var n := hf.normal(com.x, com.z, 1.2)
-	var air := down == 0; down = 0; var mean := Vector3.ZERO; var wt := 0.0
+	var air := down == 0; var poses := down; down = 0; if world != null and world.mask != null: poudre = 1.0 - world.mask.piste(com.x, com.z)
+	var mean := Vector3.ZERO; var wt := 0.0
 	for i in COUNT: var m := 1.0 / INV[i]; mean += (p[i] - q[i]) * m; wt += m
 	mean /= wt
 	var calmer := 1.0 - exp(-dt * 2.2)                 # muscles : le corps résiste, il ne tournoie pas comme une toupie
@@ -92,6 +145,7 @@ func step(dt: float, world: Skier = null) -> void:
 		var rel := d - mean; var l := rel.length()
 		if l > 9.0 * dt: d = mean + rel * (9.0 * dt / l)
 		q[i] = p[i]; p[i] += d + pull
+	_reflexes(dt, n, mean, not air, poses); _fixations(n, dt)
 	for it in 7:
 		for l in _links:
 			var a: int = l[0]; var b: int = l[1]; var e := p[b] - p[a]; var d := e.length()
@@ -109,11 +163,11 @@ func step(dt: float, world: Skier = null) -> void:
 			var v := p[i] - q[i]; var vt := v - n * v.dot(n); var l := vt.length()
 			if l > 0.00001:
 				var hard := maxf(0.0, -mean.dot(n) - 0.012) * 0.6
-				q[i] += vt * minf(1.0, ((5.0 + 0.4 * l / dt) * dt * dt + hard) / l)
+				q[i] += vt * minf(1.0, (lerpf(4.0 + 0.24 * l / dt, 5.0 + 0.4 * l / dt, poudre) * dt * dt + hard) / l)
 	# le corps entier est freiné dès qu'il porte sur la neige (il s'y enfonce un peu), même si peu de points touchent
 	var mt := mean - n * mean.dot(n); var ml := mt.length()
 	if down > 1 and ml > 0.00001:
-		var cut := mt * minf(1.0, minf(1.0, down / 5.0) * (BRAKE + 0.16 * ml / dt + 4.0 * maxf(0.0, t - 4.0)) * dt * dt / ml)      # longue glissade sur une pente raide : il finit par s'agripper
+		var cut := mt * minf(1.0, minf(1.0, down / 5.0) * (lerpf(BRAKE[0], BRAKE[1], poudre) + lerpf(0.09, 0.18, poudre) * ml / dt + 4.5 * maxf(0.0, t - 0.9)) * dt * dt / ml)      # longue glissade sur une pente raide : il finit par s'agripper
 		for i in COUNT: q[i] += cut
 	var c2 := Vector3.ZERO; var v2 := Vector3.ZERO
 	for i in COUNT: var m := 1.0 / INV[i]; c2 += p[i] * m; v2 += (p[i] - q[i]) * m
@@ -127,7 +181,7 @@ func step(dt: float, world: Skier = null) -> void:
 		if v3.y > most: var up := v3.y - most; v3.y = most; for i in COUNT: q[i].y += up
 	com = c2 / wt; vel = v3 / dt
 	calm = calm + dt if vel.length() < 1.3 and down > 2 else 0.0
-	for f in free: _slide_ski(f, dt)
+	for f in free: if not f.is_empty(): _slide_ski(f, dt)
 
 ## genoux vers l'avant, coudes vers l'arrière
 func _joints() -> void:

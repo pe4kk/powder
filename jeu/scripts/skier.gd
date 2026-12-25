@@ -61,6 +61,7 @@ var _warned := false
 const RISE := 1.0              # durée du relevé
 var doll: Ragdoll = null       # le corps, pendant une chute
 var rising := false
+var heurt := Vector3.ZERO     # choc de côté encaissé debout (m/s, vers où il est repoussé) : lu puis remis à zéro par Vivant
 var choc_vu := 0.0             # force du dernier choc à la réception (m/s) : lue puis remise à zéro par l'image, pour l'amorti
 var wobble := 0.0              # déséquilibre 0..1
 var safe := 0.0                # un instant sans nouvelle chute après s'être relevé
@@ -206,9 +207,9 @@ func _crash(msg: String, v := Vector3.INF, high := Vector3.ZERO, low := Vector3.
 	var f := Vector3(sin(yaw), 0, cos(yaw)); f = (f - normal * f.dot(normal)).normalized()
 	var turn := _flip_basis(); var c := normal * 0.95
 	force = clampf((v.length() + high.length() + low.length()) / 22.0, 0.25, 1.0)
-	doll = Ragdoll.new(hf, pos + c - turn * c, (Basis(Vector3(v.x, 0, v.z).normalized(), equi * 0.62) if absf(equi) > 0.3 and v.length() > 1.0 else Basis()) * turn * Basis(normal.cross(f), normal, f) * Basis(Vector3.BACK, -lean * (0.8 if not switch else -0.8)), v); flip = 0.0; flip_way = 0; grab = 0.0; switch = false; _sw0 = false; pivot = false; _stand = false; mogul_turns = 0; _hang = 0.0; _shakes = 0
+	doll = Ragdoll.new(hf, pos + c - turn * c, (Basis(Vector3(v.x, 0, v.z).normalized(), equi * 0.62) if absf(equi) > 0.3 and v.length() > 1.0 else Basis()) * turn * Basis(normal.cross(f), normal, f) * Basis(Vector3.BACK, -lean * (0.8 if not switch else -0.8)), v, clampf(0.8 * tuck + 0.7 * minf(1.0, absf(flip)), 0.0, 0.9)); doll.renverse = absf(flip) > 0.5; flip = 0.0; flip_way = 0; grab = 0.0; switch = false; _sw0 = false; pivot = false; _stand = false; mogul_turns = 0; _hang = 0.0; _shakes = 0
 	doll.push(high, low)
-	if v.length() > 13.0: doll.release()              # au-dessus de 47 km/h, les fixations lâchent
+	if v.length() > 24.0: doll.release()              # au-dessus de 85 km/h, plus rien ne tient ; en dessous, chaque fixation lâche quand son ski force (Ragdoll._fixations)
 	events.append("crash")
 
 ## déséquilibre : on perd de la vitesse et de la précision un instant, puis on se rattrape
@@ -404,7 +405,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		if _edge_loss > 0.08: lean += (randf() - 0.5) * 0.12
 		if _edge_loss == 0.0: _warned = false
 		if _edge_loss > 1.6 and n.y < 0.975:
-			_edge_loss = 0.0; _warned = false; _crash("Perte de carre !", vel, -n.cross(d) * signf(lean) * 1.5, Vector3.ZERO)
+			_edge_loss = 0.0; _warned = false; _crash("Perte de carre !", vel, vel * 0.10 - n.cross(d) * signf(lean) * 1.8, vel * -0.22)      # les skis mordent, le corps passe par-dessus
 		var lat_acc := vf * yaw_rate
 		var target_lean := clampf(atan2(lat_acc, G), -0.95, 0.95)
 		lean += (target_lean - lean) * minf(1.0, dt * 8.0)
@@ -1078,13 +1079,13 @@ func _impact(n: Vector2, depth: float, msg: String, soft := false, facing := 1.0
 	c *= facing                                             # une face inclinée dévie plus qu'elle n'arrête
 	if msg == "Cheminée !" and c < 22.0: vel *= 0.8; _stagger(1.0); events.append("bump"); return      # sur un toit, une cheminée fait trébucher, pas tomber
 	if c > (9.5 if soft else 6.5) and safe <= 0.0: before *= 0.92; before.y = minf(before.y, 5.0); _crash(msg, before); return      # un obstacle arrête, il ne lance pas vers le ciel
-	vel *= 1.0 - minf(0.35, c * 0.05)
+	vel *= 1.0 - minf(0.35, c * 0.05); heurt += u * c
 	if c > 1.8: _stagger(c / 6.5); events.append("bump")
 
 ## choc avec un autre skieur : c'est l'élan échangé qui décide ; dv = ce qu'il nous donne
 func bumped(dv: Vector3) -> void:
 	if crash_t > 0.0: return
 	var k := dv.length()
-	if k > 5.5 and safe <= 0.0: _crash("Collision !", vel + dv * 0.7, dv * 0.6); return
-	vel += dv
+	if k > 5.5 and safe <= 0.0: _crash("Collision !", vel + dv * 0.7, dv * 0.7, dv * -0.35); return
+	vel += dv; heurt += dv
 	if k > 0.5: _stagger(0.3 + k / 5.0)

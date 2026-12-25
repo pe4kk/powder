@@ -307,7 +307,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	var fold: float = 0.18 + a * 0.12 + tuck * 0.85 + tr_tuck * 0.62 - tr_arch * 0.62 - tr_open * 0.10 + maxf(0.0, amorti) * 0.42 * (1.0 - 0.7 * tuck)
 	fold -= 0.22 * tr_back
 	if tr_back > 0.001: hips_t.basis = hips_t.basis * Basis(Vector3.UP, tr_side * 0.22 * tr_back)
-	var torso_t := hips_t * Transform3D(Basis(Vector3.UP, tr_side * 0.70 * tr_back + tr_spin * 0.55 * (1.0 - 0.6 * gw) + float(gk.yaw) * gw) * Basis(Vector3.UP, (-0.30 * lean * (1.0 - tuck) - 0.28 * V.ecarte + 0.35 * V.roule) * vk * (1.0 - gw)) * _rx(lerpf(fold, minf(maxf(fold * 0.5, 0.0), 0.18) + float(gk.fold), gw) + (V.buste.x + 0.12 * maxf(V.garde[0], V.garde[1]) + 0.10 * V.charge * (1.0 - tuck) + 0.010 * V.souffle) * vk * (1.0 - 0.6 * gw)) * _rz(-lean * (0.55 + 0.27 * vk * (1.0 - tuck)) + float(gk.roll) * gw + (V.buste.y + 0.30 * V.roule + 0.16 * V.ecarte) * vk), Vector3.ZERO)      # en virage, les épaules restent presque à plat et regardent vers l'aval pendant que les jambes se couchent
+	var torso_t := hips_t * Transform3D(Basis(Vector3.UP, tr_side * 0.70 * tr_back + tr_spin * 0.55 * (1.0 - 0.6 * gw) + float(gk.yaw) * gw) * Basis(Vector3.UP, (-0.30 * lean * (1.0 - tuck) - 0.28 * V.ecarte + 0.35 * V.roule + V.tord) * vk * (1.0 - gw)) * _rx(lerpf(fold, minf(maxf(fold * 0.5, 0.0), 0.18) + float(gk.fold), gw) + (V.buste.x + 0.12 * maxf(V.garde[0], V.garde[1]) + 0.10 * V.charge * (1.0 - tuck) + 0.010 * V.souffle) * vk * (1.0 - 0.6 * gw)) * _rz(-lean * (0.55 + 0.27 * vk * (1.0 - tuck)) + float(gk.roll) * gw + (V.buste.y + 0.30 * V.roule + 0.16 * V.ecarte) * vk), Vector3.ZERO)      # en virage, les épaules restent presque à plat et regardent vers l'aval pendant que les jambes se couchent
 	var sw := tr_sit; var look := 0.42 * sin(t * 0.37) + 0.18 * sin(t * 0.83 + 1.0)
 	if sw > 0.0:                          # il s'assoit : le bassin part en arrière et descend, le buste se redresse contre le dossier
 		hips_t = hips_t.interpolate_with(Transform3D(_rx(-0.12), BASSIN), sw)
@@ -585,7 +585,7 @@ var _tips_on := false
 
 func _released(on: bool, doll: Ragdoll) -> void:
 	if on:
-		for s in 2: (skis[s].get_child(0) as Node3D).global_transform = doll.free_ski(s)
+		for s in 2: if not doll.free[s].is_empty(): (skis[s].get_child(0) as Node3D).global_transform = doll.free_ski(s)
 	elif _off:
 		for s in 2: (skis[s].get_child(0) as Node3D).transform = Transform3D()
 	_off = on

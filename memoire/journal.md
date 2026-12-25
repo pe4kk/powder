@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Collisions et chutes plus réalistes (sur la branche, attend son accord)
+- **Chutes** (`ragdoll.gd`) : des réflexes au lieu d'un corps mou (jambes qui résistent, mains devant, ramassé en l'air, étalé en glissade, pieds ramenés vers l'aval, roulades), tirés au hasard pour chaque chute ; fixations qui lâchent une par une quand leur ski force ; sur piste il glisse au lieu de s'arrêter net. Corrigé : tombé la tête en bas, il se redressait un court instant.
+- **Chocs sans chute** (`heurt` dans `skier.gd`, lu par `vivant.gd`) : l'épaule touchée reste en arrière, le buste tourne, l'autre bras s'ouvre. Seuils de chute inchangés : on ne tombe pas plus souvent.
+- **Mesuré**, mêmes chutes, avant → maintenant : piste à 72 km/h, 2,3 → 2,9 s et 21 → 30 m ; poudreuse à 72 km/h, 2,2 → 2,5 s ; fini sur le ventre 95 → 40 %, pieds en bas 13 → 96 % (piste, 72 km/h). Mesuré avant un dernier freinage de fin de glissade, qui raccourcit.
+- `chutes`, toutes sortes d'obstacles : 13 anomalies sur 608 contre 16 sur 565 ; rochers, 7 sur 154 contre 8 sur 139 ; aucune sorte nouvelle. `empreintes` : la marque sur piste est maintenant jugée par mètre glissé (0,36 contre 1,79 en poudreuse ; avant 0,26 contre 2,06).
+
 ## 2026-12-25 · Skieur plus vivant : le corps réagit, les vêtements bougent
 - Film avant/après accepté ; il a demandé un noir un peu plus foncé que dans le film : fait (couleur et reflet du tissu noir baissés, tenues de couleur inchangées).
 - **Corps** (`vivant.gd`, lu par `SkierBody.pose`) : poids et retard du buste, des bras et des jambes ; en virage, épaules presque à plat et jambes couchées, main extérieure vers la neige ; en saut, il se ramasse puis tend les jambes ; avant-bras devant le visage dans les branches ; rattrapage d'un seul bras. Corrigé : c'est le ski intérieur qui avance en virage, c'était l'autre. La glisse et la caméra ne changent pas.

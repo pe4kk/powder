@@ -15,14 +15,15 @@ var hoche := 0.0
 var garde := [0.0, 0.0]                                        # avant-bras levé devant le visage, dans les branches
 var ecarte := 0.0                                              # buste détourné du tronc (+ vers la gauche)
 var roule := 0.0                                               # déséquilibre : le buste part d'un côté, les bras rattrapent de l'autre
+var tord := 0.0                                                # buste tordu par un choc de côté : l'épaule touchée reste en arrière
 var vol := 0.0                                                  # en l'air, sans figure : bras ouverts qui cherchent l'équilibre
 var souffle := 0.0                                             # respiration, à l'arrêt surtout
 var hanche := 0.0                                              # appui qui passe d'une jambe à l'autre
 
-var _v0 := Vector3.INF; var _vb := Vector2.ZERO; var _vm: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var _vj := 0.0; var _t := 0.0; var _d := 0.0; var _cap := 0.0; var _haut := false; var _gl := 0.0
+var _v0 := Vector3.INF; var _vb := Vector2.ZERO; var _vm: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var _vj := 0.0; var _vt := 0.0; var _t := 0.0; var _d := 0.0; var _cap := 0.0; var _haut := false; var _gl := 0.0
 
 func remet() -> void:
-	buste = Vector2.ZERO; jambes = 0.0; charge = 0.0; garde = [0.0, 0.0]; ecarte = 0.0; roule = 0.0; vol = 0.0; pied = [0.0, 0.0]; _v0 = Vector3.INF; _vb = Vector2.ZERO; _vj = 0.0; _haut = false
+	buste = Vector2.ZERO; jambes = 0.0; charge = 0.0; garde = [0.0, 0.0]; ecarte = 0.0; roule = 0.0; vol = 0.0; tord = 0.0; _vt = 0.0; pied = [0.0, 0.0]; _v0 = Vector3.INF; _vb = Vector2.ZERO; _vj = 0.0; _haut = false
 	for s in 2: mains[s] = Vector3.ZERO; _vm[s] = Vector3.ZERO
 
 ## bruit doux et sans fin, entre -1 et 1
@@ -39,6 +40,11 @@ func frame(dt: float, s: Skier, T: Transform3D, lean: float, forest: Forest, cor
 	_vb += Vector2(-dv.z * 0.30 + dv.y * 0.10, -dv.x * 0.10)
 	_vj += dv.y * (0.9 if _haut and sol else 0.5); _haut = sol
 	for i in 2: _vm[i] += Vector3(-dv.x * 0.30, -dv.y * 0.34, -dv.z * 0.42)
+	# ---- choc de côté (tronc frôlé, mur, autre skieur) : l'épaule touchée est retenue, le buste tourne autour et le bras part en arrière, l'autre s'ouvre pour l'équilibre
+	if s.heurt != Vector3.ZERO:
+		var h := inv * s.heurt; s.heurt = Vector3.ZERO; var f := clampf(Vector2(h.x, h.z).length() / 3.8, 0.0, 1.0); var c := 0 if h.x > 0.0 else 1; var sg := signf(h.x); var lat := clampf(absf(h.x) / 2.0, 0.0, 1.0)
+		_vt -= sg * f * lat * 9.0; _vb += Vector2(1.6 * f * (1.0 - lat), 4.0 * sg * f * lat); _vj += 1.6 * f
+		_vm[c] += Vector3(sg * 1.2, 0.8, -3.4) * f; _vm[1 - c] += Vector3(sg * 1.6, 2.0, 0.4) * f
 	# ---- la neige n'est jamais lisse : tremblement des jambes, plus fort en dérapage
 	var gr := smoothstep(5.0, 25.0, v) * (0.35 + 0.9 * s.skid + 0.25 * absf(s.lean)) * float(sol)
 	_vj += onde(_d * 2.6, 0.0) * gr * 9.0 * dt; _vb.x += onde(_d * 1.7, 3.0) * gr * 2.2 * dt; _vb.y += onde(_d * 1.3, 5.0) * gr * 2.6 * dt
@@ -49,10 +55,10 @@ func frame(dt: float, s: Skier, T: Transform3D, lean: float, forest: Forest, cor
 	for i in 2: _vm[i] += Vector3(onde(_t * 5.1, i * 13.0) * 1.6, onde(_t * 4.3, 3.0 + i * 7.0) * 2.4, onde(_t * 3.7, 8.0 + i * 5.0) * 1.4) * vol * dt
 	for n in 3:
 		var h := dt / 3.0
-		_vb += (-buste * 60.0 - _vb * 7.5) * h; buste += _vb * h
+		_vb += (-buste * 60.0 - _vb * 7.5) * h; buste += _vb * h; _vt += (-tord * 70.0 - _vt * 8.0) * h; tord += _vt * h
 		_vj += ((but - jambes) * 130.0 - _vj * 13.0) * h; jambes += _vj * h
 		for i in 2: _vm[i] += (-mains[i] * 78.0 - _vm[i] * 7.8) * h; mains[i] += _vm[i] * h
-	buste = buste.clamp(Vector2(-0.22, -0.20), Vector2(0.42, 0.20)); jambes = clampf(jambes, -0.22, 0.5)
+	tord = clampf(tord, -0.75, 0.75); buste = buste.clamp(Vector2(-0.22, -0.30), Vector2(0.42, 0.30)); jambes = clampf(jambes, -0.22, 0.5)
 	for i in 2: mains[i] = mains[i].limit_length(0.20)
 	# ---- virage : il s'enfonce dans la courbe et regarde déjà la suite
 	charge = lerpf(charge, clampf(absf(lean) * 1.5, 0.0, 1.0) * float(sol), 1.0 - exp(-dt * 1.3))

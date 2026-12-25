@@ -950,7 +950,7 @@ func _update_body(dt: float) -> void:
 		var c := body.global_transform.basis.y * body.com; var bt := body.global_transform
 		body.global_transform = Transform3D(turn * bt.basis, bt.origin + c - turn * c + bt.basis.y * maxf(0.0, 0.92 - body.com) * _air * 0.7)
 	if skier.doll != null:            # chute : le corps suit Ragdoll ; relevé : il revient en douceur à la pose debout
-		var w := smoothstep(0.0, 0.10, skier.doll.t)
+		var w := smoothstep(0.0, 0.10, skier.doll.t) if not skier.doll.renverse else 1.0
 		if skier.rising: w = smoothstep(0.12, 1.0, skier.crash_t / Skier.RISE)
 		body.pose_doll(skier.doll, _vu, w, skier.doll.released and not (skier.rising and skier.crash_t < 0.6 * Skier.RISE), dt)
 		var bas := 0.24 * w * (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - smoothstep(0.2, 0.9, v_pos.y - core.height(v_pos.x, v_pos.z))) if vive.actif else 0.0; body.global_position.y -= bas      # couché dans le creux qu'il fait (neige_vive.gd), pas posé dessus ; ni sur un toit ni en l'air

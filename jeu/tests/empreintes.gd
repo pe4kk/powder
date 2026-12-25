@@ -68,8 +68,9 @@ func _initialize() -> void:
 	# 3) chute sur piste damée
 	_part(843, -112, 13.0)
 	for i in 20: await _image()
-	s._crash("essai")
+	var d3 := Vector2(s.pos.x, s.pos.z); s._crash("essai")
 	for i in 60: await _image()
-	var dur: float = m.vive.creuse_t; _ok(dur > 0.0 and dur < total * 0.15, "chute sur piste : une simple marque (%.1f)" % dur)
+	# par mètre glissé : sur la neige dure on glisse plus loin, la marque est plus longue mais jamais plus profonde
+	var dur: float = m.vive.creuse_t / maxf(1.0, d3.distance_to(Vector2(s.pos.x, s.pos.z))); var mou := total / maxf(1.0, long); _ok(dur > 0.0 and dur < mou * 0.25, "chute sur piste : une simple marque, %.2f par mètre contre %.2f en poudreuse" % [dur, mou])
 	if vu: fin = _creux(Vector2(s.pos.x, s.pos.z), 0.8); _ok(fin < 0.04, "chute sur piste : creux de %.1f cm au plus" % (fin * 100.0))
 	print("EMPREINTES bilan : %d défauts" % bad); quit()
