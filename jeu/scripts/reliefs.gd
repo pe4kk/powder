@@ -6,6 +6,7 @@ const CASE := 32.0
 const EP := 0.16                  # épaisseur du mur en relief ; socle et planchers dépassent un peu plus
 const PIED := 0.25
 const SOL := 0.34
+const FIN := 62.0                 # portée des petits détails
 const PORTEE := [0.0, 0.0, 70.0, 120.0]      # selon le réglage « Neige et matières »
 const NEIGE := Color(1, 1, 1, 1.0)
 var portee := 0.0
@@ -13,7 +14,7 @@ var mats: Array[ShaderMaterial] = []      # murs et balcons ordinaires : ils cre
 var _st: Station
 var _mat: ShaderMaterial
 var _cases := {}                  # case -> façades, bords de toit, balcons
-var _la := {}                     # case -> MeshInstance3D (null : rien à y mettre)
+var _la := {}                     # case -> ses maillages : gros œuvre, puis détails
 var _job := -1
 var _k := Vector2i.ZERO
 var _res := []
@@ -33,10 +34,12 @@ static func hachi(x: int, y: int, z: int, k: int) -> float:
 ## tout ce que building.gdshader déduit du numéro de façade ; à changer dans les deux
 static func facade(fac: int, L: float, genre: int, xr: float, yr: float, pente: float) -> Dictionary:
 	var bat := fac / 32; var style := hachi(bat, 1, 0, 1); var tir := hachi(bat, 2, 0, 1); var mod_ := genre == 0; var cha := genre == 2
-	var larg := lerpf(2.4, 3.1, style) if cha else lerpf(2.7, 4.4, style); var hx := larg * 0.5 - 0.24 if mod_ else (0.56 if cha else 0.62); var dem := hx + 0.12 if mod_ else hx * 2.0 + 0.08
-	var n := floori(L / larg + 0.02); if n == 0 and L > dem * 2.0 + 0.1: n = 1
+	var hx := 0.56 if cha else 0.62; var n := floori(L / (lerpf(2.4, 3.1, style) if cha else lerpf(2.7, 4.4, style)) + (0.3 if mod_ else 0.02))      # travées ; les volets s'en vont si la façade est trop étroite pour eux
+	if n == 0 and L > (1.9 if mod_ else hx * 2.0 + 0.5): n = 1
+	var larg := L / maxi(n, 1); if mod_: hx = larg * 0.5 - 0.24
+	var avec := not mod_ and larg >= hx * 4.0 + 0.16; var dem := hx * 2.0 + 0.08 if avec else hx + 0.2
 	var lg := 2 if style < 0.4 else (3 if style < 0.7 else 5)
-	return {"fac": fac, "L": L, "genre": genre, "xr": xr, "yr": yr, "s": pente, "style": style, "tir": tir, "larg": larg, "hx": hx, "dem": dem, "n": n, "deb": (L - n * larg) * 0.5, "lg": lg, "part": lerpf(0.45, 0.8, fposmod(style * 7.0, 1.0)),
+	return {"fac": fac, "L": L, "genre": genre, "xr": xr, "yr": yr, "s": pente, "style": style, "tir": tir, "larg": larg, "hx": hx, "dem": dem, "n": n, "avec": avec, "deb": 0.0, "lg": lg, "part": lerpf(0.45, 0.8, fposmod(style * 7.0, 1.0)),
 		"hp": 0.75 if mod_ else (0.8 if cha and tir < 0.45 else 2.9)}
 static func toit(f: Dictionary, x: float) -> float: return f.yr - f.s * absf(x - f.xr)
 static func decale(f: Dictionary, fl: int) -> int: return (fl % 2) * (f.lg / 2) if f.style < 0.55 else 0
@@ -58,10 +61,10 @@ func vide() -> void:
 	for k in _la: _jette(_la[k])
 	_la.clear()
 
-func _jette(m: MeshInstance3D) -> void:
-	if m == null: return
-	if cadre.is_valid(): cadre.call(m, false)
-	m.queue_free()
+func _jette(l: Array) -> void:
+	for m: MeshInstance3D in l:
+		if cadre.is_valid(): cadre.call(m, false)
+		m.queue_free()
 
 func _loin(k: Vector2i, p: Vector2) -> float: return p.distance_to(p.clamp(Vector2(k) * CASE, Vector2(k) * CASE + Vector2(CASE, CASE)))
 
@@ -80,19 +83,23 @@ func suit(oeil: Vector3) -> void:
 	else:
 		for k in _la: if _loin(k, p) > portee + 60.0: _jette(_la[k]); _la.erase(k); break
 
-func _fait() -> void: _res = Lot.new(_st, _k).tout(_cases[_k])
+func _fait() -> void: _res = [Lot.new(_st, _k, false).tout(_cases[_k]), Lot.new(_st, _k, true).tout(_cases[_k])]
 func _pose() -> void:
-	if _res.is_empty(): _la[_k] = null; return
-	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _res, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); _res = []
-	var m := MeshInstance3D.new(); m.mesh = me; m.material_override = _mat; m.position = Lot.origine(_k); add_child(m); _la[_k] = m
-	if cadre.is_valid(): cadre.call(m, true)
+	var l := []
+	for i in 2:
+		if _res[i].is_empty(): continue
+		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _res[i], [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+		var m := MeshInstance3D.new(); m.mesh = me; m.material_override = _mat; m.position = Lot.origine(_k); add_child(m); l.append(m)
+		if i == 1: m.visibility_range_end = FIN; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # petits bois, barres de volets, stalactites
+		if cadre.is_valid(): cadre.call(m, true)
+	_la[_k] = l; _res = []
 ## tout de suite, pour les images et les essais
 func maintenant(oeil: Vector3) -> int:
 	for i in 400:
 		suit(oeil); if _job < 0: break
 		WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _pose()
 	var t := 0
-	for k in _la: if _la[k] != null: t += (_la[k].mesh as ArrayMesh).surface_get_array_index_len(0) / 3
+	for k in _la: for m in _la[k]: t += (m.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
 	return t
 func _exit_tree() -> void: if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 
@@ -103,9 +110,10 @@ class Lot:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var A0 := PackedFloat32Array(); var A1 := PackedFloat32Array(); var I := PackedInt32Array()
 	var O: Vector3; var X: Vector3; var Z: Vector3      # façade en cours
 	var L := 0.0; var t0 := 0.0; var t1 := 0.0          # sa longueur, et l'allongement aux coins par mètre d'épaisseur
+	var fin := false; var d := false      # on construit les détails (fin) ou le gros œuvre ; ce qui se pose en ce moment
 	var c0 := [0.0, 0.0, 0.0, 0.0]; var u2 := Vector2.ZERO
 	static func origine(k: Vector2i) -> Vector3: return Vector3((k.x + 0.5) * CASE, 0, (k.y + 0.5) * CASE)
-	func _init(s: Station, k: Vector2i) -> void: st = s; or_ = origine(k)
+	func _init(s: Station, k: Vector2i, f: bool) -> void: st = s; or_ = origine(k); fin = f
 	func tout(l: Array) -> Array:
 		for m: Array in l:
 			match m[0]:
@@ -128,14 +136,18 @@ class Lot:
 		else: I.append_array([b, b + 2, b + 1, b, b + 3, b + 2])
 	## face du mur, quatre points [x, y] à la même épaisseur
 	func _face(xa: float, xb: float, ya0: float, yb0: float, ya1: float, yb1: float, z: float, c: Color) -> void:
+		if d != fin: return
 		_pt(xa, ya0, z, Z, c, Vector2(xa, ya0)); _pt(xb, yb0, z, Z, c, Vector2(xb, yb0)); _pt(xb, yb1, z, Z, c, Vector2(xb, yb1)); _pt(xa, ya1, z, Z, c, Vector2(xa, ya1)); _indices(Z)
 	## dessus (haut 1) ou dessous (−1) entre deux épaisseurs
 	func _plat(xa: float, xb: float, y: float, za: float, zb: float, haut: float, c: Color) -> void:
+		if d != fin: return
 		var n := Vector3(0, haut, 0); _pt(xa, y, za, n, c, Vector2(za, xa)); _pt(xb, y, za, n, c, Vector2(za, xb)); _pt(xb, y, zb, n, c, Vector2(zb, xb)); _pt(xa, y, zb, n, c, Vector2(zb, xa)); _indices(n)
 	func _joue(x: float, ya: float, yb: float, za: float, zb: float, sens: float, c: Color) -> void:
+		if d != fin: return
 		var n := X * sens; _pt(x, ya, za, n, c, Vector2(za, ya)); _pt(x, ya, zb, n, c, Vector2(zb, ya)); _pt(x, yb, zb, n, c, Vector2(zb, yb)); _pt(x, yb, za, n, c, Vector2(za, yb)); _indices(n)
 	## boîte posée sur le mur ; f : faces en plus du devant (h dessus, b dessous, j joues) ; couche : planches couchées
 	func _boite(xa: float, xb: float, ya: float, yb: float, za: float, zb: float, c: Color, f := "hbj", couche := false) -> void:
+		if d != fin: return
 		_pt(xa, ya, zb, Z, c, Vector2(ya, xa) if couche else Vector2(xa, ya)); _pt(xb, ya, zb, Z, c, Vector2(ya, xb) if couche else Vector2(xb, ya)); _pt(xb, yb, zb, Z, c, Vector2(yb, xb) if couche else Vector2(xb, yb)); _pt(xa, yb, zb, Z, c, Vector2(yb, xa) if couche else Vector2(xa, yb)); _indices(Z)
 		if "h" in f: _plat(xa, xb, yb, za, zb, 1.0, c)
 		if "b" in f: _plat(xa, xb, ya, za, zb, -1.0, c)
@@ -198,27 +210,31 @@ class Lot:
 	func _fenetre(f: Dictionary, i: int, fl: int, xc: float, y0: float, y1: float, porte: bool, z: float, volc: Color, bois: Color, tab: Color) -> void:
 		var hx: float = f.hx; var m: bool = f.genre == 0; var a := xc - hx; var b := xc + hx; var h := Reliefs.hachi(i, fl, f.fac, 7)
 		_plat(a, b, y1, 0.0, z, -1.0, tab); _joue(a, y0, y1, 0.0, z, 1.0, tab); _joue(b, y0, y1, 0.0, z, -1.0, tab); _plat(a, b, y0, 0.0, z, 1.0, tab)
-		var cad := Color(0.115, 0.066, 0.038) if m else Color(0.20, 0.115, 0.065)
+		d = true; var cad := Color(0.115, 0.066, 0.038) if m else Color(0.20, 0.115, 0.065)
 		for x: float in ([-hx * 0.33, hx * 0.33] if m else [0.0]): _boite(xc + x - 0.035, xc + x + 0.035, y0, y1, 0.0, 0.055, cad, "j")      # montants
-		if m: _boite(a, b, y1 - 0.09, y1, 0.0, 0.05, cad, "b", true); _boite(a, b, y0, y0 + 0.08, 0.0, 0.05, cad, "h", true); return
+		if m: _boite(a, b, y1 - 0.09, y1, 0.0, 0.05, cad, "b", true); _boite(a, b, y0, y0 + 0.08, 0.0, 0.05, cad, "h", true); d = false; return
 		if not porte: _boite(a, b, y0 + (y1 - y0) * 0.58 - 0.02, y0 + (y1 - y0) * 0.58 + 0.02, 0.0, 0.045, cad, "hb", true)
 		_boite(a - 0.16, b + 0.16, y1 + 0.01, y1 + 0.17, z, z + 0.045, bois, "hbj", true)      # linteau
+		d = false
 		if not porte:      # appui, sa neige en coussin
 			_boite(a - 0.10, b + 0.10, y0 - 0.07, y0, 0.0, z + 0.09, Color(0.36, 0.345, 0.32, 0.9) if f.genre == 1 or z == PIED else bois, "hbj", true)
-			if h > 0.25: var e := 0.05 + 0.09 * h; _boite(a - 0.05, b + 0.05, y0, y0 + e, 0.02, z + 0.05, NEIGE, "j"); _coussin(a - 0.05, b + 0.05, y0 + e, z + 0.05, 0.02)
-		for s: float in [-1.0, 1.0]:      # volets : planches, deux barres
+			if h > 0.25: var e := 0.05 + 0.09 * h; _boite(a - 0.05, b + 0.05, y0, y0 + e, 0.02, z + 0.05, NEIGE, "j"); d = true; _coussin(a - 0.05, b + 0.05, y0 + e, z + 0.05, 0.02); d = false
+		for s: float in ([-1.0, 1.0] if f.avec else []):      # volets : planches, deux barres
 			var v := xc + s * (hx * 1.5 + 0.05); var va := v - hx * 0.5; var vb := v + hx * 0.5
 			if vb <= 0.0 or va >= L: continue
-			_boite(va, vb, y0 - 0.03, y1 + 0.03, z, z + 0.05, volc)
+			_boite(va, vb, y0 - 0.03, y1 + 0.03, z, z + 0.05, volc); d = true
 			for t: float in [0.18, 0.78]: var y := lerpf(y0, y1, t); _boite(va + 0.04, vb - 0.04, y - 0.045, y + 0.045, z + 0.05, z + 0.078, volc * 0.88 + Color(0, 0, 0, 0.12), "hb", true)
+			d = false
 	## arrondi de neige : du bord avant vers le mur
 	func _coussin(xa: float, xb: float, y: float, z: float, zi: float) -> void:
+		if d != fin: return
 		var n := (Z + Vector3.UP * 1.6).normalized(); var ha := y + 0.035
 		_pt(xa, y, z, Z * 0.7 + Vector3.UP * 0.7, NEIGE, Vector2.ZERO); _pt(xb, y, z, Z * 0.7 + Vector3.UP * 0.7, NEIGE, Vector2.ZERO); _pt(xb - 0.03, ha, lerpf(z, zi, 0.5), Vector3.UP, NEIGE, Vector2.ZERO); _pt(xa + 0.03, ha, lerpf(z, zi, 0.5), Vector3.UP, NEIGE, Vector2.ZERO); _indices(n)
 		_plat(xa + 0.03, xb - 0.03, ha, zi, lerpf(z, zi, 0.5), 1.0, NEIGE)
 
 	## bouts de chevrons sous l'avant-toit ; plus gros et plus espacés sous les pignons (pannes)
 	func _chevrons(f: Dictionary, xa: float, xb: float, bois: Color) -> void:
+		if fin: return
 		var h: Dictionary = f.h; var pignon: bool = f.s > 0.05; var pas := 1.9 if pignon else 0.85; var l := 0.10 if pignon else 0.06; var e := 0.24 if pignon else 0.16; var cb := Color(bois.r * 0.85, bois.g * 0.85, bois.b * 0.85)
 		var i := ceili(xa / pas); var o := O + or_
 		while i * pas < xb:
@@ -232,6 +248,7 @@ class Lot:
 
 	## neige accumulée au pied du mur
 	func _congere(f: Dictionary, xa: float, xb: float) -> void:
+		if fin: return
 		var n := maxi(1, roundi((xb - xa) / 1.5)); var av := []
 		for i in n + 1:
 			var x := lerpf(xa, xb, float(i) / n); var h := 0.12 + 0.34 * Reliefs.hachi(roundi(x * 2.0), 0, f.fac, 9); var p := []
@@ -247,7 +264,7 @@ class Lot:
 		O = f.o - or_; X = f.x; Z = f.z; L = f.L; t0 = f.t0; t1 = f.t1; u2 = Vector2.ZERO; c0 = [0.0, 0.0, 0.0, 0.0]
 		var h: Dictionary = f.h; var n := maxi(1, roundi((xb - xa) / 0.7)); var av := []; var c := Color(Station.NEIGE_TOIT.r, Station.NEIGE_TOIT.g, Station.NEIGE_TOIT.b, 0.95); var o := O + or_
 		var nor := [Vector3.UP, (Vector3.UP + Z * 0.35).normalized(), (Vector3.UP * 0.55 + Z).normalized(), (Z - Vector3.UP * 0.35).normalized(), (Z * 0.3 - Vector3.UP).normalized()]
-		for i in n + 1:
+		for i in (0 if fin else n + 1):
 			var x := lerpf(xa, xb, float(i) / n); var g := _onde(x * 0.45 + f.fac * 7.7) * 0.7 + _onde(x * 1.7 + f.fac * 3.1) * 0.3; var p := []; var d := []
 			for e: Array in [[-0.46, 0.655, -0.45, 0.65], [-0.17, 0.655 + 0.10 * g, -0.40, 0.62], [0.05 + 0.13 * g, 0.50 + 0.07 * g, 0.0, 0.47], [0.09 + 0.17 * g, 0.31 - 0.06 * g, 0.0, 0.34], [0.01, 0.20, 0.0, 0.26]]:
 				var w := o + X * x + Z * float(e[0]); var y := st._roof(h, Vector2(w.x, w.z)) - 0.65 - O.y; p.append(Vector3(x, y + float(e[1]), e[0])); d.append(Z * (float(e[0]) - float(e[2])) + Vector3.UP * (float(e[1]) - float(e[3])))
@@ -256,7 +273,7 @@ class Lot:
 				#  (les quatre faces sont indexées une à une, plus bas)
 				for j in 4: _indices_de(V.size() - 16 + j * 4, nor[j] + nor[j + 1])
 			av = [p, d]
-		if not f.egout: return
+		if not f.egout or not fin: return
 		var k0 := ceili(xa / 0.24)
 		while k0 * 0.24 < xb:
 			var x := k0 * 0.24 + 0.1 * Reliefs.hachi(k0, 1, f.fac, 11); k0 += 1; var g := _onde(x * 0.33 + f.fac * 5.3)
@@ -276,8 +293,9 @@ class Lot:
 	func _balcon(f: Dictionary) -> void:
 		O = f.o - or_; X = f.x; Z = f.z; L = f.L; t0 = 0.0; t1 = 0.0; u2 = Vector2.ZERO; c0 = [0.0, 0.0, 0.0, 0.0]; var w: Color = f.bois; var s := Color(w.r * 0.8, w.g * 0.8, w.b * 0.8); var x := 0.0
 		if f.genre == 0:
-			var n := maxi(2, roundi(L / 0.24)); for i in n: x = (i + 0.5) * L / n; _boite(x - 0.075, x + 0.075, -0.07, 0.94, 1.05, 1.085, w, "j")
+			d = true; var n := maxi(2, roundi(L / 0.24)); for i in n: x = (i + 0.5) * L / n; _boite(x - 0.075, x + 0.075, -0.07, 0.94, 1.05, 1.085, w, "j")
 		else:
 			_boite(0.0, L, 0.84, 0.97, 1.0, 1.11, s, "hbj", true); _boite(0.0, L, 0.12, 0.22, 1.05, 1.10, s, "hb", true)
 			var n := maxi(1, roundi(L / 1.6))
 			for i in n + 1: x = clampf(i * L / n, 0.06, L - 0.06); _boite(x - 0.055, x + 0.055, -0.12, 0.97, 1.0, 1.13, s, "bj"); _boite(x - 0.075, x + 0.075, -0.30, -0.10, EP, 0.98, s, "bj"); _boite(x - 0.06, x + 0.06, -0.62, -0.30, EP, 0.42, s, "bj")
+		d = false

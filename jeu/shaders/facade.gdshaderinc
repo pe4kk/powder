@@ -46,17 +46,17 @@ void fragment() {
 		else alb *= 0.90 + 0.10 * step(0.5, fract(UV.x * 4.0));
 	} else {
 		int fac = int(v_b.x + 0.5), bat = fac / 32; float style = hachi(bat, 1, 0, 1), tir = hachi(bat, 2, 0, 1), graine = fract(float(bat) * 0.377), mod_ = step(v_genre, 0.2), vil = step(0.2, v_genre) * step(v_genre, 0.55), cha = 1.0 - mod_ - vil;
-		float larg = mix(mix(2.7, 4.4, style), mix(2.4, 3.1, style), cha); vec2 g = vec2((UV.x - (v_f.x - v_b.y * larg) * 0.5) / larg, UV.y / 2.9), id = floor(g), p = vec2((fract(g.x) - 0.5) * larg, fract(g.y) * 2.9); int ix = int(id.x), iy = int(id.y);      // travée et étage ; p en mètres dans la case ; les travées sont centrées sur la façade
+		float larg = v_f.x / max(v_b.y, 1.0); vec2 g = vec2(UV.x / larg, UV.y / 2.9), id = floor(g), p = vec2((fract(g.x) - 0.5) * larg, fract(g.y) * 2.9); int ix = int(id.x), iy = int(id.y);      // travée et étage ; p en mètres dans la case ; les travées remplissent la façade
 		float ok = step(0.0, UV.y) * step(0.0, id.x) * step(id.x, v_b.y - 0.5), fade = 1.0 - smoothstep(0.35, 1.0, px), hb = hachi(ix, iy, fac, 3), h = hachi(ix, iy, fac, 4), haut = step(0.5, id.y);
 		// fenêtres : grandes baies (moderne), porte-fenêtre ou fenêtre à volets (village, chalet)
 		int lg = style < 0.4 ? 2 : (style < 0.7 ? 3 : 5), dec = style < 0.55 ? (iy % 2) * (lg / 2) : 0;
 		float balcon = haut * step(hachi((ix + dec) / lg, iy, fac, 5), mix(0.45, 0.8, fract(style * 7.0))), porte = max(mod_ * haut, balcon), hx = mix(mix(0.56, 0.62, vil), larg * 0.5 - 0.24, mod_), y0 = mix(0.92, mix(0.16, 0.26, mod_), porte), y1 = mix(2.12, 2.36, mod_);
-		ok *= step(mix(0.12, 0.05, mod_), hb); float dem = mix(hx * 2.0 + 0.08, hx + 0.12, mod_), xc = UV.x - p.x; ok *= step(id.y * 2.9 + y1 + 0.45, min(toit(xc - dem), toit(xc + dem)));      // pas de fenêtre coupée par le toit
+		ok *= step(mix(0.12, 0.05, mod_), hb); float avec = step(hx * 4.0 + 0.16, larg), dem = mix(hx + 0.2, hx * 2.0 + 0.08, avec * (1.0 - mod_)), xc = UV.x - p.x; ok *= step(id.y * 2.9 + y1 + 0.45, min(toit(xc - dem), toit(xc + dem)));      // pas de fenêtre coupée par le toit
 		vec2 q = p; vec3 vt = vec3(0.0, 0.0, 1.0);
 		if (near > 0.0) { float creux = 0.17 * near * (1.0 - (1.0 - flat_deck) * epais(v_w)); vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vt = vec3(dot(vw, tw), vw.y, max(dot(vw, v_n), 0.12)); q -= vt.xy / vt.z * creux; }      // la vitre est 17 cm derrière le mur ; de près, c'est le mur qui prend de l'épaisseur
 		float trou = cadre(p, hx, y0, y1, a) * ok, fond = cadre(q, hx, y0, y1, a), vitre = trou * cadre(q, hx - 0.07, y0 + 0.08, y1 - 0.07, a);
 		float mont = mix(abs(q.x), abs(abs(q.x) - hx * 0.33), mod_); vitre *= smoothstep(0.030 - a.x, 0.030 + a.x, mont); vitre *= 1.0 - (1.0 - mod_) * (1.0 - porte) * smoothstep(0.022 + a.y, 0.022 - a.y, abs(q.y - mix(y0, y1, 0.58)));      // montants, petit bois
-		float volet = (1.0 - mod_) * ok * cadre(vec2(abs(p.x) - hx * 1.5 - 0.05, p.y), hx * 0.5, y0 - 0.03, y1 + 0.03, a), tour = (1.0 - mod_) * cadre(p, hx + 0.11, y0 - 0.12, y1 + 0.15, a) * ok * (1.0 - trou);
+		float volet = (1.0 - mod_) * avec * ok * cadre(vec2(abs(p.x) - hx * 1.5 - 0.05, p.y), hx * 0.5, y0 - 0.03, y1 + 0.03, a), tour = (1.0 - mod_) * cadre(p, hx + 0.11, y0 - 0.12, y1 + 0.15, a) * ok * (1.0 - trou);
 		// matière du mur
 		float hp = mix(mix(tir < 0.45 ? 0.8 : 2.9, 2.9, vil), 0.75, mod_), socle = step(UV.y, hp), dalle = mod_ * haut * step(p.y, 0.24);
 		float bois_haut = max(cha, max(mod_, vil * step(0.4, tir) * step(v_f.z - 4.6 - v_f.w * v_f.x * 0.25, UV.y))); vec3 bois = mix(c, vec3(0.235, 0.135, 0.080), vil), mur = mix(c, bois, bois_haut), pie = mix(vec3(0.33, 0.305, 0.275), vec3(0.36, 0.355, 0.345), mod_), cadreb = mix(vec3(0.20, 0.115, 0.065), c * 0.55, 0.3);
