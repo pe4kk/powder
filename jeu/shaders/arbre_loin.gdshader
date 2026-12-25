@@ -16,7 +16,7 @@ varying flat float v_loin;
 varying flat vec4 v_air;
 varying flat vec4 v_arbre;      // soleil, clarté, tirage, essence
 varying flat vec3 v_cote;
-varying float v_blanc;
+varying float v_blanc; varying float v_bout;
 void vertex() {
 	int sp = (INSTANCE_CUSTOM.r < 0.0 ? 1 : 0) + (INSTANCE_CUSTOM.a < 0.0 ? 2 : 0);
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), r = abs(INSTANCE_CUSTOM.r), add = floor(r * 0.5), t = fract(o.x * 0.37 + o.z * 0.61);
@@ -34,7 +34,7 @@ void fragment() {
 	ALPHA = t.a * (1.0 + 0.30 * max(0.0, 0.5 * log2(max(dot(ux, ux), dot(uy, uy))))); ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;
 	vec2 e = q.rg * 2.0 - 1.0; vec3 n = v_cote * e.x + vec3(0.0, e.y, 0.0) + cross(v_cote, vec3(0.0, 1.0, 0.0)) * sqrt(max(0.0, 1.0 - dot(e, e)));
 	float s = smoothstep(0.25, 0.75, q.b), occ = q.a; vec3 c = v_arbre.w < 2.5 ? arbre_vert(t.rgb, 0.62, v_arbre.z, v_arbre.y) * (v_arbre.w > 1.5 ? 1.8 : 1.0) : t.rgb * vec3(0.60, 0.67, 0.78);
-	ALBEDO = mix(c * mix(0.30, 1.0, occ), A_NEIGE * mix(0.72, 1.0, occ), s); AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s;
+	ALBEDO = mix(c * mix(0.30, 1.0, occ), arbre_neige(occ), s); AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air;
 }
-void light() { DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * v_arbre.x * arbre_lumiere(NORMAL, LIGHT, VIEW, v_blanc); }
+void light() { DIFFUSE_LIGHT += LIGHT_COLOR * v_arbre.x * arbre_lumiere(NORMAL, LIGHT, VIEW, v_blanc, ATTENUATION, v_bout); }

@@ -73,7 +73,7 @@ func _rings() -> void:
 					elif bi in [1, 2]: r = r.grow_side(SIDE_BOTTOM, 3) if bj == 0 else r.grow_side(SIDE_TOP, 3)
 				var mi := MeshInstance3D.new()
 				mi.mesh = _block(r); mi.material_override = mats[l % mats.size()]
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 3 and not _light else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 2 and not _light else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
 				blocks.append([mi, r, Rect2i(), Vector2.ZERO])
 		rings.append(blocks); _tiles.append({})

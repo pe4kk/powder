@@ -13,8 +13,12 @@ vec3 air_noise_d(vec2 p) {
 	return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx));
 }
 vec3 air_color(vec3 dir, float d) {
-	float s = max(dot(dir, g_sun), 0.0); s = s * s * s;
+	float s = max(dot(dir, g_sun), 0.0); s *= s; s *= s * s;
 	return mix(mix(g_haze.rgb, g_far.rgb, (smoothstep(2600.0, 3400.0, d) + smoothstep(6000.0, 8000.0, d) + smoothstep(12500.0, 15500.0, d) + smoothstep(23000.0, 29000.0, d)) * 0.25), g_glow, s * g_far.a);
+}
+// épaisseur de l'air jusqu'à w : plus dense dans la vallée que sur les crêtes, et chargé de lumière du côté du soleil (ce qui détache les plans à contre-jour)
+float air_part(vec3 w, vec3 cam, vec3 dir, float d) {
+	float s = max(dot(dir, g_sun), 0.0); s *= s; return 1.0 - exp(-d * g_haze.w * exp(clamp(1500.0 - 0.5 * (w.y + cam.y), -1500.0, 700.0) / 1700.0) * (1.0 + s * s * g_far.a * 2.4));
 }
 float air_puff(vec2 q, float L, float l) { float a = abs(air_noise(q / L) * 2.0 - 1.0), b = abs(air_noise(q / l + 7.0) * 2.0 - 1.0); return sqrt(a) * 0.55 + sqrt(b) * 0.30 + 0.05; }
 // le nuage monte-t-il au-dessus de « need » ici ? (air_puff > need, en s'arrêtant dès que la réponse est sûre)
@@ -28,7 +32,7 @@ bool air_under(vec2 q, float need, float L, float l) {
 }
 vec4 air(vec3 w, vec3 cam) {
 	vec3 v = w - cam; float d = length(v); vec3 dir = v / max(d, 0.001);
-	float a = 1.0 - exp(-d * g_haze.w);
+	float a = air_part(w, cam, dir, d);
 	vec4 o = vec4(air_color(dir, d), a);
 	// mer de nuages : le rayon avance dans un vrai relief de nuages, les dos cachent les creux
 	const float R = 120.0;
@@ -64,7 +68,7 @@ vec4 air(vec3 w, vec3 cam) {
 // Version des objets (calculée par sommet, des millions de fois) : même brume, et un simple fondu de hauteur dans la mer de nuages.
 vec4 air_objet(vec3 w, vec3 cam) {
 	vec3 v = w - cam; float d = length(v); vec3 dir = v / max(d, 0.001);
-	vec4 o = vec4(air_color(dir, d), 1.0 - exp(-d * g_haze.w));
+	vec4 o = vec4(air_color(dir, d), air_part(w, cam, dir, d));
 	float k = (1.0 - smoothstep(g_cloud.w - 60.0, g_cloud.w + 50.0, w.y)) * step(g_cloud.w + 120.0, cam.y) * g_cloud_low.a * smoothstep(900.0, 2200.0, d);
 	return vec4(mix(o.rgb, mix(g_cloud_low.rgb, g_cloud.rgb * 1.7, 0.6), k), mix(o.a, 1.0, k));
 }

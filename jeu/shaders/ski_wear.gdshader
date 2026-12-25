@@ -16,6 +16,7 @@ uniform vec3 axe[6];            // le long du membre
 uniform vec3 creux[6];          // vers l'intérieur de l'articulation
 global uniform float g_beau;     // 1 en qualité Haute
 global uniform vec4 g_haze;
+#include "res://shaders/lisere.gdshaderinc"
 varying vec3 rp;
 varying vec3 wn;
 
@@ -91,6 +92,6 @@ void fragment() {
 	ROUGHNESS = rough; SPECULAR = 0.26 * (1.0 - 0.38 * nuit);
 	NORMAL_MAP = n; NORMAL_MAP_DEPTH = part < 2 ? 1.0 + 0.45 * g_beau : 0.6;
 	// Haute : la neige renvoie la lumière par dessous et le ciel par dessus ; à contre-jour, plis et coutures restent lisibles au lieu d'une tache d'encre
-	if (g_beau > 0.5) { vec3 no = normalize(wn); EMISSION = (c * 0.85 + 0.012) * mix(vec3(0.55, 0.52, 0.50), g_haze.rgb, 0.5 + 0.5 * no.y) * (0.35 + 0.65 * no.y * no.y) * ao * (0.45 + 1.1 * k.r) * (1.0 - sn); }
+	if (g_beau > 0.5) { vec3 no = normalize(wn); EMISSION = (c * 0.85 + 0.012) * mix(vec3(0.55, 0.52, 0.50), g_haze.rgb, 0.5 + 0.5 * no.y) * (0.35 + 0.65 * no.y * no.y) * ao * (0.45 + 1.1 * k.r) * (1.0 - sn) + lisere(NORMAL, VIEW, (VIEW_MATRIX * vec4(g_sun, 0.0)).xyz) * (part == 5 ? 0.18 : 0.52) * ao * ao; }
 	RIM = 0.42 * (1.0 - sn) * (1.0 - 0.25 * nuit); RIM_TINT = 0.3;      // liseré de lumière du ciel : le noir se détache toujours
 }

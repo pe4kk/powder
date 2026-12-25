@@ -31,7 +31,7 @@ varying flat vec4 v_arbre;      // soleil, clarté, tirage, neige en plus
 varying flat vec2 v_show;
 varying float v_h;
 varying vec3 v_n;
-varying float v_blanc;
+varying float v_blanc; varying float v_bout;
 varying flat float v_pin;
 void vertex() {
 	v_pin = INSTANCE_CUSTOM.r >= 0.0 && INSTANCE_CUSTOM.a < 0.0 ? 1.0 : 0.0; v_h = COLOR.b * 0.96 + 0.02; vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), t = fract(o.x * 0.37 + o.z * 0.61);
@@ -78,10 +78,10 @@ void fragment() {
 #endif
 	} else { ALPHA = 1.0; c0 = texture(t_eco, UV).rgb; c = c0 * 0.95; s = 0.7 * smoothstep(0.86, 1.04, dot(n.xz, vec2(-0.75, 0.55)) + c.g * 2.4); }
 	ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;
-	ALBEDO = mix(c * mix(0.30, 1.0, occ), A_NEIGE * mix(0.72, 1.0, occ), s); AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s;
+	ALBEDO = mix(c * mix(0.30, 1.0, occ), arbre_neige(occ), s); AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ;
 #ifdef CUISSON
 	vec3 q = cuit == 0 ? pow(c0 * mix(0.72, 1.15, COLOR.b), vec3(1.0 / 2.2)) : cuit == 1 ? vec3(n.xy * 0.5 + 0.5, 1.0) : vec3(s, occ, 1.0); ALBEDO = pow(q, vec3(2.2));      // pour tools/bake_arbres_loin.gd
 #endif
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air;
 }
-void light() { DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * v_arbre.x * arbre_lumiere(NORMAL, LIGHT, VIEW, v_blanc); }
+void light() { DIFFUSE_LIGHT += LIGHT_COLOR * v_arbre.x * arbre_lumiere(NORMAL, LIGHT, VIEW, v_blanc, ATTENUATION, v_bout); }

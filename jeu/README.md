@@ -18,6 +18,13 @@ Place nécessaire : environ 1 Go (Godot + projet + fichiers importés).
 
 Menu → Réglages → Lumière : **Grand bleu**, **Heure dorée** (par défaut), **Crépuscule** ou **Mer de nuages**.
 
+Réglages de lumière : `scripts/mood.gd` (`M` : valeurs de départ des quatre ambiances ; `vraie` : ce que la Haute en fait, à toucher en premier). Ce qui la compose en Haute :
+- lumière d'ambiance tirée du ciel peint, donc orientée : bleue par-dessus, claire par-dessous, où la neige renvoie le soleil (`sol` dans `sky.gdshader`) ;
+- air (`air.gdshaderinc`, commun à tout le décor et à toutes les qualités) : plus dense dans la vallée, plus lumineux du côté du soleil ;
+- arbres à contre-jour (`arbre_lumiere` dans `arbre.gdshaderinc`) : les bouts de branches s'allument, le cœur reste sombre ;
+- liseré du skieur (`lisere.gdshaderinc`, force réglée par `main.gd:_shade` : éteint à l'ombre d'une montagne ou d'un arbre) ;
+- ombre plus profonde sous les arbres (`v_couvert` dans `terrain.gdshader`). Le relief ne projette son ombre en direct que sur les deux anneaux proches : au-delà, `sun_core.png` la contient déjà.
+
 Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre espèces mélangées).
 
 ## Commandes

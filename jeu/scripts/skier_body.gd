@@ -56,7 +56,14 @@ func casque(i: int) -> void:
 		for k in c.mesh.get_surface_count(): c.set_surface_override_material(k, null)
 		_tete.remove_child(c); c.queue_free()
 	for mi: MeshInstance3D in Casques.pieces(i, _lens): mi.transform = _pose_tete; _tete.add_child(mi)
+	_lueur.x = -1.0
 	_show()
+## soleil reçu par le skieur, pour son liseré à contre-jour (lisere.gdshaderinc)
+var _lueur := Vector3(-1, 0, 0)
+func lueur(c: Vector3) -> void:
+	if c.distance_squared_to(_lueur) < 1e-4: return
+	_lueur = c; for nm in _wear: _wear[nm].set_shader_parameter("lueur", c)
+	if _tete != null: for mi: MeshInstance3D in _tete.get_children(): var m := mi.get_surface_override_material(0) as ShaderMaterial; if m != null: m.set_shader_parameter("lueur", c)
 var _pose_tete := Transform3D()         # du repère des vêtements à celui de l'os
 
 ## poudre accrochée au tissu (0..1) et vent (0..1), réglés à chaque image par main.gd

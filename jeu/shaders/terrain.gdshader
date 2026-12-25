@@ -40,6 +40,7 @@ varying float v_mog;     // champ de bosses à proximité
 varying float v_sunlit;
 varying float v_sheen;   // voile brillant face au soleil
 #ifndef LEGER
+varying float v_couvert;   // part du ciel cachée par les arbres : l'ombre d'une forêt est plus profonde que celle d'une montagne
 varying vec3 v_eclat;    // cristaux allumés (SPECULAR_AMOUNT est la force de la lampe, pas celle du matériau)
 #endif
 varying float v_soft;     // 1 = neige : lumière douce qui traverse un peu
@@ -171,7 +172,10 @@ void vertex() {
 	v_nrm = pente(w.xz, o);
 #endif
 	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * (ici ? 14.0 : fm * 0.475));
-	v_bois = ici ? sous_bois * smoothstep(0.6, 4.6, textureLod(woods, core_uv(w.xz), 0.0).r) * smoothstep(260.0, 900.0, cd) * (0.72 + 0.4 * v_big.x) : 0.0;
+	float bois = ici ? smoothstep(0.6, 4.6, textureLod(woods, core_uv(w.xz), 0.0).r) : 0.0; v_bois = sous_bois * bois * smoothstep(260.0, 900.0, cd) * (0.72 + 0.4 * v_big.x);
+#ifndef LEGER
+	v_couvert = bois * (1.0 - smoothstep(260.0, 900.0, cd));
+#endif
 	v_ondes = ici && cd < 2000.0 ? cr_ondes(w.xz, cd) : vec3(0.0);
 	v_air = air_objet(v_world, CAMERA_POSITION_WORLD); }
 }
@@ -434,7 +438,8 @@ void fragment() {
 		nw = normalize(nb + dv - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
 		if (mog > 0.0) alb *= mix(vec3(1.0), vec3(0.80, 0.88, 0.98), bshade * mog);
 		// à l'ombre, la lumière du ciel est la même partout : c'est la teinte seule qui montre le relief, d'où un modelé plus appuyé ; la pente générale compte peu, sinon elle écrase le détail
-		float mo = dot(nb.xz, normalize(g_sun.xz)) * 0.6 * (1.0 - net) - dot(pe, normalize(g_sun.xz)) * mix(2.9, 1.7, clair); mo /= 0.75 + 0.5 * abs(mo); alb *= mix(vec3(1.0 + 0.17 * mo) * vec3(1.0, 1.0 - 0.02 * mo, 1.0 - 0.06 * mo), cr_modele(mo), clair);
+		float cl = clair * (1.0 - 0.65 * v_couvert), mo = dot(nb.xz, normalize(g_sun.xz)) * 0.6 * (1.0 - net) - dot(pe, normalize(g_sun.xz)) * mix(3.2, 1.7, cl);      // cl : sous les arbres aussi
+		mo /= 0.75 + 0.5 * abs(mo); alb *= mix(vec3(1.0 + 0.17 * mo) * vec3(1.0, 1.0 - 0.02 * mo, 1.0 - 0.06 * mo), cr_modele(mo), cl);
 		alb *= teinte_bord(bd, bq.x, clair);
 	}
 #ifdef VIVE
@@ -502,7 +507,7 @@ void fragment() {
 	alb = mix(alb, mix(vec3(0.27, 0.28, 0.19), vec3(0.38, 0.35, 0.25), id), ground * (1.0 - forest * 0.7));
 
 	ALBEDO = alb; EMISSION = vec3(0.30, 0.36, 0.48) * drift * 0.35 * (1.0 - rock);
-	ROUGHNESS = mix(rough, 0.95, max(rock, ground));
+	ROUGHNESS = mix(rough, 0.95, max(rock, ground)); AO = 1.0 - v_couvert * (0.18 - 0.12 * piste);
 	SPECULAR = 0.0;
 	v_sunlit = clair; v_soft = (1.0 - rock) * (1.0 - ground);
 	float mk = mog * (1.0 - smoothstep(300.0, 420.0, dist));
@@ -529,6 +534,6 @@ void light() {
 	DIFFUSE_LIGHT += l * k * mix(vec3(1.0), vec3(0.86, 0.98, 1.16), v_soft * (1.0 - smoothstep(0.0, 0.5, nl))) / PI;      // la neige diffuse la lumière dans sa masse : le passage à l'ombre est un peu plus doux, et glacé
 	// chemin de lumière sous le soleil, rasants qui s'allument à contre-jour, cristaux
 	float f = 1.0 - max(dot(NORMAL, VIEW), 0.0), ct = max(dot(-VIEW, LIGHT), 0.0);
-	SPECULAR_LIGHT += l * (v_soft * k * pow(max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0), 14.0) * 0.050 * v_sheen + v_soft * f * f * ct * ct * ct * 0.22 * vec3(0.95, 0.97, 1.0) + smoothstep(0.0, 0.15, nl) * v_eclat * 2.6);
+	SPECULAR_LIGHT += mix(l, LIGHT_COLOR * ATTENUATION * v_sunlit, 0.6) * v_soft * (k * pow(max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0), 14.0) * 0.12 * v_sheen + f * f * ct * ct * ct * 0.26) + l * smoothstep(0.0, 0.15, nl) * v_eclat * 2.6;      // le reflet garde l'or du soleil que la neige, elle, ne prend pas
 #endif
 }

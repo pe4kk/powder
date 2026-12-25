@@ -10,6 +10,7 @@ uniform int motif = 0;                                // 0 uni, 1 deux tons, 2 b
 uniform float mat_ = 1.0;                             // 1 mat, 0 brillant
 global uniform float g_beau;
 global uniform vec4 g_haze;
+#include "res://shaders/lisere.gdshaderinc"
 varying vec3 wn;
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
@@ -42,5 +43,5 @@ void fragment() {
 	ALBEDO = c * mix(0.45, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.35; ROUGHNESS = rough; SPECULAR = z >= 3 ? 0.18 : 0.45; NORMAL_MAP = n;
 	CLEARCOAT = coat; CLEARCOAT_ROUGHNESS = 0.07;
 	RIM = z > 3 ? 0.35 : z == 3 ? 0.06 : 0.25; RIM_TINT = 0.3;
-	if (g_beau > 0.5) { vec3 no = normalize(wn); EMISSION = (c * 0.7 + 0.008) * mix(vec3(0.55, 0.52, 0.50), g_haze.rgb, 0.5 + 0.5 * no.y) * (0.35 + 0.65 * no.y * no.y) * ao * 0.55; }      // Haute : renvoi de la neige et du ciel, comme la tenue
+	if (g_beau > 0.5) { vec3 no = normalize(wn); EMISSION = (c * 0.7 + 0.008) * mix(vec3(0.55, 0.52, 0.50), g_haze.rgb, 0.5 + 0.5 * no.y) * (0.35 + 0.65 * no.y * no.y) * ao * 0.55 + lisere(NORMAL, VIEW, (VIEW_MATRIX * vec4(g_sun, 0.0)).xyz) * 0.45; }      // Haute : renvoi de la neige et du ciel, comme la tenue
 }

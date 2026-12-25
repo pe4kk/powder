@@ -1362,6 +1362,11 @@ func _shade(dt: float) -> void:
 		_screen = MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(7, 7, 0.1); _screen.mesh = b; _screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(_screen)
 	_screen.visible = _shade_k > 0.0
 	if _screen.visible: _screen.global_basis = sun.global_basis; _screen.global_position = v_pos + d * 9.0 + sun.global_basis.x * 7.5 * (1.0 - _shade_k)
+	if _q.neige > 2:      # liseré du skieur à contre-jour : éteint dans l'ombre d'une montagne ou d'un arbre
+		if _shade_t == 0.2: _eclaire = forest.sunlit(v_pos + Vector3(0, 0.9, 0), d)
+		_eclat = lerpf(_eclat, _eclaire * (1.0 - _shade_k), 1.0 - exp(-7.0 * dt)); body.lueur(Mood._v3(sun.light_color) * sun.light_energy * snappedf(_eclat, 0.02))
+var _eclaire := 1.0
+var _eclat := 1.0
 
 ## ligne de découverte, en bas de l'écran ; une nouvelle remplace la précédente
 var hud_find: Label
