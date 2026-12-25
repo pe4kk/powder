@@ -110,6 +110,14 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Arbres qu'on touche** (demandé le 2026-12-25) : une vraie collision, qui correspond à l'arbre qu'on voit (tronc dur, feuillage qu'on traverse), et un feuillage qui bouge quand on passe dedans, « comme il devrait » : il plie dans le sens du passage, revient en se balançant. Fait le 2026-12-25, attendre son avis.
 - **Skieur plus vivant** (demandé le 2026-12-25) : le corps réagit (jambes qui encaissent les bosses, vrai angle dans les virages, bras qui protège dans les branches, rattrapages quand il est déséquilibré) et les vêtements vivent (plis, tissu qui flotte avec la vitesse). Film avant/après accepté le 2026-12-25, avec **un noir un peu plus foncé** que dans le film ; installé, attendre son avis en jeu. La caméra est bien comme elle est : ne pas y toucher.
 - **Collisions et chutes plus réalistes** (demandé le 2026-12-25) : « surtout les collisions en général » ; les chutes plus réalistes, mais **pas plus dérangeantes** : ni plus fréquentes, ni plus longues. Film avant/après d'abord. Retour sur le film (2026-12-25) : « parfois il se désarticule, son corps rentre dans lui-même » : règle, le corps ne se traverse jamais et ne plie que comme un vrai corps.
+- **Demandes du 2026-12-25 au soir** (ce qui est fait est dit dans le journal), dans cet ordre :
+  1. **bosses** : les chutes n'y ont « pas beaucoup de sens » : on tombe « secoué par les bosses » en appuyant sur la touche avant alors qu'on est à côté du champ, ou sur du plat sans que rien ne se soit passé ; et l'on passe tout droit en alternant gauche et droite sans vrais virages. Règle : une chute a toujours une cause visible, et jamais le seul fait d'appuyer sur une touche ;
+  2. **plus libre en l'air** : c'est au joueur de rater. S'il continue d'appuyer pendant un 360 après avoir fait le 180, le jeu ne doit pas arrêter la rotation à sa place ;
+  3. **figures qui finissent sur un câble ou un rail** : comptées, et un peu mieux payées que sur la neige ;
+  4. **« disque » autour du skieur dans les sapins** (les arbres s'effacent pour qu'on le voie) : une option pour l'enlever, dans les réglages ;
+  5. **traces de ski gardées** d'une partie à l'autre, et mises en commun entre tous ceux qui ont joué, même après avoir quitté ;
+  6. **bâtiments plus réalistes** : ils « font tache » dans le paysage ;
+  7. **lumière et ombres** : gros chantier, encore plus réaliste, tout en optimisant.
 - **PC de son ami, sans carte graphique** (redemandé le 2026-12-25) : continuer l'optimisation, pour qu'il puisse jouer avec des graphismes « un tout petit peu au-dessus » de Très légère. Le gain sert donc à la fluidité (but 40 images/s) puis à embellir un peu Très légère, ou à rendre Légère jouable chez lui.
 - **Refusé pour l'instant** : le mode photo.
 - **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
