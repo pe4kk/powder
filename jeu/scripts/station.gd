@@ -538,9 +538,9 @@ func finish() -> void:
 
 const VILLAGE := Vector2(2440, 1880)      # Arc 1950, bâti comme un village savoyard ; 1600, 1800 et 2000 : longs immeubles de bois sombre et de béton
 ## couleurs de façade par genre ; l'alpha dit le genre à building.gdshader (0 moderne, 0,4 village, 0,7 chalet, 1 boiserie en relief)
-const GENRES := [[Color(0.150, 0.090, 0.056, 0.0), Color(0.200, 0.122, 0.074, 0.0), Color(0.125, 0.082, 0.056, 0.0), Color(0.235, 0.150, 0.094, 0.0)],
+const GENRES := [[Color(0.122, 0.066, 0.037, 0.0), Color(0.152, 0.083, 0.045, 0.0), Color(0.102, 0.060, 0.037, 0.0), Color(0.170, 0.097, 0.054, 0.0)],
 	[Color(0.52, 0.40, 0.27, 0.4), Color(0.56, 0.49, 0.39, 0.4), Color(0.43, 0.27, 0.18, 0.4), Color(0.50, 0.45, 0.38, 0.4)],
-	[Color(0.255, 0.148, 0.086, 0.7), Color(0.190, 0.114, 0.070, 0.7), Color(0.300, 0.190, 0.115, 0.7), Color(0.225, 0.160, 0.110, 0.7)]]
+	[Color(0.235, 0.125, 0.066, 0.7), Color(0.170, 0.092, 0.051, 0.7), Color(0.265, 0.150, 0.082, 0.7), Color(0.200, 0.128, 0.080, 0.7)]]
 const NEIGE_TOIT := Color(0.90, 0.93, 0.98)
 
 ## formes seulement (ni nœud ni carte graphique : peut tourner sur un autre cœur) : [case, façades, toits]

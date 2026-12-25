@@ -53,8 +53,14 @@ class M:
         Q.append(P[-1]); d = (Q[-1] - Q[0]).normalized(); side = Vector((1, 0, 0)) if abs(d.x) < .8 else Vector((0, 1, 0)); return s.limb([(q, r, r) for q in Q], col, n, side)
     def coque(s, rings, col, n=36, e=5.0):
         """caisse arrondie : anneaux (z, demi-largeur, demi-longueur) en superellipse ; col : couleur, ou fonction (angle 0..1, hauteur) -> couleur ou None (pas de face)"""
-        R = []; f = lambda v: math.copysign(abs(v) ** (2 / e), v)
-        for z, a, b in rings: R.append([Vector((f(math.cos(k / n * math.tau)) * a, f(math.sin(k / n * math.tau)) * b, z)) for k in range(n)])
+        R = []; f = lambda v: math.copysign(abs(v) ** (2 / e), v); D = [Vector((f(math.cos(k / 2000 * math.tau)), f(math.sin(k / 2000 * math.tau)))) for k in range(2001)]
+        L = [0.0]      # points répartis sur tout le tour, un peu plus serrés dans les angles : un pan plat sans sommets faisait des reflets en triangles
+        for i in range(2000): d = D[i + 1] - D[i]; g = D[(i + 2) % 2000] - D[(i + 1) % 2000]; L.append(L[-1] + d.length + .45 * (d.angle(g) if d.length > 1e-9 and g.length > 1e-9 else 0))
+        U = []; i = 0
+        for k in range(n):
+            while L[i + 1] < k / n * L[-1]: i += 1
+            U.append(D[i])
+        for z, a, b in rings: R.append([Vector((q.x * a, q.y * b, z)) for q in U])
         for A, B in zip(R, R[1:]):
             for k in range(n):
                 l = (k + 1) % n; c = col((A[k] + A[l] + B[k] + B[l]) / 4) if callable(col) else col
@@ -142,7 +148,7 @@ def cabine(name, w, l, z0, z1, n, porte, loin=False):
         return KEY
     m.coque([(z, a * k, b * q) for z, k, q in ring], teinte, n, 5.0)
     if loin: m.rod((0, 0, 0), (0, 0, z1), .05, STEEL, 4); m.done(name, True); return
-    k = .972; m.coque([(v0 - .04, a * k, b * k), ((v0 + v1) / 2, a * k * .995, b * k * .995), (v1 + .04, a * k * .95, b * k * .958)], VITRE, n, 5.0)      # vitres, 3 cm derrière l'ossature
+    k = .972; m.coque([(v0 - .04 + (v1 - v0 + .08) * t, a * k * (1 - .05 * t * t), b * k * (1 - .042 * t * t)) for t in (0, .2, .4, .6, .8, 1)], VITRE, n, 5.0)      # vitres, 3 cm derrière l'ossature
     for z, q in ((v0, 1.006), (v1, .962)): m.coque([(z - .030, a * q, b * q), (z - .030, a * q * 1.004, b * q * 1.004), (z + .030, a * q * 1.004, b * q * 1.004), (z + .030, a * q * .985, b * q * .985)], GOMME, n, 5.0)      # joints
     m.coque([(z0 + .17, a * .985, b * .985), (z0 + .17, a * 1.012, b * 1.012), (z0 + .24, a * 1.018, b * 1.018), (z0 + .31, a * 1.012, b * 1.012), (z0 + .31, a * .985, b * .985)], GOMME, n, 5.0)      # bourrelet de protection
     for q in (-porte / 2, 0, porte / 2): m.box((a * 1.0, q, (z0 + .2 + v1) / 2), (.022, .045 if q else .030, v1 - z0 - .2), GOMME)      # porte à deux vantaux

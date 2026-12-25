@@ -28,11 +28,11 @@ void fragment() {
 		else alb *= 0.90 + 0.10 * step(0.5, fract(UV.x * 4.0));
 	} else {
 		float style = hash12(vec2(v_b.x * 37.0, 4.0)), tir = hash12(vec2(v_b.x * 53.0, 9.0)), mod_ = step(v_genre, 0.2), vil = step(0.2, v_genre) * step(v_genre, 0.55), cha = 1.0 - mod_ - vil;
-		float larg = mix(2.7, 4.4, style); vec2 g = vec2(UV.x / larg, UV.y / 2.9), id = floor(g), p = vec2((fract(g.x) - 0.5) * larg, fract(g.y) * 2.9);      // travée et étage ; p en mètres dans la case
+		float larg = mix(mix(2.7, 4.4, style), mix(2.4, 3.1, style), cha); vec2 g = vec2(UV.x / larg, UV.y / 2.9), id = floor(g), p = vec2((fract(g.x) - 0.5) * larg, fract(g.y) * 2.9);      // travée et étage ; p en mètres dans la case
 		float ok = step(0.0, UV.y) * step((id.y + 1.0) * 2.9, v_b.y - 0.7), fade = 1.0 - smoothstep(0.35, 1.0, px), hb = hash12(id + v_b.x * 19.0), h = hash12(id + v_b.x * 71.0), haut = step(0.5, id.y);
 		// fenêtres : grandes baies (moderne), porte-fenêtre ou fenêtre à volets (village, chalet)
-		float porte = max(mod_ * haut, step(0.62, hash12(vec2(id.y * 5.0, floor(g.x * 0.5) + v_b.x * 91.0))) * haut), hx = mix(mix(0.46, 0.62, vil), larg * 0.5 - 0.24, mod_), y0 = mix(0.92, 0.16, porte), y1 = mix(2.12, 2.36, mod_);
-		ok *= step(mix(0.24, 0.05, mod_), hb);
+		float porte = max(mod_ * haut, step(0.62, hash12(vec2(id.y * 5.0, floor(g.x * 0.5) + v_b.x * 91.0))) * haut), hx = mix(mix(0.56, 0.62, vil), larg * 0.5 - 0.24, mod_), y0 = mix(0.92, 0.16, porte), y1 = mix(2.12, 2.36, mod_);
+		ok *= step(mix(0.12, 0.05, mod_), hb);
 		vec2 q = p; vec3 vt = vec3(0.0, 0.0, 1.0);
 		if (near > 0.0) { vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vt = vec3(dot(vw, tw), vw.y, max(dot(vw, v_n), 0.12)); q -= vt.xy / vt.z * 0.17 * near; }      // la vitre est 17 cm derrière le mur
 		float trou = cadre(p, hx, y0, y1, a) * ok, fond = cadre(q, hx, y0, y1, a), vitre = trou * cadre(q, hx - 0.07, y0 + 0.08, y1 - 0.07, a);
@@ -41,7 +41,7 @@ void fragment() {
 		// matière du mur
 		float hp = mix(mix(1.0 + 1.6 * step(0.45, tir), 2.9, vil), 0.75, mod_), socle = step(UV.y, hp), dalle = mod_ * haut * step(p.y, 0.24);
 		float bois_haut = max(cha, max(mod_, vil * step(0.4, tir) * step(v_b.y - 4.6, UV.y))); vec3 bois = mix(c, vec3(0.235, 0.135, 0.080), vil), mur = mix(c, bois, bois_haut), pie = mix(vec3(0.33, 0.305, 0.275), vec3(0.36, 0.355, 0.345), mod_), cadreb = mix(vec3(0.20, 0.115, 0.065), c * 0.55, 0.3);
-		mur = mix(mur, vec3(0.37, 0.365, 0.355), dalle); mur = mix(mur, pie, socle);
+		mur = mix(mur, vec3(0.27, 0.262, 0.25), dalle); mur = mix(mur, pie, socle);
 		vec3 volc = tir < 0.35 ? vec3(0.17, 0.095, 0.055) : (tir < 0.6 ? vec3(0.075, 0.12, 0.085) : (tir < 0.8 ? vec3(0.24, 0.055, 0.040) : vec3(0.27, 0.19, 0.12)));
 		if (g_beau > 0.5) {
 			vec3 t; float f = 0.0; vec2 u = UV + v_b.x * 37.0;
@@ -50,9 +50,9 @@ void fragment() {
 			else if (max(dalle, max(socle, 1.0 - bois_haut)) > 0.5) { t = textureGrad(crepi, u / 2.6, dx / 2.6, dy / 2.6).rgb; f = 0.8; }
 			else if (style < 0.5 && mod_ < 0.5) { t = textureGrad(planches, u / 1.9, dx / 1.9, dy / 1.9).rgb; f = 0.9; }
 			else { t = textureGrad(bardage, u * vec2(1.0, -1.0) / 1.57, dx * vec2(1.0, -1.0) / 1.57, dy * vec2(1.0, -1.0) / 1.57).rgb; f = 1.0; }
-			k = (t.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * f * (1.0 - smoothstep(0.01, 0.06, px)); mur *= t.b * 2.0; volc *= t.b * 2.0; cadreb *= t.b * 2.0;
+			k = (t.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * f * (1.0 - smoothstep(0.01, 0.06, px)); mur *= t.b * 2.0; volc *= t.b * 2.0; if (tour > 0.5) cadreb *= t.b * 2.0;
 			float usure = air_noise(u * vec2(0.55, 0.16)), coule = smoothstep(0.35, 0.9, air_noise(vec2(u.x * 3.1, u.y * 0.35))) * smoothstep(1.2, 2.8, p.y + 1.6 * haut);      // le bois grise au soleil, l'eau coule sous les appuis
-			mur *= 0.86 + 0.28 * usure; mur = mix(mur, vec3(dot(mur, vec3(0.35, 0.45, 0.20))) * vec3(1.03, 1.0, 0.96), bois_haut * (1.0 - socle) * 0.45 * usure); mur *= 1.0 - 0.13 * coule;
+			mur *= 0.86 + 0.28 * usure; mur = mix(mur, vec3(dot(mur, vec3(0.35, 0.45, 0.20))) * vec3(1.03, 1.0, 0.96), bois_haut * (1.0 - socle) * 0.26 * usure); mur *= 1.0 - 0.13 * coule;
 		} else if (px < 0.12) mur *= 1.0 - 0.13 * bois_haut * (1.0 - socle) * step(0.5, fract(UV.y * 2.5));
 		// derrière la vitre
 		vec3 verre = mix(vec3(0.035, 0.05, 0.07), vec3(0.10, 0.13, 0.16), h * h); float on = step(mix(0.93, 0.62, g_mood.z), h), hb2 = hash12(id * 1.7 + v_b.x * 31.0), rid = step(0.45, hb2) * smoothstep(hx * 0.52 - a.x, hx * 0.52 + a.x, abs(q.x + (hb2 - 0.7) * 0.3 * hx));
