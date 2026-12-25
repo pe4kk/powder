@@ -258,7 +258,7 @@ func _lift(l: Dictionary) -> void:
 	# véhicules
 	# [au loin (simplifié, sans ombre) vide, au loin occupé, de près vide, de près occupé 1 et 2]
 	var six: bool = l["name"] in SIX
-	var names := ["Perche"] if drag else ([("Benne" if tram else "Cabine")] if cabin else (["Siege6_l0", "Siege6_l1", "Siege6_0", "Siege6_1", "Siege6_2"] if six else ["Siege4_l0", "Siege4_l1", "Siege4_0", "Siege4_1", "Siege4_2"]))
+	var names := ["Perche"] if drag else ((["Benne"] if tram else ["Cabine_l0", "Cabine"]) if cabin else (["Siege6_l0", "Siege6_l1", "Siege6_0", "Siege6_1", "Siege6_2"] if six else ["Siege4_l0", "Siege4_l1", "Siege4_0", "Siege4_1", "Siege4_2"]))
 	var total := cum[-1]
 	var n := 2 if tram else int(total / (12.0 if drag else (55.0 if cabin else 24.0)))
 	var mms: Array[MultiMesh] = []
@@ -506,7 +506,8 @@ func update(dt: float, cam: Vector3) -> void:
 			if multi:
 				# à la montée : sièges occupés ; à la descente : sièges vides
 				var full: bool = s < l.half and i % 5 != 4
-				if d2 < close * close: v = (3 + i % 2) if full else 2
+				if l.mms.size() == 2: v = int(d2 < close * close * 1.7)      # cabines : simplifiée au loin, détaillée de près
+				elif d2 < close * close: v = (3 + i % 2) if full else 2
 				else: v = 1 if full and d2 < sobre * sobre else 0
 			l.mms[v].set_instance_transform(used[v], tr); used[v] += 1
 			s += step
