@@ -15,7 +15,7 @@ Le détail est dans git (`git log`).
 - **Spectateur** (`spectateur.gd`) : F ou le menu ; derrière l'ami ou par ses yeux, sa vitesse, sa carte, ses figures ; notre skieur attend et retrouve son élan. Format du réseau inchangé : les versions d'avant peuvent encore jouer avec.
 - **Pseudos** : page à part, gardé d'une partie à l'autre, au hasard au départ ; changer de nom ou de tenue en route se voit tout de suite chez les autres (la tenue ne suivait pas).
 - **Légendaire** : sixième niveau de fête et de difficulté (Quad Cork 1440 et 1800, 2880, Switch Triple Cork 1440), aurore boréale et accord `bravo_5`.
-- Réglages : la page dépassait en bas, trois lignes passées à droite. Vérifié : `amis`, `reseau`, `camera` (69 030 images, aucun mur), `cadrage`, `regard`, `menu`, `fete`, `etats`, `libre`, `camera_bosses`, `siege_etats`, `telesiege`. Pas essayé : une vraie souris sous Windows, un vrai ami par Internet.
+- Réglages : la page dépassait en bas, trois lignes passées à droite. Vérifié : `amis`, `reseau`, `camera` (69 030 images, aucun mur), `cadrage`, `regard`, `menu`, `fete`, `etats`, `libre`, `camera_bosses`, `telesiege` ; `siege_etats` : 1 défaut déjà là avant (debout sur le câble de la ligne 5, vers 687 m, le pylône fait tomber). Pas essayé : une vraie souris sous Windows, un vrai ami par Internet.
 
 ## 2026-12-25 · Montagnes du fond et paysage lointain
 - Au-delà de la zone skiable (`loin.gd`, `loin*.gdshader`, `tools/make_loin.py`) : vrai relief, vraies forêts et vraies roches tirés des données de l'IGN, 97 000 arbres au bord ; la zone skiable vue de loin prend les mêmes couleurs. Relief proche et glisse inchangés.
