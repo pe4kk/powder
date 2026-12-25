@@ -931,7 +931,8 @@ func _update_body(dt: float) -> void:
 		var w := smoothstep(0.0, 0.10, skier.doll.t)
 		if skier.rising: w = smoothstep(0.12, 1.0, skier.crash_t / Skier.RISE)
 		body.pose_doll(skier.doll, _vu, w, skier.doll.released and not (skier.rising and skier.crash_t < 0.6 * Skier.RISE), dt)
-		if vive.actif: body.global_position.y -= 0.24 * w * (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - smoothstep(0.2, 0.9, v_pos.y - core.height(v_pos.x, v_pos.z)))      # couché dans le creux qu'il fait (neige_vive.gd), pas posé dessus ; ni sur un toit ni en l'air
+		var bas := 0.24 * w * (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - smoothstep(0.2, 0.9, v_pos.y - core.height(v_pos.x, v_pos.z))) if vive.actif else 0.0; body.global_position.y -= bas      # couché dans le creux qu'il fait (neige_vive.gd), pas posé dessus ; ni sur un toit ni en l'air
+		if body._off: for k in 2: (body.skis[k].get_child(0) as Node3D).global_position.y += bas * 0.95      # skis déchaussés : ils glissent presque en surface
 
 ## en arrière : il regarde par-dessus l'épaule du côté où il tourne ; prévenu une seule fois de la façon d'en sortir
 var _back_t := 0.0

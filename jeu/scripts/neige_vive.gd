@@ -159,6 +159,7 @@ var _nn := NOTES
 var _membres := {}                   # membre -> [a, b, touchait la neige, hauteur, appui de chaque bout]
 var _flanc := Vector2.INF            # bords gauche et droit du sillon du corps, lissés
 var _gise := false                   # la forme finale est imprimée
+var _libres := false                 # skis déchaussés
 var _tour := 0
 var _pres := false
 var creuse_t := 0.0                  # total tassé par le corps depuis le début de la chute (contrôles automatiques)
@@ -191,10 +192,15 @@ func _etale(item: RID, m: ArrayMesh, c: Vector2) -> void:
 func tombe(l: Array[Vector3], libres: Array, prof: float, vel: Vector3, dt: float) -> void:
 	if not actif: return
 	if _membres.is_empty(): _gise = false; creuse_t = 0.0; sillage.cut()
+	if libres.size() > 0 and not _libres: _membres.erase(13); _membres.erase(14)
+	_libres = libres.size() > 0
 	var v := PackedVector3Array(); var u := PackedFloat32Array(); var fond := int(lerpf(0.03, FOND, prof) * 1000.0); var sp := vel.length(); var fini := sp < 0.7 and not _gise and _membres.size() > 0; if fini: _gise = true
 	elif sp > 2.0: _gise = false
 	var tous := MEMBRES.duplicate(); var ps := l.duplicate()
-	for f in libres: var c := Vector3(sin(f[2]), 0, cos(f[2])); tous.append([ps.size(), ps.size() + 1, 0.05, 0.06, 0.10]); ps.append(f[0] - c * 0.75 + Vector3(0, 0.02, 0)); ps.append(f[0] + c * 0.9 + Vector3(0, 0.02, 0))
+	if libres.size() > 0: tous.resize(13)      # plus rien au pied : les skis marquent là où ils glissent, chacun de son côté
+	for s in libres.size():
+		var f: Array = libres[s]; var c := Vector3(sin(f[2]), 0, cos(f[2])); var saut := maxf(0.0, f[0].y - _core.height(f[0].x, f[0].z)); tous.append([ps.size(), ps.size() + 1, 0.05, 0.06, 0.04])
+		for q: Vector3 in [f[0] - c * 0.75, f[0] + c * 0.9]: ps.append(Vector3(q.x, _core.height(q.x, q.z) + saut + 0.02, q.z))
 	var x := Vector2(_sens.y, -_sens.x); var o := Vector2.ZERO; var g0 := INF; var g1 := -INF; var pose := 0
 	o = Vector2((l[Ragdoll.HIP].x + l[Ragdoll.SHO_L].x) * 0.5, (l[Ragdoll.HIP].z + l[Ragdoll.SHO_L].z) * 0.5)
 	for k in tous.size():
