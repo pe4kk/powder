@@ -29,7 +29,7 @@ float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 void vertex() {
 	rp = VERTEX;
 	wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	if (part != 2 && part < 4) {
+	if (part != 2 && part < 4 && PROJECTION_MATRIX[3][3] < 0.5) {      // pas dans l'ombre du soleil (vue sans perspective) : à cette taille, rien ne s'y verrait
 		vec3 g = vec3(0.0); float h = 0.0, ample = smoothstep(0.25, 0.85, COLOR.r);
 		// tissu dans l'air de la course : plaqué devant, il se gonfle et ondule du côté abrité ; les vagues filent avec le vent. Calculé sur la place du point, sans rupture aux coutures
 		if (vent > 0.0) {
@@ -67,8 +67,9 @@ void fragment() {
 	if (part == 4) { vec2 q = vec2(atan(rp.x, rp.z) * 0.09, rp.y) / 0.0042; float rib = abs(sin(q.x * 3.14159)); c *= 0.70 + 0.45 * rib * (0.75 + 0.25 * sin(q.y * 6.2832 + 3.14159 * floor(q.x))); rough = 0.95; n.x += cos(q.x * 6.2832) * 0.10; }
 	if (part == 2) { float g = vn3(rp * 420.0); c *= 0.80 + 0.4 * g; rough = 0.50 + 0.22 * g; }
 	if (part == 5 && sm == 1) c *= 0.85 + 0.3 * step(0.5, fract(UV.y * 330.0));
-	// un vrai tissu noir renvoie encore 3 ou 4 % de la lumière : en dessous, les plis disparaissent ; les couleurs vives ne changent pas
-	float clair = dot(c, vec3(0.3, 0.5, 0.2)); if (part != 5 || sm == 0) c += vec3(0.0072, 0.0079, 0.0094) * (0.55 + 0.9 * k.r) * (1.0 - smoothstep(0.0, 0.07, clair));
+	// tenue noire : bien noire, avec juste assez de reflet pour que les plis se lisent ; les couleurs vives ne changent pas
+	float nuit = 1.0 - smoothstep(0.0, 0.07, dot(c, vec3(0.3, 0.5, 0.2)));      // 1 : tissu noir
+	if (part != 5 || sm == 0) { if (g_beau > 0.5) c = c * (1.0 - 0.28 * nuit) + vec3(0.0024, 0.0028, 0.0037) * (0.55 + 0.9 * k.r) * nuit; else { c += vec3(0.0036, 0.0041, 0.0050) * (0.55 + 0.9 * k.r) * nuit; nuit = 0.0; } }      // sans la lumière du ciel de la Haute, le même noir ferait une tache
 	float ao = mix(0.35, 1.0, smoothstep(0.05, 0.75, COLOR.r));
 	// poudre accrochée au tissu : motif posé sur les UV (m, en mètres), jamais sur rp, qui suit la pose et ferait glisser les grains
 	float bas = part == 1 ? 1.0 - smoothstep(0.06, 0.60, 1.06 - UV.y * 0.98) : 0.0;
@@ -87,9 +88,9 @@ void fragment() {
 	c = mix(c, vec3(0.86, 0.90, 0.96), sn); rough = mix(rough, 0.92, sn);
 	ALBEDO = c * (FRONT_FACING ? 1.0 : 0.4);
 	AO = ao; AO_LIGHT_AFFECT = 0.55;
-	ROUGHNESS = rough; SPECULAR = 0.26;
+	ROUGHNESS = rough; SPECULAR = 0.26 * (1.0 - 0.38 * nuit);
 	NORMAL_MAP = n; NORMAL_MAP_DEPTH = part < 2 ? 1.0 + 0.45 * g_beau : 0.6;
 	// Haute : la neige renvoie la lumière par dessous et le ciel par dessus ; à contre-jour, plis et coutures restent lisibles au lieu d'une tache d'encre
 	if (g_beau > 0.5) { vec3 no = normalize(wn); EMISSION = (c * 0.85 + 0.012) * mix(vec3(0.55, 0.52, 0.50), g_haze.rgb, 0.5 + 0.5 * no.y) * (0.35 + 0.65 * no.y * no.y) * ao * (0.45 + 1.1 * k.r) * (1.0 - sn); }
-	RIM = 0.42 * (1.0 - sn); RIM_TINT = 0.3;      // liseré de lumière du ciel : le noir se détache toujours
+	RIM = 0.42 * (1.0 - sn) * (1.0 - 0.25 * nuit); RIM_TINT = 0.3;      // liseré de lumière du ciel : le noir se détache toujours
 }

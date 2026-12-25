@@ -3,11 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2026-12-25 · Skieur plus vivant : le corps réagit, les vêtements bougent (sur la branche, attend son accord)
+## 2026-12-25 · Skieur plus vivant : le corps réagit, les vêtements bougent
+- Film avant/après accepté ; il a demandé un noir un peu plus foncé que dans le film : fait (couleur et reflet du tissu noir baissés, tenues de couleur inchangées).
 - **Corps** (`vivant.gd`, lu par `SkierBody.pose`) : poids et retard du buste, des bras et des jambes ; en virage, épaules presque à plat et jambes couchées, main extérieure vers la neige ; en saut, il se ramasse puis tend les jambes ; avant-bras devant le visage dans les branches ; rattrapage d'un seul bras. Corrigé : c'est le ski intérieur qui avance en virage, c'était l'autre. La glisse et la caméra ne changent pas.
-- **Tissu** (`ski_wear.gdshader`) : ondule du côté abrité du vent, plis aux genoux, coudes et hanches selon la flexion, noir un peu plus clair pour qu'on voie les formes.
-- Vérifié : `etats`, `batons`, `arriere`, `amis`, `hasard` 1 à 3, sans défaut ; `corps`, à peu près comme avant (bâton à travers un ski 13 fois contre 11, main dans la jambe 14 contre 22). Images en Haute et en Très légère mobile. Pas joué à la main.
-- Reste : les amis et les autres skieurs gardent l'ancienne pose ; coût à mesurer.
+- **Tissu** (`ski_wear.gdshader`) : ondule du côté abrité du vent, plis aux genoux, coudes et hanches selon la flexion.
+- **Coût**, rendu logiciel, ancienne et nouvelle version en alternance : Haute, piste, trois passages, 2 413 ms en moyenne des deux côtés ; Très légère, 280 → 283 et 476 → 486 ms, dans le bruit (mesuré avant d'enlever le tissu des ombres) ; processeur, 0,05 ms par image. Pas mesuré sur une vraie carte.
+- Vérifié sans défaut : `etats`, `batons`, `arriere`, `amis`, `hasard` 1 à 4, `traces`, `empreintes`, `feuillage`, `menu`, `voie`, `passants`, `chutes` (sapins) ; `chutes` (creux), 4 départs lents et 1 saut de position, et `envol`, 2 sauts de position : déjà là avant ; `figures_neuves`, seul le 3240, retiré du jeu, n'est jamais posé ; `corps`, à peu près comme avant (bâton à travers un ski 13 fois contre 11, main dans la jambe 14 contre 22). Images en Haute et en Très légère mobile. Pas joué à la main.
+- Reste : les amis et les autres skieurs gardent l'ancienne pose ; chutes un peu plus réalistes, à voir avec lui.
 
 ## 2026-12-25 · Arbres qu'on touche : vrai tronc, feuillage qui bouge
 - **Collision** : avant, un cylindre invisible de 1,3 m arrêtait net au milieu des branches. Maintenant seul le tronc dessiné arrête (environ 34 cm de rayon pour un sapin de 19 m) ; le feuillage se traverse et freine, plus fort près du tronc, à la forme de chaque essence. Même règle pour le corps qui tombe.
