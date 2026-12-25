@@ -9,27 +9,27 @@ render_mode cull_back, depth_draw_opaque;
 global uniform float g_beau;          // 1 en qualité Haute
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;    // ombres des montagnes, une ambiance par canal
-uniform sampler2D sun_mid : filter_linear, repeat_disable;
-uniform sampler2D sun_far : filter_linear, repeat_disable;
 
 uniform sampler2D core_h : filter_linear, repeat_disable;   // 4096², 2 m
 uniform sampler2D mid_h : filter_linear, repeat_disable;    // 1024², ±8192 m
-uniform sampler2D far_h : filter_linear, repeat_disable;    // 2048², ±40960 m
 uniform float mid_half = 8192.0;
-uniform float far_half = 40960.0;
 uniform sampler2D glow_map : filter_linear, repeat_disable;
 uniform sampler2D core_mask : filter_linear_mipmap, repeat_disable;   // R piste, G forêt, B Mont-Blanc, A bâtiments (R et G seulement en version légère)
 uniform sampler2D mogul : filter_linear, repeat_disable;              // bosses, aspérités, rebords à 1 m, par pages de 64 m + 2 m de marge : R hauteur / 1,2 m, A zone de bosses
 uniform sampler2D mogul_at : filter_nearest, repeat_disable;          // numéro de page sur 16 bits (0 : rien)
 uniform sampler2D mogul_near : filter_linear, repeat_disable;         // présence à proximité, carrés de 8 m
-uniform sampler2D mid_forest : filter_linear_mipmap, repeat_disable;
 uniform sampler2D groom : filter_linear, repeat_disable;              // R distance signée à l'axe de piste, G validité
 uniform sampler2D core_tint : filter_nearest, repeat_disable;         // une teinte par facette
-uniform sampler2D mid_tint : filter_nearest, repeat_disable;
 uniform float sous_bois = 0.38;       // forêt au loin : ombre que les sapins font sur la neige, là où les ombres portées ne sont plus calculées (Forest.SHADE)
 uniform sampler2D woods : filter_linear, repeat_disable;       // vrais sapins par carré de 32 m (Forest)
 uniform vec3 snow_sun : source_color = vec3(0.945, 0.95, 0.965);
 uniform vec3 snow_cool : source_color = vec3(0.86, 0.905, 0.965);
+#ifdef LEGER
+#define LO_COUCHES 1
+#else
+#define LO_COUCHES 3
+#endif
+#include "res://shaders/loin.gdshaderinc"      // montagnes et forêts vues de loin
 uniform vec3 rock_dark : source_color = vec3(0.36, 0.355, 0.385);
 uniform vec3 rock_light : source_color = vec3(0.475, 0.455, 0.465);
 
@@ -58,15 +58,9 @@ float core_reach(vec2 p) { p = abs(p - CORE_AT); return max(p.x, p.y); }
 float Hc(vec2 p) { return textureLod(core_h, core_uv(p), 0.0).r; }
 float H(vec2 p) {
 	float m = core_reach(p);
-	// le raccord avec le relief lointain se fait hors de la zone skiable (Skier.EDGE) : partout où l'on skie, le sol vu est le sol joué
+	// le raccord avec les montagnes du fond (loin.gd) se fait hors de la zone skiable (Skier.EDGE) : partout où l'on skie, le sol vu est le sol joué
 	if (m < core_half - 38.0) return Hc(p);
-	float wc = 1.0 - smoothstep(core_half - 38.0, core_half - 6.0, m);
-	float ma = max(abs(p.x), abs(p.y));
-	float wm = 1.0 - smoothstep(mid_half - 900.0, mid_half - 100.0, ma);
-	float h = wm < 1.0 ? textureLod(far_h, (p + far_half) / (2.0 * far_half), 0.0).r : 0.0;
-	if (wm > 0.0) h = mix(h, textureLod(mid_h, (p + mid_half) / (2.0 * mid_half), 0.0).r, wm);
-	if (wc > 0.0) h = mix(h, Hc(p), wc);
-	return h - smoothstep(far_half - 6000.0, far_half, ma) * 400.0;      // bord du monde
+	return mix(textureLod(mid_h, (p + mid_half) / (2.0 * mid_half), 0.0).r, Hc(p), 1.0 - smoothstep(core_half - 38.0, core_half - 6.0, m));
 }
 
 // place de p dans la planche (texels), ou x < 0 s'il n'y a rien ; jusqu'à 1,5 m autour, on reste dans la même page. Valeurs aux mètres entiers, comme HeightField.
@@ -149,6 +143,7 @@ void vertex() {
 	vec2 d = abs(w.xz - c) / e;
 	float morph = smoothstep(0.78, 0.97, max(d.x, d.y));
 	w.xz -= (w.xz - floor(w.xz / (2.0 * s) + 0.5) * (2.0 * s)) * morph;
+	vec2 libre = w.xz; w.xz = clamp(w.xz, CORE_AT - core_half, CORE_AT + core_half);      // la zone skiable s'arrête net là où commence la maille fixe du paysage lointain (loin.gd)
 #endif
 	float cd = length(CAMERA_POSITION_WORLD.xz - w.xz);
 #ifdef VIVE
@@ -159,18 +154,18 @@ void vertex() {
 	float mo, h = sol(w.xz, cd, mo); v_mog = mo;
 	// l'anneau grossier déborde de trois mailles sous le fin : ces sommets-là plongent. Bord commun intact, donc aucune fente, et plus aucun « discard »,
 	// qui empêchait la carte graphique d'écarter d'avance les pixels cachés (et lui faisait calculer deux fois le sol en rendu complet)
-	vec2 ou = abs(w.xz - inner_info.xy); if (max(ou.x, ou.y) < inner_info.z - 0.5 * s) h -= s;
+	vec2 ou = abs(libre - inner_info.xy); if (max(ou.x, ou.y) < inner_info.z - 0.5 * s) h -= s;
 #endif
 	VERTEX = vec3(w.x - c.x, h, w.z - c.y);
 	v_world = vec3(w.x, h, w.z);
 	if (!IN_SHADOW_PASS) {
-	float o = max(s, 2.0); bool ici = core_reach(w.xz) < core_half - 4.0; float fm = ici ? 38.0 : (max(abs(w.x), abs(w.z)) < mid_half - 100.0 ? 440.0 : 1200.0);
+	float o = max(s, 2.0); bool ici = core_reach(w.xz) < core_half - 4.0; const float fm = 38.0;
 #if defined(VIVE) && !defined(LEGER)
 	v_nrm = pente(k0, o) * po.x + pente(k1, o) * po.y + pente(k2, o) * po.z;
 #else
 	v_nrm = pente(w.xz, o);
 #endif
-	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * (ici ? 14.0 : fm * 0.475));
+	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * 14.0);
 	v_bois = ici ? sous_bois * smoothstep(0.6, 4.6, textureLod(woods, core_uv(w.xz), 0.0).r) * smoothstep(260.0, 900.0, cd) * (0.72 + 0.4 * v_big.x) : 0.0;
 	v_ondes = ici && cd < 2000.0 ? cr_ondes(w.xz, cd) : vec3(0.0);
 	v_air = air_objet(v_world, CAMERA_POSITION_WORLD); }
@@ -205,13 +200,13 @@ vec3 facette(vec2 p, vec2 gauchi, float T, bool pres, out vec2 nid) {
 }
 void fragment() {
 	vec3 p = v_world;
-	float dist = length(CAMERA_POSITION_WORLD - p), m8 = max(abs(p.x), abs(p.z)), mc = core_reach(p.xz);
-	bool in_core = mc < core_half - 4.0, in_mid = m8 < mid_half - 100.0; vec2 cu = core_uv(p.xz), mu = (p.xz + mid_half) / (2.0 * mid_half), nid;
+	float dist = length(CAMERA_POSITION_WORLD - p);
+	const bool in_core = true; vec2 cu = core_uv(p.xz), nid;
 	vec4 m = in_core ? texture(core_mask, cu) : vec4(0.0);
-	float piste = smoothstep(0.40, 0.60, m.r), id, pan = 0.0, slope, mog = 0.0, bshade = 0.0, ombre = 0.0, forest = 0.0, ground = 0.0, rock = 0.0; vec4 bd = vec4(0.0); vec3 bq = vec3(0.0, 0.0, 9.0); vec2 brel = vec2(0.0);
+	float piste = smoothstep(0.40, 0.60, m.r), id, pan = 0.0, slope, mog = 0.0, bshade = 0.0, ombre = 0.0, rock = 0.0; vec4 bd = vec4(0.0); vec3 bq = vec3(0.0, 0.0, 9.0); vec2 brel = vec2(0.0);
 	vec3 n = normalize(v_nrm), nw, vis;
 	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
-	if (in_core) {
+	{
 		id = texture(core_tint, cu).r; vis = texture(sun_core, cu).rgb;
 		vec2 mm = v_mog > 0.01 ? mogul_uv(p.xz) : vec2(-1.0);
 		if (mm.x >= 0.0) {      // bosses, aspérités, rebords : pente en avant seulement (trois lectures au lieu de quatre)
@@ -224,7 +219,8 @@ void fragment() {
 			brel = vec2(dot(bg, normalize(g_sun.xz)), length(bg)) * (1.0 - smoothstep(0.0, 0.1, mog));
 			brel *= (1.0 - 0.6 * marche) * (1.0 - net);
 			if (mog > 0.0) bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
-		} else if (dist > 700.0) {      // au loin, les pans taillés du relief se lisent au pixel : la normale par sommet serait molle
+		} else if (dist > 2500.0) n = lo_pente(p.xz);      // vue de loin : la pente du paysage lointain, une lecture au lieu de trois
+		else if (dist > 700.0) {      // au loin, les pans taillés du relief se lisent au pixel : la normale par sommet serait molle
 			float st = max(2.0, dist * 0.0016), h0 = Hc(p.xz); n = normalize(vec3(h0 - Hc(p.xz + vec2(st, 0.0)), st, h0 - Hc(p.xz + vec2(0.0, st))));
 		}
 		slope = mog > 0.0 ? min(1.0 - n.y, 0.2) : 1.0 - n.y;
@@ -237,15 +233,7 @@ void fragment() {
 				n = normalize(n + vec3(tf.x, 0.0, tf.y) * 0.17 * fine); pan += tf.x * 0.8 * fine;
 			}
 		}
-		forest = m.g * smoothstep(2150.0, 2400.0, dist);      // relève des vrais sapins, qui s'arrêtent à 2 400 m dans cette version
 		ombre = v_bois * smoothstep(0.30, 0.70, m.g);
-	} else {
-		vis = in_mid ? texture(sun_mid, mu).rgb : texture(sun_far, (p.xz + far_half) / (2.0 * far_half)).rgb;
-		vec3 nf = facette(p.xz, v_big.zw, in_mid ? 110.0 : 300.0, false, nid); id = hash12(nid); slope = 1.0 - nf.y; n = normalize(mix(n, nf, 0.78));
-		forest = texture(mid_forest, mu).r * (1.0 - smoothstep(mid_half - 600.0, mid_half, m8));
-		forest = max(forest, 0.10 * (1.0 - smoothstep(1100.0, 2600.0, mc - core_half)) * (1.0 - smoothstep(1700.0, 1950.0, p.y)));
-		float line = 1000.0 + 250.0 * (v_big.x - 0.5) + 150.0 * max(0.0, n.z);
-		ground = (1.0 - smoothstep(line - 90.0, line + 90.0, p.y + (id - 0.5) * 160.0)) * smoothstep(1800.0, 5200.0, mc - core_half);
 	}
 	vec2 on = v_ondes.xy * (1.0 - 0.62 * piste); n = nw = normalize(n - vec3(on.x, 0.0, on.y));      // grandes ondes, calculées par sommet
 	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * v_big.x + 0.25 * id) * mix(vec3(0.89, 0.93, 0.985) * (0.93 + 0.09 * id), vec3(1.0), piste);
@@ -267,21 +255,14 @@ void fragment() {
 		float ts = 1.2 / (2.0 * core_half); vec2 gr = vec2(texture(core_mask, cu + vec2(ts, 0.0)).r - m.r, texture(core_mask, cu + vec2(0.0, ts)).r - m.r); float gl = length(gr);
 		if (gl > 0.01) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * smoothstep(0.10, 0.22, m.r) * (1.0 - smoothstep(0.50, 0.52, m.r)) * (m.r < 0.36 ? -0.42 : 0.42) * (1.0 - smoothstep(100.0, 300.0, dist)));
 	}
-	if (!(in_core && dist < 2300.0) && abs(mc - core_half) >= 60.0) rock = step(in_core ? 0.325 : 0.235, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r));
-	alb = mix(alb, mix(rock_dark, rock_light, id) * (0.90 + 0.16 * step(0.42, fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3))), rock);
+	if (dist > 2300.0) rock = step(0.325, slope + 0.10 * (id - 0.5)) * (1.0 - step(0.10, m.r));
+	alb = mix(alb, mix(rock_dark, rock_light, id) * (0.90 + 0.16 * step(0.42, fract((p.y + p.x * 0.12) / 6.5 + id * 0.3))), rock);
 	alb *= 1.0 - vec3(1.0, 0.86, 0.70) * ombre * (1.0 - rock);      // sous-bois
-	if (forest > 0.02) {
-		float cover = smoothstep(0.38, 0.52, forest + (vnoise(p.xz / 60.0) - 0.5) * 0.6);
-		if (!in_core && mc - core_half < 2600.0) {      // juste après le dernier vrai sapin : la même forêt, dessinée arbre par arbre
-			vec2 tq = p.xz / 13.0, tc = floor(tq); float fwt = max(fwidth(tq.x), fwidth(tq.y)), th = hash12(tc), dens = (0.16 + 0.75 * forest) * smoothstep(0.30, 0.62, 0.5 + 0.35 * forest) * (1.0 - smoothstep(1650.0, 1950.0, p.y));
-			float r = 0.13 + 0.10 * fract(th * 23.0), dot_ = step(th, dens) * (1.0 - smoothstep(r, r + 0.04 + max(0.06, fwt), length((fract(tq) - 0.5 - (vec2(fract(th * 57.0), fract(th * 91.0)) - 0.5) * 0.4) * vec2(1.0, 1.25))));
-			cover = mix(cover, mix(dot_, dens * 0.22, smoothstep(0.25, 0.7, fwt)), 1.0 - smoothstep(1100.0, 2600.0, mc - core_half));
-		}
-		alb = mix(alb, vec3(0.048, 0.090, 0.091) * (0.85 + 0.3 * id), cover * (1.0 - rock));
-	}
-	alb = mix(alb, mix(vec3(0.27, 0.28, 0.19), vec3(0.38, 0.35, 0.25), id), ground * (1.0 - forest * 0.7));
+	// vue de loin, la zone skiable prend les roches et les forêts des montagnes du fond ; relève des vrais sapins, qui s'arrêtent à 2 400 m dans cette version
+	float kl = smoothstep(2100.0, 2500.0, dist) * (1.0 - piste);
+	if (kl > 0.0) { vec3 ml, al = loin_teinte(p, texture(loin_sol, loin_uv(p.xz)).rgb, dist * 0.00115 * CR_ECHELLE * 2.0, normalize(g_sun.xz), 1.0, 0.0, nw, ml); alb = mix(alb, al, kl); rock = mix(rock, max(ml.x, ml.y), kl); }
 	ALBEDO = alb; ROUGHNESS = 0.9; SPECULAR = 0.0; v_sheen = 0.0;
-	v_sunlit = smoothstep(0.31, 0.85, dot(vis, g_mood)) * (1.0 - 0.62 * bshade * mk) * (1.0 - 0.60 * bd.w); v_soft = (1.0 - rock) * (1.0 - ground);
+	v_sunlit = smoothstep(0.31, 0.85, dot(vis, g_mood)) * (1.0 - 0.62 * bshade * mk) * (1.0 - 0.60 * bd.w); v_soft = 1.0 - rock;
 	FOG = g_cloud_low.a > 0.01 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief
 	if (g_mood.z > 0.5) {      // crépuscule : sommets embrasés, lueur des fenêtres
 		EMISSION = vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock);
@@ -293,17 +274,15 @@ void fragment() {
 void fragment() {
 	vec3 p = v_world;
 	float dist = length(CAMERA_POSITION_WORLD - p);
-	float m8 = max(abs(p.x), abs(p.z));
-	float mc = core_reach(p.xz);
-	bool in_core = mc < core_half - 4.0;
-	bool in_mid = m8 < mid_half - 100.0;
+	const bool in_core = true;      // au-delà, c'est loin.gdshader
 	vec4 m = in_core ? texture(core_mask, core_uv(p.xz)) : vec4(0.0);
 	float piste = smoothstep(0.40, 0.60, m.r);
 	// normale au pixel : arêtes franches entre facettes
-	float st = in_core ? mix(1.0, 2.5, smoothstep(0.02, 0.3, m.r)) : (in_mid ? 9.0 : 24.0);
-	st = max(st, dist * 0.0012);
+	float st = in_core ? mix(1.0, 2.5, smoothstep(0.02, 0.3, m.r)) : 9.0;
+	st = max(st, dist * 0.0012); bool tout_loin = dist > 3400.0 && piste < 0.001;      // entièrement repris par la vue de loin (kl) : le détail de près est inutile
 	// là où la maille est fine, ou quand la normale des facettes la remplace, celle des sommets suffit : quatre lectures du relief en moins
-	vec3 n = in_core && (level_info.x <= 2.0 || (m.r < 0.04 && dist < 600.0)) ? normalize(v_nrm) : normalize(vec3(H(p.xz - vec2(st, 0)) - H(p.xz + vec2(st, 0)), 2.0 * st, H(p.xz - vec2(0, st)) - H(p.xz + vec2(0, st))));
+	vec3 n = tout_loin ? lo_pente(p.xz) : in_core && (level_info.x <= 2.0 || (m.r < 0.04 && dist < 600.0)) ? normalize(v_nrm) : normalize(vec3(H(p.xz - vec2(st, 0)) - H(p.xz + vec2(st, 0)), 2.0 * st, H(p.xz - vec2(0, st)) - H(p.xz + vec2(0, st))));
+	if (dist > 2900.0 && !tout_loin) n = normalize(mix(n, lo_pente(p.xz), smoothstep(2900.0, 3400.0, dist)));
 	// bosses : relief fin ajouté à la normale, creux bleutés et crêtes claires
 	float mog = 0.0, bh = 0.0, bshade = 0.0, marche = 0.0, net = 0.0; vec4 bd = vec4(0.0); vec3 bq = vec3(0.0, 0.0, 9.0); vec2 aval = vec2(0.0); vec2 brel = vec2(0.0); vec3 nc = n;
 	vec2 mu = v_mog > 0.01 && in_core ? mogul_uv(p.xz) : vec2(-1.0);
@@ -327,7 +306,7 @@ void fragment() {
 		brel = vec2(dot(bg, normalize(g_sun.xz)), gl) * (1.0 - smoothstep(0.0, 0.1, mog)) * (1.0 - net) * mix(1.0, smoothstep(0.05, 0.13, gl), marche * (1.0 - smoothstep(0.66, 0.90, m.r)));
 		if (mog > 0.0) bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
 	}
-	float id = in_core ? texture(core_tint, core_uv(p.xz)).r : (in_mid ? texture(mid_tint, (p.xz + mid_half) / (2.0 * mid_half)).r : hash12(floor(p.xz / 330.0)));
+	float id = in_core ? texture(core_tint, core_uv(p.xz)).r : 0.5;
 	float low = v_big.x;
 	vec3 n0 = n; float pan = 0.0;
 	// neige non damée taillée en facettes : normale d'un triangle d'environ 8 m (grille tordue pour casser la régularité)
@@ -350,27 +329,11 @@ void fragment() {
 			n = normalize(n + vec3(tf.x, 0.0, tf.y) * 0.17 * fine); pan += tf.x * 0.8 * fine;
 		}
 	}
-	// montagnes lointaines : mêmes facettes franches, en plus grand (la roche suit les pans)
-	if (!in_core && dist < 26000.0) {
-		float FM = in_mid ? 110.0 : 300.0; vec2 wm = v_big.zw;
-		vec2 u = (p.xz + wm) / FM, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, a = u - v0;
-		vec2 o = a.x > a.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0), q0 = v0 * FM - wm, e1 = (o - 0.2113249) * FM, e2 = vec2(0.5773503) * FM;
-		float h0 = H(q0); vec3 t1 = vec3(e1.x, H(q0 + e1) - h0, e1.y), t2 = vec3(e2.x, H(q0 + e2) - h0, e2.y);
-		vec3 nf = normalize(cross(t2, t1)); nf *= sign(nf.y); n = normalize(mix(n, nf, 0.78)); n0 = nf; id = hash12(v0 + o * 3.7);
-	}
 	float teinte = mix(id, 0.5, 0.7 * g_beau);      // Haute : une nuance par facette, mais discrète (on voyait des pans de papier superposés)
-	if (g_beau > 0.5 && !in_core && dist < 45000.0) {      // Haute : arêtes, couloirs et barres rocheuses des montagnes lointaines, plus fins que le relief enregistré
-		vec2 g = vec2(0.0); float a = 1.0, L = 620.0; vec2 q = p.xz + v_big.zw * 0.8;
-		for (int k = 0; k < 4; k++) {
-			float vu = 1.0 - smoothstep(0.10, 0.34, dist * 0.0011 / L); if (vu <= 0.0) break;
-			vec3 b = bruit_d(q / L + float(k) * 7.3); float s = b.x * 2.0 - 1.0; g += b.yz * (s > 0.0 ? 1.0 : -1.0) * a * vu; a *= 0.72; L *= 0.41; q = vec2(q.x * 0.8 - q.y * 0.6, q.x * 0.6 + q.y * 0.8);
-		}
-		float raide = smoothstep(0.012, 0.16, 1.0 - n0.y); n = normalize(n + vec3(g.x, 0.0, g.y) * 0.46 * raide); n0 = normalize(n0 + vec3(g.x, 0.0, g.y) * 0.34 * raide);
-	}
 	float slope = 1.0 - n0.y; if (mog > 0.0) slope = min(slope, 0.2);      // une bosse n'est pas un rocher
 
 	// ombre portée des montagnes
-	vec3 vis = in_core ? texture(sun_core, core_uv(p.xz)).rgb : (in_mid ? texture(sun_mid, (p.xz + mid_half) / (2.0 * mid_half)).rgb : texture(sun_far, (p.xz + far_half) / (2.0 * far_half)).rgb);
+	vec3 vis = texture(sun_core, core_uv(p.xz)).rgb;
 	float clair = smoothstep(0.31, 0.85, dot(vis, g_mood));
 	// --- neige : une nuance par facette
 	vec3 alb = mix(snow_cool, snow_sun, 0.35 + 0.4 * low + 0.25 * teinte);
@@ -428,7 +391,7 @@ void fragment() {
 	}
 	// Haute : relief fin de la neige (coussins, rides de vent, grain) ; des traces de la dameuse et des skis on ne garde que la marque, pas la teinte
 	vec3 v = normalize(CAMERA_POSITION_WORLD - p);
-	if (g_beau > 0.5) {
+	if (g_beau > 0.5 && !tout_loin) {
 		vec3 dv = dame > 0.01 ? nw - n : vec3(0.0), nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
 		vec2 pe = cr_relief(p.xz, dist * (0.0004 + 0.0009 * CR_ECHELLE) / max(abs(dot(n0, v)), 0.12), piste, v_ondes, creux) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche);
 		nw = normalize(nb + dv - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
@@ -468,43 +431,28 @@ void fragment() {
 		if (gl > 0.02) nw = normalize(nw + vec3(gr.x, 0.0, gr.y) / gl * side * 0.42 * smoothstep(110.0, 180.0, dist) * (1.0 - smoothstep(180.0, 400.0, dist)));
 	}
 	// --- roche : facettes raides, strates horizontales
-	float lim = in_core ? 0.325 : 0.235;
-	float rs = slope + 0.10 * (id - 0.5), rock = (g_beau > 0.5 && !in_core ? smoothstep(lim - 0.012, lim + 0.012, rs - 0.035) : step(lim, rs)) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
-	bool near_cliff = in_core && dist < 3300.0;
+	const float lim = 0.325;
+	float rs = slope + 0.10 * (id - 0.5), rock = step(lim, rs) * (1.0 - step(0.10, m.r)) * (1.0 - step(0.3, m.a));
+	bool near_cliff = dist < 3300.0;
 	if (near_cliff) rock *= step(lim + 0.24, slope);       // de près, les parois sont de vrais triangles (data/cliffs.bin) ; dessous, roche sombre dans les joints
 	vec3 rc = mix(rock_dark, rock_light, id);
-	float strata = fract((p.y + p.x * 0.12) / (in_core ? 6.5 : 60.0) + id * 0.3);
+	float strata = fract((p.y + p.x * 0.12) / 6.5 + id * 0.3);
 	rc *= 0.90 + 0.16 * step(0.42, strata);
-	if (near_cliff || abs(mc - core_half) < 60.0) rock = 0.0;
+	if (near_cliff) rock = 0.0;
 	alb = mix(alb, rc, rock);
 	nw = mix(nw, n, rock);
-	// --- forêts lointaines et fond de vallée
-	float forest = in_core ? m.g * smoothstep(2900.0, 3300.0, dist) : texture(mid_forest, (p.xz + mid_half) / (2.0 * mid_half)).r * (1.0 - smoothstep(mid_half - 600.0, mid_half, m8));
-	if (!in_core) forest = max(forest, 0.10 * (1.0 - smoothstep(1100.0, 2600.0, mc - core_half)) * (1.0 - smoothstep(1700.0, 1950.0, p.y)));
-	if (in_core) alb *= 1.0 - vec3(1.0, 0.86, 0.70) * v_bois * smoothstep(0.30, 0.70, m.g) * (1.0 - rock);      // sous-bois
-	if (forest > 0.02) {
-		// masses pleines à lisière déchiquetée, percées de clairières
-		float e = vnoise(p.xz / 85.0) * 0.55 + vnoise(p.xz / 26.0) * 0.25 + mix(vnoise(p.xz / 4.0), 0.5, smoothstep(2500.0, 7000.0, dist)) * 0.20;
-		// couloirs : la forêt s'ouvre dans les creux du vrai relief, le long de la pente
-		float gully = in_core ? 0.0 : (H(p.xz + vec2(70.0, 0.0)) + H(p.xz - vec2(70.0, 0.0)) + H(p.xz + vec2(0.0, 70.0)) + H(p.xz - vec2(0.0, 70.0))) * 0.25 - p.y;
-		forest *= 1.0 - 0.8 * smoothstep(1.5, 7.0, gully);
-		float cover = smoothstep(0.38, 0.52, forest + (e - 0.5) * 0.75);
-		if (!in_core) {      // juste après le dernier vrai sapin : la même forêt clairsemée, dessinée arbre par arbre
-			float ring = 1.0 - smoothstep(1100.0, 2600.0, mc - core_half); vec2 tq = p.xz / 13.0, tc = floor(tq); float fwt = max(fwidth(tq.x), fwidth(tq.y)), th = hash12(tc), dens = (0.16 + 0.75 * forest) * smoothstep(0.30, 0.62, vnoise(p.xz / 120.0) + 0.35 * forest) * (1.0 - smoothstep(1650.0, 1950.0, p.y));
-			float dot_ = step(th, dens) * (1.0 - smoothstep(0.13 + 0.10 * fract(th * 23.0), 0.17 + 0.10 * fract(th * 23.0) + max(0.06, fwt), length((fract(tq) - 0.5 - (vec2(fract(th * 57.0), fract(th * 91.0)) - 0.5) * 0.4) * vec2(1.0, 1.25))));
-			cover = mix(cover, mix(dot_, dens * 0.22, smoothstep(0.25, 0.7, fwt)), ring);
-		}
-		alb = mix(alb, mix(vec3(0.042, 0.082, 0.085), vec3(0.055, 0.100, 0.098), step(0.5, vnoise(p.xz / 210.0))) * mix(vec3(1.0), vec3(1.12, 0.92, 0.70), g_beau) * (0.85 + 0.3 * id), cover * (1.0 - rock));
+	alb *= 1.0 - vec3(1.0, 0.86, 0.70) * v_bois * smoothstep(0.30, 0.70, m.g) * (1.0 - rock);      // sous-bois
+	// --- vue de loin, la zone skiable prend les roches et les forêts des montagnes du fond (relève des vrais sapins et des parois en triangles)
+	float kl = smoothstep(2800.0, 3400.0, dist) * (1.0 - piste);
+	if (kl > 0.0) {
+		vec3 ml, nl_ = nw, al = loin_teinte(p, texture(loin_sol, loin_uv(p.xz)).rgb, dist * 0.00115 * CR_ECHELLE / clamp(dot(n, v) * 1.6, 0.25, 1.0), normalize(g_sun.xz), clair, 0.0, nl_, ml);
+		alb = mix(alb, al, kl); nw = normalize(mix(nw, nl_, kl)); rock = mix(rock, max(ml.x, ml.y), kl);
 	}
-	float line = 1000.0 + 250.0 * (low - 0.5) + 150.0 * max(0.0, n.z);
-	float ground = in_core ? 0.0 : 1.0 - smoothstep(line - 90.0, line + 90.0, p.y + (id - 0.5) * 160.0);
-	ground *= smoothstep(1800.0, 5200.0, mc - core_half);      // pas de terre nue au pied des pistes
-	alb = mix(alb, mix(vec3(0.27, 0.28, 0.19), vec3(0.38, 0.35, 0.25), id), ground * (1.0 - forest * 0.7));
 
 	ALBEDO = alb; EMISSION = vec3(0.30, 0.36, 0.48) * drift * 0.35 * (1.0 - rock);
-	ROUGHNESS = mix(rough, 0.95, max(rock, ground));
+	ROUGHNESS = mix(rough, 0.95, rock);
 	SPECULAR = 0.0;
-	v_sunlit = clair; v_soft = (1.0 - rock) * (1.0 - ground);
+	v_sunlit = clair; v_soft = 1.0 - rock;
 	float mk = mog * (1.0 - smoothstep(300.0, 420.0, dist));
 	EMISSION *= mix(0.25, 1.0, v_sunlit);      // les serpents de neige ne s'allument qu'au soleil
 	v_sunlit *= (1.0 - 0.62 * bshade * mk) * (1.0 - 0.60 * bd.w); v_sheen = v_soft * (1.0 - 0.85 * mk);      // le flanc est vraiment à l'ombre, sans voile brillant
@@ -516,7 +464,7 @@ void fragment() {
 		EMISSION += vec3(1.0, 0.36, 0.07) * alb * 3.2 * texture(glow_map, core_uv(p.xz)).r * (1.0 - 0.75 * v_sunlit);
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
-	v_eclat = rock < 0.5 && drift < 0.3 && in_core ? cr_eclats(p, v, nw, dist, mix(60.0, 200.0, g_beau), g_sun, dFdx(p.xz), dFdy(p.xz), CR_ECHELLE) * (1.0 - 0.45 * piste) * (1.0 - smoothstep(0.1, 0.4, forest)) : vec3(0.0);
+	v_eclat = rock < 0.5 && drift < 0.3 && in_core ? cr_eclats(p, v, nw, dist, mix(60.0, 200.0, g_beau), g_sun, dFdx(p.xz), dFdy(p.xz), CR_ECHELLE) * (1.0 - 0.45 * piste) : vec3(0.0);
 }
 #endif
 
