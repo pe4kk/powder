@@ -6,8 +6,9 @@ const CASE := 32.0
 const EP := 0.16                  # épaisseur du mur en relief ; socle et planchers dépassent un peu plus
 const PIED := 0.25
 const SOL := 0.34
-const FIN := 62.0                 # portée des petits détails
-const PORTEE := [0.0, 0.0, 70.0, 120.0]      # selon le réglage « Neige et matières »
+const FIN := 52.0                 # portée des petits détails
+const OMBRE := 34.0               # le relief ne fait de l'ombre que jusque-là ; plus loin, celle des murs et des balcons ordinaires suffit
+const PORTEE := [0.0, 0.0, 55.0, 88.0]      # selon le réglage « Neige et matières »
 const NEIGE := Color(1, 1, 1, 1.0)
 var portee := 0.0
 var mats: Array[ShaderMaterial] = []      # murs et balcons ordinaires : ils creusent leurs fenêtres eux-mêmes hors de la portée
@@ -74,14 +75,18 @@ func suit(oeil: Vector3) -> void:
 		if not WorkerThreadPool.is_task_completed(_job): return
 		WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _pose()
 	if portee <= 0.0: return
-	var p := Vector2(oeil.x, oeil.z); var r := portee + 14.0; var best := r; var bk := Vector2i.ZERO; var c := Vector2i(floori(p.x / CASE), floori(p.y / CASE)); var w := ceili(r / CASE)
+	var p := Vector2(oeil.x, oeil.z)
+	for k in _la:
+		if _la[k].is_empty(): continue
+		var o := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _loin(k, p) < OMBRE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if _la[k][0].cast_shadow != o: _la[k][0].cast_shadow = o
+	var var r := portee + 14.0; var best := r; var bk := Vector2i.ZERO; var c := Vector2i(floori(p.x / CASE), floori(p.y / CASE)); var w := ceili(r / CASE)
 	for i in range(-w, w + 1):
 		for j in range(-w, w + 1):
 			var k := c + Vector2i(i, j)
 			if _cases.has(k) and not _la.has(k): var d := _loin(k, p); if d < best: best = d; bk = k
 	if best < r: _k = bk; _job = WorkerThreadPool.add_task(_fait, true)
 	else:
-		for k in _la: if _loin(k, p) > portee + 60.0: _jette(_la[k]); _la.erase(k); break
+		for k in _la: if _loin(k, p) > portee + 45.0: _jette(_la[k]); _la.erase(k); break
 
 func _fait() -> void: _res = [Lot.new(_st, _k, false).tout(_cases[_k]), Lot.new(_st, _k, true).tout(_cases[_k])]
 func _pose() -> void:
@@ -89,14 +94,15 @@ func _pose() -> void:
 	for i in 2:
 		if _res[i].is_empty(): continue
 		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _res[i], [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
-		var m := MeshInstance3D.new(); m.mesh = me; m.material_override = _mat; m.position = Lot.origine(_k); add_child(m); l.append(m)
-		if i == 1: m.visibility_range_end = FIN; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # petits bois, barres de volets, stalactites
+		var m := MeshInstance3D.new(); m.mesh = me; m.material_override = _mat; m.position = Lot.origine(_k); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); l.append(m)
+		if i == 1 or l.size() == 1 and _res[0].is_empty(): m.visibility_range_end = FIN      # petits bois, barres de volets, stalactites
 		if cadre.is_valid(): cadre.call(m, true)
 	_la[_k] = l; _res = []
 ## tout de suite, pour les images et les essais
 func maintenant(oeil: Vector3) -> int:
 	for i in 400:
-		suit(oeil); if _job < 0: break
+		suit(oeil)
+		if _job < 0: break
 		WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _pose()
 	var t := 0
 	for k in _la: for m in _la[k]: t += (m.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
