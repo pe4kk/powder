@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Ce que la montagne cache n'est plus dessiné, lumière de la Haute partout
+- **Masquage** (`masquage.gd`), toutes qualités : dix fois par seconde, une tâche de fond juge quels sapins, rochers, maisons et blocs de terrain sont derrière une crête ; ils ne sont plus dessinés, leur ombre reste. Image identique (comparée à huit endroits).
+- **Coût en Très légère**, rendu simplifié logiciel, avec et sans en alternance, huit endroits : triangles − 5 à − 34 %, appels de dessin − 11 à − 42 %, calcul − 3 à − 13 %. Haute, un seul endroit (piste) : − 19 %, − 38 %, − 12 %. Gain presque nul face à la vallée ouverte. Tâche de fond : environ 6 ms par calcul. Pas mesuré sur une vraie carte. En Très légère, la résolution monte d'elle-même si la fluidité le permet.
+- **Lumière** : celle de la Haute (`_beau`, `Mood.vraie`) vaut maintenant pour toutes les qualités : plus d'ombres bleu vif ni de ciel très orange. Des couleurs seulement, aucun coût.
+- **Essayé, écarté** : les arbres réalistes en Très légère, + 40 à + 60 % de calcul en forêt malgré 30 % de triangles en moins.
+- Vérifié : `masquage` (nouveau, 0 faute), `arbres`, `etats`, `menu`, `hasard`, images en Très légère et Légère (rendu simplifié) et en Moyenne. Pas joué à la main.
+
 ## 2026-12-25 · Arbres réalistes et lumière plus vraie (qualité Haute)
 - **Quatre essences refaites** (épicéa, épicéa chargé, pin cembro, mélèze d'hiver) à partir de rameaux scannés (Poly Haven, CC0), neige posée le long des branches, les mêmes de près et jusqu'au fond ; petits sapins du bord des pistes compris. Au loin, une image par arbre, éclairée par son relief, relève en fondu arbre par arbre. Ombres d'aiguilles de près, bords adoucis par le lissage 4X.
 - **Lumière** (`Mood.vraie`) : soleil moins orange, ombres et ciel moins bleus et moins roses, dans les quatre ambiances ; le crépuscule reste chaud. Les autres qualités ne changent pas.

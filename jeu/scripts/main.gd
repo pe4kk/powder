@@ -440,21 +440,21 @@ func _apply_options() -> void:
 
 ## qualité Haute embellie : modelé de la neige, cristaux, sapins nuancés (g_beau dans les shaders), lumière moins brûlée, ombres plus fines
 func _beau(on: bool) -> void:
-	RenderingServer.global_shader_parameter_set("g_beau", 1.0 if on else 0.0); wake.fin = on; on = _q.neige > 1 or args.has("belle")      # la lumière embellie ne coûte rien : Moyenne en profite aussi
-	sun.shadow_blur = 0.9 if on else 0.6
+	RenderingServer.global_shader_parameter_set("g_beau", 1.0 if on else 0.0); wake.fin = on      # le reste ne coûte rien (des couleurs seulement) : toutes les qualités en profitent
+	sun.shadow_blur = 0.9
 	var o: Dictionary = Mood.M[int(args.get("mood", menu.opts.mood))]
-	env.tonemap_exposure = o.expo * (0.83 if on else 1.0); env.adjustment_contrast = 1.14 if on else 1.05; env.adjustment_saturation = o.sat * ((0.90 if o.el < 10.0 else 0.99) if on else 1.0)
-	env.ambient_light_color = (o.amb as Color).lerp(Color(0.76, 0.81, 0.93), 0.62 if on else 0.0); env.ambient_light_energy = o.amb_e * (1.30 if on else 1.0)      # ombres moins « plastique bleu », éclairées par tout le ciel
-	RenderingServer.global_shader_parameter_set("g_far", Mood._v(o.far, o.halo) * ((Vector4(1.25, 1.25, 1.3, 1.0) if o.el < 10.0 else Vector4(1.18, 1.26, 1.36, 1.0)) if on else Vector4.ONE))      # horizon lumineux et bleuté, ni gris ni laiteux : les lointains gardent leur modelé
-	if on: RenderingServer.global_shader_parameter_set("g_haze", Mood._v(o.haze, o.dens * 0.78))
-	sun.light_energy = o.power * (0.88 if on else 1.0); env.tonemap_white = 7.0 if on else 6.0      # la neige au soleil garde son modelé au lieu de plafonner
-	env.glow_intensity = 0.38 if on else 0.25; env.glow_bloom = 0.0
+	env.tonemap_exposure = o.expo * 0.83; env.adjustment_contrast = 1.12; env.adjustment_saturation = o.sat * (0.90 if o.el < 10.0 else 0.99)
+	env.ambient_light_color = (o.amb as Color).lerp(Color(0.76, 0.81, 0.93), 0.62); env.ambient_light_energy = o.amb_e * 1.30      # ombres moins « plastique bleu », éclairées par tout le ciel
+	RenderingServer.global_shader_parameter_set("g_far", Mood._v(o.far, o.halo) * (Vector4(1.25, 1.25, 1.3, 1.0) if o.el < 10.0 else Vector4(1.18, 1.26, 1.36, 1.0)))      # horizon lumineux et bleuté, ni gris ni laiteux : les lointains gardent leur modelé
+	RenderingServer.global_shader_parameter_set("g_haze", Mood._v(o.haze, o.dens * 0.78))
+	sun.light_energy = o.power * 0.88; env.tonemap_white = 7.0      # la neige au soleil garde son modelé au lieu de plafonner
+	env.glow_intensity = 0.38; env.glow_bloom = 0.0
 	# neige « Cristal » : le halo reste fin autour des grains, et l'ombre prend le bleu du ciel
 	if _lueur.is_empty(): _lueur = range(7).map(func(i): return env.get_glow_level(i))
-	for i in 7: env.set_glow_level(i, [0.8, 1.0, 0.7][i] if on and i < 3 else _lueur[i])
-	env.glow_hdr_threshold = 1.25 if on else 1.4; if on: env.adjustment_contrast = 1.12
-	if on and int(args.get("mood", menu.opts.mood)) == 0: env.ambient_light_color = Color(0.66, 0.79, 1.0)
-	if _q.neige > 2 or args.has("belle"): Mood.vraie(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun)
+	for i in 7: env.set_glow_level(i, [0.8, 1.0, 0.7][i] if i < 3 else _lueur[i])
+	env.glow_hdr_threshold = 1.25
+	if int(args.get("mood", menu.opts.mood)) == 0: env.ambient_light_color = Color(0.66, 0.79, 1.0)
+	Mood.vraie(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun)
 	poussiere.visible = _q.neige > 2
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
