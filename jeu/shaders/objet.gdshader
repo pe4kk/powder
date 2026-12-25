@@ -25,9 +25,14 @@ void fragment() {
 		} else if (c.b > 0.12 && c.b < 0.22 && c.r < 0.4 * c.b) {
 			vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float fz = 0.20 + 0.80 * pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 4.0), m = air_noise(vec2(q.x * 0.7, 3.0)) - 0.5;
 			vec3 cl = mix(g_haze.rgb * 0.22, mix(g_far.rgb, g_haze.rgb * 0.75, smoothstep(0.0, 0.45, r.y)), smoothstep(-0.03, 0.03, r.y + m * 0.2));
-			a = mix(vec3(0.018, 0.028, 0.040), cl, fz) * (0.85 + 0.3 * smoothstep(-0.03, 0.03, sin(q.x * 1.1 + q.y * 1.6))); a = mix(a, vec3(0.05), pr * smoothstep(0.482, 0.492, abs(fract(q.x / 1.05) - 0.5))); ROUGHNESS = 0.08; SPECULAR = 0.5;
+			a = mix(vec3(0.018, 0.028, 0.040), cl, fz) * (0.85 + 0.3 * smoothstep(-0.03, 0.03, sin(q.x * 1.1 + q.y * 1.6))); if (c.b < 0.16) a = mix(a, vec3(0.05), pr * smoothstep(0.482, 0.492, abs(fract(q.x / 1.05) - 0.5)));      // montants dessinés, sauf sur les cabines, qui ont les leurs
+			 ROUGHNESS = 0.08; SPECULAR = 0.5;
 		} else {
 			float n = (air_noise(q * 1.6 + 5.0) - 0.5) * 0.10 * mi + (air_noise(q * 13.0) - 0.5) * 0.08 * pr; a *= 1.0 + n;
+			if (c.g < 0.02 && c.r > 0.9 || abs(c.r - c.b) < 0.08 && c.r > 0.30 && c.r < 0.70 && c.b > c.r) {      // peinture et acier : le ciel glisse dessus
+				vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float fz = 0.05 + 0.75 * pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 4.0);
+				a = mix(a * (1.0 - 0.10 * smoothstep(0.5, 0.9, air_noise(q * vec2(5.0, 1.3)))), mix(g_haze.rgb * 0.25, mix(g_far.rgb, g_haze.rgb * 0.8, smoothstep(0.0, 0.5, r.y)), smoothstep(-0.15, 0.10, r.y)), fz * mi); ROUGHNESS = 0.32; SPECULAR = 0.5;
+			}
 			if (min(c.r, c.g) > 0.76) a *= mix(vec3(1.0), vec3(0.90, 0.94, 1.0), smoothstep(0.35, 0.75, air_noise(q * 0.8 + 3.0)) * mi);
 		}
 		ALBEDO = a;
