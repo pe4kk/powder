@@ -19,7 +19,7 @@ func chute(s: Skier) -> Vector3:                 # où il va toucher la neige
 	return q
 func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.close(); m.set_process(false); m.figures.save = false; m.monde.save = false; seed(4)
-	var pt := String(m.args.get("part", "0/1")).split("/"); var o := {"sol": [0, 0, 0, 0.0, 0], "vol": [0, 0, 0, 0.0, 0], "virage": [0, 0, 0, 0.0, 0], "arret": [0, 0, 0, 0.0, 0]}; var lent := 0.0; var g := [0.0, 0.0]; var ng := 0; var pav := Vector3.ZERO; var dav := Vector3.ZERO; var pire := {}
+	var pt := String(m.args.get("part", "0/1")).split("/"); var o := {"sol": [0, 0, 0, 0.0, 0], "vol": [0, 0, 0, 0.0, 0], "virage": [0, 0, 0, 0.0, 0], "arret": [0, 0, 0, 0.0, 0]}; var lent := 0.0; var g := [0.0, 0.0]; var ng := 0; var pav := Vector3.ZERO; var dav := Vector3.ZERO; var pire := {}; var coupe := [0, 0]
 	for li in m.chrono.lines.size():
 		if li % int(pt[1]) != int(pt[0]): continue
 		var l: Dictionary = m.chrono.lines[li]; var path: PackedVector2Array = l.p; var k: int = l.s0; var d := path[k + 1] - path[k]; var s: Skier = m.skier
@@ -42,6 +42,7 @@ func _initialize() -> void:
 				var gx: float = m.core.height(s.pos.x - 6, s.pos.z) - m.core.height(s.pos.x + 6, s.pos.z); var gz: float = m.core.height(s.pos.x, s.pos.z - 6) - m.core.height(s.pos.x, s.pos.z + 6)
 				if Vector2(gx, gz).length() > 1.2: r[3] += absf(rad_to_deg(fh.angle_to(Vector3(gx, 0, gz)))); r[2] += 1
 				if not libre(s.pos + Vector3(0, 1.1, 0)): var q := "%s (%d, %d)" % [l.name, roundi(s.pos.x / 5) * 5, roundi(s.pos.z / 5) * 5]; pire[q] = pire.get(q, 0) + 1
+			coupe[1] += 1; if not vu(s.pos + Vector3(0, 0.05, 0), 1.0): coupe[0] += 1      # les pieds hors de l'image
 			if not vu(s.pos + Vector3(0, 0.9, 0)) or not libre(s.pos + Vector3(0, 1.1, 0)): r[1] += 1
 			var but := chute(s) if gen == "vol" else s.pos + v * 1.6; if gen != "vol": but.y = m.core.height(but.x, but.z)
 			if gen != "arret":
@@ -52,4 +53,5 @@ func _initialize() -> void:
 			dav = f
 	for k in o: var r: Array = o[k]; print("CADRAGE %-7s %6d images : skieur caché %.1f %%, là où il va hors de l'image %.1f %%, retombée cachée %.1f %%, écart moyen avec sa route %.0f°" % [k, r[0], 100.0 * r[1] / maxi(1, r[0]), 100.0 * r[2] / maxi(1, r[0]), 100.0 * r[4] / maxi(1, r[0]), r[3] / maxi(1, r[0])])
 	print("CADRAGE à l'arrêt, caché : ", pire, " ; écart moyen avec le bas de la pente %.0f°" % (o.arret[3] / maxi(1, o.arret[2])))
+	print("CADRAGE skieur coupé en bas de l'image : %.1f %%" % (100.0 * coupe[0] / maxi(1, coupe[1])))
 	print("CADRAGE douceur : la caméra tourne de %.0f°/s en moyenne, %.0f°/s au plus" % [g[0] / maxi(1, ng), g[1]]); quit()

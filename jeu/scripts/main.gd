@@ -1034,12 +1034,14 @@ func _derriere(p: Vector3, back: Vector3, dist: float, height: float, dt: float,
 			if l >= 0.95: break
 	_cote = but if snap else move_toward(_cote, lerpf(_cote, but, 1.0 - exp(-2.6 * dt)), 1.9 * dt); back = back.rotated(Vector3.UP, _cote)
 	# un sapin derrière le skieur : la caméra se rapproche au lieu d'entrer dedans
+	var haut := height; var recul := 1.0                                # plus près, elle descend et vise plus court : le skieur n'est jamais coupé en bas de l'image
 	for q in [1.0, 0.72, 0.48, 0.3]:
-		target = p - back * dist * q
+		target = p - back * dist * q; recul = q; height = haut * lerpf(0.62, 1.0, (q - 0.3) / 0.7)
 		var tr := forest.nearest(target.x, target.z, 3.0)
 		var rk := rocks.nearest(target.x, target.z, 6.0)
 		var free: bool = (tr.i < 0 or tr.d > 1.2 + forest.hs[tr.i] * 0.13) and (rk.i < 0 or rk.d > rk.rad * 1.5 + 0.6 or height > rocks.hs[rk.i] + 1.0)
 		if free and station.hit(Vector2(target.x, target.z), 0.6, p.y + height).is_empty() and rocks.probe(Vector3(target.x, p.y + height, target.z), 0.5) == Vector3.ZERO: break
+	_pres = recul if snap else lerpf(_pres, recul, 1.0 - exp(-5.0 * dt))
 	# pente raide : la caméra prend de la hauteur et plonge vers le bas, on voit où l'on va tomber
 	var gr := (core.height(p.x - back.x * 5.0, p.z - back.z * 5.0) - core.height(p.x + back.x * 22.0, p.z + back.z * 22.0)) / 27.0
 	var st := clampf(gr - 0.25, 0.0, 0.7) * (1.0 - 0.7 * montre)
@@ -1048,10 +1050,11 @@ func _derriere(p: Vector3, back: Vector3, dist: float, height: float, dt: float,
 	target.y = maxf(p.y + height + leve * -3.0, core.height(target.x, target.z) + 1.3)
 	var ciel := minf(solids.plafond(p.x, p.z, p.y + 1.2), solids.plafond(target.x, target.z, p.y + 1.2)) - 1.1      # sous la coque d'une gare : la caméra se baisse au lieu d'entrer dedans
 	if ciel < target.y: target.y = maxf(ciel, core.height(target.x, target.z) + 1.3)
-	return [_devant_les_murs(p, target), p + back * 5.0 + Vector3(0, 1.0 + leve * 3.0 - _steep * 6.5, 0)]
+	return [_devant_les_murs(p, target), p + back * 5.0 * _pres + Vector3(0, 1.0 + leve * 3.0 - _steep * 6.5, 0)]
 
 ## quelle part du recul voulu est libre de murs, 0 à 1
 var _cote := 0.0                       # de combien la caméra s'est écartée d'un mur (rad)
+var _pres := 1.0                       # à quel point elle s'est rapprochée, en douceur
 var _sw_vu := false
 var _pose := true                      # à l'arrêt, sans avoir tourné sur place depuis
 func _recul(p: Vector3, back: Vector3, dist: float, height: float) -> float:

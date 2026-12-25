@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Lumière et ombres plus vraies, rayons de soleil
+- Contre-jour : air qui s'allume vers le soleil, branches éclairées par derrière, ombres plus bleues, liseré du skieur ; brume moins épaisse en altitude, le Mont-Blanc se voit enfin depuis l'Aiguille Rouge.
+- **Rayons** (`rayons.gd`, Moyenne et Haute) entre les sapins et derrière les crêtes ; force choisie et rendu acceptés par lui sur images. Il les trouvait un peu saccadés : fondu de 0,12 à 0,45 s, à-coups divisés par deux et demi.
+- **Caméra** : quand un arbre ou un rocher la rapproche, elle descend et vise plus court. Skieur hors de l'image : 1,3 % du temps avant, 0 après ; pieds coupés : 1,8 puis 0,9 %.
+- Coût, rendu logiciel, Haute : lumière +3 à 5 %, rayons de 0 à 3 % soleil de face ; rien en Légère et Très légère.
+- Vérifié sur la version assemblée : `masquage`, `arbres`, `menu`, `empreintes`, `feuillage`, `camera`, `cadrage`, `amis`, `etats`, `fete`, `regard`. Reste : « Tester la fluidité » chez lui ; position du soleil en heure dorée (azimut 272° au lieu de 250°, proposée par l'agent, pas appliquée).
+
 ## 2026-12-25 · Caméra sans clic, mode spectateur, pseudos, figures légendaires
 - **Caméra** : la souris la tourne sans clic, un frôlement ne compte pas, et elle revient seule derrière (Réglages → Souris). À l'arrêt elle garde la route puis glisse vers le bas de la pente ; un mur derrière : elle passe à côté. Mesuré (`cadrage`) : skieur mal cadré à l'arrêt près d'un mur, 47 % des images avant, 9 % après ; en descente, inchangée.
 - **Spectateur** (`spectateur.gd`) : F ou le menu ; derrière l'ami ou par ses yeux, sa vitesse, sa carte, ses figures ; notre skieur attend et retrouve son élan. Format du réseau inchangé : les versions d'avant peuvent encore jouer avec.
