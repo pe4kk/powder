@@ -3,6 +3,14 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Bâtiments en relief, porte-skis, télésièges et cabines refaits
+- **Façades** (`facade.gdshaderinc`, `building.gdshader`) : bardage, planches, crépi et pierre d'après de vraies matières (`tools/make_murs.py`), trois genres selon le lieu, travées réparties sur toute la façade, fenêtres éclairées, bois mat au soleil.
+- **Vrai relief de près** (`reliefs.gd`) : fenêtres creusées, volets à barres, linteaux, balcons à barreaux ajourés sur corbeaux, chevrons, socle, neige sur les appuis et au pied, stalactites. Construit par cases, sur un autre cœur ; tout le détail jusqu'à 45 m environ, plus rien au-delà de 70 m (Haute), 45 m (Moyenne), aucun relief en Légère et Très légère.
+- **Remontées et porte-skis** (`make_station.py`) : sièges, pinces, cabines vitrées à deux finesses, râteliers ; passagers sans points blancs (`make_foule.py`).
+- **Son avis** : accepté sur images ; règle : très détaillé de près, peu importe de loin.
+- **Coût**, rendu logiciel, ancienne et nouvelle version : Très légère −7 à +7 % (dans le bruit) ; Haute +8 à +13 %, et +34 % devant Arc 1950 (première version du relief : +99 %). Le relief fait surtout des triangles, qui pèsent bien moins sur une vraie carte graphique : à confirmer par son « Tester la fluidité ».
+- Vérifié : `toits` identique à avant, `batiments` 0 anomalie, `masquage` 0 faute, `etats` 0, `telesiege`, `rampes` 38/46 et `envol` 2 sauts de position au bord de la carte, comme avant. Pas vu sur un vrai écran, seulement en images fixes.
+
 ## 2026-12-25 · Bosses justes, liberté en l'air, figures sur câble, traces gardées et partagées
 - **Bosses** (`_moguls` dans `skier.gd`) : on n'est secoué que par un vrai choc, la bosse qui monte d'un coup sous les skis ; plus jamais par une touche, ni à côté du champ. Gauche et droite tapotées sans tourner ne protègent plus. 71 départs de 12 s : tout schuss, 70 chutes (même sans choc) → 32 ; tapoter, 0 → 13 ; vrais virages en cadence, 1. À chaque chute, la bosse qui l'a causée fait 85 cm en médiane.
 - **En l'air** : une touche tenue fait tourner jusqu'au bout, le jeu n'arrête plus au 180 ni après un salto. Robot qui garde la touche jusqu'au sol : vrille posée 15 fois sur 19, salto 6 sur 19 ; qui lâche une demi-seconde avant, sans regarder où il en est : vrille 17 sur 19 (avant : 19), salto 13 sur 19 (avant : 16 sur 18). Toutes les grosses figures restent possibles, jusqu'au 2160 et au Quad Cork 1800 (`figures_dures --extremes`).
