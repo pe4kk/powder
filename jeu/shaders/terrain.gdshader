@@ -90,7 +90,7 @@ uniform vec2 plonge = vec2(0.0);      // profondeur des skis à la chaussure, et
 // hauteur de neige ajoutée au sol en p ; remue : 0 neige vierge, 1 neige brassée
 float vive_h(vec2 p, float lisse, out float remue) {      // lisse : demi-maille, pour les sommets ; une crête plus fine que la maille ferait des dents de scie
 	vec2 k = abs(p - milieu); float dans = 1.0 - smoothstep(5.6, 6.7, max(k.x, k.y));      // au-delà, le sol ordinaire est dessous, au même endroit : aucune fente
-	vec2 o = vec2(lisse, lisse * 0.4); vec3 e = lisse > 0.0 ? 0.25 * (textureLod(empreinte, (p + o) / fenetre, 0.0).rgb + textureLod(empreinte, (p - o) / fenetre, 0.0).rgb + textureLod(empreinte, (p + vec2(-o.y, o.x)) / fenetre, 0.0).rgb + textureLod(empreinte, (p + vec2(o.y, -o.x)) / fenetre, 0.0).rgb) : textureLod(empreinte, p / fenetre, 0.0).rgb; float h = (e.z - e.x) * 0.5; remue = clamp(e.y, 0.0, 1.0);
+	vec2 o = vec2(lisse, lisse * 0.4); vec3 e = lisse > 0.0 ? 0.25 * (textureLod(empreinte, (p + o) / fenetre, 0.0).rgb + textureLod(empreinte, (p - o) / fenetre, 0.0).rgb + textureLod(empreinte, (p + vec2(-o.y, o.x)) / fenetre, 0.0).rgb + textureLod(empreinte, (p + vec2(o.y, -o.x)) / fenetre, 0.0).rgb) : textureLod(empreinte, p / fenetre, 0.0).rgb; e.z = e.z > 0.44 ? 0.44 + (e.z - 0.44) / (1.0 + (e.z - 0.44) * 3.5) : e.z; float h = (e.z - e.x) * 0.5; remue = clamp(e.y, 0.0, 1.0);
 	vec2 q = p - marche_a.xy; float u = dot(q, marche_a.zw), v = dot(q, vec2(marche_a.w, -marche_a.z));
 	if (u > -1.7 && u < 1.2 && abs(v) < 1.5) {
 		h *= mix(1.0, h < 0.0 ? 1.0 - smoothstep(-0.36, 0.02, u) : 1.0 - 0.5 * smoothstep(-0.9, 0.0, u), ouvre);      // le creux s'ouvre derrière les chaussures, il n'y tombe pas à pic

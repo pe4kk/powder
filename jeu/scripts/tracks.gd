@@ -16,7 +16,7 @@ var _last := {}      # clé -> dernier point
 var _seg := {}       # clé -> segment qu'on peut encore allonger : {m, i, p : départ, a, b, l : [largeur, force], mid : points avalés}
 var _edge := {}      # clé -> [gauche, droite] du segment précédent
 var min_step := 0.3
-var mien := false      # nos traces : elles s'effacent dans le carré de neige vive
+var mien := false      # nos traces : en poudreuse, elles laissent la place au sillon creusé
 
 func _init(sun_dir: Vector3) -> void:
 	material = ShaderMaterial.new()
@@ -43,10 +43,10 @@ func _new_batch() -> void:
 func reset(key := 0) -> void:
 	_last.erase(key * 2); _last.erase(key * 2 + 1); _seg.erase(key * 2); _seg.erase(key * 2 + 1); _edge.erase(key * 2); _edge.erase(key * 2 + 1)
 
-## points : un point par ski ; side : vecteur latéral horizontal ; width en m ; strength 0..1
-func add(points: Array, side: Vector3, width: float, strength: float, key := 0) -> void:
+## poudre : part de poudreuse, 0 sur piste. points : un point par ski ; side : vecteur latéral horizontal ; width en m ; strength 0..1
+func add(points: Array, side: Vector3, width: float, strength: float, key := 0, poudre := 0.0) -> void:
 	var first := _n; var pos := PackedVector3Array(); var uv := PackedFloat32Array()
-	side = Vector3(side.x, 0, side.z).normalized()
+	side = Vector3(side.x, 0, side.z).normalized(); var su := side * (1.0 + poudre)
 	for s in points.size():
 		var slot: int = key * 2 + s
 		var p: Vector3 = points[s] + Vector3(0, 0.03, 0)
@@ -58,7 +58,7 @@ func add(points: Array, side: Vector3, width: float, strength: float, key := 0) 
 		if d2 > 36.0:
 			_last[slot] = p; _edge.erase(slot); _seg.erase(slot); continue
 		var w := width * 0.5
-		if _seg.has(slot) and _allonge(_seg[slot], p, side, width, strength):
+		if _seg.has(slot) and _allonge(_seg[slot], p, side, width, strength, 1.0 + poudre):
 			_edge[slot] = [p - side * w, p + side * w]; _last[slot] = p; continue
 		var a: Vector3; var b: Vector3
 		if _edge.has(slot):
@@ -68,8 +68,8 @@ func add(points: Array, side: Vector3, width: float, strength: float, key := 0) 
 		var c := p - side * w
 		var e := p + side * w
 		for q in [[a, -1.0], [b, 1.0], [c, -1.0], [b, 1.0], [e, 1.0], [c, -1.0]]:
-			pos.append(q[0]); uv.append(q[1]); uv.append(strength); uv.append(side.x); uv.append(side.z)
-		_edge[slot] = [c, e]; _seg[slot] = {"m": _cur, "i": _n, "p": prev, "a": a, "b": b, "l": [width, strength], "mid": [p]}
+			pos.append(q[0]); uv.append(q[1]); uv.append(strength); uv.append(su.x); uv.append(su.z)
+		_edge[slot] = [c, e]; _seg[slot] = {"m": _cur, "i": _n, "p": prev, "a": a, "b": b, "l": [width, strength, 1.0 + poudre], "mid": [p]}
 		_last[slot] = p
 		_n += 1
 	if pos.size() > 0:      # par segment : 6 sommets de 12 octets, et 6 fois 16 octets de coordonnées
@@ -80,7 +80,7 @@ func add(points: Array, side: Vector3, width: float, strength: float, key := 0) 
 		if _n >= BATCH: _new_batch()
 
 ## tout droit, même largeur, même neige : le dernier segment s'étire jusqu'à p. Faux si la trace s'écarterait de plus d'un centimètre et demi de ce que les skis ont suivi
-func _allonge(g: Dictionary, p: Vector3, side: Vector3, width: float, strength: float) -> bool:
+func _allonge(g: Dictionary, p: Vector3, side: Vector3, width: float, strength: float, lon: float) -> bool:
 	if absf(width - g.l[0]) > 0.015 or absf(strength - g.l[1]) > 0.06: return false
 	var d: Vector3 = p - g.p; var l2 := d.length_squared()
 	if l2 > LONG * LONG or l2 < 0.01: return false
@@ -88,7 +88,7 @@ func _allonge(g: Dictionary, p: Vector3, side: Vector3, width: float, strength: 
 		var h: float = (q - g.p).dot(d) / l2
 		if h > 1.0 or h < 0.0 or (g.p + d * h).distance_squared_to(q) > 0.000225: return false
 	g.mid.append(p); var w := width * 0.5; var c := p - side * w; var e := p + side * w; var pos := PackedVector3Array([g.a, g.b, c, g.b, e, c]); var uv := PackedFloat32Array()
-	for x in [-1.0, 1.0, -1.0, 1.0, 1.0, -1.0]: uv.append(x); uv.append(strength); uv.append(side.x); uv.append(side.z)
+	for x in [-1.0, 1.0, -1.0, 1.0, 1.0, -1.0]: uv.append(x); uv.append(strength); uv.append(side.x * lon); uv.append(side.z * lon)
 	var mi: MeshInstance3D = g.m; var m := mi.mesh as ArrayMesh; m.surface_update_vertex_region(0, g.i * 72, pos.to_byte_array()); m.surface_update_attribute_region(0, g.i * 96, uv.to_byte_array())
 	mi.custom_aabb = mi.custom_aabb.expand(c).expand(e); if mi == _cur: _box = mi.custom_aabb
 	return true
