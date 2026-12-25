@@ -161,7 +161,6 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 - Sapins, rochers, remontées, matériel de ski : modélisés pour ce jeu dans Blender (`tools/make_nature.py`, `make_station.py`, `make_outfit.py`).
 - Arbres de la qualité Haute (`models/arbres_*.webp`, `data/arbres.bin`) : branches composées par `tools/make_arbres.py` à partir des rameaux et écorces scannés « Fir Tree 01 » et « Pine Tree 01 », Poly Haven, CC0 ; les branches nues du mélèze sont dessinées par l'outil.
 - Textures de roche `data/roche_bancs.webp` et `data/roche_dalle.webp` : tirées de « Cliff Side » (James Ray Cock, Jenelle van Heerden, Dario Barresi) et « Dark Rock 02 » (Amal Kumar), Poly Haven, CC0. Rouge et vert : la pente ; bleu : la clarté.
-- Matières des murs `data/mur_*.webp` (`tools/make_murs.py`) : tirées de « Weathered Plank Siding » (Dimitrios Savva), « Old Planks 02 » et « Yellow Plaster » (Rob Tuytel), « Old Stone Wall » (Charlotte Baglioni), Poly Haven, CC0. Rouge et vert : la pente ; bleu : la clarté.
 - Police : Barlow Condensed (OFL, `fonts/OFL.txt`).
 - Sons : synthétisés par `tools/make_sounds.py` (aucun enregistrement tiers).
 - Personnage : MakeHuman / MPFB2 (assets système CC0), généré par `tools/make_human.py`, habillé par `tools/tenue/` (tissus simulés dans Blender) puis `tools/make_outfit.py` ; tout est relancé par `tools/tenue/fabrique.sh`.

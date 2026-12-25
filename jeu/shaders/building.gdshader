@@ -1,80 +1,65 @@
-// Façades : UV = mètres le long du mur et en hauteur, UV2 = (tirage du bâtiment, hauteur du mur). COLOR.a = genre (Station.GENRES) :
-// 0 immeuble moderne (bardage sombre, grandes baies), 0,4 village (socle de pierre, crépi, volets), 0,7 chalet (pierre et bois), 1 boiserie en relief (balcons ; blanc : la neige posée dessus).
+// Façades : UV = mètres le long du mur et en hauteur, UV2 = (tirage du bâtiment, hauteur du mur).
 shader_type spatial;
 #include "res://shaders/air.gdshaderinc"
 varying vec4 v_air;
 uniform float flat_deck = 1.0;      // balcons dessinés à plat (au loin) ; près des pistes, ils sont en relief (Station._balconies)
-uniform sampler2D bardage : filter_linear_mipmap_anisotropic, repeat_enable;      // matières (tools/make_murs.py) : rouge et vert la pente, bleu la clarté ; lues en Haute seulement
-uniform sampler2D planches : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D pierre : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D crepi : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform vec3 g_mood;
 #include "res://shaders/ombre.gdshaderinc"
 global uniform float g_beau;          // 1 en qualité Haute
 varying flat vec2 v_b;      // constant par façade : interpolé, le tirage des vitres grésillait
-varying flat float v_genre;
-varying flat vec3 v_n;
-void vertex() { v_b = UV2; v_genre = COLOR.a; v_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; if (!IN_SHADOW_PASS) { vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_air = air_objet(w, CAMERA_POSITION_WORLD); v_sunlit = au_soleil(w); } }
+void vertex() { v_b = UV2; if (!IN_SHADOW_PASS) { vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_air = air_objet(w, CAMERA_POSITION_WORLD); v_sunlit = au_soleil(w); } }
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-// 1 dans le rectangle |x| < hx, y0 < y < y1 ; a : un pixel, en mètres
-float cadre(vec2 p, float hx, float y0, float y1, vec2 a) { return smoothstep(hx + a.x, hx - a.x, abs(p.x)) * smoothstep(y0 - a.y, y0 + a.y, p.y) * smoothstep(y1 + a.y, y1 - a.y, p.y); }
 void fragment() {
-	vec3 c = COLOR.rgb; vec2 dx = dFdx(UV), dy = dFdy(UV), a = max(fwidth(UV), vec2(0.001)) * 0.7; float px = max(a.x, a.y), near = (1.0 - smoothstep(0.02, 0.10, px)) * g_beau;
-	vec3 up = vec3(0.0, 1.0, 0.0), tw = vec3(-v_n.z, 0.0, v_n.x), alb; vec2 k = vec2(0.0); float lisse = 0.0;
-	if (v_genre > 0.9) {      // boiseries : planches debout, neige
-		float blanc = step(0.6, c.b); alb = c;
-		if (blanc > 0.5) alb = vec3(0.61, 0.665, 0.77);
-		else if (g_beau > 0.5) { vec3 t = textureGrad(planches, UV / 1.4, dx / 1.4, dy / 1.4).rgb; alb *= t.b * 2.0; k = (t.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.8 * near * step(abs(v_n.y), 0.5); }
-		else alb *= 0.90 + 0.10 * step(0.5, fract(UV.x * 4.0));
-	} else {
-		float style = hash12(vec2(v_b.x * 37.0, 4.0)), tir = hash12(vec2(v_b.x * 53.0, 9.0)), mod_ = step(v_genre, 0.2), vil = step(0.2, v_genre) * step(v_genre, 0.55), cha = 1.0 - mod_ - vil;
-		float larg = mix(2.7, 4.4, style); vec2 g = vec2(UV.x / larg, UV.y / 2.9), id = floor(g), p = vec2((fract(g.x) - 0.5) * larg, fract(g.y) * 2.9);      // travée et étage ; p en mètres dans la case
-		float ok = step(0.0, UV.y) * step((id.y + 1.0) * 2.9, v_b.y - 0.7), fade = 1.0 - smoothstep(0.35, 1.0, px), hb = hash12(id + v_b.x * 19.0), h = hash12(id + v_b.x * 71.0), haut = step(0.5, id.y);
-		// fenêtres : grandes baies (moderne), porte-fenêtre ou fenêtre à volets (village, chalet)
-		float porte = max(mod_ * haut, step(0.62, hash12(vec2(id.y * 5.0, floor(g.x * 0.5) + v_b.x * 91.0))) * haut), hx = mix(mix(0.46, 0.62, vil), larg * 0.5 - 0.24, mod_), y0 = mix(0.92, 0.16, porte), y1 = mix(2.12, 2.36, mod_);
-		ok *= step(mix(0.24, 0.05, mod_), hb);
-		vec2 q = p; vec3 vt = vec3(0.0, 0.0, 1.0);
-		if (near > 0.0) { vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vt = vec3(dot(vw, tw), vw.y, max(dot(vw, v_n), 0.12)); q -= vt.xy / vt.z * 0.17 * near; }      // la vitre est 17 cm derrière le mur
-		float trou = cadre(p, hx, y0, y1, a) * ok, fond = cadre(q, hx, y0, y1, a), vitre = trou * cadre(q, hx - 0.07, y0 + 0.08, y1 - 0.07, a);
-		float mont = mix(abs(q.x), abs(abs(q.x) - hx * 0.33), mod_); vitre *= smoothstep(0.030 - a.x, 0.030 + a.x, mont); vitre *= 1.0 - (1.0 - mod_) * (1.0 - porte) * smoothstep(0.022 + a.y, 0.022 - a.y, abs(q.y - mix(y0, y1, 0.58)));      // montants, petit bois
-		float volet = (1.0 - mod_) * ok * cadre(vec2(abs(p.x) - hx * 1.5 - 0.05, p.y), hx * 0.5, y0 - 0.03, y1 + 0.03, a), tour = (1.0 - mod_) * cadre(p, hx + 0.11, y0 - 0.12, y1 + 0.15, a) * ok * (1.0 - trou);
-		// matière du mur
-		float hp = mix(mix(1.0 + 1.6 * step(0.45, tir), 2.9, vil), 0.75, mod_), socle = step(UV.y, hp), dalle = mod_ * haut * step(p.y, 0.24);
-		float bois_haut = max(cha, max(mod_, vil * step(0.4, tir) * step(v_b.y - 4.6, UV.y))); vec3 bois = mix(c, vec3(0.235, 0.135, 0.080), vil), mur = mix(c, bois, bois_haut), pie = mix(vec3(0.33, 0.305, 0.275), vec3(0.36, 0.355, 0.345), mod_), cadreb = mix(vec3(0.20, 0.115, 0.065), c * 0.55, 0.3);
-		mur = mix(mur, vec3(0.37, 0.365, 0.355), dalle); mur = mix(mur, pie, socle);
-		vec3 volc = tir < 0.35 ? vec3(0.17, 0.095, 0.055) : (tir < 0.6 ? vec3(0.075, 0.12, 0.085) : (tir < 0.8 ? vec3(0.24, 0.055, 0.040) : vec3(0.27, 0.19, 0.12)));
-		if (g_beau > 0.5) {
-			vec3 t; float f = 0.0; vec2 u = UV + v_b.x * 37.0;
-			if (volet + tour > 0.5) { t = textureGrad(planches, u / 1.1, dx / 1.1, dy / 1.1).rgb; f = 0.7; }
-			else if (socle * (1.0 - mod_) > 0.5) { t = textureGrad(pierre, u / 2.3, dx / 2.3, dy / 2.3).rgb; f = 1.5; }
-			else if (max(dalle, max(socle, 1.0 - bois_haut)) > 0.5) { t = textureGrad(crepi, u / 2.6, dx / 2.6, dy / 2.6).rgb; f = 0.8; }
-			else if (style < 0.5 && mod_ < 0.5) { t = textureGrad(planches, u / 1.9, dx / 1.9, dy / 1.9).rgb; f = 0.9; }
-			else { t = textureGrad(bardage, u * vec2(1.0, -1.0) / 1.57, dx * vec2(1.0, -1.0) / 1.57, dy * vec2(1.0, -1.0) / 1.57).rgb; f = 1.0; }
-			k = (t.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * f * (1.0 - smoothstep(0.01, 0.06, px)); mur *= t.b * 2.0; volc *= t.b * 2.0; cadreb *= t.b * 2.0;
-			float usure = air_noise(u * vec2(0.55, 0.16)), coule = smoothstep(0.35, 0.9, air_noise(vec2(u.x * 3.1, u.y * 0.35))) * smoothstep(1.2, 2.8, p.y + 1.6 * haut);      // le bois grise au soleil, l'eau coule sous les appuis
-			mur *= 0.86 + 0.28 * usure; mur = mix(mur, vec3(dot(mur, vec3(0.35, 0.45, 0.20))) * vec3(1.03, 1.0, 0.96), bois_haut * (1.0 - socle) * 0.45 * usure); mur *= 1.0 - 0.13 * coule;
-		} else if (px < 0.12) mur *= 1.0 - 0.13 * bois_haut * (1.0 - socle) * step(0.5, fract(UV.y * 2.5));
-		// derrière la vitre
-		vec3 verre = mix(vec3(0.035, 0.05, 0.07), vec3(0.10, 0.13, 0.16), h * h); float on = step(mix(0.93, 0.62, g_mood.z), h), hb2 = hash12(id * 1.7 + v_b.x * 31.0), rid = step(0.45, hb2) * smoothstep(hx * 0.52 - a.x, hx * 0.52 + a.x, abs(q.x + (hb2 - 0.7) * 0.3 * hx));
-		verre = mix(verre, vec3(0.30, 0.28, 0.25) * (0.75 + 0.25 * sin(q.x * 55.0) * near), rid * 0.55);
-		vec3 lampe = mix(vec3(1.0, 0.27, 0.05), vec3(1.0, 0.50, 0.17), hb2) * mix(0.6, 2.4, hb2 * hb2) * (1.0 - 0.55 * step(p.y, 0.9 + fract(hb2 * 7.3)) * step(0.6, fract(hb2 * 13.1))) * (1.0 - 0.35 * rid);      // lampes chaudes ou claires, rideaux, meubles
-		verre = mix(verre, vec3(0.5, 0.275, 0.10), on * 0.8); EMISSION = lampe * on * vitre * fade * (0.12 + 0.30 * (1.0 - v_sunlit) + 0.9 * g_mood.z);
-		if (g_beau > 0.5) {      // reflet : la montagne d'en face, puis le ciel ; chaque vitre un rien de travers
-			vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; r.y += (hb - 0.5) * 0.10; float fz = 0.10 + 0.90 * pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 4.0);
-			vec3 ciel = mix(g_far.rgb, g_haze.rgb * 0.75, smoothstep(0.0, 0.45, r.y + (air_noise(UV * 0.45) - 0.5) * 0.10)); ciel = mix(g_haze.rgb * 0.28, ciel, smoothstep(-0.04, 0.03, r.y + (air_noise(vec2(UV.x * 0.7, h * 9.0)) - 0.5) * 0.16));
-			verre = mix(verre, ciel, fz * (1.0 - 0.6 * on));
-		}
-		float balc = flat_deck * haut * ok * step(p.y, 1.1) * step(0.35, hash12(vec2(id.y, v_b.x * 53.0)));      // garde-corps dessinés, au loin
-		alb = mix(mur, cadreb, tour); alb = mix(alb, volc, volet); alb = mix(alb, mix(mix(cadreb, mur, mod_) * 0.55, cadreb * 1.15, fond), trou); alb = mix(alb, verre, vitre); alb = mix(alb, bois * 0.9, balc); lisse = vitre * (1.0 - balc);
-		if (g_beau > 0.5) {
-			alb *= 1.0 - 0.45 * trou * smoothstep(y1 - 0.45, y1, p.y) * near; alb *= 1.0 - 0.35 * (1.0 - trou) * smoothstep(0.10, 0.0, abs(p.x) - hx - 0.11 - hx * (1.0 - mod_)) * smoothstep(0.10, 0.0, y0 - 0.12 - p.y) * smoothstep(y0, y0 - 0.12, p.y) * ok * near;      // ombre du linteau, dessous de l'appui
-			float bord = 0.03 + 0.06 * air_noise(vec2(UV.x * 2.3, id.y * 5.0 + v_b.x * 60.0)), ns = cadre(p, hx + 0.08, y0 - 0.02, y0 + bord, a) * ok * (1.0 - porte), pied = 0.10 + 0.55 * air_noise(vec2(UV.x * 0.42 + v_b.x * 40.0, 3.0)) + 0.10 * air_noise(vec2(UV.x * 2.7, 9.0));
-			ns = max(ns, smoothstep(pied + 0.05, pied - 0.05, UV.y) * step(0.0, UV.y)); alb = mix(alb, vec3(0.61, 0.665, 0.77), ns); lisse *= 1.0 - ns; EMISSION *= 1.0 - ns; k *= 1.0 - ns;      // neige sur les appuis et au pied du mur
-			alb *= mix(0.74, 1.0, smoothstep(-0.2, 2.2, UV.y) + ns * 0.5);                                               // le sol masque une part du ciel
-		}
-		vec3 moy = mix(mix(mix(c, bois, bois_haut), pie, socle), vec3(0.08, 0.095, 0.115), (0.16 + 0.38 * mod_) * step(UV.y, v_b.y - 1.2)); alb = mix(moy, alb, fade); lisse *= fade;
-		alb *= 1.0 - 0.45 * smoothstep(v_b.y - 2.9, v_b.y - 1.5, UV.y);                         // ombre sous l'avant-toit
+	vec3 c = COLOR.rgb;
+	float style = hash12(vec2(v_b.x * 37.0, 4.0));
+	float fl = UV.y / 2.9, bay = UV.x / mix(2.7, 4.4, style);
+	vec2 f = vec2(fract(bay), fract(fl)); vec2 id = floor(vec2(bay, fl));
+	float fade = 1.0 - smoothstep(0.25, 0.9, max(fwidth(bay), fwidth(fl)));
+	float ok = step(0.0, UV.y) * step(UV.y, v_b.y - 1.2) ;
+	float win = smoothstep(0.16 - fwidth(bay), 0.16 + fwidth(bay), f.x) * smoothstep(0.84 + fwidth(bay), 0.84 - fwidth(bay), f.x) * smoothstep(0.30 - fwidth(fl), 0.30 + fwidth(fl), f.y) * smoothstep(0.80 + fwidth(fl), 0.80 - fwidth(fl), f.y) * ok;
+	float af = max(fwidth(bay), 0.001), av = max(fwidth(fl), 0.001);
+	float fr = smoothstep(0.12 - af, 0.12 + af, f.x) * smoothstep(0.88 + af, 0.88 - af, f.x) * smoothstep(0.25 - av, 0.25 + av, f.y) * smoothstep(0.85 + av, 0.85 - av, f.y) * ok;      // encadrement en bois
+	float hb = hash12(id + v_b.x * 19.0);
+	win *= step(0.13, hb);                                                       // quelques travées pleines
+	win *= 1.0 - step(0.47, f.x) * step(f.x, 0.53) * step(0.45, style);          // fenêtres à deux battants
+	float balc = flat_deck * step(0.55, style) * step(f.y, 0.40) * step(0.13, f.y) * ok * step(0.5, fl) * step(0.35, hash12(vec2(id.y, v_b.x * 53.0)));      // garde-corps en bois
+	float slab = step(f.y, 0.13) * ok * step(0.5, fl);
+	float h = hash12(id + v_b.x * 71.0);
+	vec3 glass = mix(vec3(0.05, 0.085, 0.13), vec3(0.16, 0.24, 0.33), h);
+	vec3 avg = mix(c, vec3(0.10, 0.13, 0.17), 0.30 * ok);
+	vec3 lit = vec3(1.0, 0.55, 0.20);
+	float on = step(mix(0.93, 0.62, g_mood.z), h); glass = mix(glass, lit * 0.5, on);
+	float hb2 = hash12(id * 1.7 + v_b.x * 31.0); lit = mix(vec3(1.0, 0.27, 0.05), vec3(1.0, 0.50, 0.17), hb2) * mix(0.6, 2.4, hb2 * hb2);      // lampes chaudes ou claires, fortes ou tamisées
+	lit *= 1.0 - 0.55 * step(f.y, 0.30 + 0.5 * fract(hb2 * 7.3)) * step(0.6, fract(hb2 * 13.1));      // rideaux, meubles
+	EMISSION = lit * on * win * fade * (0.12 + 0.30 * (1.0 - v_sunlit) + 0.9 * g_mood.z);
+	fr *= step(0.13, hb);
+	vec3 wood = vec3(0.24, 0.125, 0.065) * (0.85 + 0.15 * step(0.5, fract(UV.x * 5.0)));
+	vec3 wall = mix(mix(c, c * 0.62, slab), wood, step(UV.y, 1.05));                       // soubassement en bois
+	float near = 0.0;
+	if (g_beau > 0.5) {      // Haute : crépi, planches une à une, coulures, vitres qui reflètent le ciel
+		float px = max(fwidth(UV.x), fwidth(UV.y)); near = 1.0 - smoothstep(0.02, 0.10, px);
+		vec2 q = UV + v_b.x * 90.0; float pl = floor(q.x * 5.0), pv = hash12(vec2(pl, 7.0 + floor(q.y / 2.9))), jx = abs(fract(q.x * 5.0) - 0.5);
+		float crepi = (air_noise(q * 1.3) - 0.5) * 0.16 + (air_noise(q * 9.0) - 0.5) * 0.10 * near, coule = smoothstep(0.35, 0.9, air_noise(vec2(q.x * 3.1, q.y * 0.35))) * smoothstep(1.0, 0.55, f.y) * step(0.5, fl);
+		float bois = step(UV.y, 1.05); wall *= mix(1.0, 0.72, smoothstep(0.35, 0.75, dot(c, vec3(0.333))));      // un mur blanc reste moins clair que la neige
+		wall *= mix(1.0 + crepi - 0.10 * coule, (0.72 + 0.56 * pv) * (1.0 - 0.45 * smoothstep(0.43, 0.49, jx) * near) * (0.88 + 0.24 * air_noise(vec2(q.x * 26.0, q.y * 1.6))), bois);
+		wood *= (0.72 + 0.56 * pv) * (0.88 + 0.24 * air_noise(vec2(q.x * 26.0, q.y * 1.6)));
+		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float fz = 0.16 + 0.84 * pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 4.0);
+		vec3 ciel = mix(g_far.rgb, g_haze.rgb * 0.75, smoothstep(0.0, 0.45, r.y + (air_noise(q * 0.45) - 0.5) * 0.10)); ciel = mix(g_haze.rgb * 0.28, ciel, smoothstep(-0.04, 0.03, r.y + (air_noise(vec2(q.x * 0.7, h * 9.0)) - 0.5) * 0.16));      // la montagne d'en face, puis le ciel
+		glass = mix(glass, ciel, fz * (1.0 - 0.6 * on));
 	}
-	if (near > 0.0) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_n - (tw * k.x + up * k.y) * (1.0 - lisse)), 0.0)).xyz);
-	ALBEDO = alb; ROUGHNESS = mix(0.85, 0.12, lisse); SPECULAR = 0.5; FOG = v_air;
+	vec3 det = mix(mix(wall, wood * 0.8, fr), glass, win);
+	det = mix(det, mix(vec3(0.30, 0.16, 0.08), c * 0.8, 0.35) * (0.86 + 0.14 * step(0.5, fract(UV.x * 4.0))), balc);
+	if (g_beau > 0.5) {
+		det *= 1.0 - 0.38 * fr * (1.0 - win) * smoothstep(0.80, 0.85, f.y) * near;                                   // ombre du linteau
+		det *= 1.0 - 0.30 * win * smoothstep(0.66, 0.80, f.y) * near;                                               // vitre en retrait
+		float bord = 0.012 + 0.02 * air_noise(vec2(UV.x * 2.3, id.y * 5.0 + v_b.x * 60.0));                           // neige sur les appuis de fenêtre et les garde-corps
+		float ns = fr * step(0.13, hb) * smoothstep(0.25 - av, 0.25, f.y) * smoothstep(0.268 + bord + av, 0.268 + bord, f.y) + balc * smoothstep(0.40 - bord * 1.4 - av, 0.40 - bord * 1.4, f.y);
+		float pied = 0.10 + 0.55 * air_noise(vec2(UV.x * 0.42 + v_b.x * 40.0, 3.0)) + 0.10 * air_noise(vec2(UV.x * 2.7, 9.0));      // neige soufflée au pied du mur
+		ns = max(clamp(ns, 0.0, 1.0), smoothstep(pied + 0.05, pied - 0.05, UV.y) * step(0.0, UV.y));
+		det = mix(det, vec3(0.80, 0.85, 0.93), ns); win *= 1.0 - ns; EMISSION *= 1.0 - ns;
+		det *= mix(0.74, 1.0, smoothstep(-0.2, 2.2, UV.y) + ns * 0.5);                                               // le sol masque une part du ciel
+	}
+	float eave = 1.0 - 0.42 * step(v_b.y - 2.1, UV.y) * fade;                         // ombre sous l'avant-toit
+	ALBEDO = mix(avg, det, fade) * eave;
+	ROUGHNESS = mix(0.85, 0.12, win * fade); SPECULAR = 0.5; FOG = v_air;
 }

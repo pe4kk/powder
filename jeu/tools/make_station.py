@@ -43,34 +43,14 @@ class M:
         bm = bmesh.new(); vs = [bm.verts.new((x, y0, z)) for x, z in pts]; f = bm.faces.new(vs)
         r = bmesh.ops.extrude_face_region(bm, geom=[f]); [setattr(v.co, 'y', y1) for v in r['geom'] if isinstance(v, bmesh.types.BMVert)]
         return s.bm(bm, col)
-    def tube(s, pts, r, col, n=6, coude=0.0, pas=4):
-        """tube d'un seul tenant qui suit des points ; coude : rayon des angles arrondis"""
-        P = [Vector(q) for q in pts]; Q = [P[0]]
-        for a, b, c in zip(P, P[1:], P[2:]):
-            if coude <= 0: Q.append(b); continue
-            u = b + (a - b).normalized() * min(coude, (a - b).length * .49); v = b + (c - b).normalized() * min(coude, (c - b).length * .49)
-            Q += [u.lerp(b, k / pas).lerp(b.lerp(v, k / pas), k / pas) for k in range(pas + 1)]
-        Q.append(P[-1]); d = (Q[-1] - Q[0]).normalized(); side = Vector((1, 0, 0)) if abs(d.x) < .8 else Vector((0, 1, 0)); return s.limb([(q, r, r) for q in Q], col, n, side)
-    def coque(s, rings, col, n=36, e=5.0):
-        """caisse arrondie : anneaux (z, demi-largeur, demi-longueur) en superellipse ; col : couleur, ou fonction (angle 0..1, hauteur) -> couleur ou None (pas de face)"""
-        R = []; f = lambda v: math.copysign(abs(v) ** (2 / e), v)
-        for z, a, b in rings: R.append([Vector((f(math.cos(k / n * math.tau)) * a, f(math.sin(k / n * math.tau)) * b, z)) for k in range(n)])
-        for A, B in zip(R, R[1:]):
-            for k in range(n):
-                l = (k + 1) % n; c = col((A[k] + A[l] + B[k] + B[l]) / 4) if callable(col) else col
-                if c: s.p += [(A[k], A[l], B[l], c), (A[k], B[l], B[k], c)]
-        return s
-    def done(s, name, lisse=False):
-        """lisse : arêtes de moins de 40 degrés adoucies (tubes et coques ronds), les autres restent nettes"""
+    def done(s, name):
         V = []; F = []; C = []
         for a, b, c, k in s.p: n = len(V); V += [a, b, c]; F.append((n, n + 1, n + 2)); C += [k] * 3
         me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in V], [], F); me.materials.append(mat)
         ca = me.color_attributes.new("Col", 'BYTE_COLOR', 'CORNER')
         for i, k in enumerate(C): ca.data[i].color = (*k, 1)
         me.color_attributes.active_color = ca
-        if lisse:
-            bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0004); bm.to_mesh(me); bm.free(); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(40))
-        o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); print(name, len(me.polygons))
+        o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); print(name, len(F))
 
 JACK = [(.40, .09, .03), (.025, .08, .24), (.60, .30, .035), (.03, .19, .16), (.19, .05, .15), (.05, .22, .34), (.66, .60, .49), (.22, .24, .27)]        # palette du monde ; le rouge vif est réservé au joueur
 SEAT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assis.json'))); SP = [Vector(SEAT['p'][i:i + 3]) for i in range(0, len(SEAT['p']), 3)]
@@ -80,39 +60,16 @@ def seated(m, x, k, r):
     tone = {1: j, 2: t, 3: p, 4: p, 5: h, 6: t if r.random() < .5 else BLUE}; a = r.uniform(-.12, .12); R = Matrix.Rotation(a, 3, 'Z')
     for i, (c, s) in enumerate(zip(SEAT['c'], SEAT['s'])):
         T = [R @ ((SP[3 * i + n] + Vector((0, 0, 2.325))) * q) + o for n in (0, 1, 2)]; m.p.append((T[0], T[2], T[1], tuple(u * v for u, v in zip(tone.get(s, (1, 1, 1)), c))))
-ALU, GOMME = (.58, .60, .62), (.028, .030, .034)
-def pince(m):
-    """attache débrayable sur le câble : corps, ressort, galets de roulement"""
-    m.box((0, 0, -.02), (.11, .46, .15), STEEL, bev=.03); m.rod((.10, -.16, .02), (.10, .16, .02), .045, DARK, 8); m.box((0, 0, .075), (.09, .30, .05), DARK, bev=.015)
-    for y in (-.17, .17): m.rod((-.13, y, .06), (-.075, y, .06), .065, GOMME, 10); m.rod((-.10, y, .06), (.02, y, .06), .018, STEEL, 6)
 def chair(name, n, riders, seed):
-    """siège débrayable : suspente courbe, cadre d'un seul tube cintré, coques individuelles, garde-corps à mousse et repose-pieds"""
-    m = M(); w = n * .52; r = random.Random(seed); h = w / 2 + .05; pince(m)
-    m.limb([((0, 0, -.05), .035, .055), ((0, .10, -.28), .035, .055), ((0, .24, -.62), .036, .056), ((0, .34, -1.02), .038, .058), ((0, .36, -1.40), .042, .062)], KEY, 8)
-    m.box((0, .36, -1.42), (.34, .13, .13), DARK, bev=.03); m.box((0, .36, -1.42), (.62, .075, .075), STEEL, bev=.02)
-    m.tube([(-h, -.24, -2.435), (-h, .27, -2.435), (-h, .36, -1.45), (h, .36, -1.45), (h, .27, -2.435), (h, -.24, -2.435)], .033, KEY, 8, .17)      # cadre
-    m.tube([(-h, .20, -2.44), (h, .20, -2.44)], .026, STEEL); m.tube([(-h, -.12, -2.44), (h, -.12, -2.44)], .026, STEEL); m.tube([(-h, .335, -1.86), (h, .335, -1.86)], .020, STEEL)
-    for i in range(n):      # une coque par personne : assise creusée, bord avant roulé, dossier galbé ; envers de couleur, garniture noire
-        x = (i - (n - 1) / 2) * .52; k = .235
-        prof = [(-.285, -2.385), (-.262, -2.345), (-.20, -2.328), (0, -2.338), (.13, -2.335), (.185, -2.29), (.215, -2.18), (.245, -2.02), (.272, -1.86), (.290, -1.80)]
-        for a, b in ((-k, -k * .62), (-k * .62, k * .62), (k * .62, k)):      # trois bandes : les bords remontent un peu
-            for (y0, z0), (y1, z1) in zip(prof, prof[1:]):
-                up = lambda q: .014 if abs(q) > k * .9 else 0.0; nz = Vector((0, -(z1 - z0), y1 - y0)).normalized()
-                A, B, C, D = [Vector((x + q, y, z)) + nz * up(q) for q, y, z in ((a, y0, z0), (b, y0, z0), (b, y1, z1), (a, y1, z1))]
-                m.p += [(A, B, C, GOMME), (A, C, D, GOMME)]; E = -nz * .045; m.p += [(A + E, C + E, B + E, KEY), (A + E, D + E, C + E, KEY)]
-        for q in (-1, 1):
-            for (y0, z0), (y1, z1) in zip(prof, prof[1:]):
-                nz = Vector((0, -(z1 - z0), y1 - y0)).normalized(); A, B = [Vector((x + q * k, y, z)) + nz * .014 for y, z in ((y0, z0), (y1, z1))]; E = -nz * .059; f = [(A, A + E, B + E, KEY), (A, B + E, B, KEY)]; m.p += f if q > 0 else [(a, c, b, t) for a, b, c, t in f]
-        for (y, z), e in ((prof[0], Vector((0, .010, -.044))), (prof[-1], Vector((0, .044, -.008)))):
-            A, B = Vector((x - k, y, z + .008)), Vector((x + k, y, z + .008)); m.p += [(A, A + e, B + e, DARK), (A, B + e, B, DARK), (A, B + e, A + e, DARK), (A, B, B + e, DARK)]
-    m.tube([(-h, .33, -1.92), (-h, -.30, -1.97), (-h + .03, -.40, -2.01), (h - .03, -.40, -2.01), (h, -.30, -1.97), (h, .33, -1.92)], .021, STEEL, 8, .07)      # garde-corps baissé
-    for q in (-1, 1): m.rod((q * h - .035, .33, -1.92), (q * h + .035, .33, -1.92), .045, DARK, 8)
-    for i in range(n): x = (i - (n - 1) / 2) * .52; m.rod((x - .17, -.40, -2.01), (x + .17, -.40, -2.01), .034, GOMME, 8)
-    for i in range(0, n, 2):      # une fourche pour deux : tige et repose-pieds
-        x = (i + .5 - (n - 1) / 2) * .52; m.tube([(x, -.40, -2.01), (x, -.47, -2.40), (x, -.53, -2.80)], .019, STEEL, 6); m.tube([(x - .40, -.52, -2.77), (x - .12, -.53, -2.80), (x + .12, -.53, -2.80), (x + .40, -.52, -2.77)], .021, STEEL, 6)
-        for q in (-.26, .26): m.rod((x + q - .11, -.525, -2.787), (x + q + .11, -.525, -2.787), .030, GOMME, 6)
+    m = M(); w = n * .52; r = random.Random(seed)
+    m.box((0, 0, 0), (.16, .42, .2), DARK, bev=.03); m.rod((0, 0, 0), (0, .22, -.55), .035, STEEL); m.rod((0, .22, -.55), (0, .36, -1.45), .035, STEEL); m.rod((-w / 2, .36, -1.45), (w / 2, .36, -1.45), .035, STEEL)
+    for s in (-1, 1): m.rod((s * w / 2, .36, -1.45), (s * w / 2, .24, -2.36), .028, STEEL); m.rod((s * w / 2, .28, -1.95), (s * w / 2, -.38, -2.0), .022, STEEL)
+    for i in range(n):
+        x = (i - (n - 1) / 2) * .52; m.box((x, -.02, -2.37), (.48, .50, .09), KEY, (0.06, 0, 0), .025); m.box((x, .25, -2.07), (.48, .08, .56), KEY, (-.16, 0, 0), .025)
+    m.rod((-w / 2, -.38, -2.0), (w / 2, -.38, -2.0), .024, STEEL); m.rod((-w / 2, -.52, -2.74), (w / 2, -.52, -2.74), .022, STEEL)
+    for s in (-.26, .26): m.rod((s * w, -.38, -2.0), (s * w, -.52, -2.74), .02, STEEL)
     for i in riders: seated(m, (i - (n - 1) / 2) * .52, r.randrange(8), r)
-    m.done(name, True)
+    m.done(name)
 chair("Siege4_0", 4, [], 1); chair("Siege4_1", 4, [0, 1, 3], 2); chair("Siege4_2", 4, [1, 2], 5)
 chair("Siege6_0", 6, [], 1); chair("Siege6_1", 6, [0, 1, 2, 4, 5], 7); chair("Siege6_2", 6, [1, 2, 3], 9)
 def far_chair(name, n, riders):
@@ -121,59 +78,13 @@ def far_chair(name, n, riders):
         x = (i - (n - 1) / 2) * .52; m.box((x, .06, -2.0), (.4, .26, .55), JACK[(i * 3 + 1) % 8]); m.box((x, .02, -1.6), (.24, .26, .25), WHITE if i % 2 else JACK[i]); m.box((x, -.40, -2.5), (.34, .2, .6), DARK); m.box((x, -.5, -2.85), (.28, 1.6, .03), BLUE)
     m.done(name)
 far_chair("Siege4_l0", 4, []); far_chair("Siege4_l1", 4, [0, 1, 3]); far_chair("Siege6_l0", 6, []); far_chair("Siege6_l1", 6, [0, 1, 2, 4, 5])
-def ski(m, x, y, z, h, lean, tilt, col, w=1.0, n=4):
-    """un ski debout, talon en bas : ligne de cotes, spatule relevée ; lean : penché vers l'arrière, tilt : de côté"""
-    R = Matrix.Translation((x, y, z)) @ Matrix.Rotation(tilt, 4, 'Y') @ Matrix.Rotation(-lean, 4, 'X')
-    cot = [(0, .050, .0), (.06, .056, .0), (.30, .043, .0), (.50, .039, .0), (.72, .048, .0), (.88, .060, .004), (.945, .052, .026), (.98, .036, .049), (1.0, .012, .062)]
-    pts = [(R @ Vector((0, -c * h / 1.7, t * h)), a * w * 1.38, (.010 if .2 < t < .8 else .006) * 1.41) for t, a, c in cot]; m.limb(pts, col, n, Vector((1, 0, 0)), math.pi / 4)
-    clair = sum(col) > 1.0; dec = (.05, .055, .065) if clair else (.72, .74, .76)      # décor du dessus : une bande en spatule, une au talon
-    for t0, t1, k in ((.66, .86, .55), (.08, .24, .5), (.885, .915, .8)):
-        A, B, C, D = [R @ Vector((q * .045 * w * k, -.0125, t * h)) for q, t in ((-1, t0), (1, t0), (1, t1), (-1, t1))]; m.p += [(A, B, C, dec), (A, C, D, dec)]
-    for t, d, e in ((.40, .055, .15), (.56, .045, .10)): q = R @ Vector((0, -.030, t * h)); m.box(q, (.066 * w, d, e), DARK, (-lean, tilt, 0))      # talonnière et butée
-def cabine(name, w, l, z0, z1, n, porte, loin=False):
-    """caisse arrondie de cabine moderne : ossature sombre, grandes vitres en retrait, bas de caisse et toit de couleur, porte coulissante côté quai, porte-skis dehors"""
-    m = M(); H = z1 - z0; a, b = w / 2, l / 2; v0, v1 = z0 + H * .30, z1 - H * .13
-    ring = [(z0, .80, .80), (z0 + .05, .90, .90), (z0 + .16, .97, .97), (v0 - .05, 1.0, 1.0), (v0, 1.0, 1.0), (v0 + .001, 1.0, 1.0), ((v0 + v1) / 2, .995, .995), (v1, .955, .965), (v1 + .001, .955, .965), (z1 - H * .06, .90, .92), (z1 - .03, .74, .78), (z1, .50, .56), (z1 + .01, .0, .0)]
-    def teinte(c):
-        if c.z < z0 + .10: return DARK
-        if v0 < c.z < v1:      # montants : aux angles, au milieu des longs côtés, de part et d'autre de la porte
-            coin = min(abs(abs(c.x) / a - .88), 9) < .09 and abs(c.y) / b > .70
-            return GOMME if coin else (None if not loin else VITRE)
-        return KEY
-    m.coque([(z, a * k, b * q) for z, k, q in ring], teinte, n, 5.0)
-    if loin: m.rod((0, 0, 0), (0, 0, z1), .05, STEEL, 4); m.done(name, True); return
-    k = .972; m.coque([(v0 - .04, a * k, b * k), ((v0 + v1) / 2, a * k * .995, b * k * .995), (v1 + .04, a * k * .95, b * k * .958)], VITRE, n, 5.0)      # vitres, 3 cm derrière l'ossature
-    for z, q in ((v0, 1.006), (v1, .962)): m.coque([(z - .030, a * q, b * q), (z - .030, a * q * 1.004, b * q * 1.004), (z + .030, a * q * 1.004, b * q * 1.004), (z + .030, a * q * .985, b * q * .985)], GOMME, n, 5.0)      # joints
-    m.coque([(z0 + .17, a * .985, b * .985), (z0 + .17, a * 1.012, b * 1.012), (z0 + .24, a * 1.018, b * 1.018), (z0 + .31, a * 1.012, b * 1.012), (z0 + .31, a * .985, b * .985)], GOMME, n, 5.0)      # bourrelet de protection
-    for q in (-porte / 2, 0, porte / 2): m.box((a * 1.0, q, (z0 + .2 + v1) / 2), (.022, .045 if q else .030, v1 - z0 - .2), GOMME)      # porte à deux vantaux
-    m.box((a * .99, 0, v1 + .05), (.05, porte + .5, .07), ALU, bev=.015); m.box((-a, 0, (v0 + v1) / 2), (.02, .05, v1 - v0), GOMME)
-    m.tube([(-a * .5, b * .97, v0 + .30), (a * .5, b * .97, v0 + .30)], .02, ALU, 6); m.tube([(-a * .5, -b * .97, v0 + .30), (a * .5, -b * .97, v0 + .30)], .02, ALU, 6)
-    m.box((0, 0, z1 + .02), (.62, .80, .06), DARK, bev=.02); m.coque([(z1 - .012, a * .60, b * .66), (z1 + .045, a * .56, b * .62), (z1 + .075, a * .44, b * .50), (z1 + .08, 0, 0)], SNOW, 24, 3.0)      # reste de neige sur le toit
-    return m
-VITRE = (.040, .095, .17)
-m = cabine("Cabine", 1.86, 2.02, -3.40, -1.40, 40, .92); pince(m)
-m.limb([((0, 0, -.05), .04, .06), ((0, .02, -.40), .04, .06), ((0, .02, -1.10), .045, .065), ((0, 0, -1.30), .06, .08)], STEEL, 8); m.box((0, 0, -1.31), (.20, .95, .07), DARK, bev=.02)
-for q in (-.36, .36): m.rod((0, q, -1.31), (0, q, -1.40), .05, GOMME, 8)
-r = random.Random(4)
-for q in (-1, 1):      # porte-skis sur les vantaux : deux gouttières, quelques paires
-    y = q * .72
-    for z in (-3.02, -2.35): m.box((1.00, y, z), (.12, .34, .045), ALU, bev=.012)
-    for i in range(3):
-        if r.random() < .7: ski(m, 1.00, y - .10 + i * .10, -3.02, r.uniform(1.55, 1.72), .02, 0, JACK[r.randrange(8)], .8)
-m.done("Cabine", True)
-cabine("Cabine_l0", 1.86, 2.02, -3.40, -1.40, 16, .92, True)
-# benne de téléphérique : grande cabine rouge, vitrée tout autour, suspendue à un long bras articulé
-m = cabine("Benne", 2.66, 4.86, -5.68, -3.06, 48, 1.7); m.box((0, 0, .12), (.34, 3.4, .26), STEEL, bev=.06)
-for y in (-1.45, -.95, -.45, .45, .95, 1.45): m.rod((-.10, y, .10), (.10, y, .10), .19, GOMME, 14); m.rod((-.13, y, .10), (.13, y, .10), .06, ALU, 8)
-for q in (-1, 1):
-    m.limb([((q * .24, q * .0 + .10, .12), .07, .12), ((q * .24, .05, -1.4), .06, .10), ((q * .24, 0, -2.85), .08, .13)], STEEL, 8); m.rod((q * .10, .10, .12), (q * .32, .10, .12), .13, DARK, 12)
-    m.tube([(q * .24, .95, -2.98), (q * .24, 0, -1.9), (q * .24, -.95, -2.98)], .035, STEEL, 6)
-m.box((0, 0, -2.99), (1.3, 2.7, .12), DARK, bev=.03)
-for z in (-.6, -1.2, -1.8, -2.4): m.rod((-.24, .06, z), (.24, .06, z), .022, STEEL, 6)      # échelle de service
-m.done("Benne", True)
-# perche de téléski : enrouleur, corde, rondelle
-m = M(); m.box((0, 0, -.02), (.09, .26, .12), STEEL, bev=.02); m.rod((-.09, 0, -.24), (.09, 0, -.24), .15, DARK, 14); m.rod((-.10, 0, -.24), (.10, 0, -.24), .05, ALU, 8); m.rod((0, 0, -.36), (0, .07, -1.55), .008, GOMME, 4); m.rod((0, .07, -1.5), (0, .10, -2.44), .017, STEEL, 6)
-m.rod((0, .07, -2.42), (0, .13, -2.46), .165, GOMME, 16, .15); m.rod((0, .10, -2.40), (0, .10, -2.30), .035, DARK, 8, .02); m.done("Perche", True)
+m = M(); m.box((0, 0, 0), (.18, .5, .22), DARK, bev=.03); m.rod((0, 0, 0), (0, 0, -1.3), .05, STEEL); m.box((0, 0, -2.35), (1.75, 1.95, 1.95), KEY, bev=.28); m.box((0, 0, -2.15), (1.77, 1.30, .85), GLASS, bev=.05); m.box((0, 0, -2.15), (1.15, 1.97, .85), GLASS, bev=.05); m.box((0, 0, -1.36), (1.2, 1.4, .06), SNOW, bev=.02); m.box((.9, .2, -2.8), (.06, .9, .5), DARK); m.done("Cabine")
+# benne de téléphérique : grande cabine rouge et blanche, vitrée tout autour, suspendue à un long bras
+m = M(); m.box((0, 0, .12), (.5, 3.4, .34), DARK, bev=.06); m.rod((0, -.5, 0), (0, 0, -2.9), .11, STEEL); m.rod((0, .5, 0), (0, 0, -2.9), .11, STEEL); m.box((0, 0, -2.95), (1.6, 3.2, .16), DARK, bev=.03)
+m.box((0, 0, -4.35), (2.6, 4.8, 2.6), KEY, bev=.35); m.box((0, 0, -4.02), (2.63, 4.0, 1.05), GLASS, bev=.05); m.box((0, 0, -4.02), (1.9, 4.83, 1.05), GLASS, bev=.05); m.box((0, 0, -4.95), (2.64, 4.3, .30), WHITE, bev=.04); m.box((0, 0, -3.02), (2.2, 4.2, .12), SNOW, bev=.04)
+for s in (-1, 1): m.box((s * 1.33, 0, -4.3), (.05, .10, 2.0), DARK); [m.box((s * 1.33, y, -4.02), (.05, .07, 1.1), KEY) for y in (-1.35, 1.35)]
+m.done("Benne")
+m = M(); m.rod((0, 0, 0), (0, .1, -2.4), .018, STEEL, 5); m.box((0, .1, -2.45), (.36, .36, .05), DARK, bev=.01); m.done("Perche")
 # pylône : fût de hauteur 1 étiré, puis tête
 m = M(); m.rod((0, 0, 0), (0, 0, 1), .48, KEY, 10, .34); m.done("Fut")
 for nm, g in (("Tete", 2.9), ("TetePerche", 1.1)):
@@ -231,20 +142,14 @@ for nm, s in (("MainG", -1), ("MainD", 1)):
 # ---- vie de la station. LAMP est remplacé dans le jeu par une lumière chaude (shaders/objet.gdshader)
 LAMP = (1.0, 1.0, 0.0); DWOOD = (.30, .16, .08)
 m = M(); m.box((0, 0, .15), (.34, .34, .42), (.30, .31, .33), bev=.03); m.rod((0, 0, 0), (0, 0, 3.7), .055, DARK, 6, .042); m.rod((0, 0, 3.55), (0, -.62, 3.86), .030, DARK, 5); m.box((0, -.62, 3.60), (.24, .24, .34), LAMP, top=.8); m.box((0, -.62, 3.80), (.36, .36, .07), DARK, bev=.02); m.box((0, -.62, 3.88), (.33, .33, .10), SNOW, bev=.035); m.rod((0, -.62, 3.80), (0, -.62, 3.90), .03, DARK, 5); m.box((0, 0, 3.73), (.13, .13, .07), SNOW, bev=.02); m.done("Lampadaire")
-# porte-skis : deux chevalets d'acier galvanisé, traverse de bois à encoches de caoutchouc, barre basse ; skis par paires, semelle contre semelle, et bâtons pendus par la dragonne
-m = M(); r = random.Random(3); BARRE = 1.02
-for q in (-1.48, 1.48):
-    m.tube([(q, -.46, -.25), (q, -.40, .02), (q, .10, BARRE + .10), (q, .52, .02), (q, .58, -.25)], .030, ALU, 8, .16); m.tube([(q, -.25, .33), (q, .37, .33)], .020, ALU, 6)
-m.box((0, .10, BARRE), (3.06, .10, .13), DWOOD, bev=.012); m.tube([(-1.48, -.25, .33), (1.48, -.25, .33)], .022, ALU, 6); m.limb([((-1.5, .10, BARRE + .075), .062, .030), ((-.6, .10, BARRE + .080), .066, .042), ((.5, .10, BARRE + .076), .060, .030), ((1.5, .10, BARRE + .078), .062, .036)], SNOW, 8, Vector((0, 1, 0)))
-for i in range(10): m.rod((-1.36 + i * .302, .05, BARRE - .01), (-1.36 + i * .302, -.115, BARRE + .02), .015, GOMME, 6)
+m = M(); r = random.Random(3)
+for s in (-1.45, 1.45): m.box((s, 0, .55), (.10, .62, 1.10), DWOOD, bev=.02)
+m.box((0, .10, 1.02), (3.0, .09, .10), DWOOD); m.box((0, .10, 1.09), (3.0, .13, .05), SNOW, bev=.015); m.box((0, -.18, .30), (3.0, .08, .09), DWOOD)
 for i in range(9):
-    if r.random() < .20: continue
-    x = -1.21 + i * .302 + r.uniform(-.03, .03); h = r.uniform(1.58, 1.84); c = JACK[r.randrange(8)]; lean = .19 + r.uniform(-.02, .02); t = r.uniform(-.035, .035)      # le talon devant, le haut contre la traverse
-    ski(m, x - .008, -.215, .02, h, lean, t, c); R = M(); ski(R, 0, 0, 0, h, 0, 0, tuple(k * .8 for k in c)); T = Matrix.Translation((x + .008, -.200, .02)) @ Matrix.Rotation(t, 4, 'Y') @ Matrix.Rotation(-lean, 4, 'X') @ Matrix.Rotation(math.pi, 4, 'Z')
-    m.p += [(T @ a, T @ b, T @ d, k) for a, b, d, k in R.p]
-    if r.random() < .65:
-        for q in (-1, 1): a = Vector((x + .151 + q * .022, -.10, BARRE + .10)); b = Vector((x + .151 + q * .05, -.16, .06)); m.rod(a, b, .0075, (.62, .06, .07) if i % 3 else ALU, 5); m.rod(a, a + (b - a) * .10, .017, GOMME, 6); m.rod(b + (a - b) * .05, b + (a - b) * .06, .040, DARK, 8)
-m.done("Ratelier", True)
+    x = -1.25 + i * .31 + r.uniform(-.05, .05); c = JACK[r.randrange(8)]; a = r.uniform(-.05, .05); h = r.uniform(1.55, 1.8)
+    if r.random() < .18: continue
+    for s in (-.055, .055): m.box((x + s, .0, h / 2 + .02), (.095, .025, h), c if s < 0 else tuple(k * .8 for k in c), (-.13, a, 0), .008); m.box((x + s, -.06, h * .45), (.08, .09, .26), DARK, (-.13, a, 0), .015)
+m.done("Ratelier")
 m = M(); m.box((0, 0, .74), (1.75, .78, .07), DWOOD); m.box((-.3, 0, .80), (.9, .74, .06), SNOW, bev=.02)
 for s in (-1, 1):
     m.box((0, s * .72, .44), (1.75, .28, .06), DWOOD); m.box((.35 * s, s * .72, .49), (.8, .25, .05), SNOW, bev=.018)
