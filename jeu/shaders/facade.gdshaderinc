@@ -20,7 +20,7 @@ varying flat vec2 v_b;      // constant par façade : interpolé, le tirage des 
 varying flat vec4 v_f;
 varying flat float v_genre;
 varying flat vec3 v_n;
-float epais(vec2 w) { return relief > 0.0 ? 1.0 - smoothstep(relief * 0.55, relief * 0.95, distance(w, g_eye.xz)) : 0.0; }
+float epais(vec2 w) { return relief > 0.0 ? 1.0 - smoothstep(relief * 0.62, relief * 0.97, distance(w, g_eye.xz)) : 0.0; }
 void vertex() {
 	v_b = UV2; v_f = CUSTOM0; v_genre = COLOR.a; v_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 #ifdef RELIEF

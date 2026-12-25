@@ -6,9 +6,9 @@ const CASE := 32.0
 const EP := 0.16                  # épaisseur du mur en relief ; socle et planchers dépassent un peu plus
 const PIED := 0.25
 const SOL := 0.34
-const FIN := 52.0                 # portée des petits détails
+const FIN := 46.0                 # portée des petits détails
 const OMBRE := 34.0               # le relief ne fait de l'ombre que jusque-là ; plus loin, celle des murs et des balcons ordinaires suffit
-const PORTEE := [0.0, 0.0, 55.0, 88.0]      # selon le réglage « Neige et matières »
+const PORTEE := [0.0, 0.0, 45.0, 68.0]      # selon le réglage « Neige et matières »
 const NEIGE := Color(1, 1, 1, 1.0)
 var portee := 0.0
 var mats: Array[ShaderMaterial] = []      # murs et balcons ordinaires : ils creusent leurs fenêtres eux-mêmes hors de la portée
@@ -86,7 +86,7 @@ func suit(oeil: Vector3) -> void:
 			if _cases.has(k) and not _la.has(k): var d := _loin(k, p); if d < best: best = d; bk = k
 	if best < r: _k = bk; _job = WorkerThreadPool.add_task(_fait, true)
 	else:
-		for k in _la: if _loin(k, p) > portee + 45.0: _jette(_la[k]); _la.erase(k); break
+		for k in _la: if _loin(k, p) > portee + 36.0: _jette(_la[k]); _la.erase(k); break
 
 func _fait() -> void: _res = [Lot.new(_st, _k, false).tout(_cases[_k]), Lot.new(_st, _k, true).tout(_cases[_k])]
 func _pose() -> void:
