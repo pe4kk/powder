@@ -76,37 +76,100 @@ vec2 mogul_uv(vec2 p) {
 	ivec2 b = ivec2(texelFetch(mogul_at, k, 0).rg * 255.0 + 0.5); int i = b.x + b.y * 256 - 1;
 	return i < 0 ? vec2(-1.0) : vec2(float(i % 60), float(i / 60)) * 68.0 + q - vec2(k) * 64.0 + 2.5;
 }
+#ifdef VIVE
+// Carré de neige fine autour du skieur (neige_vive.gd) : même sol, mêmes teintes, plus les creux laissés par les skis et la neige soulevée devant les tibias.
+uniform sampler2D empreinte : filter_linear, repeat_enable, hint_default_transparent;      // R creux, B bourrelets (en demi-mètres), G neige remuée
+uniform float fenetre = 25.6;
+uniform float maille = 0.125;
+uniform vec2 milieu = vec2(0.0);
+uniform vec4 marche_a = vec4(0.0, 0.0, 0.0, 1.0);      // milieu des skis, sens de la marche
+uniform vec4 etrave = vec4(0.0);      // écart de chaque jambe, force, côté où part la neige (signé, avec l'appui)
+uniform float ouvre = 0.0;
+uniform vec4 lames = vec4(0.0);      // avant des skis : écart de chacun à la chaussure, et par mètre en avant
+uniform vec2 plonge = vec2(0.0);      // profondeur des skis à la chaussure, et ce qu'elle perd par mètre en avant
+// hauteur de neige ajoutée au sol en p ; remue : 0 neige vierge, 1 neige brassée
+float vive_h(vec2 p, float lisse, out float remue) {      // lisse : demi-maille, pour les sommets ; une crête plus fine que la maille ferait des dents de scie
+	vec2 k = abs(p - milieu); float dans = 1.0 - smoothstep(5.6, 6.7, max(k.x, k.y));      // au-delà, le sol ordinaire est dessous, au même endroit : aucune fente
+	vec2 o = vec2(lisse, lisse * 0.4); vec3 e = lisse > 0.0 ? 0.25 * (textureLod(empreinte, (p + o) / fenetre, 0.0).rgb + textureLod(empreinte, (p - o) / fenetre, 0.0).rgb + textureLod(empreinte, (p + vec2(-o.y, o.x)) / fenetre, 0.0).rgb + textureLod(empreinte, (p + vec2(o.y, -o.x)) / fenetre, 0.0).rgb) : textureLod(empreinte, p / fenetre, 0.0).rgb; float h = (e.z - e.x) * 0.5; remue = clamp(e.y, 0.0, 1.0);
+	vec2 q = p - marche_a.xy; float u = dot(q, marche_a.zw), v = dot(q, vec2(marche_a.w, -marche_a.z));
+	if (u > -1.7 && u < 1.2 && abs(v) < 1.5) {
+		h *= mix(1.0, h < 0.0 ? 1.0 - smoothstep(-0.36, 0.02, u) : 1.0 - 0.5 * smoothstep(-0.9, 0.0, u), ouvre);      // le creux s'ouvre derrière les chaussures, il n'y tombe pas à pic
+		if (ouvre > 0.0 && u > -0.3) {      // la spatule tasse la neige avant la chaussure : les skis sortent peu à peu, à demi couverts
+			vec2 x = abs(vec2(v) - lames.xy - lames.zw * u) + 0.02 * cr_g(p * 7.0 + 9.0).x; float la = lisse > 0.0 ? 0.12 + 1.6 * lisse : 0.20, l = max(1.0 - smoothstep(0.03 + lisse * 0.8, la, x.x), 1.0 - smoothstep(0.03 + lisse * 0.8, la, x.y)) * ouvre * smoothstep(-0.3, -0.1, u) * (1.0 - smoothstep(0.95, 1.12, u));
+			h = min(h, -l * max(plonge.x - plonge.y * u + 0.03, 0.0) * clamp(0.80 + 0.55 * cr_g(p * 5.0 + 1.0).x + 0.35 * u, 0.0, 1.0)); remue = max(remue, l * 0.7 * step(0.02, plonge.x - plonge.y * u));
+		}
+		if (etrave.z > 0.01) {      // étrave : la neige bute sur chaque tibia, monte, puis s'ouvre en deux et retombe dans les bourrelets
+			float w = 0.0, m = 0.85 + 0.70 * cr_g(p * 4.1).x + 0.18 * cr_g(p * 9.0 + 4.0).x;
+			for (int i = 0; i < 2; i++) {
+				float c = v - (i == 0 ? etrave.x : etrave.y), b = max(0.22 - u, 0.0), pic = 0.05 + 0.34 * pow(b, 0.85), l = 0.075 + 0.13 * b, x = (abs(c) - pic) / l;
+				float bras = exp(-x * x) * exp(-b * 1.9) * smoothstep(0.42, 0.10, u) * (1.0 + 0.9 * clamp(c * 6.0, -1.0, 1.0) * etrave.w);
+				w = max(w, bras);
+			}
+			w *= etrave.z * max(m, 0.0); h += 0.115 * w; remue = max(remue, clamp(w * 2.2, 0.0, 1.0));
+		}
+	}
+	if (remue > 0.02) h += remue * (cr_g(p * 9.0 + 2.0).x * 0.014 + cr_g(p * 21.0).x * 0.006);      // mottes
+	remue *= dans; return h * dans;
+}
+void vive_neige(vec2 p, float dist, vec2 soleil, inout vec3 nw, inout vec3 alb, inout float remue) {
+	float r1, r2, h = vive_h(p, 0.0, remue); if (remue < 0.004 && abs(h) < 0.0015) return;
+	float e = max(0.018, dist * 0.0016); vec2 g = (vec2(vive_h(p + vec2(e, 0.0), 0.0, r1), vive_h(p + vec2(0.0, e), 0.0, r2)) - h) / e;
+	g += (cr_g(p * 34.0).yz * 0.11 + cr_g(p * 71.0 + 5.0).yz * 0.08 * (1.0 - smoothstep(3.0, 9.0, dist))) * remue * (1.0 - smoothstep(6.0, 18.0, dist));      // grumeaux
+	nw = normalize(mix(nw, vec3(0.0, 1.0, 0.0) * nw.y + vec3(nw.x, 0.0, nw.z) * 0.8, remue)); nw = normalize(nw / max(nw.y, 0.3) - vec3(g.x, 0.0, g.y));
+	float fond = smoothstep(0.0, 0.26, -h), a = -dot(g, soleil); alb = mix(alb, cr_blanc(clamp(0.30 - 0.25 * cr_g(p * 6.7 + 3.0).x, 0.0, 1.0), 0.0) * cr_modele(clamp(a * 0.7, -1.0, 1.0)), remue * 0.85);
+	alb *= mix(vec3(1.0), vec3(0.70, 0.80, 0.93), fond * 0.75);      // au fond, moins de ciel : la neige bleuit
+}
+#endif
 varying vec4 v_air;      // calculés par sommet, car ils varient lentement : air, pente, nuance lente et grands pans, gauchissement des facettes
 varying vec3 v_nrm;
 varying vec4 v_big;
 varying vec3 v_ondes;   // grandes ondes de neige (cr_ondes)
 varying float v_bois;    // part de sous-bois sombre, d'après les vrais sapins et la distance
+// hauteur du sol affiché, bosses comprises ; mog : champ de bosses à proximité
+float sol(vec2 p, float cd, out float mog) {
+	float h = H(p); mog = 0.0;
+	if (core_reach(p) < core_half - 10.0 && cd < 420.0) {
+		mog = textureLod(mogul_near, core_uv(p), 0.0).r;
+		if (mog > 0.0 && cd < 180.0) {
+			vec2 mu = mogul_uv(p);
+			if (mu.x >= 0.0) h += textureLod(mogul, mu / vec2(textureSize(mogul, 0)), 0.0).r * 1.6 * (1.0 - smoothstep(110.0, 180.0, cd));
+		}
+	}
+	return h;
+}
+vec3 pente(vec2 p, float o) { return vec3(H(p - vec2(o, 0.0)) - H(p + vec2(o, 0.0)), 2.0 * o, H(p - vec2(0.0, o)) - H(p + vec2(0.0, o))); }
 void vertex() {
 	float s = level_info.x, e = level_info.y;
 	vec2 c = MODEL_MATRIX[3].xz;
+#ifdef VIVE
+	s = 1.0; vec3 w = vec3(VERTEX.x + c.x, 0.0, VERTEX.z + c.y);
+#else
 	vec3 w = vec3(VERTEX.x * s + c.x, 0.0, VERTEX.z * s + c.y);
 	// transition douce vers la maille deux fois plus grosse au bord de l'anneau (pas de fissures)
 	vec2 d = abs(w.xz - c) / e;
 	float morph = smoothstep(0.78, 0.97, max(d.x, d.y));
 	w.xz -= (w.xz - floor(w.xz / (2.0 * s) + 0.5) * (2.0 * s)) * morph;
-	float h = H(w.xz);
-	v_mog = 0.0;
+#endif
 	float cd = length(CAMERA_POSITION_WORLD.xz - w.xz);
-	if (core_reach(w.xz) < core_half - 10.0 && cd < 420.0) {
-		v_mog = textureLod(mogul_near, core_uv(w.xz), 0.0).r;
-		if (v_mog > 0.0 && cd < 180.0) {
-			vec2 mu = mogul_uv(w.xz);
-			if (mu.x >= 0.0) h += textureLod(mogul, mu / vec2(textureSize(mogul, 0)), 0.0).r * 1.6 * (1.0 - smoothstep(110.0, 180.0, cd));
-		}
-	}
+#ifdef VIVE
+	// exactement les triangles d'un mètre que ce carré remplace, puis les creux
+	vec2 i = floor(w.xz), f = w.xz - i, k0, k1, k2; vec3 po; if (f.x + f.y < 1.0) { k0 = i; k1 = i + vec2(1, 0); k2 = i + vec2(0, 1); po = vec3(1.0 - f.x - f.y, f.x, f.y); } else { k0 = i + vec2(1, 1); k1 = i + vec2(0, 1); k2 = i + vec2(1, 0); po = vec3(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y); }
+	float m0, m1, m2, h = dot(po, vec3(sol(k0, cd, m0), sol(k1, cd, m1), sol(k2, cd, m2))), rem; v_mog = dot(po, vec3(m0, m1, m2)); h += vive_h(w.xz, maille * 0.55, rem);
+#else
+	float mo, h = sol(w.xz, cd, mo); v_mog = mo;
 	// l'anneau grossier déborde de trois mailles sous le fin : ces sommets-là plongent. Bord commun intact, donc aucune fente, et plus aucun « discard »,
 	// qui empêchait la carte graphique d'écarter d'avance les pixels cachés (et lui faisait calculer deux fois le sol en rendu complet)
 	vec2 ou = abs(w.xz - inner_info.xy); if (max(ou.x, ou.y) < inner_info.z - 0.5 * s) h -= s;
+#endif
 	VERTEX = vec3(w.x - c.x, h, w.z - c.y);
 	v_world = vec3(w.x, h, w.z);
 	if (!IN_SHADOW_PASS) {
 	float o = max(s, 2.0); bool ici = core_reach(w.xz) < core_half - 4.0; float fm = ici ? 38.0 : (max(abs(w.x), abs(w.z)) < mid_half - 100.0 ? 440.0 : 1200.0);
-	v_nrm = vec3(H(w.xz - vec2(o, 0.0)) - H(w.xz + vec2(o, 0.0)), 2.0 * o, H(w.xz - vec2(0.0, o)) - H(w.xz + vec2(0.0, o)));
+#if defined(VIVE) && !defined(LEGER)
+	v_nrm = pente(k0, o) * po.x + pente(k1, o) * po.y + pente(k2, o) * po.z;
+#else
+	v_nrm = pente(w.xz, o);
+#endif
 	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * (ici ? 14.0 : fm * 0.475));
 	v_bois = ici ? sous_bois * smoothstep(0.6, 4.6, textureLod(woods, core_uv(w.xz), 0.0).r) * smoothstep(260.0, 900.0, cd) * (0.72 + 0.4 * v_big.x) : 0.0;
 	v_ondes = ici && cd < 2000.0 ? cr_ondes(w.xz, cd) : vec3(0.0);
@@ -196,6 +259,9 @@ void fragment() {
 		float seam = (1.0 - smoothstep(0.05, 0.05 + max(0.10, fw), lane)) * (1.0 - smoothstep(0.4, 1.6, fw)), band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(2.0, 7.0, fw));
 		alb *= mix(1.0, 0.99 - 0.095 * band - 0.07 * seam, dame);
 	}
+#ifdef VIVE
+	float remue = 0.0; vive_neige(p.xz, dist, normalize(g_sun.xz), nw, alb, remue);
+#endif
 	if (dist < 14.0) alb *= 1.0 + (hash12(floor(p.xz * 60.0)) - 0.5) * 0.05 * (1.0 - smoothstep(4.0, 14.0, dist));      // grain
 	if (in_core && m.r > 0.10 && m.r < 0.52 && dist > 110.0 && dist < 300.0) {      // bord du damage au loin : arête franche (de près, la vraie marche de neige)
 		float ts = 1.2 / (2.0 * core_half); vec2 gr = vec2(texture(core_mask, cu + vec2(ts, 0.0)).r - m.r, texture(core_mask, cu + vec2(0.0, ts)).r - m.r); float gl = length(gr);
@@ -371,6 +437,9 @@ void fragment() {
 		float mo = dot(nb.xz, normalize(g_sun.xz)) * 0.6 * (1.0 - net) - dot(pe, normalize(g_sun.xz)) * mix(2.9, 1.7, clair); mo /= 0.75 + 0.5 * abs(mo); alb *= mix(vec3(1.0 + 0.17 * mo) * vec3(1.0, 1.0 - 0.02 * mo, 1.0 - 0.06 * mo), cr_modele(mo), clair);
 		alb *= teinte_bord(bd, bq.x, clair);
 	}
+#ifdef VIVE
+	float remue = 0.0; vive_neige(p.xz, dist, normalize(g_sun.xz), nw, alb, remue);
+#endif
 	if (bq.z < 1.0 && bq.y > 0.5 && dist < 38.0) {      // boulettes de neige tombées de la coupe : beaucoup au pied, de moins en moins vers la piste
 		float k = 1.0 - smoothstep(10.0, 38.0, dist), dens = 0.34 * (1.0 - smoothstep(0.0, 1.0, bq.z)) * smoothstep(0.30, 0.62, vnoise(p.xz / 1.1 + 5.0));
 		for (float t = 0.0; t < 2.0; t += 1.0) {

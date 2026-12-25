@@ -9,6 +9,9 @@ const BASE := 1.0         # taille de maille du niveau 0 (m)
 
 var material: ShaderMaterial
 var Q := N / 4            # côté d'un bloc
+var vive := ShaderMaterial.new()          # même matière, pour le carré de neige fine autour du skieur (neige_vive.gd)
+var trou := Vector4.ZERO                  # ce carré : milieu et demi-côté ; le sol ordinaire y plonge
+var _trou := Vector4(1, 0, 0, 0)
 var mats: Array[ShaderMaterial] = []      # un matériau par niveau (voir _ordered), ou un seul pour tous
 var _tex := {}
 var _light := false
@@ -24,7 +27,7 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 	_tex = {"core_h": core.texture, "mid_h": mid.texture, "far_h": far.texture, "mid_half": mid.half, "far_half": far.half}; _tex.merge(tex)
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	_h = [core, mid, far]
-	_rings()
+	_rings(); _vive()
 
 ## finesse du maillage (qualité) ; on : version légère, matériau allégé (LEGER dans terrain.gdshader) et aucune ombre portée par le terrain
 func setup(n: int, on: bool) -> void:
@@ -35,7 +38,12 @@ func setup(n: int, on: bool) -> void:
 	material.shader = sh; _tex.core_mask = _allege() if on else load("res://data/core_mask_low.png")
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	for r in rings: for b in r: b[0].queue_free()
-	rings = []; _tiles = []; _last = []; _cache = {}; _rings()
+	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _rings(); _vive()
+
+func _vive() -> void:
+	var s := Shader.new(); s.code = (material.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define VIVE"); vive.shader = s
+	for k in _tex: vive.set_shader_parameter(k, _tex[k])
+	for k in ["woods", "sous_bois", "snow_sun", "snow_cool"]: vive.set_shader_parameter(k, material.get_shader_parameter(k))
 
 ## version légère : le masque réduit à ce que le sol y lit, piste et forêt (32 Mo au lieu de 64, et moitié moins à lire en mémoire par pixel)
 var masque: Mask
@@ -134,6 +142,8 @@ func update(cam: Vector3) -> void:
 	var prev_c := Vector2.ZERO
 	var prev_e := 0.0
 	var moved := false
+	if trou != _trou:
+		_trou = trou; for b in rings[0]: b[0].set_instance_shader_parameter("inner_info", trou)
 	for l in LEVELS:
 		var s := BASE * pow(2.0, l)
 		var snap := 2.0 * s
@@ -147,7 +157,7 @@ func update(cam: Vector3) -> void:
 					mi.position = Vector3(c.x, 0.0, c.y)
 					mi.custom_aabb = _bounds(l, b, s, c)
 					if first: mi.set_instance_shader_parameter("level_info", Vector4(s, e, 0, 0))
-				mi.set_instance_shader_parameter("inner_info", Vector4(prev_c.x, prev_c.y, prev_e, 0))
+				mi.set_instance_shader_parameter("inner_info", Vector4(prev_c.x, prev_c.y, prev_e, 0) if l > 0 else trou)
 		_last[l] = c
 		moved = me
 		prev_c = c

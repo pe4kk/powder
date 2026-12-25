@@ -1,4 +1,4 @@
-## Sillage en poudreuse : deux lèvres de neige cassées de chaque côté du sillon, et le bourrelet que poussent les tibias.
+## Sillage en poudreuse, au-delà du carré de neige vive (neige_vive.gd, qui creuse pour de bon) : deux lèvres de neige cassées de chaque côté du sillon.
 ## Morceaux de 32 sections (10 m), à la place réservée d'avance : un pas n'envoie que la nouvelle section.
 class_name Wake
 extends Node3D
@@ -13,17 +13,11 @@ var _box := AABB()
 var _n := 0
 var _prev := []      # section précédente : 6 points
 var _last := Vector3(0, -1e6, 0)
-var _mound: MeshInstance3D
-var _mound_mat: ShaderMaterial
-var _flow := 0.0
-var _size := 0.0
 # Haute : bourrelet continu, au profil arrondi et à la hauteur irrégulière, fondu dans la pente (sillage.gdshader)
 const FIN := 0.20                 # une section tous les 20 cm
 const PROFIL := 6                 # points par côté
-var fin := false:
-	set(v): fin = v; _mound.material_override = _fin_dome if v else _mound_mat
+var fin := false
 var _fin_mat: ShaderMaterial
-var _fin_dome: ShaderMaterial
 var _fin_parts: Array[MeshInstance3D] = []
 var _fin_n := 0
 var _fin_prev := PackedVector3Array()
@@ -34,30 +28,10 @@ var _bruit := FastNoiseLite.new()
 func _init(core: HeightField, sun_core: Texture2D) -> void:
 	_core = core
 	_mat = ShaderMaterial.new(); _mat.shader = load("res://shaders/neige.gdshader"); _mat.set_shader_parameter("sun_core", sun_core)
-	_mound_mat = _mat.duplicate(); _mound_mat.set_shader_parameter("wave", 1.0)
-	_mound = MeshInstance3D.new(); _mound.mesh = _dome(); _mound.material_override = _mound_mat; _mound.visible = false
-	_mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_mound)
 	_part()
 	_fin_mat = ShaderMaterial.new(); _fin_mat.shader = load("res://shaders/sillage.gdshader"); _fin_mat.render_priority = -1
 	_fin_mat.set_shader_parameter("sun_core", sun_core); _fin_mat.set_shader_parameter("core_h", core.texture)
-	_fin_dome = _fin_mat.duplicate(); _fin_dome.set_shader_parameter("dome", 1.0)
 	_bruit.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; _bruit.fractal_type = FastNoiseLite.FRACTAL_NONE; _bruit.frequency = 1.0
-
-## le bourrelet : bombé, creusé là où passent les jambes, plus haut devant et sur les côtés ; hauteur 1, mis à l'échelle ensuite
-func _dome() -> ArrayMesh:
-	var r := RandomNumberGenerator.new(); r.seed = 7; var g := []; var nx := 11; var nz := 13
-	for j in nz + 1:
-		for i in nx + 1:
-			var x := lerpf(-1.0, 1.0, i / float(nx)); var z := lerpf(-1.0, 1.0, j / float(nz)); var inner := i > 0 and i < nx and j > 0 and j < nz
-			if inner: x += r.randf_range(-0.07, 0.07); z += r.randf_range(-0.07, 0.07)
-			var d := sqrt(x * x + z * z); var h := pow(clampf(1.0 - d * d, 0.0, 1.0), 0.8) * (0.62 + 0.55 * smoothstep(0.15, 0.5, absf(x)) + 0.25 * z)
-			g.append(Vector3(x * 0.56, h * r.randf_range(0.8, 1.2) - 0.06, z * 0.75 - 0.05) if d < 1.0 else Vector3(x * 0.56 / d, -0.6, z * 0.75 / d - 0.05))
-	var v := PackedVector3Array()
-	for j in nz:
-		for i in nx:
-			var a: int = j * (nx + 1) + i; var q := [a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1] if (i + j) % 2 == 0 else [a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1]
-			for k: int in q: v.append(g[k])
-	return _mesh(v)
 
 func _mesh(v: PackedVector3Array) -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
@@ -137,12 +111,5 @@ func trace(p: Vector3, side: Vector3, deep: float, turn: float, out: float) -> v
 		if _n >= PART: _part()
 	_prev = s; _last = p
 
-## à chaque image : le bourrelet suit les skis
-func push(at: Vector3, fwd: Vector3, deep: float, speed: float, turn: float, out: float, dt: float) -> void:
-	_flow += speed * dt; _size = lerpf(_size, deep * smoothstep(1.5, 9.0, speed) * (0.75 + 0.6 * turn), minf(1.0, dt * 9.0))
-	_mound.visible = _size > 0.04
-	if not _mound.visible: return
-	var n := _core.normal(at.x, at.z); var x := fwd.cross(n).normalized() * -1.0; var z := x.cross(n).normalized(); at.y = _core.height(at.x, at.z)
-	var k := Vector3(1.15, 1.75, 1.22) if fin else Vector3.ONE      # Haute : ses bords descendent en pente douce, il faut plus de neige pour couvrir le milieu des skis et les chevilles
-	_mound.global_transform = Transform3D(Basis(x * (0.8 + 0.3 * _size) * k.x, n * 0.21 * _size * k.y, z * (0.9 + 0.25 * _size) * k.z), at + x * out * 0.12 * turn)
-	(_mound.material_override as ShaderMaterial).set_shader_parameter("flow", _flow)
+## m : milieu et demi-côté du carré de neige vive : dedans, ce sillage-ci s'efface
+func carre(m: Vector4) -> void: _mat.set_shader_parameter("carre", m); _fin_mat.set_shader_parameter("carre", m)

@@ -475,6 +475,9 @@ func _pointe(s: int, sg: float, pl: float, W: Vector3, pousse: float, ok: bool) 
 		if tip.y < g + 0.22: tip.y = g - 0.03; _fixe[s] = tip; _tenu[s] = k; _fait[s] = true
 	return [W, but, k]
 
+## bout du bâton s, dans le monde
+func pointe(s: int) -> Vector3: return global_transform * (poles[s].transform.origin + _axe[s] * LONG)
+
 ## place les bâtons : jamais dans la neige, à travers un ski ou le corps, et jamais d'un coup sec
 func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
 	var inv := m2s.affine_inverse(); var B := inv * _gpose("pelvis").origin; var N := inv * _gpose("neck_01").origin; var seg := [[B.lerp(N, 0.15), B.lerp(N, 0.75), 0.165]]

@@ -16,6 +16,7 @@ var _last := {}      # clé -> dernier point
 var _seg := {}       # clé -> segment qu'on peut encore allonger : {m, i, p : départ, a, b, l : [largeur, force], mid : points avalés}
 var _edge := {}      # clé -> [gauche, droite] du segment précédent
 var min_step := 0.3
+var mien := false      # nos traces : elles s'effacent dans le carré de neige vive
 
 func _init(sun_dir: Vector3) -> void:
 	material = ShaderMaterial.new()
@@ -36,7 +37,7 @@ func _new_batch() -> void:
 	else:
 		var arr := []; arr.resize(Mesh.ARRAY_MAX); var p := PackedVector3Array(); var u := PackedVector2Array(); p.resize(BATCH * 6 + 6); u.resize(BATCH * 6 + 6)
 		arr[Mesh.ARRAY_VERTEX] = p; arr[Mesh.ARRAY_TEX_UV] = u; arr[Mesh.ARRAY_TEX_UV2] = u; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		_cur = MeshInstance3D.new(); _cur.mesh = m; _cur.material_override = material; _cur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_cur)
+		_cur = MeshInstance3D.new(); _cur.mesh = m; _cur.material_override = material; _cur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_cur); if mien: _cur.set_instance_shader_parameter("mien", 1.0)
 	_cur.visible = false; _batches.append(_cur)
 
 func reset(key := 0) -> void:

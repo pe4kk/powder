@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Poudreuse : la neige se creuse vraiment sous les skis
+- **Le « disque »** était un petit dôme de neige collé sous ses pieds : supprimé. À la place (`neige_vive.gd`), une vraie tranchée qui reste, avec son ombre, ses bords éboulés, la neige rejetée du côté extérieur du virage et poussée devant les tibias ; les spatules sortent de la neige peu à peu ; réception de saut, corps tombé et pointes de bâtons laissent leur creux. Skis plus enfoncés à l'image (la glisse ne change pas).
+- **Gerbes** : leur direction était tournée deux fois, la neige partait de travers et ne se voyait presque pas. Corrigé, avec en plus des paquets de poudreuse qui partent de la carre et des tibias (`jet.gdshader`).
+- **Coût en poudreuse**, rendu logiciel, mesures bruitées : Haute + 4 à 8 %, Très légère (rendu simplifié) entre − 6 et + 15 % selon le moment, environ + 5 %. Rien ailleurs. Pas mesuré sur une vraie carte.
+- Vérifié : images en Haute, Moyenne, Légère et Très légère en rendu simplifié (virages, saut, chute), film, mémoire stable ; `etats`, `hasard`, `menu`, `traces`, `sauvegardes` (le test oubliait de remettre la limite d'élan), `amis`, `batons`, `chutes`, `corps`, `poudre`, `arriere`. Pas joué à la main.
+- Reste : amis et skieurs du domaine gardent les anciennes traces plates.
+
 ## 2026-12-24 · Rochers : roche en bancs, neige posée dessus, plus légers
 - **Dessin** (choix C de l'utilisateur) : blocs taillés en bancs, fissurés, foncés, coussins de neige sur les replats, congère au pied, même neige que le sol ; parois raccordées. Textures Poly Haven CC0. Quatre finesses, choisies bloc par bloc, avec un passage continu.
 - **Coût des rochers seuls, en rendu logiciel, mesures bruitées** : Haute − 10 % ou plus, Moyenne pareil, Légère − 24 à − 42 %, Très légère − 24 % ou plus, en rendu simplifié environ − 38 %. En échange : 11 à 19 % d'appels de dessin en plus, + 66 Mo de mémoire, + 1,4 Mo de fichiers. Pas mesuré sur une vraie carte.

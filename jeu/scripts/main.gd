@@ -19,9 +19,12 @@ var tracks: Tracks
 var traces_amis: Tracks                 # celles des autres joueurs, et celles des skieurs du domaine : à part, pour ne jamais user la place des nôtres
 var traces_foule: Tracks
 var wake: Wake
+var _carre := Vector4.ZERO
+var vive: NeigeVive                # neige qui se creuse sous les skis
 var bench: Bench
 var spray: GPUParticles3D
 var plume: GPUParticles3D          # poudreuse : grande gerbe d'éclats
+var jet: GPUParticles3D            # poudreuse : paquets de neige qui partent des tibias et de la carre
 var cloud: GPUParticles3D          # poudreuse : nuage léger qui reste derrière
 var map_view: MapView
 var mini_map: MapView
@@ -172,7 +175,8 @@ func _ready() -> void:
 	tracks.max_batches = 260; traces_amis = Tracks.new(Mood.sun_dir(1)); traces_foule = Tracks.new(Mood.sun_dir(1)); traces_amis.max_batches = 400; traces_foule.max_batches = 120
 	for t in [traces_amis, traces_foule]: t.partage(tracks.material); add_child(t)
 	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
-	wake = Wake.new(core, tex.sun_core); add_child(wake)
+	tracks.mien = true; tracks._cur.set_instance_shader_parameter("mien", 1.0)
+	wake = Wake.new(core, tex.sun_core); add_child(wake); vive = NeigeVive.new(terrain, core); add_child(vive)
 	bench = Bench.new(); bench.core = core; bench.depart = _depart; add_child(bench)
 	bench.finished.connect(func(t: String): _restart(true); menu.open("bench", {"text": t}))
 	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
@@ -186,7 +190,7 @@ func _ready() -> void:
 	plume = _make_spray(); plume.amount = 5200; plume.lifetime = 1.3; plume.visibility_aabb = AABB(Vector3(-40, -15, -40), Vector3(80, 35, 80)); add_child(plume)
 	var pp := plume.process_material as ParticleProcessMaterial
 	pp.gravity = Vector3(0, -6.0, 0); pp.damping_min = 1.5; pp.damping_max = 4.0; pp.spread = 24.0; pp.scale_min = 0.4; pp.scale_max = 1.5
-	cloud = _make_cloud(); add_child(cloud)
+	cloud = _make_cloud(); add_child(cloud); jet = _make_jet(); add_child(jet)
 	_index_pistes()
 	audio = SkiAudio.new()
 	add_child(audio)
@@ -304,9 +308,9 @@ func _ready() -> void:
 func _chauffe() -> void:
 	if args.has("shot"): return
 	var l := []
-	for p: GPUParticles3D in [plume, cloud, spray, burst]:
+	for p: GPUParticles3D in [plume, cloud, spray, burst, jet]:
 		var d: GPUParticles3D = p.duplicate(0); d.amount = 4; d.one_shot = false; d.explosiveness = 0.0; d.amount_ratio = 1.0; d.emitting = true; d.position = Vector3(0, -7, -9); camera.add_child(d); l.append(d)
-	for e in [[tracks._cur.mesh, tracks.material], [wake._parts[-1].mesh, wake._mat], [wake._mound.mesh, wake._mound_mat]]:      # traces et sillage, de même
+	for e in [[tracks._cur.mesh, tracks.material], [wake._parts[-1].mesh, wake._mat]]:      # traces et sillage, de même
 		var d := MeshInstance3D.new(); d.mesh = e[0]; d.material_override = e[1]; d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; d.position = Vector3(0, -7, -9); camera.add_child(d); l.append(d)
 	for i in 20: await get_tree().process_frame
 	for d in l: d.queue_free()
@@ -417,7 +421,8 @@ func _cliffs(m: ShaderMaterial) -> void:
 ## quatre niveaux (0 très légère, 1 légère, 2 moyenne, 3 haute ; --qualite=0..3) : ce qui coûte cher baisse, le décor reste le même
 var aisance: Aisance
 func _apply_options() -> void:
-	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
+	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
+	for k in ["lit_top", "lit_low"]: _mat_jet.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
 	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(0, 3))
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); aisance.limit(int(menu.opts.get("cap", 0)))
@@ -462,8 +467,8 @@ func _quality(q: Dictionary) -> void:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
-	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0)
-	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material] + terrain.mats + rocks.mats, tracks.material)
+	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0); vive.regle([6, 8, 8, 8][q.neige], q.ombres > 1)
+	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
 	aisance.loin = q.decor; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q.bords]
@@ -478,7 +483,7 @@ func _quality(q: Dictionary) -> void:
 	env.glow_enabled = q.effets > 1
 	forest.reach(SAPINS[q.sapins]); _fournies = 1.0
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
-	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
+	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not menu.visible:
@@ -556,7 +561,7 @@ func _process(dt: float) -> void:
 				if not _tele_hint: _tele_hint = true; _tell("Espace : descendre du siège", 3.0)
 			if ev == "railed": _railed(skier.rail_info)
 			if ev == "metal": audio.play("metal", _loud(0.7))
-			if ev == "land": _puff(0.5); _creux_v -= 4.8 * clampf(-skier.compress, 0.0, 1.0)
+			if ev == "land": _puff(0.5); vive.choc(clampf(-skier.compress * 1.3, 0.2, 1.0)); _creux_v -= 4.8 * clampf(-skier.compress, 0.0, 1.0)
 			if ev == "thud": _puff(clampf(skier.thud / 10.0, 0.25, 0.8)); audio.play("land", clampf(skier.thud / 9.0, 0.3, 1.0))
 			if ev == "stagger": audio.play("land", 0.35); _puff(0.3)
 			if ev == "near": _near()
@@ -907,7 +912,7 @@ func _update_body(dt: float) -> void:
 	else: _heap = lerpf(_heap, heap, minf(1.0, dt * 14.0))
 	if _heap > 0.002: body.global_position.y += _heap
 	if menu.visible and menu.affiche(): body.global_position += up * 0.07      # écran d'accueil : skis entiers sur la neige
-	if skier.grounded and skier.doll == null: body.global_position -= up * skier.sink; body.ski_pitch += (0.09 if not skier.switch else -0.05) * skier.deep * skier.floaty      # skis dans la poudre, spatules qui ressortent
+	if skier.grounded and skier.doll == null: body.global_position -= up * skier.sink; body.ski_pitch += (0.075 + 0.035 * skier.floaty if not skier.switch else -0.05) * skier.deep * smoothstep(1.0, 5.0, skier.speed())      # skis dans la poudre, spatules qui ressortent
 	var poster := menu.affiche()
 	if poster: crouch = 0.45
 	# poudre accrochée : elle vient avec la neige profonde et les chutes, elle s'envole avec la vitesse
@@ -926,6 +931,7 @@ func _update_body(dt: float) -> void:
 		var w := smoothstep(0.0, 0.10, skier.doll.t)
 		if skier.rising: w = smoothstep(0.12, 1.0, skier.crash_t / Skier.RISE)
 		body.pose_doll(skier.doll, _vu, w, skier.doll.released and not (skier.rising and skier.crash_t < 0.6 * Skier.RISE), dt)
+		if not skier.rising and vive.actif: body.global_position.y -= 0.10 * w * (1.0 - mask.piste(v_pos.x, v_pos.z))      # couché dans la poudre, pas posé dessus
 
 ## en arrière : il regarde par-dessus l'épaule du côté où il tourne ; prévenu une seule fois de la façon d'en sortir
 var _back_t := 0.0
@@ -1093,13 +1099,37 @@ func _make_cloud() -> GPUParticles3D:
 	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	return p
 
+## jet de poudreuse : paquets denses, étirés dans le sens du vol, qui s'effilochent en retombant
+var _mat_jet: ShaderMaterial
+func _make_jet() -> GPUParticles3D:
+	var p := GPUParticles3D.new(); p.amount = 300; p.lifetime = 0.8; p.local_coords = false; p.emitting = false; p.randomness = 0.3
+	p.visibility_aabb = AABB(Vector3(-25, -10, -25), Vector3(50, 25, 50)); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Y_TO_VELOCITY
+	var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(0.12, 0.02, 0.4); m.gravity = Vector3(0, -6.0, 0); m.damping_min = 1.5; m.damping_max = 4.0; m.scale_min = 0.6; m.scale_max = 1.25
+	var c := Curve.new(); c.max_value = 3.0; c.add_point(Vector2(0, 0.35)); c.add_point(Vector2(0.25, 1.0)); c.add_point(Vector2(1, 2.1)); var ct := CurveTexture.new(); ct.curve = c; m.scale_curve = ct
+	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 1)); g.set_color(1, Color(1, 1, 1, 0)); var gt := GradientTexture1D.new(); gt.gradient = g; m.color_ramp = gt; p.process_material = m
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var u := PackedVector2Array()
+	for i in 8:
+		for k in [-1, i + 1, i]: var c8 := Vector2.ZERO if k < 0 else Vector2.from_angle((k + 0.5) * TAU / 8.0) * 0.5412; v.append(Vector3(c8.x * 0.30, c8.y * 0.44, 0)); u.append(Vector2(0.5 + c8.x, 0.5 - c8.y))
+	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_mat_jet = ShaderMaterial.new(); _mat_jet.shader = load("res://shaders/jet.gdshader"); _mat_jet.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, _mat_jet); p.draw_pass_1 = q
+	return p
+
+func _jet_fx(on: bool, ob: Basis, out: float, turn: float) -> void:
+	turn = maxf(turn, vive._choc); var sp := skier.speed(); var e := skier.deep * smoothstep(1.5, 9.0, sp) if on else 0.0; jet.emitting = e > 0.05
+	if not jet.emitting: return
+	_mat_jet.set_shader_parameter("clear_sky", _clear); jet.amount_ratio = clampf(e * (0.34 + 0.66 * turn), 0.05, 1.0) * _fournies
+	var ext := (body.skis[0].global_position + body.skis[1].global_position) * 0.5 - ob.x * out * (0.16 * turn); var pm := jet.process_material as ParticleProcessMaterial      # tout droit, aux deux tibias ; en virage, sous le ski extérieur
+	jet.global_transform = Transform3D(ob, ext + ob.z * lerpf(0.22, -0.05, turn) + Vector3(0, skier.sink * 0.8, 0)); pm.emission_box_extents = Vector3(0.20 - 0.08 * turn, 0.03, 0.10 + 0.45 * turn)
+	pm.direction = (ob.inverse() * ((-ob.x * out * (0.15 + 1.0 * turn) + Vector3(0, 0.75 + 0.25 * turn, 0)).normalized() + skier.vel * 0.035)).normalized(); pm.spread = 34.0 - 16.0 * turn + (30.0 * turn if out == 0.0 else 0.0)
+	pm.initial_velocity_min = 0.5 + sp * (0.05 + 0.08 * turn); pm.initial_velocity_max = 1.1 + sp * (0.09 + 0.23 * turn); pm.scale_min = 0.45 + 0.25 * turn; pm.scale_max = 0.85 + 0.65 * turn
+
 ## poudreuse : la neige jaillit du virage par-dessus l'épaule, une étrave s'ouvre devant les tibias, un nuage reste dans l'air
 var _clear := 1.0
 var _thick := 1.0
 func _powder_fx(on: bool, ob: Basis, out: float) -> void:
-	var sp := skier.speed(); var e := skier.deep * smoothstep(5.0, 15.0, sp) if on else 0.0
+	var sp := skier.speed(); var e := skier.deep * smoothstep(3.0, 13.0, sp) if on else 0.0
 	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0)
-	plume.emitting = e > 0.05; cloud.emitting = e > 0.05
+	plume.emitting = e > 0.05; cloud.emitting = e > 0.05; _jet_fx(on, ob, out, turn)
 	if e <= 0.05: return
 	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0) * _fournies; cloud.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.1, 1.0) * _fournies
 	_clear = lerpf(_clear, forest.sunlit(v_pos + Vector3(0, 0.8, 0), sun.global_basis.z), 0.12); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
@@ -1109,10 +1139,11 @@ func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * (0.7 + 1.6 * (1.0 - turn)) + Vector3(0, 0.25, 0))
 	var side := -ob.x * out * (0.5 + 1.1 * turn)
 	var pm := plume.process_material as ParticleProcessMaterial
-	pm.direction = (side + Vector3(0, 0.95, 0) + skier.vel * 0.035).normalized(); pm.spread = 20.0 + 14.0 * (1.0 - turn)
+	var loc := ob.inverse()      # le lanceur attend une direction dans son propre repère : donnée dans celui du monde, elle tournait deux fois et la neige partait de travers
+	pm.direction = (loc * (side + Vector3(0, 0.95, 0) + skier.vel * 0.035)).normalized(); pm.spread = 20.0 + 14.0 * (1.0 - turn)
 	pm.initial_velocity_min = 1.0 + sp * 0.10; pm.initial_velocity_max = 3.0 + sp * (0.20 + 0.26 * turn); pm.emission_box_extents = Vector3(0.25, 0.04, 0.55)
 	var cm := cloud.process_material as ParticleProcessMaterial
-	cm.direction = (side * 0.8 + Vector3(0, 0.55, 0) + skier.vel * 0.05).normalized(); cm.initial_velocity_min = 1.0 + sp * 0.12; cm.initial_velocity_max = 2.0 + sp * 0.28
+	cm.direction = (loc * (side * 0.8 + Vector3(0, 0.55, 0) + skier.vel * 0.05)).normalized(); cm.initial_velocity_min = 1.0 + sp * 0.12; cm.initial_velocity_max = 2.0 + sp * 0.28
 
 ## largeur et force d'une trace, selon la neige et l'appui
 static func _trait(piste: float, appui: float, deep: float) -> Vector2: return Vector2((0.09 + appui) * (1.7 - piste * 0.7) + 0.13 * deep, 1.0 - piste * 0.15 + 0.45 * deep)
@@ -1138,6 +1169,18 @@ func _traces_foule() -> void:
 		for k in 2: var q: Vector3 = w.pos + x * (0.11 - 0.22 * k) * w.size; q.y = core.height(q.x, q.z); pts.append(q)
 		var t := _trait(mask.piste(w.pos.x, w.pos.z), absf(w.lean) * 0.05, 0.0); traces_foule.add(pts, x, t.x * w.size, t.y, i)
 
+## poudreuse : le corps tombé s'y imprime, la pointe des bâtons y laisse un trou
+func _marques(tombe: bool, prof: float, pas: float) -> void:
+	if tombe:
+		var l: Array[Vector3] = skier.doll.points(1.0)
+		for i in [Ragdoll.HIP, Ragdoll.HIP_L, Ragdoll.SHO, Ragdoll.SHO_L, Ragdoll.HEAD, Ragdoll.KNE, Ragdoll.KNE_L, Ragdoll.ANK, Ragdoll.ANK_L]:
+			var q := l[i]; var bas := q.y - Ragdoll.RAD[i] - core.height(q.x, q.z)
+			if bas < 0.10: vive.creuse(Vector2(q.x, q.z), Ragdoll.RAD[i] * 2.6 + 0.10, prof * 0.20, prof * 0.07, minf(1.0, pas * 14.0))
+	elif prof > 0.3 and not skier.riding:
+		for s in 2:
+			var q := body.pointe(s)
+			if q.y - core.height(q.x, q.z) < 0.03: vive.creuse(Vector2(q.x, q.z), 0.11, prof * 0.09, prof * 0.012, 0.8)
+
 func _update_snow_fx() -> void:
 	var sp := skier.speed()
 	var on := skier.grounded and skier.crash_t <= 0.0 and sp > 0.5
@@ -1153,10 +1196,13 @@ func _update_snow_fx() -> void:
 			pts.append(w)
 		tracks.add(pts, side, (0.09 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7) + 0.13 * skier.deep, 1.0 - skier.on_piste * 0.15 + 0.45 * skier.deep)
 	else:
-		tracks.reset(); wake.cut()
+		tracks.reset(); wake.cut(); vive.coupe()
 	var bank := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0); var throw := -signf(skier.lean) if absf(skier.lean) > 0.05 else 0.0
 	if on: wake.trace(v_pos - b.basis.z.normalized() * 0.5, b.basis.x, skier.deep, bank, throw)
-	wake.push(v_pos + b.basis.z.normalized() * 0.1, b.basis.z.normalized(), skier.deep if on and skier.doll == null else 0.0, sp, bank, throw, clampf(get_process_delta_time(), 0.004, 0.05))
+	var tombe := skier.doll != null; var prof := skier.deep if not tombe else (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - core.bumpy(v_pos.x, v_pos.z)); var pas := clampf(get_process_delta_time(), 0.004, 0.05)
+	vive.suit(v_pos, skier.vel, [body.skis[0].global_transform, body.skis[1].global_transform], prof, skier.sink, bank, throw, on and not tombe and not skier.riding, pas, tombe)
+	if vive.actif: _marques(tombe, prof, pas)
+	if terrain.trou != _carre: _carre = terrain.trou; wake.carre(_carre); tracks.material.set_shader_parameter("carre", _carre)
 	var inten := skier.skid * minf(1.0, sp / 5.0) + skier.carve * 0.35 + (1.0 - skier.on_piste) * minf(1.0, sp / 12.0) * 0.5
 	inten += skier.brake * minf(1.0, sp / 7.0) * 0.6
 	if skier.crash_t > 0.0 and sp > 2.0: inten = 1.0
@@ -1167,7 +1213,7 @@ func _update_snow_fx() -> void:
 	var ob := Basis(b.basis.x.normalized(), b.basis.y.normalized(), b.basis.z.normalized())
 	spray.global_transform = Transform3D(ob, v_pos + ob.x * 0.24 * -out - ob.z * 0.9 + Vector3(0, 0.05, 0))
 	var pm := spray.process_material as ParticleProcessMaterial
-	pm.direction = (skier.vel * 0.02 - ob.x * out * 1.4 + Vector3(0, 0.55, 0)).normalized()
+	pm.direction = (ob.inverse() * (skier.vel * 0.02 - ob.x * out * 1.4 + Vector3(0, 0.55, 0))).normalized()
 	pm.initial_velocity_max = 2.5 + sp * 0.16 * (0.5 + skier.skid)
 	pm.emission_box_extents = Vector3(0.12 if out != 0.0 else 0.3, 0.03, 0.45)
 	_powder_fx(on, ob, out)
@@ -1360,7 +1406,7 @@ func _start_slalom() -> void:
 	station.props.reset()
 	slalom.begin(); _hint_t = 0.0; chrono.reset(); chrono.visible = false; _park.on = false; crowd.quiet = true
 	skier.place(slalom.start_pos.x, slalom.start_pos.z, slalom.start_yaw)
-	_snap_view(); tracks.reset(); wake.cut(); _msg_t = 0.0; hud_msg.text = ""; _fig_t = 0.0; _ici_dit = ""
+	_snap_view(); tracks.reset(); wake.cut(); vive.coupe(); _msg_t = 0.0; hud_msg.text = ""; _fig_t = 0.0; _ici_dit = ""
 
 ## skier à plusieurs : inviter, rejoindre, se séparer (menu « Skier à plusieurs »), et à chaque image les autres skieurs
 var reseau: Reseau
@@ -1479,7 +1525,7 @@ func _depart(p: Vector3, yaw: float) -> void:
 	station.props.reset()
 	skier.place(p.x, p.z, yaw)
 	if slalom.state == "off": skier.vel = Vector3(sin(yaw), 0.0, cos(yaw)) * 5.0      # déjà un peu lancé : pas de départ à l'arrêt
-	_snap_view(); tracks.reset(); wake.cut()
+	_snap_view(); tracks.reset(); wake.cut(); vive.coupe()
 	_style = {"n": 0}; _park.on = false
 	run = {"time": 0.0, "vmax": 0.0, "dist": 0.0, "top": skier.pos.y, "jumps": 0, "best_jump": 0.0, "falls": 0, "on": true, "last": skier.pos}
 	chrono.reset(); chrono.visible = slalom.state == "off"; crowd.quiet = slalom.state != "off"
@@ -1560,7 +1606,7 @@ func _replace_here(margin := 60.0) -> void:
 		for i in range(1, 1500):
 			var c := o + Vector2.from_angle(i * 2.39996) * 0.8 * sqrt(float(i))
 			if _is_free(c, 1.6): at = c; break
-	skier.place(at.x, at.y, atan2(dir.x, dir.y)); _snap_view(); tracks.reset(); wake.cut()
+	skier.place(at.x, at.y, atan2(dir.x, dir.y)); _snap_view(); tracks.reset(); wake.cut(); vive.coupe()
 	if not run.is_empty(): run.last = skier.pos
 
 ## pistes qui descendent hors du terrain : une ligne de filets les ferme, au lieu d'un mur invisible

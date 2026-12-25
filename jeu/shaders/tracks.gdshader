@@ -3,13 +3,17 @@
 shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabled;
 #include "res://shaders/carte.gdshaderinc"
+uniform vec4 carre = vec4(0.0);      // carré de neige vive (neige_vive.gd) : milieu, demi-côté
+float hors_carre(vec2 p) { vec2 d = abs(p - carre.xy); return carre.z > 0.0 ? smoothstep(carre.z - 1.4, carre.z - 0.3, max(d.x, d.y)) : 1.0; }
 uniform vec3 sun_dir = vec3(0.5, 0.5, 0.5);
-varying float v_dist;
+instance uniform float mien = 0.0;      // nos propres traces : dans le carré, la neige se creuse déjà
+varying float v_dist; varying vec2 v_xz;
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 varying float v_sunlit;
 varying float v_pale;
 void vertex() {
+	v_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz), 0.0).rgb, g_mood));
 	vec4 vu = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); v_dist = length(vu.xyz); v_pale = 1.0;
 	// de loin, le sillon est plus fin qu'un pixel et se hachait en pointillés : élargi pour couvrir un pixel, et plus pâle d'autant
@@ -17,7 +21,7 @@ void vertex() {
 	if (a.w > 1.0 && b.w > 1.0) { float px = length((b.xy / b.w - a.xy / a.w) * VIEWPORT_SIZE) * 0.5; float gros = clamp(0.9 / max(px, 0.02), 1.0, 9.0); VERTEX += cote * (gros - 1.0); v_pale = 1.0 / gros; }
 }
 void fragment() {
-	float k = UV.y * mix(0.35, 1.0, v_sunlit) * (1.0 - smoothstep(120.0, 400.0, v_dist)) * min(1.0, v_pale * 1.5);
+	float k = mix(1.0, hors_carre(v_xz), mien) * UV.y * mix(0.35, 1.0, v_sunlit) * (1.0 - smoothstep(120.0, 400.0, v_dist)) * min(1.0, v_pale * 1.5);
 	float sy = max(sun_dir.y, 0.25), l = min(fwidth(UV.x), 2.0), f = 0.0;
 	int n = l < 0.25 ? 1 : 5;      // un pixel couvre une bonne part du sillon : moyenne de ce qu'il voit
 	for (int i = 0; i < n; i++) {
