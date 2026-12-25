@@ -107,6 +107,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   Mesuré sur son PC (Haute, QHD, 2026-12-23) : Cachette 267 images/s, poudreuse 200, forêt 182, forêt dense 219, station 245 (avant : 209, 152, 145, 171, 192). C'est la carte graphique qui limite (3,4 à 5,1 ms par image).
 - **Rendu plus réaliste** (2026-12-25) : il a vu une vidéo d'un jeu de ski très réaliste et veut s'en approcher. Maquette acceptée : « optimise ce que tu proposes un max, fais pour tous les types d'arbres ». Fait : quatre essences réalistes à toutes les distances et lumière plus vraie, en Haute seulement ; attendre son avis et son « Tester la fluidité » (but : au moins 120 images/s chez lui, même en forêt).
 - **Bugs signalés le 2026-12-25** (capture) : il vole au-dessus d'un creux de neige à facettes près d'un piton, « certains rochers sont buggés » : ce qu'on voit doit toujours être ce sur quoi on skie ; **plus de traces de ski sur la piste** (à remettre, cause probable : la neige vive les efface) ; une **chute dans la poudreuse doit laisser une trace qui correspond** (corps, glissade), aujourd'hui la neige reste intacte.
+- **PC de son ami, sans carte graphique** (redemandé le 2026-12-25) : continuer l'optimisation, pour qu'il puisse jouer avec des graphismes « un tout petit peu au-dessus » de Très légère. Le gain sert donc à la fluidité (but 40 images/s) puis à embellir un peu Très légère, ou à rendre Légère jouable chez lui.
 - **Refusé pour l'instant** : le mode photo.
 - **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
 
