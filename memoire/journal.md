@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Traces revenues sur la piste, chutes qui marquent la poudreuse
+- **Piste** : la neige vive effaçait nos traces autour du skieur ; elles sont revenues, un peu plus nettes, de près comme de loin.
+- **Chute** : le corps s'enfonce et creuse à sa forme (jusqu'à 36 cm), avec sillon, neige rejetée et gerbe ; le creux reste quand on repart et quand on revient. Skis déchaussés visibles, avec leur propre trace. Marque légère sur piste.
+- Vérifié par l'agent : `empreintes` (nouveau, avec et sans écran), `traces`, `amis`, `etats`, `menu`, `arriere`, `batons`, `sauvegardes`, `hasard`, `chutes` (moitié des lieux ; un « coincé » en pente raide, déjà là avant), images en Haute, Moyenne et Très légère mobile. Coût en poudreuse dans le bruit en rendu logiciel. Pas joué à la main, pas mesuré sur une vraie carte.
+- **Version réunie du 2026-12-25** (arbres, rochers, traces, masquage), relancé sans défaut : `empreintes` (avec et sans écran), `etats`, `menu`, `hasard` 1 à 3, `voie`, `batons`, `traces`, `sauvegardes` (6 cas), `masquage`, `arbres`, `sol`, `corps`, `poudre`, `amis`, `envol`, `betes`, `arriere`, `telesiege` ; `chutes`, un coincé sur un toit ; images en Haute et en Très légère mobile.
+- Reste : traces des amis et des skieurs du domaine encore plates en poudreuse, leurs chutes ne creusent pas.
+
 ## 2026-12-25 · Rochers : on ne vole plus au-dessus des creux (sur la branche)
 - **Cause** : les parois, de grands triangles invisibles de dos, étaient posées 42 cm (jusqu'à 4 m) au-dessus de la neige, et le skieur tenait dessus. La neige monte maintenant jusque sous la roche (`tools/make_assises.py data`) et la physique ne tient plus à plus de 15 cm au-dessus d'elle (`Solids.cliff` ; `paroi` : telle que dessinée). Pistes, snowpark et abords des bâtiments inchangés.
 - Points de paroi à plus de 25 cm : 76,8 % → 0,12 % ; à plus de 50 cm : 118 190 → 0. En échange, skis enfoncés de plus de 35 cm dans la roche sur 0,67 % des points.
@@ -14,6 +21,7 @@ Le détail est dans git (`git log`).
 - **Masquage** (`masquage.gd`), toutes qualités : dix fois par seconde, une tâche de fond juge quels sapins, rochers, maisons et blocs de terrain sont derrière une crête ; ils ne sont plus dessinés, leur ombre reste. Image identique (comparée à huit endroits).
 - **Coût en Très légère**, rendu simplifié logiciel, avec et sans en alternance, huit endroits : triangles − 5 à − 34 %, appels de dessin − 11 à − 42 %, calcul − 3 à − 13 %. Haute, un seul endroit (piste) : − 19 %, − 38 %, − 12 %. Gain presque nul face à la vallée ouverte. Tâche de fond : environ 6 ms par calcul. Pas mesuré sur une vraie carte. En Très légère, la résolution monte d'elle-même si la fluidité le permet.
 - **Sapins lointains** (`sapin_loin.gd`) : 24 → 18 triangles dès 280 m, 6 → 4 au fond ; vue en poudreuse, masquage compris : 454 000 → 369 000 triangles.
+- **Bilan honnête** (`perf`, rendu logiciel, version d'avant contre version réunie, Très légère mobile) : 13 à 26 % de triangles en moins, processeur 1,95-2,70 → 1,67-2,02 ms, mais temps d'image inchangé (− 3 à + 5 %, bruit) : c'est la surface à peindre qui coûte, pas les triangles. Haute, même image avec et sans masquage : − 1 % en poudreuse, − 7 % en lisière.
 - **Lumière** : celle de la Haute (`_beau`, `Mood.vraie`) vaut maintenant pour toutes les qualités : plus d'ombres bleu vif ni de ciel très orange. Des couleurs seulement, aucun coût.
 - **Essayé, écarté** : les arbres réalistes en Très légère, + 40 à + 60 % de calcul en forêt malgré 30 % de triangles en moins.
 - Vérifié : `masquage` (nouveau, 0 faute), `arbres`, `etats`, `menu`, `hasard`, images en Très légère et Légère (rendu simplifié) et en Moyenne. Pas joué à la main.
