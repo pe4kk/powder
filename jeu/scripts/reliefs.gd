@@ -79,7 +79,7 @@ func suit(oeil: Vector3) -> void:
 	for k in _la:
 		if _la[k].is_empty(): continue
 		var o := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _loin(k, p) < OMBRE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if _la[k][0].cast_shadow != o: _la[k][0].cast_shadow = o
-	var var r := portee + 14.0; var best := r; var bk := Vector2i.ZERO; var c := Vector2i(floori(p.x / CASE), floori(p.y / CASE)); var w := ceili(r / CASE)
+	var r := portee + 14.0; var best := r; var bk := Vector2i.ZERO; var c := Vector2i(floori(p.x / CASE), floori(p.y / CASE)); var w := ceili(r / CASE)
 	for i in range(-w, w + 1):
 		for j in range(-w, w + 1):
 			var k := c + Vector2i(i, j)
