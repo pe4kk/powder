@@ -103,12 +103,12 @@ func _suivre(doll: Ragdoll) -> void:
 	var spam: bool = m.args.has("espace"); var per := rng.randi_range(6, 24)
 	while not s.rising and i < 2000:
 		if spam: inp.push = 1.0; inp.tuck = 1.0; inp.jump = (i / per) % 2 == 0
-		var c0 := doll.com; s.step(DT, inp); i += 1; tm = i * DT; var c1 := doll.com
+		var c0 := doll.com; var v0 := doll.vel.length(); s.step(DT, inp); i += 1; tm = i * DT; var c1 := doll.com
 		if not c1.is_finite() or not doll.vel.is_finite(): _note("position folle", ""); s.place(c0.x, c0.z, 0.0); return
 		var en := 0.5 * doll.vel.length_squared() + 9.81 * c1.y
 		if en > top + 25.0 and not seen.has("e"): seen.e = 1; _note("élan créé", "à %.2f s : %.0f km/h, com %.1f m au-dessus de la neige, énergie +%.0f" % [tm, doll.vel.length() * 3.6, c1.y - hf.height(c1.x, c1.z), en - top])
 		top = minf(top, en + 6.0)
-		if c0.distance_to(c1) > doll.vel.length() * DT + 0.12 and i > 2 and not seen.has("s"): seen.s = 1; _note("saut de position", "à %.2f s : %.2f m d'un coup, %.0f km/h" % [tm, c0.distance_to(c1), doll.vel.length() * 3.6])
+		if c0.distance_to(c1) > maxf(v0, doll.vel.length()) * DT + 0.12 and i > 2 and not seen.has("s"): seen.s = 1; _note("saut de position", "à %.2f s : %.2f m d'un coup, %.0f km/h" % [tm, c0.distance_to(c1), doll.vel.length() * 3.6])
 		var low := 0.0; var ins := ""; var far := 0.0; var mv := 0.0
 		for j in Ragdoll.TIP:
 			low = maxf(low, hf.height(doll.p[j].x, doll.p[j].z) - doll.p[j].y)
