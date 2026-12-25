@@ -105,7 +105,8 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Fluidité** : optimiser au maximum toutes les qualités, Haute comprise, en perdant le minimum de beauté ; le but est de pouvoir embellir le jeu ensuite.
   Le joueur peut limiter ses images par seconde.
   Mesuré sur son PC (Haute, QHD, 2026-12-23) : Cachette 267 images/s, poudreuse 200, forêt 182, forêt dense 219, station 245 (avant : 209, 152, 145, 171, 192). C'est la carte graphique qui limite (3,4 à 5,1 ms par image).
-- **Rendu plus réaliste** (2026-12-25) : il a vu une vidéo d'un jeu de ski très réaliste et aimerait s'en approcher, sans que ça rame. Annoncé : Haute seulement, au moins 120 images/s chez lui, même en forêt. Maquette montrée (sapins scannés, lumière moins rose et moins bleue), rien dans le jeu ; attendre son accord. Sources : `memoire/maquettes/sapins/`.
+- **Rendu plus réaliste** (2026-12-25) : il a vu une vidéo d'un jeu de ski très réaliste et veut s'en approcher. Maquette montrée (sapins scannés, lumière moins rose et moins bleue), **acceptée** : « optimise ce que tu proposes un max, fais pour tous les types d'arbres », puis lui faire un point sur l'optimisation. Haute seulement, au moins 120 images/s chez lui, même en forêt. Sources : `memoire/maquettes/sapins/`.
+- **Bugs signalés le 2026-12-25** (capture) : il vole au-dessus d'un creux de neige à facettes près d'un piton, « certains rochers sont buggés » : ce qu'on voit doit toujours être ce sur quoi on skie ; **plus de traces de ski sur la piste** (à remettre, cause probable : la neige vive les efface) ; une **chute dans la poudreuse doit laisser une trace qui correspond** (corps, glissade), aujourd'hui la neige reste intacte.
 - **Refusé pour l'instant** : le mode photo.
 - **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
 
