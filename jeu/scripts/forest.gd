@@ -425,9 +425,11 @@ func _tile_of(x: float, z: float) -> Vector2i:
 	return Vector2i(clampi(floori((x - _hf.cx + _hf.half) / TILE), 0, n), clampi(floori((z - _hf.cz + _hf.half) / TILE), 0, n))
 
 ## les branches entre la caméra et le skieur s'effacent ; réservé aux carrés de forêt où ils se trouvent (le reste garde le shader simple)
+var perce := true                   # Réglages → « Voir à travers les arbres » ; Non : seules les branches collées à l'œil (à peine plus d'un mètre) s'effacent, on traverse le feuillage pour de bon
 func see_through(eye: Vector3, focus: Vector3) -> void:
 	if _fade == null: return
 	RenderingServer.global_shader_parameter_set("g_eye", eye); var vu := focus + (eye - focus).limit_length(0.7) * clampf(_allure * 0.25 - 0.4, 0.0, 1.0)      # en marche, les branches qu'il touche restent visibles ; à l'arrêt, elles s'effacent pour qu'on le voie
+	if not perce: focus = eye + (focus - eye).normalized() * 0.8; vu = focus
 	for m in _eye_mats: m.set_shader_parameter("eye", eye); m.set_shader_parameter("focus", vu)
 	var cam := get_viewport().get_camera_3d(); var dir := -cam.global_basis.z if cam != null else (focus - eye).normalized()
 	if not _growing.is_empty():

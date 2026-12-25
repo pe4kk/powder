@@ -20,6 +20,7 @@ var tracks: Tracks
 var traces_amis: Tracks                 # celles des autres joueurs, et celles des skieurs du domaine : à part, pour ne jamais user la place des nôtres
 var traces_foule: Tracks
 var wake: Wake
+var memoire: MemoireNeige           # traces gardées d'une partie à l'autre, et partagées
 var _carre := Vector4.ZERO
 var vive: NeigeVive                # neige qui se creuse sous les skis
 var bench: Bench
@@ -178,6 +179,7 @@ func _ready() -> void:
 	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
 	tracks.mien = true; tracks._cur.set_instance_shader_parameter("mien", 1.0)
 	wake = Wake.new(core, tex.sun_core); add_child(wake); vive = NeigeVive.new(terrain, core); vive.sillage = wake; add_child(vive)
+	memoire = MemoireNeige.new(core, tracks.material, wake); memoire.actif = memoire.actif and monde.save and DisplayServer.get_name() != "headless"; wake.anciens = memoire; add_child(memoire)
 	bench = Bench.new(); bench.core = core; bench.depart = _depart; add_child(bench)
 	bench.finished.connect(func(t: String): _restart(true); menu.open("bench", {"text": t}))
 	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
@@ -431,6 +433,9 @@ func _apply_options() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
 	skier.elan_libre = int(args.get("elan_libre", menu.opts.get("elan_libre", 0))) == 1; chrono.essai = skier.elan_libre; slalom.essai = skier.elan_libre      # à l'essai : les records ne bougent pas
+	memoire.partage = int(menu.opts.get("traces", 1)) == 1; var part_traces: float = [0.3, 0.6, 1.0, 1.0][_q.neige]
+	if memoire.dense != part_traces: memoire.dense = part_traces; memoire.refais()
+	forest.perce = int(args.get("perce", menu.opts.get("perce", 1))) == 1
 	voie.regle(int(args.get("voie", menu.opts.get("voie", Voie.DEPART))), _q.neige)
 	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
 	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
@@ -1205,6 +1210,14 @@ func _marques(tombe: bool, prof: float, pas: float) -> void:
 			var q := body.pointe(s)
 			if q.y - core.height(q.x, q.z) < 0.03: vive.creuse(Vector2(q.x, q.z), 0.11, prof * 0.09, prof * 0.012, 0.8)
 
+## ce que les skis viennent de marquer passe dans la mémoire de la neige : le sillon en poudreuse, sinon la trace
+func _retiens() -> void:
+	var a: Transform3D = body.skis[0].global_transform; var b: Transform3D = body.skis[1].global_transform; var m := (a.origin + b.origin) * 0.5; var o := Vector2(m.x, m.z); var t: Dictionary = vive._avant
+	if not t.is_empty() and skier.deep > 0.05: memoire.note(t.o, Vector2(t.d.y, -t.d.x), t.s.x, t.s.z, (t.s.y + t.s.w) * 0.5, Vector3(t.n.x, t.n.y, t.n.z), skier.deep)
+	else:
+		var x := Vector2(body.global_basis.x.x, body.global_basis.x.z).normalized(); var e := (Vector2(a.origin.x - b.origin.x, a.origin.z - b.origin.z)).dot(x) * 0.5
+		memoire.note(o, x, e, -e, _trait(skier.on_piste, skier.skid * 0.40 + absf(skier.lean) * 0.05, skier.deep).x * 0.5, Vector3.ZERO, skier.deep)
+
 func _update_snow_fx() -> void:
 	var sp := skier.speed()
 	var on := skier.grounded and skier.crash_t <= 0.0 and sp > 0.5
@@ -1220,11 +1233,14 @@ func _update_snow_fx() -> void:
 			pts.append(w)
 		tracks.add(pts, side, (0.09 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7) + 0.13 * skier.deep, 1.0 - skier.on_piste * 0.15 + 0.45 * skier.deep, 0, skier.deep)
 	else:
-		tracks.reset()
+		tracks.reset(); memoire.fini()
 		if skier.doll == null: wake.cut(); vive.coupe()
 	var bank := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0); var throw := -signf(skier.lean) if absf(skier.lean) > 0.05 else 0.0
 	var tombe := skier.doll != null; var prof := skier.deep if not tombe else (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - core.bumpy(v_pos.x, v_pos.z)); var pas := clampf(get_process_delta_time(), 0.004, 0.05)
 	vive.suit(v_pos, skier.vel, [body.skis[0].global_transform, body.skis[1].global_transform], prof, skier.sink, bank, throw, on and not tombe and not skier.riding, pas, tombe)
+	if on: _retiens()
+	if memoire.ami_depuis == 0 and reseau.ensemble(): memoire.ami_depuis = MemoireNeige.maintenant()
+	memoire.suit(v_pos, pas)
 	if vive.actif: _marques(tombe, prof, pas)
 	if terrain.trou != _carre: _carre = terrain.trou; wake.carre(_carre); tracks.material.set_shader_parameter("carre", _carre)
 	var inten := skier.skid * minf(1.0, sp / 5.0) + skier.carve * 0.35 + (1.0 - skier.on_piste) * minf(1.0, sp / 12.0) * 0.5

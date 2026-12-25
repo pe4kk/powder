@@ -1,10 +1,11 @@
 // Relais de Powder : le point de rencontre des amis qui ne sont pas sur le même wifi. Chaque partie est une « salle » au code de six signes.
-// Il fait passer les paquets sans les lire et ne garde rien. Les adresses Internet des joueurs ne sont jamais montrées aux autres.
+// Il fait passer les paquets sans les lire et ne garde rien des parties. Les adresses Internet des joueurs ne sont jamais montrées aux autres.
 //   /ouvrir        celui qui invite : une salle neuve, il y est le numéro 1
 //   /salle/CODE    un ami : numéros 2 et suivants
 // Message reçu : [à qui (0 = tous), sauf qui (0 = personne), contenu…] ; message rendu : [de qui, contenu…].
 // De qui = 0 : le relais lui-même. [0, 1, numéro, code en lettres] bienvenue ; [0, 2, numéro] quelqu'un est parti.
 import { DurableObject } from "cloudflare:workers";
+export { Neige } from "./neige.js";      // /neige : les traces de tous, gardées
 
 const LETTRES = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const MAX = 8;            // joueurs par salle
@@ -14,6 +15,7 @@ const DEBIT = 40;         // messages par seconde et par joueur (le jeu en envoi
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname === "/neige" && !req.headers.get("Origin")) return env.NEIGE.get(env.NEIGE.idFromName("domaine")).fetch(req);
     if (req.headers.get("Upgrade") !== "websocket") return new Response(u.pathname === "/" ? "Powder : relais en marche\n" : "", { status: u.pathname === "/" ? 200 : 404 });
     if (req.headers.get("Origin")) return new Response("", { status: 403 });            // le jeu n'en envoie pas : aucune page web ne peut se servir du relais
     const salle = (c, hote) => env.SALLES.get(env.SALLES.idFromName(c)).fetch(new Request(`https://salle/?c=${c}&h=${hote}`, req));

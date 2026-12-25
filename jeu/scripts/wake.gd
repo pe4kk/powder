@@ -67,8 +67,9 @@ func _pose(v: PackedVector3Array, a: PackedFloat32Array) -> void:
 	_n += 1; p.custom_aabb = _box.grow(0.4); p.visible = _n > 1
 
 ## morceaux qui touchent un carré du monde (milieu c, demi-côté d) : [maillage, …]
+var anciens: MemoireNeige              # sillons gardés d'une partie à l'autre
 func autour(c: Vector2, d: float) -> Array:
-	var o := []; var r := Rect2(c - Vector2(d, d), Vector2(d, d) * 2.0)
+	var o := anciens.autour(c, d) if anciens != null else []; var r := Rect2(c - Vector2(d, d), Vector2(d, d) * 2.0)
 	for p in _parts: if p.visible and r.intersects(Rect2(p.custom_aabb.position.x, p.custom_aabb.position.z, p.custom_aabb.size.x, p.custom_aabb.size.z)): o.append(p.mesh)
 	return o
 

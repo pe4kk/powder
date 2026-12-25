@@ -47,14 +47,14 @@ un 360 demande environ 30 km/h et un saut préparé ; un salto demande un trempl
 
 **En arrière**, l'allure plafonne 15 % plus bas qu'à l'endroit (`ARRIERE`).
 
-**Enchaîner** : Espace appuyé juste avant de se poser (moins d'une demi-seconde) prépare déjà le saut suivant. ↓ ou ↑ gardée enchaîne les saltos s'il reste assez de hauteur ; après un seul, le jeu s'arrête debout à temps, mais à partir du deuxième il faut lâcher soi-même. Un double salto (ou un cork de plus d'un tour) garde un reste de rotation : lâché tôt, il arrive debout en douceur ; lâché tard, il bascule trop loin, et la touche inverse le redresse. Une touche de salto donnée sans assez d'air : il se groupe un instant, puis y renonce.
+**Enchaîner** : Espace appuyé juste avant de se poser (moins d'une demi-seconde) prépare déjà le saut suivant. ↓ ou ↑ gardée enchaîne les saltos s'il reste assez de hauteur ; le jeu n'arrête plus la rotation à la place du joueur : c'est à lui de lâcher à temps (seule aide : un premier salto déjà debout juste avant le sol se pose). Un double salto (ou un cork de plus d'un tour) garde un reste de rotation : lâché tôt, il arrive debout en douceur ; lâché tard, il bascule trop loin, et la touche inverse le redresse. Une touche de salto donnée sans assez d'air : il se groupe un instant, puis y renonce.
 
 **Freiner en tournant** : ↓ et une flèche ensemble serrent le virage en dérapant, de quoi contourner un obstacle ; tenues longtemps, elles arrêtent.
 
 **Skier en arrière** : un 180 (petit saut et flèche) laisse le skieur dos à la pente. On tourne, freine et saute comme d'habitude, sans schuss complet.
 Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les figures lancées en arrière s'appellent « Switch… » et rapportent un peu plus.
 
-**Bosses** : tout schuss, on est secoué, freiné, puis on tombe. Enchaîner les virages en cadence (un changement de côté toutes les 0,5 à 2 s) rend l'équilibre et relance un peu.
+**Bosses** : tout schuss, on est secoué, freiné, puis on tombe. Seul un vrai choc secoue (la bosse qui monte d'un coup sous les skis, `AVALE` et `_secoue` dans `skier.gd`), jamais une touche ; gauche et droite tapotées sans tourner ne comptent pas. Enchaîner les virages en cadence (un changement de côté toutes les 0,5 à 2 s) rend l'équilibre et relance un peu.
 
 ## Explorer
 
@@ -134,9 +134,15 @@ chronométrées, ton record et le temps à battre. Médailles : `tools/make_meda
 environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
 Snowpark : `tests/banc.sh parc_fou [i/3] [--quoi=relief,hasard]` (relief affiché contre relief touché, puis skieurs lancés de tous les côtés sur chaque module) ; `apres_chute` (rien ne reste d'un saut interrompu).
 Collisions : `DUREE=200 tests/banc.sh envol [i/n] [--pres=x,z,rayon] [--graine=1] [--duree=60]` (skieurs lancés contre les bâtiments et les gares ; signale vitesses, hauteurs et positions impossibles).
+Traces : `tests/banc.sh memoire` (traces gardées d'une partie à l'autre, relues, triées ; avec `-- --relais=ws://127.0.0.1:8787`, partagées par un relais d'essai) ; figures sur câble, siège ou rail : `figures_cables` ; corps qui tombe : `articulations`.
 Chutes et corps : `tests/banc.sh chutes [i/n] [--sorte=blocs,murs,…] [--espace]` (chutes contre chaque sorte d'obstacle, relevé compris), `cailloux` (Espace martelé dans les rochers), `DUREE=400 tests/banc.sh corps [--filtre=grab] [--planche=/tmp/p.var]` (toutes les poses et leurs passages : membres trop pliés, bâtons dans la neige, à-coups), puis `. tests/env.sh; ecran -s $T/planche.gd -- /tmp/p.var /tmp/p.png "grab Mute 1.2|schuss 1.2"` (les mêmes poses en images, de trois côtés).
 
 Glisse : `tests/banc.sh tout_droit` (cap sans toucher à rien), `bosses_droit` (tout droit, freiné, en cadence), `elan` (figures selon vitesse et pente), `arriere` (ski en arrière), `DUREE=600 tests/banc.sh ressenti pur|poudre|figures|descente` (temps de réponse, esquive, rotations, touches données trop tôt ; poudreuse contre piste ; réussite de chaque figure par un débutant, un moyen et un bon joueur ; temps entre deux moments forts), `camera_bosses` (la caméra monte-t-elle et descend-elle trop dans les bosses ?). Murs : `batiments`, `voisins` (immeubles qui se chevauchent, abordés depuis le toit du plus bas).
+
+## Traces gardées et partagées
+
+`scripts/memoire_neige.gd` garde les traces par secteur de 256 m dans le dossier du joueur (`user://neige/`), 96 ko au plus par secteur : les plus vieilles s'effacent, et là où beaucoup sont passés chaque trace est plus légère. Elles se redessinent au chargement
+et en route, calculées sur un autre cœur. Avec « Traces partagées » (réglages, Oui au départ), elles partent vers le relais (`relais/neige.js`) par petits paquets anonymes, et celles des autres arrivent secteur par secteur. Sans Internet, tout marche avec les seules traces de l'ordinateur.
 
 ## Agrandir le terrain
 

@@ -3,6 +3,14 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Bosses justes, liberté en l'air, figures sur câble, traces gardées et partagées
+- **Bosses** (`_moguls` dans `skier.gd`) : on n'est secoué que par un vrai choc, la bosse qui monte d'un coup sous les skis ; plus jamais par une touche, ni à côté du champ. Gauche et droite tapotées sans tourner ne protègent plus. 71 départs de 12 s : tout schuss, 70 chutes (même sans choc) → 32 ; tapoter, 0 → 13 ; vrais virages en cadence, 1. À chaque chute, la bosse qui l'a causée fait 85 cm en médiane.
+- **En l'air** : une touche tenue fait tourner jusqu'au bout, le jeu n'arrête plus au 180 ni après un salto. Vrille tenue jusqu'au sol, posée 19 fois sur 19 → 14 sur 18 ; salto tenu, 16 sur 18 → 4 sur 17. Lâchée une demi-seconde avant le sol, elle se pose toujours.
+- **Figures finies sur un câble, un siège, un rail ou un box** : comptées (« 360 sur câble »), payées 15 à 30 % de plus ; l'aide vise le câble sous la trajectoire. Contrôle `figures_cables`.
+- **Réglages** : « Voir à travers les arbres » (Non : les sapins restent entiers, seules les branches collées à la caméra s'effacent) et « Traces partagées ».
+- **Traces** (`memoire_neige.gd`, `relais/neige.js`) : gardées d'une partie à l'autre et mises en commun, anonymes ; 5 à 8 ko par km, moins de 4 ms dans une image au pire. Relais mis en ligne, lu depuis le jeu ; un envoi réel n'a été essayé que sur un relais local.
+- Médailles recalées (152 parcours). Vérifié : `memoire`, `figures_cables`, `libre`, `arriere`, `menu`, `traces`, `empreintes`, `hasard` 1 à 3, `parc`, `figures_neuves`, relais (deux essais), images en Haute ; robots de chrono : 181 descentes sans chute sur 206, les chutes surtout tout schuss dans les bosses. Pas joué à la main, ni sur le PC de son ami.
+
 ## 2026-12-25 · Collisions et chutes plus réalistes
 - **Chutes** (`ragdoll.gd`) : des réflexes au lieu d'un corps mou (jambes qui résistent, mains devant, ramassé en l'air, étalé en glissade, pieds ramenés vers l'aval, roulades), tirés au hasard pour chaque chute ; fixations qui lâchent une par une quand leur ski force ; sur piste il glisse au lieu de s'arrêter net. Corrigé : tombé la tête en bas, il se redressait un court instant.
 - **Contre un obstacle** (`CHAIR`, `_bute`, `_choc` dans `ragdoll.gd`) : le corps n'était touché qu'en 13 points, un tronc passait entre les deux épaules et il retombait derrière l'arbre. Poitrine, ventre, cuisses, tibias et bras comptent maintenant ; plus le choc est fort, plus il accroche ; léger rebond ; la chute part de l'instant où la poitrine touche (`recule`). À 40 km/h, 10 cm à côté du centre du tronc : il repartait à 23 km/h, il s'arrête au pied. Contre un bâtiment, les points d'origine seulement (sinon corps étiré).
