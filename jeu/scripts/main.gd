@@ -177,7 +177,7 @@ func _ready() -> void:
 	for t in [traces_amis, traces_foule]: t.partage(tracks.material); add_child(t)
 	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
 	tracks.mien = true; tracks._cur.set_instance_shader_parameter("mien", 1.0)
-	wake = Wake.new(core, tex.sun_core); add_child(wake); vive = NeigeVive.new(terrain, core); add_child(vive)
+	wake = Wake.new(core, tex.sun_core); add_child(wake); vive = NeigeVive.new(terrain, core); vive.sillage = wake; add_child(vive)
 	bench = Bench.new(); bench.core = core; bench.depart = _depart; add_child(bench)
 	bench.finished.connect(func(t: String): _restart(true); menu.open("bench", {"text": t}))
 	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
@@ -938,7 +938,8 @@ func _update_body(dt: float) -> void:
 		var w := smoothstep(0.0, 0.10, skier.doll.t)
 		if skier.rising: w = smoothstep(0.12, 1.0, skier.crash_t / Skier.RISE)
 		body.pose_doll(skier.doll, _vu, w, skier.doll.released and not (skier.rising and skier.crash_t < 0.6 * Skier.RISE), dt)
-		if not skier.rising and vive.actif: body.global_position.y -= 0.10 * w * (1.0 - mask.piste(v_pos.x, v_pos.z))      # couché dans la poudre, pas posé dessus
+		var bas := 0.24 * w * (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - smoothstep(0.2, 0.9, v_pos.y - core.height(v_pos.x, v_pos.z))) if vive.actif else 0.0; body.global_position.y -= bas      # couché dans le creux qu'il fait (neige_vive.gd), pas posé dessus ; ni sur un toit ni en l'air
+		if body._off: for k in 2: (body.skis[k].get_child(0) as Node3D).global_position.y += bas * 0.95      # skis déchaussés : ils glissent presque en surface
 
 ## en arrière : il regarde par-dessus l'épaule du côté où il tourne ; prévenu une seule fois de la façon d'en sortir
 var _back_t := 0.0
@@ -1122,7 +1123,7 @@ func _make_jet() -> GPUParticles3D:
 	return p
 
 func _jet_fx(on: bool, ob: Basis, out: float, turn: float) -> void:
-	turn = maxf(turn, vive._choc); var sp := skier.speed(); var e := skier.deep * smoothstep(1.5, 9.0, sp) if on else 0.0; jet.emitting = e > 0.05
+	turn = maxf(turn, vive._choc); var sp := skier.speed(); var e := _profond() * smoothstep(1.5, 9.0, sp) if on else 0.0; jet.emitting = e > 0.05
 	if not jet.emitting: return
 	_mat_jet.set_shader_parameter("clear_sky", _clear); jet.amount_ratio = clampf(e * (0.34 + 0.66 * turn), 0.05, 1.0) * _fournies
 	var ext := (body.skis[0].global_position + body.skis[1].global_position) * 0.5 - ob.x * out * (0.16 * turn); var pm := jet.process_material as ParticleProcessMaterial      # tout droit, aux deux tibias ; en virage, sous le ski extérieur
@@ -1133,9 +1134,13 @@ func _jet_fx(on: bool, ob: Basis, out: float, turn: float) -> void:
 ## poudreuse : la neige jaillit du virage par-dessus l'épaule, une étrave s'ouvre devant les tibias, un nuage reste dans l'air
 var _clear := 1.0
 var _thick := 1.0
+## poudreuse sous le skieur ; pendant une chute, seulement tant que le corps laboure la neige
+var _laboure := 0.0
+func _profond() -> float: return skier.deep if skier.doll == null else _laboure
+
 func _powder_fx(on: bool, ob: Basis, out: float) -> void:
-	var sp := skier.speed(); var e := skier.deep * smoothstep(3.0, 13.0, sp) if on else 0.0
-	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0)
+	var sp := skier.speed(); var e := _profond() * smoothstep(3.0, 13.0, sp) if on else 0.0
+	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0) if skier.doll == null else 0.8
 	plume.emitting = e > 0.05; cloud.emitting = e > 0.05; _jet_fx(on, ob, out, turn)
 	if e <= 0.05: return
 	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0) * _fournies; cloud.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.1, 1.0) * _fournies
@@ -1179,10 +1184,7 @@ func _traces_foule() -> void:
 ## poudreuse : le corps tombé s'y imprime, la pointe des bâtons y laisse un trou
 func _marques(tombe: bool, prof: float, pas: float) -> void:
 	if tombe:
-		var l: Array[Vector3] = skier.doll.points(1.0)
-		for i in [Ragdoll.HIP, Ragdoll.HIP_L, Ragdoll.SHO, Ragdoll.SHO_L, Ragdoll.HEAD, Ragdoll.KNE, Ragdoll.KNE_L, Ragdoll.ANK, Ragdoll.ANK_L]:
-			var q := l[i]; var bas := q.y - Ragdoll.RAD[i] - core.height(q.x, q.z)
-			if bas < 0.10: vive.creuse(Vector2(q.x, q.z), Ragdoll.RAD[i] * 2.6 + 0.10, prof * 0.20, prof * 0.07, minf(1.0, pas * 14.0))
+		if not skier.rising: vive.tombe(skier.doll.points(1.0), skier.doll.free, prof, skier.vel, pas)
 	elif prof > 0.3 and not skier.riding:
 		for s in 2:
 			var q := body.pointe(s)
@@ -1201,11 +1203,11 @@ func _update_snow_fx() -> void:
 			var w := ski.global_transform * Vector3(0, 0, -0.3)
 			w.y = core.height(w.x, w.z)
 			pts.append(w)
-		tracks.add(pts, side, (0.09 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7) + 0.13 * skier.deep, 1.0 - skier.on_piste * 0.15 + 0.45 * skier.deep)
+		tracks.add(pts, side, (0.09 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7) + 0.13 * skier.deep, 1.0 - skier.on_piste * 0.15 + 0.45 * skier.deep, 0, skier.deep)
 	else:
-		tracks.reset(); wake.cut(); vive.coupe()
+		tracks.reset()
+		if skier.doll == null: wake.cut(); vive.coupe()
 	var bank := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0); var throw := -signf(skier.lean) if absf(skier.lean) > 0.05 else 0.0
-	if on: wake.trace(v_pos - b.basis.z.normalized() * 0.5, b.basis.x, skier.deep, bank, throw)
 	var tombe := skier.doll != null; var prof := skier.deep if not tombe else (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - core.bumpy(v_pos.x, v_pos.z)); var pas := clampf(get_process_delta_time(), 0.004, 0.05)
 	vive.suit(v_pos, skier.vel, [body.skis[0].global_transform, body.skis[1].global_transform], prof, skier.sink, bank, throw, on and not tombe and not skier.riding, pas, tombe)
 	if vive.actif: _marques(tombe, prof, pas)
@@ -1223,7 +1225,8 @@ func _update_snow_fx() -> void:
 	pm.direction = (ob.inverse() * (skier.vel * 0.02 - ob.x * out * 1.4 + Vector3(0, 0.55, 0))).normalized()
 	pm.initial_velocity_max = 2.5 + sp * 0.16 * (0.5 + skier.skid)
 	pm.emission_box_extents = Vector3(0.12 if out != 0.0 else 0.3, 0.03, 0.45)
-	_powder_fx(on, ob, out)
+	_laboure = lerpf(_laboure, prof * smoothstep(0.0, 5.0, skier.doll.down) if tombe and not skier.rising else 0.0, minf(1.0, pas * 14.0))      # un corps qui touche la neige la fait voler, un corps en l'air non
+	_powder_fx(on or _laboure > 0.05, ob, out)
 
 # --------------------------------------------------------------- interface
 ## fines paillettes de neige dans l'air : donnent la vitesse
