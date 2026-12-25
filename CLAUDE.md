@@ -119,6 +119,11 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   6. **bâtiments plus réalistes** : ils « font tache » dans le paysage ; de même les **porte-skis**, les **télésièges** et les **cabines** ; Son avis sur les premières images (2026-12-25) : « beaucoup mieux », mais encore plus de vrai relief ; relief **accepté sur images et livré** le 2026-12-25 au soir, attendre son avis en jeu ; règle : très détaillés **de près**, peu importe s'ils le sont moins de loin ;
   7. **lumière et ombres** : gros chantier, encore plus réaliste, tout en optimisant. Confié à un sous-agent à sa demande. Il aime la lumière d'un autre jeu de ski (capture du 2026-12-25) : soleil de face et bas, arbres éclairés par derrière, brume lumineuse qui donne la profondeur, ombres longues et bleues ; garder notre neige. Demandé ensuite (2026-12-25 au soir) : des **rayons de soleil un peu visibles**, élégants, agréables, jamais envahissants ; l'allure du ray tracing sans en être. Force choisie sur brouillon : entre « discrets » et « un peu plus marqués », à 70 % du côté discret (1,3 fois la force du discret).
   8. **montagnes du fond et paysage lointain** : plus beaux, plus réalistes (sous-agent). **Accepté sur images** (« c'est très bien ») et livré le 2026-12-25 au soir, attendre son avis en jeu.
+- **Notes de lui et son ami** (2026-12-25, tard le soir) :
+  1. **caméra verrouillée** : ne quasiment jamais avoir besoin du clic droit pour la bouger ; c'est à elle de bien se placer toute seule ;
+  2. **mode spectateur** : voir ce que font ses amis, depuis leur point de vue ;
+  3. **pseudos** ;
+  4. **un palier de plus au-dessus du plus haut** pour les figures.
 - **Sous-agents** (2026-12-25) : il laisse Claude en créer quand ça semble utile, sans lui demander. La machine ne fait qu'un rendu à la fois : deux ou trois au plus.
 - **PC de son ami, sans carte graphique** (redemandé le 2026-12-25) : continuer l'optimisation, pour qu'il puisse jouer avec des graphismes « un tout petit peu au-dessus » de Très légère. Le gain sert donc à la fluidité (but 40 images/s) puis à embellir un peu Très légère, ou à rendre Légère jouable chez lui.
 - **Refusé pour l'instant** : le mode photo.
