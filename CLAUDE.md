@@ -105,6 +105,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Fluidité** : optimiser au maximum toutes les qualités, Haute comprise, en perdant le minimum de beauté ; le but est de pouvoir embellir le jeu ensuite.
   Le joueur peut limiter ses images par seconde.
   Mesuré sur son PC (Haute, QHD, 2026-12-23) : Cachette 267 images/s, poudreuse 200, forêt 182, forêt dense 219, station 245 (avant : 209, 152, 145, 171, 192). C'est la carte graphique qui limite (3,4 à 5,1 ms par image).
+- **Rendu plus réaliste** (2026-12-25) : il a vu une vidéo d'un jeu de ski très réaliste et aimerait s'en approcher, sans que ça rame. Annoncé : Haute seulement, au moins 120 images/s chez lui, même en forêt. Maquette montrée (sapins scannés, lumière moins rose et moins bleue), rien dans le jeu ; attendre son accord. Sources : `memoire/maquettes/sapins/`.
 - **Refusé pour l'instant** : le mode photo.
 - **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
 
