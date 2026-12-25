@@ -55,7 +55,7 @@ func _spots(k: String) -> Array:
 func _dedans(p: Vector3, r := 0.0) -> String:
 	if m.rocks.probe(p, 0.02 + r).length() > 0.12: return "rocher"
 	var t: Dictionary = m.forest.nearest(p.x, p.z, 4.0)
-	if t.i >= 0 and t.d < t.rad * 0.5 and p.y < hf.height(p.x, p.z) + m.forest.hs[t.i] * 0.8: return "tronc"
+	if t.i >= 0 and t.d < m.forest.touche(t.i, p).x * 0.8: return "tronc"
 	var w := so.wall(Vector2(p.x, p.z), 0.001 + r, p.y - 0.02, p.y + 0.02)
 	if w.size() > 0 and (w[0] as Vector2).distance_to(Vector2(p.x, p.z)) > 0.15: return "mur"
 	return ""

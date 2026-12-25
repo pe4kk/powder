@@ -18,6 +18,9 @@ uniform float r_out = 0.0;
 uniform float shadow_all = 0.0;
 uniform float r_loin = 120.0;
 uniform vec3 eye;
+#ifdef FONDU
+#include "res://shaders/branches.gdshaderinc"
+#endif
 uniform vec3 focus;
 varying flat float v_loin;
 #ifdef CUISSON
@@ -34,6 +37,9 @@ void vertex() {
 	v_pin = INSTANCE_CUSTOM.r >= 0.0 && INSTANCE_CUSTOM.a < 0.0 ? 1.0 : 0.0; v_h = COLOR.b * 0.96 + 0.02; vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), t = fract(o.x * 0.37 + o.z * 0.61);
 #ifndef JEUNE
 	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.02, 0.10, VERTEX.y));
+#endif
+#ifdef FONDU
+	VERTEX = branches(MODEL_MATRIX, VERTEX);
 #endif
 	v_show = vec2(r_in > 0.0 ? smoothstep(r_in - 2.0, r_in + 2.0, d) : 1.0, r_out > 0.0 ? smoothstep(r_out - 2.0, r_out + 2.0, d) : 0.0);
 	if (IN_SHADOW_PASS) v_show = vec2(shadow_all > 0.5 ? 1.0 : step(0.5, v_show.x), step(0.5, v_show.y));

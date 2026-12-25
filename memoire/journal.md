@@ -3,6 +3,15 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Arbres qu'on touche : vrai tronc, feuillage qui bouge
+- **Collision** : avant, un cylindre invisible de 1,3 m arrêtait net au milieu des branches. Maintenant seul le tronc dessiné arrête (environ 34 cm de rayon pour un sapin de 19 m) ; le feuillage se traverse et freine, plus fort près du tronc, à la forme de chaque essence. Même règle pour le corps qui tombe.
+- **Feuillage** : les branches s'écartent du skieur au contact, dans le sens du passage, puis reviennent en se balançant (2,7 s), ombres comprises, dans toutes les qualités ; la neige des branches tombe sur le passage, le bruit suit la quantité de feuillage. Elles ne s'effacent plus entre la caméra et lui avant qu'il les ait touchées.
+- **Mesuré sur 24 sapins** : à 43 km/h et 80 cm du tronc, 24 chutes sur 24 → 0, 21 % de vitesse perdue ; en plein tronc, toujours la chute. Couloirs de forêt à 65 km/h : 16 chutes → 8.
+- Vérifié : `feuillage` (nouveau, 3 tirages), `etats`, `hasard` 1 à 4, `arbres`, `menu`, `empreintes`, `traces`, `voie`, `batons`, `corps`, `masquage`, `betes`, `poudre`, `arriere`, `amis`, `telesiege`, sans défaut ; `chutes` (sapins et creux) et `envol`, mêmes résultats qu'avant ; `nature` parmi les sapins, 5 anomalies sur 501 contre 2 sur 482 (surtout l'aide qui débloque un robot coincé contre un tronc). Films de côté et vue du jeu en Haute, épicéa, pin cembro et mélèze, Très légère mobile.
+- **Coût** en forêt dense, rendu logiciel, vue fixe : Haute 3 968 → 4 038 ms, Très légère 380 → 372 : dans le bruit. Pas mesuré pendant la traversée, ni sur une vraie carte.
+- **Médailles** : 28 parcours de forêt et itinéraires durcis (− 6 % en moyenne), on y passe plus vite ; pistes inchangées.
+- Reste : amis et skieurs du domaine ne font pas bouger les branches ; petits sapins du bord des pistes penchent encore d'un bloc. Pas joué à la main.
+
 ## 2026-12-25 · Traces revenues sur la piste, chutes qui marquent la poudreuse
 - **Piste** : la neige vive effaçait nos traces autour du skieur ; elles sont revenues, un peu plus nettes, de près comme de loin.
 - **Chute** : le corps s'enfonce et creuse à sa forme (jusqu'à 36 cm), avec sillon, neige rejetée et gerbe ; le creux reste quand on repart et quand on revient. Skis déchaussés visibles, avec leur propre trace. Marque légère sur piste.

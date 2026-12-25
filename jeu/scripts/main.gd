@@ -573,7 +573,7 @@ func _process(dt: float) -> void:
 			if ev == "near": _near()
 			if ev == "moguls": _moguls(skier.mogul_run)
 			if ev == "crash": _brush = [0, 0.0]
-			if ev == "branch": audio.play("branch", _loud(0.9)); _shed(skier.shaken, 0.35)
+			if ev == "branch": audio.play("branch", _loud(0.9) * (0.4 + 0.6 * skier.feuilles))
 			if ev == "tree": audio.play("tree", 0.4 + 0.5 * skier.force); _shed(skier.shaken, 0.4 + 0.6 * skier.force)
 			if ev == "bump": audio.play("rock" if skier.on_rock > 0 else "land", _loud(0.8))
 			if ev == "rise": _puff(0.25)
@@ -823,7 +823,18 @@ func _objects(dt: float) -> void:
 			"net": audio.play("net", 0.5 + 0.5 * h[1]); _puff(0.4)
 			"young": audio.play("branch", 0.5 + 0.4 * h[1]); _puff(0.35)
 	station.props.hits.clear()
-	station.props.frame(dt, skier.pos); forest.frame(dt)
+	station.props.frame(dt, skier.pos); forest.passe(v_pos, skier.vel, dt); forest.frame(dt); _neige_branches()
+
+## feuillage traversé : la neige des branches qu'il écarte tombe sur son passage
+var _secoue: GPUParticles3D
+func _neige_branches() -> void:
+	var f := skier.feuilles if skier.speed() > 1.5 else 0.0
+	if _secoue == null:
+		if f < 0.03: return
+		_secoue = _make_spray(); _secoue.one_shot = false; _secoue.explosiveness = 0.0; _secoue.amount = 520; _secoue.lifetime = 1.3; _secoue.local_coords = false; var m := _secoue.process_material as ParticleProcessMaterial
+		m.spread = 70.0; m.direction = Vector3.DOWN; m.initial_velocity_min = 0.2; m.initial_velocity_max = 1.8; m.gravity = Vector3(0, -7.5, 0); m.scale_max = 1.5; m.emission_box_extents = Vector3(0.8, 0.8, 0.8); add_child(_secoue)
+	_secoue.emitting = f > 0.03
+	if _secoue.emitting: _secoue.global_position = v_pos + Vector3(0, 1.5, 0); _secoue.amount_ratio = clampf(f * 2.2, 0.15, 1.0)
 
 ## paquet de neige qui tombe des branches d'un sapin secoué
 func _shed(i: int, force: float) -> void:
@@ -834,7 +845,8 @@ func _shed(i: int, force: float) -> void:
 		m.spread = 60.0; m.direction = Vector3.DOWN; m.initial_velocity_min = 0.2; m.initial_velocity_max = 1.6; m.gravity = Vector3(0, -7.0, 0); m.scale_max = 1.9
 		add_child(shed)
 	var h: float = forest.hs[i]; (shed.process_material as ParticleProcessMaterial).emission_box_extents = Vector3(h * 0.16, h * 0.12, h * 0.16)
-	shed.global_position = Vector3(forest.xs[i], core.height(forest.xs[i], forest.zs[i]) + minf(h * 0.45, 4.5), forest.zs[i]); shed.amount_ratio = clampf(force, 0.2, 1.0); shed.restart()
+	shed.global_position = Vector3(forest.xs[i], core.height(forest.xs[i], forest.zs[i]) + minf(h * 0.45, 4.5), forest.zs[i])
+	shed.amount_ratio = clampf(force, 0.2, 1.0); shed.restart()
 
 var shed: GPUParticles3D
 var _vu := 1.0

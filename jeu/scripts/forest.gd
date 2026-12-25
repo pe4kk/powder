@@ -49,12 +49,14 @@ void fragment() {
 const NEEDLES := """if (UV.x > -1.0) { float ph = (UV.x - UV.y * 1.1) / 0.021, fw = max(fwidth(ph), 0.001), t = abs(fract(ph) - 0.5) * 2.0, cut = mix(0.66, 1.05, smoothstep(0.12, 0.42, fw)); if (UV.y > 0.007 && t > cut) discard; }"""
 
 # ombre des arbres proches : la place des sommets de sapin.gdshader, rien d'autre
+const PLIE := ["//INCLURE", "#include \"res://shaders/branches.gdshaderinc\"", "//BRANCHES", "VERTEX = branches(MODEL_MATRIX, VERTEX);"]
 const CAST := """shader_type spatial;
+#include "res://shaders/branches.gdshaderinc"
 global uniform vec3 g_eye;
 uniform float r_out = 60.0;
 void vertex() {
 	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y));
-	if (distance(MODEL_MATRIX[3].xz, g_eye.xz) >= r_out) VERTEX = vec3(0.0);
+	VERTEX = branches(MODEL_MATRIX, VERTEX); if (distance(MODEL_MATRIX[3].xz, g_eye.xz) >= r_out) VERTEX = vec3(0.0);
 }"""
 
 func _init(path: String, hf: HeightField, mask: Mask) -> void:
@@ -350,6 +352,53 @@ func _grow(key: Vector2i, n: int) -> void:
 		if masque != null: masque.ajoute(mi)
 		groups.append({"om": om, "mm": mm, "mi": mi, "sp": g[0], "a": g[1], "b": g[2], "box": Rect2(g[3], g[4], SUB, SUB), "near": false, "faded": false})
 
+## tronc et feuillage tels qu'ils sont dessinés (mesurés sur les modèles), pour la collision. Hauteurs de 0 à 1, largeurs dans l'unité du modèle.
+const TRONC := [0.040, 0.005]                     # rayon au pied, à la cime
+const FEUILLE := [[0.27, 0.29, 0.25, 0.23, 0.20, 0.17, 0.145, 0.115, 0.08, 0.035, 0.0], [0.25, 0.25, 0.24, 0.21, 0.19, 0.165, 0.14, 0.12, 0.08, 0.04, 0.0], [0.0, 0.19, 0.26, 0.31, 0.32, 0.31, 0.28, 0.235, 0.22, 0.13, 0.0], [0.0, 0.33, 0.29, 0.27, 0.23, 0.20, 0.18, 0.13, 0.09, 0.06, 0.0]]      # par essence, tous les dixièmes
+const DENSE_F := [0.9, 1.0, 1.0, 0.6]             # le mélèze n'a pas d'aiguilles en hiver
+## [rayon du tronc à cette altitude (0 : au-dessus de la cime), part du feuillage traversée de 0 à 1] pour un corps debout en p
+func touche(i: int, p: Vector3, debout := true) -> Vector2:
+	var k := _rank[i] * 16; var h := _buf[k + 5]; var y := (p.y - _buf[k + 7]) / h
+	if y > 1.0: return Vector2.ZERO
+	var w := sqrt(_buf[k] * _buf[k] + _buf[k + 8] * _buf[k + 8]); var l := Vector2(p.x - _buf[k + 3], p.z - _buf[k + 11]).length(); var sp := (1 if _buf[k + 12] < 0.0 else 0) + (2 if _buf[k + 15] < 0.0 else 0); var f := 0.0
+	for q in [0.5, 1.3] if debout else [0.0]:
+		var u := clampf(y + q / h, 0.0, 1.0) * 10.0; var a := mini(int(u), 9); var r: float = lerpf(FEUILLE[sp][a], FEUILLE[sp][a + 1], u - a) * w
+		if l < r: var e := 1.0 - l / r; f += e * (0.4 + 0.6 * e)
+	return Vector2(lerpf(TRONC[0], TRONC[1], clampf(y, 0.0, 1.0)) * w, f * DENSE_F[sp] * (0.5 if debout else 1.0))
+
+## le skieur avance dans le feuillage : son chemin est gardé 2,7 s, les shaders y plient puis relâchent les branches (branches.gdshaderinc)
+const PAS := 24
+var _pas := []                      # [place, âge, sens, rattaché au précédent (plus vieux)], du plus récent au plus vieux
+var _allure := 0.0
+var _sens := Vector3.ZERO
+var _dedans := false
+func passe(p: Vector3, v: Vector3, dt: float) -> void:
+	_allure = v.length(); if _allure > 0.8: _sens = v / _allure
+	for e in _pas: e[1] += dt
+	while not _pas.is_empty() and _pas[-1][1] > 2.7: _pas.pop_back()
+	var dans := false
+	if p.distance_squared_to(_last_eye) < 1600.0:
+		for i in around(Vector2(p.x, p.z), 6.5):
+			var k := _rank[i] * 16; var d2 := Vector2(p.x - _buf[k + 3], p.z - _buf[k + 11]).length_squared(); var r := _buf[k + 5] * 0.22 + 1.2
+			if d2 < r * r and p.y < _buf[k + 7] + _buf[k + 5]: dans = true; break
+	if dans:
+		if not _dedans: _pas.push_front([p, 0.0, _sens, false]); _pas.push_front([p, 0.0, _sens, true])
+		else:
+			_pas[0] = [p, 0.0, _sens, _pas[0][3]]      # tête : là où il est
+			if _pas.size() > 1 and p.distance_to(_pas[1][0]) > maxf(0.6, _allure * 0.12): _pas.push_front([p, 0.0, _sens, true])
+		if _pas.size() > PAS: _pas.resize(PAS)
+	_dedans = dans and not _pas.is_empty()
+	if _pas.is_empty() and _pas_mis == 0: return
+	_pas_mis = _pas.size(); var a := PackedVector4Array(); var b := PackedVector4Array(); a.resize(PAS); b.resize(PAS); var lo := Vector3(INF, INF, INF); var hi := -lo
+	for i in _pas_mis:
+		var e: Array = _pas[i]; var c: Vector3 = e[0]; var s: Vector3 = e[2]; lo = lo.min(c); hi = hi.max(c)
+		a[i] = Vector4(c.x, c.y, c.z, e[1]); b[i] = Vector4(s.x, s.y, s.z, 1.0 if i > 0 and _pas[i - 1][3] else 0.0)      # dans le shader, un point se rattache au plus récent qui le suit
+	var zone := Vector4((lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5, Vector2(hi.x - lo.x, hi.z - lo.z).length() * 0.5, hi.y) if _pas_mis > 0 else Vector4.ZERO
+	for m: ShaderMaterial in [_fade, _near_mat[0], _near_mat[1], cast_mat, _ombre_mat]:
+		m.set_shader_parameter("pas_n", _pas_mis)
+		if _pas_mis > 0: m.set_shader_parameter("pas_a", a); m.set_shader_parameter("pas_b", b); m.set_shader_parameter("pas_zone", zone)
+var _pas_mis := 0
+
 ## secoue un sapin : il ploie dans le sens du choc puis se balance
 func shake(i: int, dir: Vector2, force: float) -> void:
 	for s in _shaking:
@@ -378,8 +427,8 @@ func _tile_of(x: float, z: float) -> Vector2i:
 ## les branches entre la caméra et le skieur s'effacent ; réservé aux carrés de forêt où ils se trouvent (le reste garde le shader simple)
 func see_through(eye: Vector3, focus: Vector3) -> void:
 	if _fade == null: return
-	RenderingServer.global_shader_parameter_set("g_eye", eye)
-	for m in _eye_mats: m.set_shader_parameter("eye", eye); m.set_shader_parameter("focus", focus)
+	RenderingServer.global_shader_parameter_set("g_eye", eye); var vu := focus + (eye - focus).limit_length(0.7) * clampf(_allure * 0.25 - 0.4, 0.0, 1.0)      # en marche, les branches qu'il touche restent visibles ; à l'arrêt, elles s'effacent pour qu'on le voie
+	for m in _eye_mats: m.set_shader_parameter("eye", eye); m.set_shader_parameter("focus", vu)
 	var cam := get_viewport().get_camera_3d(); var dir := -cam.global_basis.z if cam != null else (focus - eye).normalized()
 	if not _growing.is_empty():
 		var key: Vector2i = _growing[0]
@@ -434,7 +483,7 @@ var _last_fov := 0.0
 var _last_sun := Vector3.ZERO
 func build(base: Material, meshes: Array) -> void:
 	_mat = base.duplicate(); _mat.shader = load("res://shaders/sapin.gdshader"); _mat.set_shader_parameter("ample", 0.14 if dense > 0 else 0.0)
-	_fade = _mat.duplicate(); var sh := Shader.new(); sh.code = _mat.shader.code.replace("void fragment() {", FADE); _fade.shader = sh
+	_fade = _mat.duplicate(); var sh := Shader.new(); sh.code = _mat.shader.code.replace("void fragment() {", FADE).replace(PLIE[0], PLIE[1]).replace(PLIE[2], PLIE[3]); _fade.shader = sh
 	_plain = _mat.duplicate(); var sp := Shader.new(); sp.code = _mat.shader.code.replace("if (v_h >= v_show.x || v_h < v_show.y) VERTEX = vec3(0.0);", ""); _plain.shader = sp
 	_eye_mats = [_fade]
 	for l in 2:

@@ -75,7 +75,7 @@ func _initialize() -> void:
 					var dp := minf(R._deep(s.pos + Vector3(0, 0.9, 0)), R._deep(s.pos + Vector3(0, 1.5, 0))); deepw = deepw + 1.0 / 120.0 if dp < -0.12 else 0.0
 					if deepw > 0.12: why = "dans la roche"
 					var tr := F.nearest(s.pos.x, s.pos.z, 4.0)
-					if tr.i >= 0 and tr.d < tr.rad * 0.45 and s.pos.y < hf.height(s.pos.x, s.pos.z) + F.hs[tr.i] * 0.7: why = "dans un tronc"
+					if tr.i >= 0 and tr.d < F.touche(tr.i, s.pos).x * 0.9: why = "dans un tronc"
 				still = still + 1.0 / 120.0 if s.vel.length() < 0.6 else 0.0
 				if still > 3.2: why = "coincé"
 				fell = 0.0
@@ -90,7 +90,7 @@ func _initialize() -> void:
 				# cause visible ?
 				var ok := true
 				if s.crash_msg == "Rocher !": ok = R.probe(s.pos + Vector3(0, 0.68, 0), 0.9) != Vector3.ZERO or R.probe(s.pos + Vector3(0, 1.25, 0), 0.9) != Vector3.ZERO or nr == 1 or s.on_rock == 1
-				if s.crash_msg == "Sapin !": var tr := F.nearest(s.pos.x, s.pos.z, 4.0); ok = tr.i >= 0 and tr.d < tr.rad + 0.8
+				if s.crash_msg == "Sapin !": var tr := F.nearest(s.pos.x, s.pos.z, 4.0); ok = tr.i >= 0 and tr.d < F.touche(tr.i, s.pos).x + 0.9
 				if s.crash_msg == "Atterri sur la roche": ok = m.solids.ground(s.pos.x, s.pos.z, s.pos.y + 1.0)[0] > hf.height(s.pos.x, s.pos.z) + 0.02
 				if not ok: why = "chute sans cause (" + s.crash_msg + ")"
 			s.events.clear()

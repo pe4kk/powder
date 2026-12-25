@@ -70,6 +70,8 @@ var _thud_ref := 0.0            # après un choc, le suivant doit être franc : 
 var _skip := false
 const EDGE := 60.0              # bande interdite au bord du terrain détaillé (m)
 var _branch := 0.0
+var feuilles := 0.0              # part du feuillage traversée en ce moment (0 à 1)
+const CORPS := 0.24               # demi-largeur du corps contre un tronc
 var near_i := -1                 # sapin en train d'être frôlé
 var near_d := 0.0
 var jolt_free := 1.2            # petits gradins amortis par les genoux (m/s)
@@ -1010,26 +1012,33 @@ func _collide(dt: float) -> void:
 		vel *= 0.3; events.append("edge")
 		var g := hf.height(pos.x, pos.z); pos.y = g if grounded else maxf(pos.y, g)      # en l'air (sauté d'un câble), on continue de tomber au lieu d'être posé d'un coup
 	if station != null: station.props.touch(self, dt)
+	feuilles = 0.0
 	if crash_t > 0.0: return
 	if _free > 0.0: _murs(dt); return
-	# sapin : le tronc arrête, les branches basses freinent et secouent
-	var tr := forest.nearest(pos.x, pos.z, 4.0)
+	# sapin : seul le tronc arrête ; le feuillage se traverse, il freine d'autant plus qu'on passe près du tronc (Forest.touche : la forme de l'arbre dessiné)
+	var tr := forest.nearest(pos.x, pos.z, 4.0); var vu := -1
 	if near_i >= 0 and tr.i != near_i:                 # passé : frôlé sans choc, à bonne allure
-		if grounded and near_d < 1.5 and near_d > 0.0 and speed() > 8.0: events.append("near")
+		if grounded and near_d < forest.rs[near_i] + 1.5 and near_d > 0.0 and speed() > 8.0: events.append("near")
 		near_i = -1
 	if tr.i >= 0:
-		var h: float = forest.hs[tr.i]; var g := hf.height(pos.x, pos.z)
-		var o := Vector2(pos.x - forest.xs[tr.i], pos.z - forest.zs[tr.i]); var l := maxf(0.001, o.length())
 		if tr.i != near_i: near_i = tr.i; near_d = 9.0
-		near_d = minf(near_d, l - tr.rad)
-		if l < tr.rad and pos.y < g + h * 0.9:
-			var c := -(vel.x * o.x + vel.z * o.y) / l
-			if c > 1.5: forest.shake(tr.i, -o / l, minf(1.0, c / 14.0)); shaken = tr.i; events.append("tree")
-			_impact(o / l, tr.rad - l, "Sapin !")
-		elif l < maxf(tr.rad + 0.3, minf(2.8, h * 0.27) * (1.0 - clampf((pos.y - g) / h, 0.0, 1.0))) and speed() > 2.0:
-			vel -= Vector3(vel.x, 0, vel.z) * 1.1 * dt
-			if _branch <= 0.0: _branch = 0.5; events.append("branch"); forest.shake(tr.i, Vector2(vel.x, vel.z).normalized(), minf(0.4, speed() / 40.0)); shaken = tr.i
-			if speed() > 9.0: wobble = maxf(wobble, 0.35)
+		near_d = minf(near_d, tr.d)
+		for i in forest.around(Vector2(pos.x, pos.z), 6.0):
+			var o := Vector2(pos.x - forest.xs[i], pos.z - forest.zs[i]); var l := maxf(0.001, o.length())
+			if l > 6.0: continue
+			var t := forest.touche(i, pos)
+			if t.y > feuilles: feuilles = t.y; vu = i
+			if t.x <= 0.0 or l >= t.x + CORPS: continue
+			var c := -(vel.x * o.x + vel.z * o.y) / l; near_d = -1.0
+			if c > 1.5: forest.shake(i, -o / l, minf(1.0, c / 14.0)); shaken = i; events.append("tree")
+			_impact(o / l, t.x + CORPS - l, "Sapin !")
+			if crash_t > 0.0: return
+		var s := speed()
+		if feuilles > 0.02 and s > 2.0:
+			var k := minf(0.5, feuilles * (0.5 + 0.17 * s) * dt)      # par mètre traversé, surtout : on perd autant à toute allure que doucement
+			vel -= Vector3(vel.x, 0.0 if grounded else vel.y * 0.6, vel.z) * k
+			if _branch <= 0.0: _branch = 0.35; events.append("branch"); forest.shake(vu, Vector2(vel.x, vel.z).normalized(), minf(0.3, feuilles * s / 45.0)); shaken = vu
+			if s > 9.0: wobble = maxf(wobble, 0.12 + 0.4 * feuilles)
 	if crash_t > 0.0: return
 	if rocks != null:
 		# deux boules, genoux et buste ; une face presque plate est un sol (voir _h), pas un mur

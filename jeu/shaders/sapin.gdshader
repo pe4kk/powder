@@ -4,6 +4,7 @@ shader_type spatial;
 #include "res://shaders/air.gdshaderinc"
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
+//INCLURE
 varying flat vec4 v_air;
 varying flat float v_sunlit;
 uniform float r_in = 0.0;
@@ -26,6 +27,7 @@ void vertex() { v_h = fract(dot(round(NORMAL * 60.0), vec3(0.6180, 0.3247, 0.754
 	v_bas = mix(1.0, 0.62 + 0.42 * smoothstep(0.05, 0.85, VERTEX.y) + 1.5 * min(length(VERTEX.xz), 0.2), g_beau);
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz);
 	VERTEX.xz *= 1.0 + ample * smoothstep(60.0, 200.0, d) * (INSTANCE_CUSTOM.r > 0.0 && INSTANCE_CUSTOM.a < 0.0 ? 0.0 : 1.0);
+	//BRANCHES
 	v_show = vec2(r_in > 0.0 ? smoothstep(r_in - 2.0, r_in + 2.0, d) : 1.0, r_out > 0.0 ? smoothstep(r_out - 2.0, r_out + 2.0, d) : 0.0);
 	if (IN_SHADOW_PASS) v_show = vec2(shadow_all > 0.5 ? 1.0 : step(0.5, v_show.x), step(0.5, v_show.y));
 	if (v_h >= v_show.x || v_h < v_show.y) VERTEX = vec3(0.0);

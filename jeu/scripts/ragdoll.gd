@@ -160,15 +160,16 @@ func _ground(n: Vector3, dt: float, last: bool) -> void:
 
 ## obstacles (tronc, rocher, mur) : le corps bute dessus, il ne rebondit pas comme un ressort
 func _solids(world: Skier, dt: float) -> void:
-	var tr := world.forest.nearest(com.x, com.z, 4.0) if world.forest != null else {"i": -1}
+	var arbres := []
+	if world.forest != null: for i in world.forest.around(Vector2(com.x, com.z), 6.0): if Vector2(com.x - world.forest.xs[i], com.z - world.forest.zs[i]).length_squared() < 36.0: arbres.append(i)
 	var wall: bool = _so != null or world.station != null and world.station.pylon(Vector2(com.x, com.z), 1.6).size() > 0      # chaque point bute sur le mur, sans attendre que le ventre soit dedans
-	var skirt := minf(3.6, world.forest.hs[tr.i] * 0.32) + 0.3 if tr.i >= 0 else 0.0
 	for i in TIP:
 		var e := world.rocks.probe(p[i], RAD[i]) if world.rocks != null else Vector3.ZERO
-		if tr.i >= 0 and p[i].y < hf.height(p[i].x, p[i].z) + world.forest.hs[tr.i] * 0.9:
-			var o := Vector3(p[i].x - world.forest.xs[tr.i], 0, p[i].z - world.forest.zs[tr.i]); var l := o.length(); var r: float = tr.rad * 0.7 + RAD[i]
+		for a in arbres:      # le tronc arrête, le feuillage freine
+			var t := world.forest.touche(a, p[i], false); if t.x <= 0.0: continue
+			var o := Vector3(p[i].x - world.forest.xs[a], 0, p[i].z - world.forest.zs[a]); var l := o.length(); var r := t.x + RAD[i]
 			if l < r and l > 0.001: e += o * ((r - l) / l)
-			elif l < skirt and l > 0.001 and p[i].y < hf.height(p[i].x, p[i].z) + 1.2: p[i] += o / l * 0.016; q[i] += o / l * 0.0155      # les branches repoussent doucement vers l'extérieur
+			elif t.y > 0.0: var v := p[i] - q[i]; q[i] += v * minf(0.3, t.y * (0.5 * dt + 0.17 * v.length()))
 		if wall:
 			var h := world.solids.wall(Vector2(p[i].x, p[i].z), RAD[i], p[i].y - RAD[i], p[i].y + RAD[i])
 			if h.size() > 0: e += Vector3(h[0].x - p[i].x, 0, h[0].y - p[i].z)
