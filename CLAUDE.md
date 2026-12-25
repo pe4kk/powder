@@ -117,7 +117,9 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   4. **« disque » autour du skieur dans les sapins** (les arbres s'effacent pour qu'on le voie) : une option pour l'enlever, dans les réglages ;
   5. **traces de ski gardées** d'une partie à l'autre, et mises en commun entre tous ceux qui ont joué, même après avoir quitté ;
   6. **bâtiments plus réalistes** : ils « font tache » dans le paysage ;
-  7. **lumière et ombres** : gros chantier, encore plus réaliste, tout en optimisant.
+  7. **lumière et ombres** : gros chantier, encore plus réaliste, tout en optimisant. Confié à un sous-agent à sa demande. Il aime la lumière d'un autre jeu de ski (capture du 2026-12-25) : soleil de face et bas, arbres éclairés par derrière, brume lumineuse qui donne la profondeur, ombres longues et bleues ; garder notre neige.
+  8. **montagnes du fond et paysage lointain** : plus beaux, plus réalistes (sous-agent, images avant/après d'abord).
+- **Sous-agents** (2026-12-25) : il laisse Claude en créer quand ça semble utile, sans lui demander. La machine ne fait qu'un rendu à la fois : deux ou trois au plus.
 - **PC de son ami, sans carte graphique** (redemandé le 2026-12-25) : continuer l'optimisation, pour qu'il puisse jouer avec des graphismes « un tout petit peu au-dessus » de Très légère. Le gain sert donc à la fluidité (but 40 images/s) puis à embellir un peu Très légère, ou à rendre Légère jouable chez lui.
 - **Refusé pour l'instant** : le mode photo.
 - **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
