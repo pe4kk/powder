@@ -297,7 +297,7 @@ func _ready() -> void:
 		if args.has("turn"):       # pose de virage imposée
 			skier.lean = float(args["turn"]); _sync_view(1.0); _update_body(1.0)
 	station.finish(); aisance.reach([station]); station.update(0.0, camera.position); aisance.split(chrono); _chauffe()
-	masquage = Masquage.new(forest._hf, camera); masquage.actif = not args.has("tout"); add_child(masquage); masquage.ajoute_tout([station, monde, rocks, parc] + get_tree().get_nodes_in_group("falaises")); masquage.terrain(terrain); forest.confie(masquage)      # --tout : dessiner aussi ce que la montagne cache
+	masquage = Masquage.new(forest._hf, camera); masquage.actif = not args.has("tout"); add_child(masquage); masquage.ajoute_tout([station, monde, rocks, parc] + get_tree().get_nodes_in_group("falaises")); masquage.terrain(terrain); forest.confie(masquage); station.reliefs.cadre = func(g: GeometryInstance3D, oui: bool) -> void: (masquage.ajoute if oui else masquage.retire).call(g)      # --tout : dessiner aussi ce que la montagne cache
 	terrain.update(camera.position)
 	if args.has("page"): menu.open(args["page"], {"start": home_spot[3], "vmax": 84, "dist": 3150.0, "drop": 512, "jumps": 5, "best_jump": 17, "falls": 0, "time": 71.42, "medal": "ARGENT", "record": true, "old": 73.0, "best": 71.42, "missed": 0})
 	elif args.has("plan"):              # --plan=1 [--centre=x,z --zoom=mètres par pixel --souris=x,y]
@@ -490,6 +490,7 @@ func _quality(q: Dictionary) -> void:
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
 	sun.directional_shadow_blend_splits = q.ombres > 2
 	env.glow_enabled = q.effets > 1
+	station.reliefs.regle(q.neige)
 	forest.simple = q.bords < 3; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
 	forest.reach(sa); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
