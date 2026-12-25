@@ -113,9 +113,11 @@ func sunlit(p: Vector3, sun: Vector3) -> float:
 
 ## change la famille d'arbres sans rien reconstruire (trois niveaux de détail x quatre espèces, puis les deux niveaux de près)
 func restyle(meshes: Array) -> void:
+	_famille = meshes; var real := meshes.size() > SP * 3      # familles d'origine : elles gardent leurs modèles
+	_habille(vrais and real); if vrai: meshes = _arbres
 	_meshes = meshes
-	var real := meshes.size() > SP * 3      # familles d'origine : elles gardent leurs modèles
 	for l in 3:
+		if vrai: Arbres.carre(_far_mesh[l]); _far_mat[l].set_shader_parameter("large", LARGE[dense]); continue
 		_fuse(SapinLoin.models(l) if real else meshes.slice(SP * mini(l + 1, 2), SP * mini(l + 2, 3)), _far_mesh[l], _far_mat[l])
 		_far_mat[l].set_shader_parameter("w_near", W_NEAR if real else Vector4.ONE); _far_mat[l].set_shader_parameter("large", LARGE[dense])
 	for t in _open.values():
@@ -125,13 +127,39 @@ func restyle(meshes: Array) -> void:
 		_near_mi[i * 5 + 3].material_override = _ombre_mat if solo else _near_mat[1]
 		for q in 5:
 			if _detail:
-				var me: Mesh = meshes[SP * [4, 4, 4, 0, 3][q] + i]; var weld: Mesh = me.shadow_mesh if me is ArrayMesh and (q in [1, 2] or q == 3 and solo) else null
+				var me: Mesh = meshes[SP * [4, 4, 4, 0, 3][q] + i]; var weld: Mesh = me.shadow_mesh if me is ArrayMesh and not vrai and (q in [1, 2] or q == 3 and solo) else null
 				_near[i * 5 + q].mesh = weld if weld != null else me
 			else: _near[i * 5 + q].visible_instance_count = 0
 	for m in [_mat, _fade]: (m as ShaderMaterial).set_shader_parameter("r_in", R2 if _detail else 0.0)
 	for i in _near_was.size(): _near_was[i] = PackedInt32Array()
 	_last_eye = Vector3(1e6, 0, 0); _more = true
 	for o in _open.values(): o.near = true
+
+## arbres réalistes (qualité Haute, voir arbres.gd) ou sapins à facettes : mêmes places, mêmes niveaux, mais d'autres matières. De loin, une image par arbre ;
+## l'ombre vient de losanges pleins, un groupe par morceau de carré, sauf tout près (RS) où l'arbre projette ses vraies aiguilles.
+var vrais := false                  # voulu (réglage)
+var vrai := false                   # en place
+var _famille := []
+var _arbres := []
+var _habits := {}                   # shaders des deux familles
+var _ombre_vraie: ShaderMaterial
+var jeune: ShaderMaterial           # petits sapins du bord des pistes (station.gd)
+func _habille(on: bool) -> void:
+	if on == vrai: return
+	vrai = on; var mats := [_mat, _fade, _plain, _near_mat[0], _near_mat[1]]
+	if on and _arbres.is_empty():
+		_arbres = Arbres.modeles(); _habits = {false: mats.map(func(m): return m.shader), true: Arbres.shaders()}; for m in mats: Arbres.matiere(m)
+		_habits.loin = [_far_mat[0].shader, load("res://shaders/arbre_loin.gdshader")]; for m in _far_mat: Arbres.matiere_loin(m)
+		_ombre_vraie = ShaderMaterial.new(); _ombre_vraie.shader = Shader.new(); _ombre_vraie.shader.code = Arbres.OMBRE
+		jeune = ShaderMaterial.new(); jeune.shader = _habits[true][5]; jeune.set_shader_parameter("sun_core", _mat.get_shader_parameter("sun_core")); Arbres.matiere(jeune)
+	for i in 5: mats[i].shader = _habits[on][i]
+	for m in _far_mat: m.shader = _habits.loin[int(on)]
+	for i in SP: for q in [1, 2]: _near_mi[i * 5 + q].material_override = _near_mat[1] if on else cast_mat
+	for t in _open.values(): for g in t.groups: _ote(g)
+	_open.clear(); _growing.clear(); _faded.clear(); _shaking.clear(); _more = true
+
+func _ote(g: Dictionary) -> void:
+	g.mi.queue_free(); if g.om != null: g.om.queue_free()
 
 ## quatre modèles dans une table lue par le shader (sapin_loin.gdshader) : un carré de forêt = un appel de dessin
 func _fuse(four: Array, out: ArrayMesh, mat: ShaderMaterial) -> void:
@@ -182,7 +210,7 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 				for k in range(g[1], g[2]):
 					var ox := _px[k] - eye.x; var oz := _pz[k] - eye.z; var d2 := ox * ox + oz * oz
 					if d2 > far2: continue
-					var a := ox * f.x + oz * f.y; var w := oz * f.x - ox * f.y; var porte := true
+					var a := ox * f.x + oz * f.y; var w := oz * f.x - ox * f.y; var porte := not vrai or d2 < cast2
 					if solo:
 						var t2 := clampf(-ox * l.x - oz * l.y, 0.0, long); var qx := ox + l.x * t2; var qz := oz + l.y * t2; porte = qx * qx + qz * qz < OMBRE * OMBRE
 						if d2 > pres2 and not porte: continue
@@ -246,7 +274,9 @@ func _casters(eye: Vector3, f: Vector2, T: float, l: Vector2) -> void:
 			if t.on == on: continue
 			t.on = on; var how := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; t.mi.cast_shadow = how
 			if _open.has(k):
-				for g in _open[k].groups: g.mi.cast_shadow = how
+				for g in _open[k].groups:
+					if g.om != null: g.om.visible = on
+					else: g.mi.cast_shadow = how
 
 ## jusqu'où peut aller l'ombre des arbres d'un carré : dès que le rayon rasant passe sous le point le plus bas du terrain, il n'y a plus rien à ombrer
 func _shadow_reach(k: Vector2i, l: Vector2) -> float:
@@ -280,7 +310,7 @@ func _stream(eye: Vector3) -> void:
 	for key in _open.keys():
 		var c := Vector2(key.x + 0.5, key.y + 0.5) * TILE
 		if e.distance_to(c) > SHOW0 + 230.0:
-			for g in _open[key].groups: g.mi.queue_free()
+			for g in _open[key].groups: _ote(g)
 			_open.erase(key); continue
 		# le tramage qui passe la main aux arbres détaillés ne sert qu'aux carrés proches ; ailleurs, le même shader sans discard
 		var near := _detail and e.distance_to(c) < R2 + 12.0 + TILE * 0.71; var o: Dictionary = _open[key]
@@ -299,8 +329,12 @@ func _grow(key: Vector2i, n: int) -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _meshes[g[0]]; mm.instance_count = g[2] - g[1]
 		mm.set_instance_transform(0, Transform3D()); mm.buffer = _buf.slice(g[1] * 16, g[2] * 16)      # premier appel : garde une copie côté processeur (secousses sans relire la carte)
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _plain; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if t.on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
-		RenderingServer.instance_set_visibility_parent(mi.get_instance(), t.mi.get_instance())      # visible exactement quand le niveau suivant se cache
-		groups.append({"mm": mm, "mi": mi, "sp": g[0], "a": g[1], "b": g[2], "box": Rect2(g[3], g[4], SUB, SUB), "near": false, "faded": false})
+		var om: MultiMeshInstance3D = null
+		if vrai:      # la relève se fait arbre par arbre, dans les shaders
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = SHOW0 + 80.0; om = MultiMeshInstance3D.new(); om.multimesh = MultiMesh.new(); om.multimesh.transform_format = MultiMesh.TRANSFORM_3D; om.multimesh.use_custom_data = true
+			om.multimesh.mesh = _meshes[SP * 5 + g[0]]; om.multimesh.instance_count = mm.instance_count; om.multimesh.buffer = _buf.slice(g[1] * 16, g[2] * 16); om.material_override = _ombre_vraie; om.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; om.visibility_range_end = SHOW0 + 80.0; om.visible = t.on; add_child(om)
+		else: RenderingServer.instance_set_visibility_parent(mi.get_instance(), t.mi.get_instance())      # visible exactement quand le niveau suivant se cache
+		groups.append({"om": om, "mm": mm, "mi": mi, "sp": g[0], "a": g[1], "b": g[2], "box": Rect2(g[3], g[4], SUB, SUB), "near": false, "faded": false})
 
 ## secoue un sapin : il ploie dans le sens du choc puis se balance
 func shake(i: int, dir: Vector2, force: float) -> void:
@@ -421,16 +455,17 @@ const W_NEAR := Vector4(0.68, 0.74, 1.00, 0.60)      # largeur du niveau « loin
 const SIDE := 100.0                 # écart entre le centre d'un carré de 128 m et celui du carré de 256 m qui le remplace, avec de la marge
 ## distances des niveaux de détail, en mètres (qualité) : très détaillé, moyen, tuile, loin, très loin ; puis ombres simplifiées
 func reach(d: Array) -> void:
-	if d[0] == R1 and d[1] == R2 and d[2] == SHOW0 and d[5] == RS: return
-	R1 = d[0]; R2 = d[1]; SHOW0 = d[2]; RS = d[5]
+	var v: bool = d.size() > 6; if d[0] == R1 and d[1] == R2 and d[2] == SHOW0 and d[5] == RS and v == vrais: return
+	vrais = v; R1 = d[0]; R2 = d[1]; SHOW0 = d[2]; RS = d[5]
 	var back: float = BACK * d[3] / 560.0
-	for t in _tiles.values(): t.mi.visibility_range_begin = d[2]; t.mi.visibility_range_end = d[3] + SIDE; t.far.visibility_range_begin = d[3]; t.far.visibility_range_end = back + SIDE * 2.0; t.back.visibility_range_begin = back; t.back.visibility_range_end = d[4]
+	for t in _tiles.values(): t.mi.visibility_range_begin = 0.0 if v else d[2]; t.mi.visibility_range_end = d[3] + SIDE; t.far.visibility_range_begin = d[3]; t.far.visibility_range_end = back + SIDE * 2.0; t.back.visibility_range_begin = back; t.back.visibility_range_end = d[4]
 	for m in _far_mat: m.set_shader_parameter("r_tile", SHOW0)
 	var bare: bool = d[0] == 0.0      # « Très légère » : des silhouettes plus larges, mais aucun sapin d'appoint
 	for n in _far_all: n[0].visible_instance_count = n[1] if bare else -1
 	_near_mat[0].set_shader_parameter("r_out", R1); _near_mat[1].set_shader_parameter("r_in", R1); _near_mat[1].set_shader_parameter("r_out", R2); cast_mat.set_shader_parameter("r_out", R2)
-	_nu = bare
-	restyle(_meshes)
+	_nu = bare; restyle(_famille)
+	for m in [_mat, _fade, _plain] + _far_mat + ([_ombre_vraie] if _ombre_vraie != null else []): m.set_shader_parameter("r_loin", SHOW0)
+	if _ombre_vraie != null: _ombre_vraie.set_shader_parameter("r_pres", RS)
 
 ## arbres a..b, toutes espèces, en un seul groupe
 func _far_group(a: int, b: int, l: int, from: float, to: float) -> MultiMeshInstance3D:

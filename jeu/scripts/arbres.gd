@@ -1,0 +1,41 @@
+## Arbres réalistes de la qualité Haute : modèles (data/arbres.bin), matières et images de loin. Faits par tools/make_arbres.py et tools/bake_arbres_loin.gd.
+class_name Arbres
+extends RefCounted
+const FICHIER := "res://data/arbres.bin"
+
+## six groupes de quatre essences, dans l'ordre attendu par Forest : tuile, (loin, très loin : images), près, moyen, ombre
+static func modeles() -> Array:
+	var f := FileAccess.open(FICHIER, FileAccess.READ); var o := []; o.resize(24)
+	for sp in 4:
+		for n in 4:
+			var v := f.get_32(); var k := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = f.get_buffer(v * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(v * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = f.get_buffer(v * 8).to_vector2_array()
+			a[Mesh.ARRAY_COLOR] = f.get_buffer(v * 16).to_color_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(k * 4).to_int32_array(); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); o[[12, 16, 0, 20][n] + sp] = m
+	return o
+
+## les six variantes : [niveau « tuile », le même entre l'œil et le skieur, le même loin des arbres détaillés, près, moyen, petits sapins du bord des pistes] (voir arbre.gdshader)
+static func shaders() -> Array:
+	var code := FileAccess.get_file_as_string("res://shaders/arbre.gdshader") if FileAccess.file_exists("res://shaders/arbre.gdshader") else (load("res://shaders/arbre.gdshader") as Shader).code
+	return ["#define RELAIS", "#define RELAIS\n#define FONDU", "#define RELAIS\n#define SEUL", "#define PRES\n#define FONDU", "#define FONDU", "#define JEUNE"].map(func(d): var s := Shader.new(); s.code = code.replace("//DEFINIR", d); return s)
+
+## ombre des arbres au niveau « tuile » : des losanges pleins, sans image à lire ; tout près, l'arbre fait la sienne, aiguilles comprises
+const OMBRE := """shader_type spatial;
+#include "res://shaders/arbre.gdshaderinc"
+global uniform vec3 g_eye;
+uniform float r_pres = 26.0;
+uniform float r_loin = 120.0;
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz);
+	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.02, 0.10, VERTEX.y));
+	if (d < r_pres || arbre_relais(d, r_loin, fract(o.x * 0.37 + o.z * 0.61)) >= 0.5) VERTEX = vec3(0.0);
+}"""
+
+## image de loin : un carré, de -1 à 1 en largeur et de 0 à 1 en hauteur (arbre_loin.gdshader)
+static func carre(out: ArrayMesh) -> void:
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, 0, 0), Vector3(-1, 1, 0), Vector3(1, 1, 0), Vector3(1, 0, 0)]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	out.clear_surfaces(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.custom_aabb = AABB(Vector3(-0.8, -0.05, -0.8), Vector3(1.6, 1.15, 1.6))
+
+static func matiere(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("t_col", load("res://models/arbres_col.webp")); m.set_shader_parameter("t_nor", load("res://models/arbres_nor.webp")); m.set_shader_parameter("t_eco", load("res://models/arbres_ecorce.webp"))
+
+static func matiere_loin(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("l_col", load("res://models/arbres_loin_col.webp")); m.set_shader_parameter("l_nor", load("res://models/arbres_loin_nor.webp"))

@@ -424,7 +424,7 @@ func _apply_options() -> void:
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
 	for k in ["lit_top", "lit_low"]: _mat_jet.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
-	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti]); station.restyle(_trees[ti].slice(0, 3))
+	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti])
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
@@ -452,6 +452,7 @@ func _beau(on: bool) -> void:
 	for i in 7: env.set_glow_level(i, [0.8, 1.0, 0.7][i] if on and i < 3 else _lueur[i])
 	env.glow_hdr_threshold = 1.25 if on else 1.4; if on: env.adjustment_contrast = 1.12
 	if on and int(args.get("mood", menu.opts.mood)) == 0: env.ambient_light_color = Color(0.66, 0.79, 1.0)
+	if _q.neige > 2: Mood.vraie(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun)
 	poussiere.visible = _q.neige > 2
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
@@ -461,7 +462,7 @@ func _secours(n: int) -> void:
 	if _q.sapins == 0: forest.reach([0.0, 26.0, 62.0, 220.0, 2000.0, 12.0] if n > 0 else SAPINS[0])      # un détail relevé exprès par le joueur reste comme il l'a choisi
 	if _q.monde == 0: crowd.few = 0.2 if n > 0 else 0.4
 	_fournies = 0.5 if n > 1 else 1.0
-const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 999.0]]
+const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
@@ -481,7 +482,7 @@ func _quality(q: Dictionary) -> void:
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
 	sun.directional_shadow_blend_splits = q.ombres > 2
 	env.glow_enabled = q.effets > 1
-	forest.reach(SAPINS[q.sapins]); _fournies = 1.0
+	forest.reach(SAPINS[q.sapins]); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
 

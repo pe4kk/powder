@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Arbres réalistes et lumière plus vraie (qualité Haute)
+- **Quatre essences refaites** (épicéa, épicéa chargé, pin cembro, mélèze d'hiver) à partir de rameaux scannés (Poly Haven, CC0), neige posée le long des branches, les mêmes de près et jusqu'au fond ; petits sapins du bord des pistes compris. Au loin, une image par arbre, éclairée par son relief, relève en fondu arbre par arbre. Ombres d'aiguilles de près, bords adoucis par le lissage 4X.
+- **Lumière** (`Mood.vraie`) : soleil moins orange, ombres et ciel moins bleus et moins roses, dans les quatre ambiances ; le crépuscule reste chaud. Les autres qualités ne changent pas.
+- **Coût en rendu logiciel, mesures bruitées (± 10 %), avant → après** : forêt dense 5 567 → 5 527 ms de calcul, lisière 3 997 → 4 127. Triangles : image 1 668 000 → 919 000 et 1 033 000 → 806 000, ombres 1 789 000 → 788 000 et 2 145 000 → 1 322 000 ; un peu plus d'appels de dessin (+ 10 à 14 %). Fichiers : + 6 Mo. Pas mesuré sur une vraie carte.
+- Vérifié : `arbres` (nouveau), `menu`, `etats`, `hasard`, film de 1,7 s en forêt, images dans les quatre ambiances. Pas joué à la main.
+
 ## 2026-12-25 · Poudreuse : la neige se creuse vraiment sous les skis
 - **Le « disque »** était un petit dôme de neige collé sous ses pieds : supprimé. À la place (`neige_vive.gd`), une vraie tranchée qui reste, avec son ombre, ses bords éboulés, la neige rejetée du côté extérieur du virage et poussée devant les tibias ; les spatules sortent de la neige peu à peu ; réception de saut, corps tombé et pointes de bâtons laissent leur creux. Skis plus enfoncés à l'image (la glisse ne change pas).
 - **Gerbes** : leur direction était tournée deux fois, la neige partait de travers et ne se voyait presque pas. Corrigé, avec en plus des paquets de poudreuse qui partent de la carre et des tibias (`jet.gdshader`).

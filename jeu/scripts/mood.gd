@@ -57,3 +57,13 @@ static func apply(i: int, env: Environment, sky: ShaderMaterial, sun: Directiona
 	(tracks as ShaderMaterial).set_shader_parameter("sun_dir", d)
 	if cloud:      # la poudre en l'air prend la lumière du moment
 		var w := Vector3.ONE.lerp(_v3(m.sun), 0.28); var b := _v3(m.amb); cloud.set_shader_parameter("lit_top", w * 2.55 + b * 0.35); cloud.set_shader_parameter("lit_low", w * 1.35 + b * 0.5)
+
+## lumière plus vraie (qualité Haute, avec les arbres réalistes) : soleil moins orange, ombres moins bleues, lointains clairs, ciel moins rose. Part de chaque ambiance, pour qu'elles restent différentes.
+const VRAIE := [0.6, 1.0, 0.45, 1.0]
+static func vraie(i: int, env: Environment, sky: ShaderMaterial, sun: DirectionalLight3D) -> void:
+	var m: Dictionary = M[i]; var k: float = VRAIE[i]; var rs := RenderingServer; var c: Color = (m.sun as Color).lerp(Color.WHITE, 0.37 * k); sun.light_color = c; sun.light_energy = m.power * 0.93; sun.shadow_blur = 1.5
+	var s := _v3(c); rs.global_shader_parameter_set("g_soleil", Vector3.ONE.lerp(Vector3(0.99, 1.0, 1.03) * s.dot(Vector3(0.30, 0.55, 0.15)) / s, lerpf(0.80, 0.55, k)))
+	env.ambient_light_color = (m.amb as Color).lerp(Color(0.80, 0.84, 0.91), 0.80 * lerpf(1.0, k, 0.5)); env.ambient_light_energy = m.amb_e * 1.15
+	rs.global_shader_parameter_set("g_haze", _v((m.haze as Color).lerp(Color(0.64, 0.73, 0.79), 0.6 * k), m.dens * 0.86)); rs.global_shader_parameter_set("g_far", _v((m.far as Color).lerp(Color(0.84, 0.93, 1.0), 0.75 * k), m.halo * lerpf(1.0, 0.56, k))); rs.global_shader_parameter_set("g_glow", _v3((m.glow as Color).lerp(Color.WHITE, 0.7 * k)))
+	sky.set_shader_parameter("zenith", _v3((m.zenith as Color).lerp(Color(0.24, 0.42, 0.62), 0.5 * k))); sky.set_shader_parameter("middle", _v3((m.middle as Color).lerp(Color(0.54, 0.70, 0.80), 0.5 * k))); sky.set_shader_parameter("streak", _v3((m.streak as Color).lerp(Color.WHITE, 0.7 * k)))
+	env.adjustment_saturation = lerpf(env.adjustment_saturation, 0.98, k); env.adjustment_contrast = 1.10

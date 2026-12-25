@@ -909,8 +909,8 @@ func _paint(built: Array) -> void:
 
 ## jeunes sapins le long des pistes : le bord défile, on sent la vitesse (trop petits pour gêner, pas de collision)
 var _young := []
-func restyle(meshes: Array) -> void:
-	for e in _young: e[0].mesh = meshes[e[1]]
+func restyle(meshes: Array, m: Material) -> void:
+	for e in _young: e[0].mesh = meshes[e[1]]; e[2].material_override = m
 
 func saplings(meshes: Array, m: Material) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 11
@@ -930,4 +930,4 @@ func saplings(meshes: Array, m: Material) -> void:
 			var v := rng.randf_range(0.9, 1.2)
 			sets[k].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.62, h, h * 0.62)), Vector3(q.x, y - 0.15, q.y)), Color(v, v, v)])
 	for k in sets:
-		var mi := _many(k[0], sets[k], 260.0, self, false); mi.material_override = m; _young.append([mi.multimesh, int(String(k[0]).right(1))])
+		var mi := _many(k[0], sets[k], 260.0, self, false); mi.material_override = m; _young.append([mi.multimesh, int(String(k[0]).right(1)), mi])
