@@ -956,7 +956,7 @@ func _devant_les_murs(p: Vector3, target: Vector3) -> Vector3:
 		var q := p + Vector3(o.x, 0, o.z) * (float(i) / n); var y := p.y + lerpf(1.3, o.y, float(i) / n)
 		if not solids.wall(Vector2(q.x, q.z), 0.45, y - 0.35, y + 0.35).is_empty():
 			var u := maxf(0.0, (i - 1.0) / n); return Vector3(p.x + o.x * u, maxf(p.y + lerpf(1.7, o.y, u), core.height(p.x + o.x * u, p.z + o.z * u) + 1.3), p.z + o.z * u)
-	var c := solids.cliff(target.x, target.z)
+	var c := solids.paroi(target.x, target.z)
 	if c > target.y - 0.7 and c < target.y + 5.0: target.y = c + 0.7
 	return target
 
