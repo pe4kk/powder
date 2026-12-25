@@ -1078,7 +1078,7 @@ func _impact(n: Vector2, depth: float, msg: String, soft := false, facing := 1.0
 	vel += u * c * 1.08                                   # la part de vitesse dirigée vers l'obstacle est perdue, le reste continue
 	c *= facing                                             # une face inclinée dévie plus qu'elle n'arrête
 	if msg == "Cheminée !" and c < 22.0: vel *= 0.8; _stagger(1.0); events.append("bump"); return      # sur un toit, une cheminée fait trébucher, pas tomber
-	if c > (9.5 if soft else 6.5) and safe <= 0.0: before *= 0.92; before.y = minf(before.y, 5.0); _crash(msg, before); return      # un obstacle arrête, il ne lance pas vers le ciel
+	if c > (9.5 if soft else 6.5) and safe <= 0.0: before *= 0.92; before.y = minf(before.y, 5.0); _crash(msg, before); doll.recule(Vector3(-before.x, 0, -before.z).limit_length(12.0) * 0.027); return      # un obstacle arrête, il ne lance pas vers le ciel ; le corps repart de l'instant où la poitrine touchait, pas du milieu du tronc
 	vel *= 1.0 - minf(0.35, c * 0.05); heurt += u * c
 	if c > 1.8: _stagger(c / 6.5); events.append("bump")
 

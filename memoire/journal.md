@@ -5,9 +5,10 @@ Le détail est dans git (`git log`).
 
 ## 2026-12-25 · Collisions et chutes plus réalistes (sur la branche, attend son accord)
 - **Chutes** (`ragdoll.gd`) : des réflexes au lieu d'un corps mou (jambes qui résistent, mains devant, ramassé en l'air, étalé en glissade, pieds ramenés vers l'aval, roulades), tirés au hasard pour chaque chute ; fixations qui lâchent une par une quand leur ski force ; sur piste il glisse au lieu de s'arrêter net. Corrigé : tombé la tête en bas, il se redressait un court instant.
+- **Contre un obstacle** (`CHAIR`, `_bute`, `_choc` dans `ragdoll.gd`) : le corps n'était touché qu'en 13 points, un tronc passait entre les deux épaules et il retombait derrière l'arbre. Poitrine, ventre, cuisses, tibias et bras comptent maintenant ; plus le choc est fort, plus il accroche ; léger rebond ; la chute part de l'instant où la poitrine touche (`recule`). À 40 km/h, 10 cm à côté du centre du tronc : il repartait à 23 km/h, il s'arrête au pied. Contre un bâtiment, les points d'origine seulement (sinon corps étiré).
 - **Chocs sans chute** (`heurt` dans `skier.gd`, lu par `vivant.gd`) : l'épaule touchée reste en arrière, le buste tourne, l'autre bras s'ouvre. Seuils de chute inchangés : on ne tombe pas plus souvent.
-- **Mesuré**, mêmes chutes, avant → maintenant : piste à 72 km/h, 2,3 → 2,9 s et 21 → 30 m ; poudreuse à 72 km/h, 2,2 → 2,5 s ; fini sur le ventre 95 → 40 %, pieds en bas 13 → 96 % (piste, 72 km/h). Mesuré avant un dernier freinage de fin de glissade, qui raccourcit.
-- `chutes`, toutes sortes d'obstacles : 13 anomalies sur 608 contre 16 sur 565 ; rochers, 7 sur 154 contre 8 sur 139 ; aucune sorte nouvelle. `empreintes` : la marque sur piste est maintenant jugée par mètre glissé (0,36 contre 1,79 en poudreuse ; avant 0,26 contre 2,06).
+- **Mesuré**, mêmes chutes, avant → maintenant : piste à 50 km/h, 1,9 → 2,3 s et 13 → 17 m ; piste à 72 km/h, 2,3 → 2,7 s et 21 → 29 m, les plus longues 3,7 → 3,1 s ; poudreuse à 72 km/h, 2,2 → 2,5 s ; fini sur le ventre 95 → 40 %, pieds en bas 13 → 96 % (piste, 72 km/h).
+- `chutes`, mêmes tirages de départ, avant → maintenant : toits, sapins, murs, 42 anomalies sur 623 → 30 sur 565, aucune sorte nouvelle. `empreintes` : la marque sur piste est maintenant jugée par mètre glissé (0,36 contre 1,79 en poudreuse ; avant 0,26 contre 2,06).
 
 ## 2026-12-25 · Skieur plus vivant : le corps réagit, les vêtements bougent
 - Film avant/après accepté ; il a demandé un noir un peu plus foncé que dans le film : fait (couleur et reflet du tissu noir baissés, tenues de couleur inchangées).

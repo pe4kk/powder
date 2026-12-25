@@ -12,6 +12,8 @@ const STAND: Array[Vector3] = [
 	Vector3(-0.15, 0.60, 0.20), Vector3(0.15, 0.60, 0.20), Vector3(-0.13, 0.173, -0.045), Vector3(0.13, 0.173, -0.045),
 	Vector3(-0.13, 0.02, 0.88), Vector3(0.13, 0.02, 0.88), Vector3(-0.13, 0.02, -0.76), Vector3(0.13, 0.02, -0.76)]
 const RAD: Array[float] = [0.15, 0.15, 0.13, 0.13, 0.15, 0.06, 0.06, 0.06, 0.06, 0.08, 0.08, 0.10, 0.10, 0.02, 0.02, 0.02, 0.02]
+const CHAIR := [[[SHO, SHO_L], 0.15], [[HIP, HIP_L], 0.15], [[SHO, SHO_L, HIP, HIP_L], 0.17], [[HIP, KNE], 0.09], [[HIP_L, KNE_L], 0.09], [[KNE, ANK], 0.08], [[KNE_L, ANK_L], 0.08], [[SHO, ELB], 0.07], [[SHO_L, ELB_L], 0.07]]      # chair entre les articulations : [points, rayon]
+const ACCROCHE := 0.6                      # frottement contre un tronc, un mur, une paroi
 const INV: Array[float] = [0.35, 0.35, 0.4, 0.4, 0.9, 1.6, 1.6, 2.0, 2.0, 0.9, 0.9, 1.2, 1.2, 2.5, 2.5, 2.5, 2.5]      # 1 / masse
 const BRAKE := [4.0, 5.4]                  # freinage du corps entier : neige damée, poudreuse
 const BOOT := [0.20, -0.12]                # bout et talon de la chaussure, une fois le ski déchaussé
@@ -70,6 +72,11 @@ func push(high: Vector3, low := Vector3.ZERO) -> void:
 	for i in COUNT:
 		var k := clampf((p[i] - com).y + 0.5, 0.0, 1.0)
 		q[i] -= (high * k + low * (1.0 - k)) / 120.0
+
+## tout le corps déplacé d'un coup, sans changer sa vitesse
+func recule(d: Vector3) -> void:
+	com += d
+	for i in COUNT: p[i] += d; q[i] += d; prev[i] += d
 
 ## les fixations lâchent, une par une ou ensemble : le ski file de son côté
 func release() -> void:
@@ -218,21 +225,36 @@ func _solids(world: Skier, dt: float) -> void:
 	if world.forest != null: for i in world.forest.around(Vector2(com.x, com.z), 6.0): if Vector2(com.x - world.forest.xs[i], com.z - world.forest.zs[i]).length_squared() < 36.0: arbres.append(i)
 	var wall: bool = _so != null or world.station != null and world.station.pylon(Vector2(com.x, com.z), 1.6).size() > 0      # chaque point bute sur le mur, sans attendre que le ventre soit dedans
 	for i in TIP:
-		var e := world.rocks.probe(p[i], RAD[i]) if world.rocks != null else Vector3.ZERO
-		for a in arbres:      # le tronc arrête, le feuillage freine
-			var t := world.forest.touche(a, p[i], false); if t.x <= 0.0: continue
-			var o := Vector3(p[i].x - world.forest.xs[a], 0, p[i].z - world.forest.zs[a]); var l := o.length(); var r := t.x + RAD[i]
-			if l < r and l > 0.001: e += o * ((r - l) / l)
-			elif t.y > 0.0: var v := p[i] - q[i]; q[i] += v * minf(0.3, t.y * (0.5 * dt + 0.17 * v.length()))
-		if wall:
-			var h := world.solids.wall(Vector2(p[i].x, p[i].z), RAD[i], p[i].y - RAD[i], p[i].y + RAD[i])
-			if h.size() > 0: e += Vector3(h[0].x - p[i].x, 0, h[0].y - p[i].z)
 		if world.station != null: q[i] -= world.station.props.net_push(world, p[i], (p[i] - q[i]) / dt) * dt * dt
-		var m := e.length()
-		if m < 0.0001: continue
-		if e.y > 0.4 * m: _rest += 1
-		var u := e / m; e = u * minf(m, 0.12); var v := p[i] - q[i]; var vn := v.dot(u)
-		p[i] += e; q[i] = p[i] - (v - u * minf(vn, 0.0) * 1.1) * 0.97
+		var e := _bute(world, arbres, wall, p[i], RAD[i], i, dt)
+		if e != Vector3.ZERO: _choc([i], e)
+	for c in CHAIR:      # entre les articulations aussi il y a de la chair : sans cela un tronc passait entre les deux épaules
+		var a := Vector3.ZERO
+		for i in c[0]: a += p[i]
+		var e := _bute(world, arbres, wall and _so == null, a / c[0].size(), c[1], -1)      # pas contre un bâtiment : deux parties du corps y étaient repoussées de deux côtés, il s'étirait
+		if e != Vector3.ZERO: _choc(c[0], e)
+
+## de combien un obstacle repousse une boule du corps ; i : articulation que le feuillage freine (-1 : aucune)
+func _bute(world: Skier, arbres: Array, wall: bool, c: Vector3, rad: float, i: int, dt := 1.0 / 120.0) -> Vector3:
+	var e := world.rocks.probe(c, rad) if world.rocks != null else Vector3.ZERO
+	for a in arbres:      # le tronc arrête, le feuillage freine
+		var t := world.forest.touche(a, c, false); if t.x <= 0.0: continue
+		var o := Vector3(c.x - world.forest.xs[a], 0, c.z - world.forest.zs[a]); var l := o.length(); var r := t.x + rad
+		if l < r and l > 0.001: e += o * ((r - l) / l)
+		elif t.y > 0.0 and i >= 0: var v := p[i] - q[i]; q[i] += v * minf(0.3, t.y * (0.5 * dt + 0.17 * v.length()))
+	if wall:
+		var h := world.solids.wall(Vector2(c.x, c.z), rad, c.y - rad, c.y + rad)
+		if h.size() > 0: e += Vector3(h[0].x - c.x, 0, h[0].y - c.z)
+	return e
+
+## choc sur un obstacle : la vitesse vers lui est perdue, et plus on le heurte fort, plus il accroche au passage
+func _choc(qui: Array, e: Vector3) -> void:
+	var m := e.length(); if m < 0.0001: return
+	if e.y > 0.4 * m: _rest += 1
+	var u := e / m; e = u * minf(m, 0.12)
+	for i in qui:
+		var v := p[i] - q[i]; var vn := minf(v.dot(u), 0.0); var vt := v - u * v.dot(u); var l := vt.length()
+		p[i] += e; q[i] = p[i] - (v - u * vn * (1.1 if e.y > 0.4 * minf(m, 0.12) else 1.2) - vt * (minf(1.0, 0.03 + (0.3 if e.y > 0.4 * minf(m, 0.12) else ACCROCHE) * -vn / l) if l > 0.00001 else 0.0))
 		if i < ELB: thud = maxf(thud, -vn * 120.0)
 
 func _slide_ski(f: Array, dt: float) -> void:
