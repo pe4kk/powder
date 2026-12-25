@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Montagnes du fond et paysage lointain
+- Au-delà de la zone skiable (`loin.gd`, `loin*.gdshader`, `tools/make_loin.py`) : vrai relief, vraies forêts et vraies roches tirés des données de l'IGN, 97 000 arbres au bord ; la zone skiable vue de loin prend les mêmes couleurs. Relief proche et glisse inchangés.
+- Accepté sur images ; la tache verte floue du bord sud est devenue de vrais sapins.
+- **Coût**, rendu logiciel, cinq vues : Très légère −1 à −2 % en moyenne, Haute −2 % en moyenne et +12 % sur le grand panorama vers l'est ; 14 Mo de données, environ 36 Mo de mémoire graphique en plus.
+- Contrôles refaits après assemblage avec les bâtiments : `figures_cables`, `etats`, `sol`, `masquage`, `empreintes`, `arbres`, `memoire` sans défaut, `telesiege` normal ; images en Haute et en Très légère.
+- Reste : Mont-Blanc noyé dans la brume depuis l'Aiguille Rouge (à voir avec la lumière) ; versant boisé un peu uni au loin en Très légère ; vu en images fixes seulement, rien ne dit encore si ça scintille en mouvement.
+
 ## 2026-12-25 · Bâtiments en relief, porte-skis, télésièges et cabines refaits
 - **Façades** (`facade.gdshaderinc`, `building.gdshader`) : bardage, planches, crépi et pierre d'après de vraies matières (`tools/make_murs.py`), trois genres selon le lieu, travées réparties sur toute la façade, fenêtres éclairées, bois mat au soleil.
 - **Vrai relief de près** (`reliefs.gd`) : fenêtres creusées, volets à barres, linteaux, balcons à barreaux ajourés sur corbeaux, chevrons, socle, neige sur les appuis et au pied, stalactites. Construit par cases, sur un autre cœur ; tout le détail jusqu'à 45 m environ, plus rien au-delà de 70 m (Haute), 45 m (Moyenne), aucun relief en Légère et Très légère.
