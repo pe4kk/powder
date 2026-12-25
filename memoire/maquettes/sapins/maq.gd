@@ -2,8 +2,8 @@ extends SceneTree
 
 const B := "/tmp/claude-0/s/465823952906/scratchpad/beau/"
 func tex(p: String) -> ImageTexture: var i := Image.load_from_file(B + p); i.generate_mipmaps(); return ImageTexture.create_from_image(i)
-func modeles(sc) -> Array:
-	var fa := FileAccess.open(B + "arbres.bin", FileAccess.READ); var nb := fa.get_32(); var mats := []
+func modeles(sc, fic := "arbres.bin") -> Array:
+	var fa := FileAccess.open(B + fic, FileAccess.READ); var nb := fa.get_32(); var mats := []
 	for k in 2:
 		var mt := ShaderMaterial.new(); mt.shader = Shader.new(); mt.shader.code = FileAccess.get_file_as_string(B + "sapin_vrai.gdshader"); mt.set_shader_parameter("sun_core", sc); mt.set_shader_parameter("tronc", k == 1)
 		if k == 0: mt.set_shader_parameter("t_col", tex("branche_col.png")); mt.set_shader_parameter("t_nor", tex("branche_nor.png"))
@@ -19,21 +19,25 @@ func modeles(sc) -> Array:
 	return meshes
 func arbres(m, rayon: float) -> void:
 	var f: Forest = m.forest; var t0 := Time.get_ticks_msec(); var meshes := modeles(f._mat.get_shader_parameter("sun_core")); var nb := meshes.size()
-	var e: Vector3 = m.camera.global_position; var lots := []; var mel := PackedFloat32Array(); for i in nb: lots.append(PackedFloat32Array())
+	var e: Vector3 = m.camera.global_position; var lots := []; var mel := PackedFloat32Array(); for i in nb * 2: lots.append(PackedFloat32Array())
+	var eco := "--eco" in OS.get_cmdline_user_args(); meshes.append_array(modeles(f._mat.get_shader_parameter("sun_core"), "arbres_moyens.bin") if eco else meshes)
 	for t in f._tiles.values():
 		var bx: AABB = t.mi.global_transform * t.mi.get_aabb(); if bx.get_center().distance_to(e) > t.mi.visibility_range_begin: continue
 		for r in range(t.a, t.b):
-			var o: int = r * 16; var q := f._buf.slice(o, o + 16)
+			var o: int = r * 16; var q := f._buf.slice(o, o + 16); var loin := 0
+			if eco:
+				var rel := Vector3(q[3], q[7] + q[5] * 0.5, q[11]) - e; var av := rel.dot(-m.camera.global_basis.z); if av < -6.0 or absf(rel.dot(m.camera.global_basis.x)) > maxf(av, 0.0) * 1.15 + 9.0: continue
+				loin = nb if rel.length() > 38.0 else 0
 			if q[12] < 0.0 and q[15] < 0.0: mel.append_array(q)
-			else: lots[(r * 7919) % nb].append_array(q)
-	for t in f._open.values(): for g in t.groups: g.mi.visible = false
-	for mi in f._near_mi: mi.visible = false
+			else: lots[(r * 7919) % nb + loin].append_array(q)
+	for t in f._open.values(): for g in t.groups: g.mi.visible = eco; g.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if g.mi.cast_shadow else 0; if eco and not g.mi.cast_shadow: g.mi.visible = false
+	for k in f._near_mi.size(): f._near_mi[k].visible = eco and k % 5 in [1, 2, 3]
 	var tot := 0
-	for i in nb + 1:
-		var l: PackedFloat32Array = mel if i == nb else lots[i]; if l.is_empty(): continue
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = f._meshes[Forest.SP * 3 + 3] if i == nb else meshes[i]; mm.instance_count = l.size() / 16; mm.buffer = l; tot += mm.instance_count
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; m.add_child(mi)
-		if i == nb: mi.material_override = f._plain
+	for i in nb * 2 + 1:
+		var l: PackedFloat32Array = mel if i == nb * 2 else lots[i]; if l.is_empty(): continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = f._meshes[Forest.SP * 3 + 3] if i == nb * 2 else meshes[i]; mm.instance_count = l.size() / 16; mm.buffer = l; tot += mm.instance_count
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; m.add_child(mi); if eco: mi.cast_shadow = 0
+		if i == nb * 2: mi.material_override = f._plain
 	print("FILM arbres neufs ", tot, " en ", Time.get_ticks_msec() - t0, " ms")
 func lumiere(m) -> void:
 	var rs := RenderingServer; var env: Environment = m.env; var sky: ShaderMaterial = m.sky_mat; var sun: DirectionalLight3D = m.sun
