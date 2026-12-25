@@ -13,9 +13,17 @@ static func modeles() -> Array:
 	return o
 
 ## les six variantes : [niveau « tuile », le même entre l'œil et le skieur, le même loin des arbres détaillés, près, moyen, petits sapins du bord des pistes] (voir arbre.gdshader)
-static func shaders() -> Array:
+static func shaders(simple := false) -> Array:
 	var code := FileAccess.get_file_as_string("res://shaders/arbre.gdshader") if FileAccess.file_exists("res://shaders/arbre.gdshader") else (load("res://shaders/arbre.gdshader") as Shader).code
+	if simple: code = _simple(code)
 	return ["#define RELAIS", "#define RELAIS\n#define FONDU", "#define RELAIS\n#define SEUL", "#define PRES\n#define FONDU", "#define FONDU", "#define JEUNE"].map(func(d): var s := Shader.new(); s.code = code.replace("//DEFINIR", d); return s)
+
+## sans lissage 4X, le bord adouci ferait du grain : bord franc, et filtre d'image ordinaire (niveaux légers)
+static func _simple(code: String) -> String:
+	return code.replace(", alpha_to_coverage", "").replace("ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;", "").replace("ALPHA_SCISSOR_THRESHOLD = 0.32", "ALPHA_SCISSOR_THRESHOLD = 0.40").replace("_mipmap_anisotropic", "_mipmap").replace("#define PRES", "")
+static func shader_loin(simple: bool) -> Shader:
+	var s: Shader = load("res://shaders/arbre_loin.gdshader"); if not simple: return s
+	var o := Shader.new(); o.code = _simple(s.code); return o
 
 ## ombre des arbres au niveau « tuile » : des losanges pleins, sans image à lire ; tout près, l'arbre fait la sienne, aiguilles comprises
 const OMBRE := """shader_type spatial;

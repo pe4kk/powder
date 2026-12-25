@@ -8,6 +8,7 @@ var far: HeightField
 var terrain: Terrain
 var mask: Mask
 var forest: Forest
+var masquage: Masquage            # ce que la montagne cache n'est pas dessiné
 var skier: Skier
 var body: SkierBody
 var crouch := 0.2
@@ -294,6 +295,7 @@ func _ready() -> void:
 		if args.has("turn"):       # pose de virage imposée
 			skier.lean = float(args["turn"]); _sync_view(1.0); _update_body(1.0)
 	station.finish(); aisance.reach([station]); station.update(0.0, camera.position); aisance.split(chrono); _chauffe()
+	masquage = Masquage.new(forest._hf, camera); masquage.actif = not args.has("tout"); add_child(masquage); masquage.ajoute_tout([station, monde, rocks, parc] + get_tree().get_nodes_in_group("falaises")); masquage.terrain(terrain); forest.confie(masquage)      # --tout : dessiner aussi ce que la montagne cache
 	terrain.update(camera.position)
 	if args.has("page"): menu.open(args["page"], {"start": home_spot[3], "vmax": 84, "dist": 3150.0, "drop": 512, "jumps": 5, "best_jump": 17, "falls": 0, "time": 71.42, "medal": "ARGENT", "record": true, "old": 73.0, "best": 71.42, "missed": 0})
 	elif args.has("plan"):              # --plan=1 [--centre=x,z --zoom=mètres par pixel --souris=x,y]
@@ -438,7 +440,7 @@ func _apply_options() -> void:
 
 ## qualité Haute embellie : modelé de la neige, cristaux, sapins nuancés (g_beau dans les shaders), lumière moins brûlée, ombres plus fines
 func _beau(on: bool) -> void:
-	RenderingServer.global_shader_parameter_set("g_beau", 1.0 if on else 0.0); wake.fin = on; on = _q.neige > 1      # la lumière embellie ne coûte rien : Moyenne en profite aussi
+	RenderingServer.global_shader_parameter_set("g_beau", 1.0 if on else 0.0); wake.fin = on; on = _q.neige > 1 or args.has("belle")      # la lumière embellie ne coûte rien : Moyenne en profite aussi
 	sun.shadow_blur = 0.9 if on else 0.6
 	var o: Dictionary = Mood.M[int(args.get("mood", menu.opts.mood))]
 	env.tonemap_exposure = o.expo * (0.83 if on else 1.0); env.adjustment_contrast = 1.14 if on else 1.05; env.adjustment_saturation = o.sat * ((0.90 if o.el < 10.0 else 0.99) if on else 1.0)
@@ -452,7 +454,7 @@ func _beau(on: bool) -> void:
 	for i in 7: env.set_glow_level(i, [0.8, 1.0, 0.7][i] if on and i < 3 else _lueur[i])
 	env.glow_hdr_threshold = 1.25 if on else 1.4; if on: env.adjustment_contrast = 1.12
 	if on and int(args.get("mood", menu.opts.mood)) == 0: env.ambient_light_color = Color(0.66, 0.79, 1.0)
-	if _q.neige > 2: Mood.vraie(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun)
+	if _q.neige > 2 or args.has("belle"): Mood.vraie(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun)
 	poussiere.visible = _q.neige > 2
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
@@ -468,7 +470,8 @@ func _quality(q: Dictionary) -> void:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
-	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0); vive.regle([6, 8, 8, 8][q.neige], q.ombres > 1)
+	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0); if masquage != null: masquage.terrain(terrain)
+	vive.regle([6, 8, 8, 8][q.neige], q.ombres > 1)
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
 	aisance.loin = q.decor; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
@@ -482,8 +485,10 @@ func _quality(q: Dictionary) -> void:
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
 	sun.directional_shadow_blend_splits = q.ombres > 2
 	env.glow_enabled = q.effets > 1
-	forest.reach(SAPINS[q.sapins]); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
+	forest.simple = q.bords < 3; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
+	forest.reach(sa); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
+	if masquage != null: masquage.portees()
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -586,6 +591,7 @@ func _process(dt: float) -> void:
 		if not args.has("side"):
 			_update_body(dt)
 			_update_camera(dt, false)
+		masquage.suit(dt, skier.vel)
 		forest.see_through(camera.position, v_pos + Vector3(0, 0.7, 0))
 		_update_snow_fx()
 		_update_hud(dt)

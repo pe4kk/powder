@@ -56,6 +56,7 @@ func _hide(g: String) -> Callable:
 		"msaa2": var a := v.msaa_3d; v.msaa_3d = Viewport.MSAA_2X; return func(): v.msaa_3d = a
 		"cascades": m.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; return func(): m.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		"ombre_terrain": for r in m.terrain.rings: for b in r: b[0].cast_shadow = 0
+		"masquage": m.masquage.montre_tout(); return func(): m.masquage.maintenant()
 		"moitie": var s := v.scaling_3d_scale; v.scaling_3d_scale = s * 0.7071; return func(): v.scaling_3d_scale = s
 		"interface": m.ui.visible = false; return func(): m.ui.visible = true
 		"3d": v.disable_3d = true; return func(): v.disable_3d = false

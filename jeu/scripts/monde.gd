@@ -100,7 +100,7 @@ func _heaven(kit: Dictionary) -> void:
 		["Parapente", 1150, 3500, 130, 190, 0.05], ["Parapente", 100, 300, 120, 170, -0.055], ["Parapente", 2900, 2900, 160, 230, 0.045], ["Parapente", 4500, -200, 140, 200, -0.05], ["Parapente", -700, 4000, 120, 190, 0.05],
 		["Aigle", 3760, 4300, 60, 70, 0.16], ["Aigle", 401, 4504, 50, 60, -0.17], ["Aigle", 3950, 3300, 55, 80, 0.15], ["Aigle", 1300, 1400, 60, 75, 0.16], ["Aigle", 3300, 1500, 50, 65, -0.16], ["Aigle", 5000, 4900, 70, 90, 0.14]]:
 		i += 1; var n := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = kit[e[0]]; mm.instance_count = 1; var s: float = {"Montgolfiere": 1.35, "Parapente": 1.0, "Aigle": 1.5}[e[0]]
-		mm.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * s), Vector3.ZERO)); mm.set_instance_custom_data(0, TINT[i % 4]); n.multimesh = mm; n.material_override = air; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visibility_range_end = {"Montgolfiere": 5000.0, "Parapente": 2200.0, "Aigle": 700.0}[e[0]]; add_child(n)
+		mm.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * s), Vector3.ZERO)); mm.set_instance_custom_data(0, TINT[i % 4]); n.multimesh = mm; n.set_meta("bouge", true); n.material_override = air; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visibility_range_end = {"Montgolfiere": 5000.0, "Parapente": 2200.0, "Aigle": 700.0}[e[0]]; add_child(n)
 		_sky.append([n, Vector3(e[1], hf.height(e[1], e[2]) + e[3], e[2]), float(e[4]), float(e[5]), i * 1.7, e[0]])
 	_fly()
 

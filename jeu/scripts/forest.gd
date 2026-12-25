@@ -127,7 +127,7 @@ func restyle(meshes: Array) -> void:
 		_near_mi[i * 5 + 3].material_override = _ombre_mat if solo else _near_mat[1]
 		for q in 5:
 			if _detail:
-				var me: Mesh = meshes[SP * [4, 4, 4, 0, 3][q] + i]; var weld: Mesh = me.shadow_mesh if me is ArrayMesh and not vrai and (q in [1, 2] or q == 3 and solo) else null
+				var me: Mesh = meshes[SP * [4, 4, 4, 5 if vrai else 0, 3][q] + i]; var weld: Mesh = me.shadow_mesh if me is ArrayMesh and not vrai and (q in [1, 2] or q == 3 and solo) else null      # en réaliste, q = 3 est l'ombre en triangles pleins
 				_near[i * 5 + q].mesh = weld if weld != null else me
 			else: _near[i * 5 + q].visible_instance_count = 0
 	for m in [_mat, _fade]: (m as ShaderMaterial).set_shader_parameter("r_in", R2 if _detail else 0.0)
@@ -144,21 +144,34 @@ var _arbres := []
 var _habits := {}                   # shaders des deux familles
 var _ombre_vraie: ShaderMaterial
 var jeune: ShaderMaterial           # petits sapins du bord des pistes (station.gd)
+var simple := false                 # bords francs (sans lissage 4X)
+var _simple := false
 func _habille(on: bool) -> void:
-	if on == vrai: return
-	vrai = on; var mats := [_mat, _fade, _plain, _near_mat[0], _near_mat[1]]
+	if on == vrai and simple == _simple: return
+	var change := on != vrai; vrai = on; _simple = simple; var mats := [_mat, _fade, _plain, _near_mat[0], _near_mat[1]]
 	if on and _arbres.is_empty():
-		_arbres = Arbres.modeles(); _habits = {false: mats.map(func(m): return m.shader), true: Arbres.shaders()}; for m in mats: Arbres.matiere(m)
-		_habits.loin = [_far_mat[0].shader, load("res://shaders/arbre_loin.gdshader")]; for m in _far_mat: Arbres.matiere_loin(m)
+		_arbres = Arbres.modeles(); _habits = {false: mats.map(func(m): return m.shader), true: null, "plein": Arbres.shaders(), "simple": Arbres.shaders(true)}; for m in mats: Arbres.matiere(m)
+		_habits.loin = {false: _far_mat[0].shader, "plein": Arbres.shader_loin(false), "simple": Arbres.shader_loin(true)}; for m in _far_mat: Arbres.matiere_loin(m)
 		_ombre_vraie = ShaderMaterial.new(); _ombre_vraie.shader = Shader.new(); _ombre_vraie.shader.code = Arbres.OMBRE
-		jeune = ShaderMaterial.new(); jeune.shader = _habits[true][5]; jeune.set_shader_parameter("sun_core", _mat.get_shader_parameter("sun_core")); Arbres.matiere(jeune)
-	for i in 5: mats[i].shader = _habits[on][i]
-	for m in _far_mat: m.shader = _habits.loin[int(on)]
+		jeune = ShaderMaterial.new(); jeune.set_shader_parameter("sun_core", _mat.get_shader_parameter("sun_core")); Arbres.matiere(jeune)
+	if _habits.is_empty(): return
+	var h: Variant = false if not on else "simple" if simple else "plein"; for i in 5: mats[i].shader = _habits[h][i]
+	for m in _far_mat: m.shader = _habits.loin[h]
+	if on: jeune.shader = _habits[h][5]
+	if not change: return
 	for i in SP: for q in [1, 2]: _near_mi[i * 5 + q].material_override = _near_mat[1] if on else cast_mat
 	for t in _open.values(): for g in t.groups: _ote(g)
 	_open.clear(); _growing.clear(); _faded.clear(); _shaking.clear(); _more = true
 
+var masque: Masquage               # ce que la montagne cache
+func confie(m: Masquage) -> void:
+	masque = m
+	for t in _tiles.values():
+		for g in [t.mi, t.far, t.back]: m.ajoute(g)
+	for o in _open.values():
+		for g in o.groups: m.ajoute(g.mi)
 func _ote(g: Dictionary) -> void:
+	if masque != null: masque.retire(g.mi)
 	g.mi.queue_free(); if g.om != null: g.om.queue_free()
 
 ## quatre modèles dans une table lue par le shader (sapin_loin.gdshader) : un carré de forêt = un appel de dessin
@@ -217,7 +230,7 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 					if all or (a > -M and absf(w) < T * maxf(a, 0.0) + M):
 						if d2 < near2: _near_ids[s + 4].append(k)
 						if d2 <= pres2: _near_ids[s].append(k)
-						if porte: _near_ids[s + (1 if d2 < cast2 else 3)].append(k)
+						if porte: _near_ids[s + (1 if d2 < cast2 and not (vrai and solo) else 3)].append(k)
 						continue
 					if not porte: continue
 					if l != Vector2.ZERO:                     # demi-droite d'ombre contre les trois bords du champ
@@ -229,7 +242,7 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 						if p2 < 0.0: lo = maxf(lo, -p2 / b2) if b2 > 0.0 else 1e10
 						elif b2 < 0.0: hi = minf(hi, -p2 / b2)
 						if lo > hi: continue
-					_near_ids[s + (2 if d2 < cast2 else 3)].append(k)
+					_near_ids[s + (2 if d2 < cast2 and not (vrai and solo) else 3)].append(k)
 	for q in _near_ids.size():
 		var ids := _near_ids[q]; var n := mini(ids.size(), CAP); var mm: MultiMesh = _near[q]
 		if n == 0:
@@ -334,6 +347,7 @@ func _grow(key: Vector2i, n: int) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = SHOW0 + 80.0; om = MultiMeshInstance3D.new(); om.multimesh = MultiMesh.new(); om.multimesh.transform_format = MultiMesh.TRANSFORM_3D; om.multimesh.use_custom_data = true
 			om.multimesh.mesh = _meshes[SP * 5 + g[0]]; om.multimesh.instance_count = mm.instance_count; om.multimesh.buffer = _buf.slice(g[1] * 16, g[2] * 16); om.material_override = _ombre_vraie; om.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; om.visibility_range_end = SHOW0 + 80.0; om.visible = t.on; add_child(om)
 		else: RenderingServer.instance_set_visibility_parent(mi.get_instance(), t.mi.get_instance())      # visible exactement quand le niveau suivant se cache
+		if masque != null: masque.ajoute(mi)
 		groups.append({"om": om, "mm": mm, "mi": mi, "sp": g[0], "a": g[1], "b": g[2], "box": Rect2(g[3], g[4], SUB, SUB), "near": false, "faded": false})
 
 ## secoue un sapin : il ploie dans le sens du choc puis se balance
@@ -455,7 +469,7 @@ const W_NEAR := Vector4(0.68, 0.74, 1.00, 0.60)      # largeur du niveau « loin
 const SIDE := 100.0                 # écart entre le centre d'un carré de 128 m et celui du carré de 256 m qui le remplace, avec de la marge
 ## distances des niveaux de détail, en mètres (qualité) : très détaillé, moyen, tuile, loin, très loin ; puis ombres simplifiées
 func reach(d: Array) -> void:
-	var v: bool = d.size() > 6; if d[0] == R1 and d[1] == R2 and d[2] == SHOW0 and d[5] == RS and v == vrais: return
+	var v: bool = d.size() > 6; if d[0] == R1 and d[1] == R2 and d[2] == SHOW0 and d[5] == RS and v == vrais and simple == _simple: return
 	vrais = v; R1 = d[0]; R2 = d[1]; SHOW0 = d[2]; RS = d[5]
 	var back: float = BACK * d[3] / 560.0
 	for t in _tiles.values(): t.mi.visibility_range_begin = 0.0 if v else d[2]; t.mi.visibility_range_end = d[3] + SIDE; t.far.visibility_range_begin = d[3]; t.far.visibility_range_end = back + SIDE * 2.0; t.back.visibility_range_begin = back; t.back.visibility_range_end = d[4]

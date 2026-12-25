@@ -267,7 +267,7 @@ func _lift(l: Dictionary) -> void:
 		var items := []
 		for i in n: items.append([Transform3D(Basis(), path[0]), Color(0.62, 0.03, 0.03) if tram else Color.from_hsv(hue, 0.75, 0.38)])
 		var mi := _many(nm, items, 900.0, root, not nm.contains("_l") and not drag)
-		mi.position = Vector3.ZERO
+		mi.position = Vector3.ZERO; mi.set_meta("bouge", true)
 		mms.append(mi.multimesh)
 		var bb := AABB(path[0], Vector3.ZERO)
 		for q in path: bb = bb.expand(q)
