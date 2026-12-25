@@ -28,7 +28,9 @@ static func _tree(tiers: Array, l: int, col: Color, snow: float, seed: int) -> A
 		for i in n:
 			var a: Vector3 = rim[i]; var b: Vector3 = rim[(i + 1) % n]; var k := col * r.randf_range(0.84, 1.18); k.a = 1.0
 			# neige sur le dos de l'étage : une bande de biais, jamais toute la face, pour que l'arbre reste sombre sur la neige
-			if l == 0 and r.randf() < snow or l == 1 and (i + t) % 4 < (2 if snow > 0.5 else 1) or l == 2 and i == 0 and snow > 0.5:
+			# de loin, l'épicéa chargé a une face toute blanche : les quatre essences partagent la même table, la plus détaillée ferait payer ses triangles aux autres (18 puis 4 par arbre)
+			if snow > 0.5 and (l == 1 and (i + t) % 4 == 1 or l == 2 and i == 0): _tri(o, top, a, b, SNOW * r.randf_range(0.95, 1.03))
+			elif l == 0 and r.randf() < snow or l == 1 and (i + t) % 4 == 0:
 				var s := r.randf_range(0.66, 0.88); var c := top.lerp(a, s); var d := top.lerp(b, s * r.randf_range(0.60, 0.95)); _tri(o, top, c, d, SNOW * r.randf_range(0.95, 1.03)); _tri(o, c, a, b, k); _tri(o, c, b, d, k)
 			else: _tri(o, top, a, b, k)
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = o[0]; arr[Mesh.ARRAY_NORMAL] = o[1]; arr[Mesh.ARRAY_COLOR] = o[2]
