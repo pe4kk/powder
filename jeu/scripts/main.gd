@@ -468,6 +468,7 @@ const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 42
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
+	if rayons != null: rayons.teinte = Mood.rayon(int(args.get("mood", menu.opts.mood)))
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
 	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0); if masquage != null: masquage.terrain(terrain)
@@ -484,7 +485,7 @@ func _quality(q: Dictionary) -> void:
 	sun.directional_shadow_max_distance = [50.0, 180.0, 320.0, 420.0][q.ombres]
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
 	sun.directional_shadow_blend_splits = q.ombres > 2
-	env.glow_enabled = q.effets > 1
+	env.glow_enabled = q.effets > 1; _pose_rayons.call_deferred(q.effets > 1 and full)      # la caméra n'existe pas encore au premier appel
 	forest.simple = q.bords < 3; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
 	forest.reach(sa); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
@@ -1346,13 +1347,20 @@ func _build_ui() -> void:
 	flakes = _make_flakes(); add_child(flakes); poussiere = _make_poussiere(); add_child(poussiere)
 	_apply_options()
 
+## rayons de soleil dans l'air (rayons.gd) ; éteints, la caméra n'a plus d'effet du tout : coût nul
+var rayons: Rayons
+func _pose_rayons(on: bool) -> void:
+	if not on: camera.compositor = null; return
+	if rayons == null: rayons = Rayons.new(); rayons.teinte = Mood.rayon(int(args.get("mood", menu.opts.mood)))
+	if camera.compositor == null: var c := Compositor.new(); c.compositor_effects = [rayons]; camera.compositor = c
+
 ## à l'ombre d'une montagne trop lointaine pour la carte d'ombres : un écran invisible, entre le soleil et le skieur, lui coupe la lumière
 var _screen: MeshInstance3D
 var _shade_t := 0.0
 var _shade_k := 0.0
 var _shaded := false
 func _shade(dt: float) -> void:
-	_shade_t -= dt; var d := sun.global_basis.z.normalized()
+	_shade_t -= dt; var d := sun.global_basis.z.normalized(); if camera.compositor != null: rayons.vers = d; rayons.dt = dt; rayons.pres = camera.near
 	if _shade_t <= 0.0:
 		_shade_t = 0.2; _shaded = false; var r := 25.0
 		while r < 5000.0 and not _shaded:

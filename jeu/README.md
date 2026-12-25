@@ -25,6 +25,8 @@ Réglages de lumière : `scripts/mood.gd` (`M` : valeurs de départ des quatre a
 - liseré du skieur (`lisere.gdshaderinc`, force réglée par `main.gd:_shade` : éteint à l'ombre d'une montagne ou d'un arbre) ;
 - ombre plus profonde sous les arbres (`v_couvert` dans `terrain.gdshader`). Le relief ne projette son ombre en direct que sur les deux anneaux proches : au-delà, `sun_core.png` la contient déjà.
 
+Rayons de soleil (`rayons.gd`, Moyenne et Haute ; couleur par ambiance : `Mood.RAYON`) : calculés sur l'image, à contre-jour seulement. `FORCE` les règle tous ; Légère et Très légère n'ont pas d'effet de caméra du tout. Pas d'accents dans les fichiers `.glsl` : l'import de Godot s'en plaint.
+
 Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre espèces mélangées).
 
 ## Commandes

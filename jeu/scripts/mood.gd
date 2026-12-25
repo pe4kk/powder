@@ -71,3 +71,6 @@ static func vraie(i: int, env: Environment, sky: ShaderMaterial, sun: Directiona
 	rs.global_shader_parameter_set("g_glow", _v3((m.glow as Color).lerp(Color(1.0, 0.965, 0.90), 0.88 * k)) * ECLAT[i])
 	sky.set_shader_parameter("zenith", _v3((m.zenith as Color).lerp(Color(0.17, 0.37, 0.66), 0.7 * k))); sky.set_shader_parameter("middle", _v3((m.middle as Color).lerp(Color(0.46, 0.67, 0.90), 0.7 * k))); sky.set_shader_parameter("streak", _v3((m.streak as Color).lerp(Color.WHITE, 0.7 * k)))
 	env.adjustment_saturation = lerpf(env.adjustment_saturation, 1.0, k); env.adjustment_contrast = 1.10
+## couleur des rayons de soleil (rayons.gd) : toujours claire, comme de l'air éclairé ; une teinte franche salirait les sapins. Moins forte soleil haut, et au crépuscule, où le ciel sombre la fait ressortir
+const RAYON := [Vector3(0.78, 0.78, 0.76), Vector3(1.0, 0.95, 0.88), Vector3(0.84, 0.63, 0.50), Vector3(0.95, 0.91, 0.85)]
+static func rayon(i: int) -> Vector3: return RAYON[i]

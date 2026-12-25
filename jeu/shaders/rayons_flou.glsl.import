@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bijwt5xeb0uvw"
+path="res://.godot/imported/rayons_flou.glsl-5dd9cc72c97a97825aa391750bdc9e10.res"
+
+[deps]
+
+source_file="res://shaders/rayons_flou.glsl"
+dest_files=["res://.godot/imported/rayons_flou.glsl-5dd9cc72c97a97825aa391750bdc9e10.res"]
+
+[params]
+

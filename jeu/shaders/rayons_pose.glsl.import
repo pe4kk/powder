@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://pd2gsl1cy8ax"
+path="res://.godot/imported/rayons_pose.glsl-a5821ba4adda11dadec10e08c0f21b71.res"
+
+[deps]
+
+source_file="res://shaders/rayons_pose.glsl"
+dest_files=["res://.godot/imported/rayons_pose.glsl-a5821ba4adda11dadec10e08c0f21b71.res"]
+
+[params]
+

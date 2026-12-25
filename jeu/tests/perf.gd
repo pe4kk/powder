@@ -52,6 +52,7 @@ func _hide(g: String) -> Callable:
 		"fxaa": var a := v.screen_space_aa; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED; return func(): v.screen_space_aa = a
 		"ssao": e.ssao_enabled = false; return func(): e.ssao_enabled = true
 		"lueur": e.glow_enabled = false; return func(): e.glow_enabled = true
+		"rayons": var c: Compositor = m.camera.compositor; m.camera.compositor = null; return func(): m.camera.compositor = c
 		"msaa": var a := v.msaa_3d; v.msaa_3d = Viewport.MSAA_DISABLED; return func(): v.msaa_3d = a
 		"msaa2": var a := v.msaa_3d; v.msaa_3d = Viewport.MSAA_2X; return func(): v.msaa_3d = a
 		"cascades": m.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; return func(): m.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -60,6 +61,6 @@ func _hide(g: String) -> Callable:
 		"moitie": var s := v.scaling_3d_scale; v.scaling_3d_scale = s * 0.7071; return func(): v.scaling_3d_scale = s
 		"interface": m.ui.visible = false; return func(): m.ui.visible = true
 		"3d": v.disable_3d = true; return func(): v.disable_3d = false
-	if g == "ombre_terrain": return func(): for l in 3: for b in m.terrain.rings[l]: b[0].cast_shadow = 1
+	if g == "ombre_terrain": return func(): for l in 2: for b in m.terrain.rings[l]: b[0].cast_shadow = 1
 	var n: Node3D = {"terrain": m.terrain, "sapins": m.forest, "rochers": m.rocks, "station": m.station, "skieurs": m.crowd, "joueur": m.body, "neige": m.plume, "nuage": m.cloud, "flocons": m.flakes, "lieux": m.monde, "chrono": m.chrono}[g]
 	n.visible = false; return func(): n.visible = true
