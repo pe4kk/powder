@@ -6,8 +6,8 @@ Le détail est dans git (`git log`).
 ## 2026-12-25 · Rochers : on ne vole plus au-dessus des creux (sur la branche)
 - **Cause** : les parois, de grands triangles invisibles de dos, étaient posées 42 cm (jusqu'à 4 m) au-dessus de la neige, et le skieur tenait dessus. La neige monte maintenant jusque sous la roche (`tools/make_assises.py data`) et la physique ne tient plus à plus de 15 cm au-dessus d'elle (`Solids.cliff` ; `paroi` : telle que dessinée). Pistes, snowpark et abords des bâtiments inchangés.
 - Points de paroi à plus de 25 cm : 76,8 % → 0,12 % ; à plus de 50 cm : 118 190 → 0. En échange, skis enfoncés de plus de 35 cm dans la roche sur 0,67 % des points.
-- Ombres et plan recalculés (0,4 % et 0,1 % des points changent) ; `gens.json` en cours de recalcul.
-- Vérifié sur la version réunie : `sol` (nouveau), `roches`, `envol`, `masquage`. `chutes` parmi les rochers : 1 coincé et 1 départ lent sur 84, comparaison avec l'ancienne version en cours. Par l'agent : `etats`, `hasard`, `voie`, `betes` ; `cailloux`, 1 lévitation sur 185 (départ coincé entre trois blocs géants, déjà possible avant, plus fréquent là) ; `nature` sur les parois, 3,9 % d'anomalies contre 2,9 %. Pas joué à la main, endroit exact de la capture non retrouvé.
+- Ombres et plan recalculés (0,4 % et 0,1 % des points changent) ; gens du domaine replacés (`gens.json`) : `passants` bon, `foule` sans apparition ni disparition visible, un skieur dans un mur une fois en 25 min.
+- Vérifié sur la version réunie : `sol` (nouveau), `roches`, `envol`, `masquage`. `chutes` parmi les rochers, mêmes tirages, avant / maintenant : départs lents 8 sur 190 / 7 sur 171, relevés dans la roche 4 / 0 ; un seul coincé en 255 chutes (autre tirage). Par l'agent : `etats`, `hasard`, `voie`, `betes` ; `cailloux`, 1 lévitation sur 185 (départ coincé entre trois blocs géants, déjà possible avant, plus fréquent là) ; `nature` sur les parois, 3,9 % d'anomalies contre 2,9 %. Pas joué à la main, endroit exact de la capture non retrouvé.
 - Reste : pitons en pyramide trop régulière, à remodeler.
 
 ## 2026-12-25 · Ce que la montagne cache n'est plus dessiné, lumière de la Haute partout
