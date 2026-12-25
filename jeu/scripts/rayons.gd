@@ -8,7 +8,7 @@ class_name Rayons extends CompositorEffect
 const FORCE := 39.0          # réglage général, choisi sur images : entre « discrets » (30) et « un peu plus marqués » (60) ; 0 : rien
 const PORTEE := 90.0         # mètres d'air pour que les rayons se voient aux deux tiers
 const CIEL := 0.45           # part des rayons posée sur le ciel, qui a déjà son éclat
-const MEMOIRE := 0.12        # secondes de fondu d'une image à l'autre : un tronc qui passe devant le soleil ne clignote pas
+var memoire := 0.45          # secondes de fondu d'une image à l'autre : un tronc qui passe devant le soleil ne clignote pas (0,12 : saccadé, vu par lui sur le film ; à-coups divisés par deux et demi)
 var force := FORCE
 var vers := Vector3.UP       # vers le soleil
 var teinte := Vector3.ONE    # selon le moment de la journée (Mood.rayon)
@@ -35,7 +35,7 @@ func _notification(what: int) -> void:
 func _images(t: Vector2i) -> void:
 	for r in _im: rd.free_rid(r)
 	_im = []; _taille = t; _la = Vector2(INF, INF)
-	var f := RDTextureFormat.new(); f.width = t.x; f.height = t.y; f.format = RenderingDevice.DATA_FORMAT_R16G16_SFLOAT; f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+	var f := RDTextureFormat.new(); f.width = t.x; f.height = t.y; f.format = RenderingDevice.DATA_FORMAT_R16G16_SFLOAT; f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 	for i in 5: _im.append(rd.texture_create(f, RDTextureView.new())); rd.texture_clear(_im[i], Color.BLACK, 0, 1, 0, 1)
 func _lie(p: int, a: RID, sa: RID, b: RID, sb: RID, o: RID) -> RID:
 	var u := []; for k in 3:
@@ -60,6 +60,6 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var t := b.get_internal_size(); if t.x < 16 or t.y < 16: return
 	var q := Vector2i(ceili(t.x / 4.0), ceili(t.y / 4.0)); if q != _taille: _images(q)
 	var s: Vector2 = o[0]; var neuf := _la.x == INF; var g := Vector2.ZERO if neuf else _la - s; _la = s
-	var c := PackedFloat32Array([s.x, s.y, g.x, g.y, float(t.x) / t.y, 0.0, 0.0 if neuf else exp(-dt / MEMOIRE), 0.0]); var z := b.get_depth_texture(); _tour = 1 - _tour; var garde: RID = _im[3 + _tour]; var passe: RID = _im[4 - _tour]
+	var c := PackedFloat32Array([s.x, s.y, g.x, g.y, float(t.x) / t.y, 0.0, 0.0 if neuf else exp(-dt / memoire), 0.0]); var z := b.get_depth_texture(); _tour = 1 - _tour; var garde: RID = _im[3 + _tour]; var passe: RID = _im[4 - _tour]
 	_passe(0, _lie(0, z, _net, passe, _doux, _im[0]), c, q); c[5] = 1.0; _passe(0, _lie(0, _im[0], _doux, passe, _doux, _im[1]), c, q); c[5] = 2.0; _passe(0, _lie(0, _im[1], _doux, passe, _doux, _im[2]), c, q); c[5] = 3.0; _passe(0, _lie(0, _im[2], _doux, passe, _doux, garde), c, q)
 	var k := teinte * (force * float(o[1])); _passe(1, _lie(1, garde, _doux, z, _net, b.get_color_texture()), PackedFloat32Array([k.x, k.y, k.z, PORTEE, pres, CIEL, 0.0, 0.0]), t)

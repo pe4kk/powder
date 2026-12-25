@@ -455,7 +455,7 @@ void fragment() {
 	}
 
 	ALBEDO = alb; EMISSION = vec3(0.30, 0.36, 0.48) * drift * 0.35 * (1.0 - rock);
-	ROUGHNESS = mix(rough, 0.95, max(rock, ground)); AO = 1.0 - v_couvert * (0.18 - 0.12 * piste);
+	ROUGHNESS = mix(rough, 0.95, rock); AO = 1.0 - v_couvert * (0.18 - 0.12 * piste);
 	SPECULAR = 0.0;
 	v_sunlit = clair; v_soft = 1.0 - rock;
 	float mk = mog * (1.0 - smoothstep(300.0, 420.0, dist));
