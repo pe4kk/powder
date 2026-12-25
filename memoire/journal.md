@@ -8,7 +8,8 @@ Le détail est dans git (`git log`).
 - **Gerbes** : leur direction était tournée deux fois, la neige partait de travers et ne se voyait presque pas. Corrigé, avec en plus des paquets de poudreuse qui partent de la carre et des tibias (`jet.gdshader`).
 - **Coût en poudreuse**, rendu logiciel, mesures bruitées : Haute + 4 à 8 %, Très légère (rendu simplifié) entre − 6 et + 15 % selon le moment, environ + 5 %. Rien ailleurs. Pas mesuré sur une vraie carte.
 - Vérifié : images en Haute, Moyenne, Légère et Très légère en rendu simplifié (virages, saut, chute), film, mémoire stable ; `etats`, `hasard`, `menu`, `traces`, `sauvegardes` (le test oubliait de remettre la limite d'élan), `amis`, `batons`, `chutes`, `corps`, `poudre`, `arriere`. Pas joué à la main.
-- Reste : amis et skieurs du domaine gardent les anciennes traces plates.
+- Retouche juste après : talons de skis nets dans la tranchée (ils avaient un bord en dents de scie) ; revu en images en Haute et en Très légère, `etats` relancé, coût non remesuré.
+- Reste : amis et skieurs du domaine gardent les anciennes traces plates, et les nôtres aussi au-delà de quelques mètres.
 
 ## 2026-12-24 · Rochers : roche en bancs, neige posée dessus, plus légers
 - **Dessin** (choix C de l'utilisateur) : blocs taillés en bancs, fissurés, foncés, coussins de neige sur les replats, congère au pied, même neige que le sol ; parois raccordées. Textures Poly Haven CC0. Quatre finesses, choisies bloc par bloc, avec un passage continu.
