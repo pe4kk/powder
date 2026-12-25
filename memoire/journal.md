@@ -3,12 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2026-12-25 · Collisions et chutes plus réalistes (sur la branche, attend son accord)
+## 2026-12-25 · Collisions et chutes plus réalistes
 - **Chutes** (`ragdoll.gd`) : des réflexes au lieu d'un corps mou (jambes qui résistent, mains devant, ramassé en l'air, étalé en glissade, pieds ramenés vers l'aval, roulades), tirés au hasard pour chaque chute ; fixations qui lâchent une par une quand leur ski force ; sur piste il glisse au lieu de s'arrêter net. Corrigé : tombé la tête en bas, il se redressait un court instant.
 - **Contre un obstacle** (`CHAIR`, `_bute`, `_choc` dans `ragdoll.gd`) : le corps n'était touché qu'en 13 points, un tronc passait entre les deux épaules et il retombait derrière l'arbre. Poitrine, ventre, cuisses, tibias et bras comptent maintenant ; plus le choc est fort, plus il accroche ; léger rebond ; la chute part de l'instant où la poitrine touche (`recule`). À 40 km/h, 10 cm à côté du centre du tronc : il repartait à 23 km/h, il s'arrête au pied. Contre un bâtiment, les points d'origine seulement (sinon corps étiré).
 - **Chocs sans chute** (`heurt` dans `skier.gd`, lu par `vivant.gd`) : l'épaule touchée reste en arrière, le buste tourne, l'autre bras s'ouvre. Seuils de chute inchangés : on ne tombe pas plus souvent.
 - **Articulations** (son retour sur le premier film : « il se désarticule, son corps rentre dans lui-même ») : hanche, genou, cheville, coude limités comme sur un vrai corps ; bras, jambes, buste, tête, skis et chaussures ont une épaisseur et se repoussent (`_joints`, `_epaisseurs`) ; la chaussure garde sa forme quand le ski part ; un ski qui tord la jambe se détache. Nouveau contrôle `articulations`, 240 chutes : 5,3 défauts durables par chute → 0,24.
 - **Mesuré**, mêmes chutes, jeu du matin → maintenant (avant un dernier réglage de l'arrêt) : piste à 50 km/h, 1,9 → 2,2 s et 13 → 17 m ; à 72 km/h, 2,3 → 2,6 s et 21 → 29 m ; poudreuse à 72 km/h, 2,2 → 2,3 s ; fini sur le ventre 95 → 34 % (piste, 72 km/h). Calcul : 0,30 → 0,37 ms par pas, pendant une chute seulement.
+- Vérifié sans défaut sur la version finale : `etats`, `apres_chute`, `empreintes`, `hasard` 1 à 4, `batons`, `feuillage`, `traces`, `amis`, `arriere`, `menu` ; `chutes` toutes sortes, 14 anomalies sur 642 (avant le dernier réglage) ; à surveiller, un corps étiré (rochers, 169 chutes) et un qui tremble (pylônes, 292) ; `chrono`, un quart des pistes, de rares écarts d'une seconde environ. Deux films montrés, images en Haute et en Très légère. Pas joué à la main.
 
 ## 2026-12-25 · Skieur plus vivant : le corps réagit, les vêtements bougent
 - Film avant/après accepté ; il a demandé un noir un peu plus foncé que dans le film : fait (couleur et reflet du tissu noir baissés, tenues de couleur inchangées).
