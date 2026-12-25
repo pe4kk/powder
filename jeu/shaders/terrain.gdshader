@@ -94,9 +94,9 @@ float vive_h(vec2 p, float lisse, out float remue) {      // lisse : demi-maille
 	vec2 q = p - marche_a.xy; float u = dot(q, marche_a.zw), v = dot(q, vec2(marche_a.w, -marche_a.z));
 	if (u > -1.7 && u < 1.2 && abs(v) < 1.5) {
 		h *= mix(1.0, h < 0.0 ? 1.0 - smoothstep(-0.36, 0.02, u) : 1.0 - 0.5 * smoothstep(-0.9, 0.0, u), ouvre);      // le creux s'ouvre derrière les chaussures, il n'y tombe pas à pic
-		if (ouvre > 0.0 && u > -0.3) {      // la spatule tasse la neige avant la chaussure : les skis sortent peu à peu, à demi couverts
-			vec2 x = abs(vec2(v) - lames.xy - lames.zw * u) + 0.02 * cr_g(p * 7.0 + 9.0).x; float la = lisse > 0.0 ? 0.12 + 1.6 * lisse : 0.20, l = max(1.0 - smoothstep(0.03 + lisse * 0.8, la, x.x), 1.0 - smoothstep(0.03 + lisse * 0.8, la, x.y)) * ouvre * smoothstep(-0.3, -0.1, u) * (1.0 - smoothstep(0.95, 1.12, u));
-			h = min(h, -l * max(plonge.x - plonge.y * u + 0.03, 0.0) * clamp(0.80 + 0.55 * cr_g(p * 5.0 + 1.0).x + 0.35 * u, 0.0, 1.0)); remue = max(remue, l * 0.7 * step(0.02, plonge.x - plonge.y * u));
+		if (ouvre > 0.0 && u > -1.05) {      // la spatule tasse la neige avant la chaussure : les skis sortent peu à peu, à demi couverts ; derrière, le talon a creusé sa place
+			vec2 x = abs(vec2(v) - lames.xy - lames.zw * u) + 0.02 * cr_g(p * 7.0 + 9.0).x; float la = lisse > 0.0 ? 0.12 + 1.6 * lisse : 0.20, l = max(1.0 - smoothstep(0.03 + lisse * 0.8, la, x.x), 1.0 - smoothstep(0.03 + lisse * 0.8, la, x.y)) * ouvre * smoothstep(-1.05, -0.80, u) * (1.0 - smoothstep(0.95, 1.12, u));
+			h = min(h, -l * max(plonge.x - plonge.y * u + 0.03, 0.0) * mix(1.0, clamp(0.80 + 0.55 * cr_g(p * 5.0 + 1.0).x + 0.35 * u, 0.0, 1.0), smoothstep(-0.1, 0.15, u))); remue = max(remue, l * 0.7 * step(0.02, plonge.x - plonge.y * u));
 		}
 		if (etrave.z > 0.01) {      // étrave : la neige bute sur chaque tibia, monte, puis s'ouvre en deux et retombe dans les bourrelets
 			float w = 0.0, m = 0.85 + 0.70 * cr_g(p * 4.1).x + 0.18 * cr_g(p * 9.0 + 4.0).x;
