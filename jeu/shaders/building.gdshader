@@ -65,7 +65,7 @@ void fragment() {
 			verre = mix(verre, ciel, fz * (1.0 - 0.6 * on));
 		}
 		float balc = flat_deck * haut * ok * step(p.y, 1.1) * step(0.35, hash12(vec2(id.y, v_b.x * 53.0)));      // garde-corps dessinés, au loin
-		alb = mix(mur, cadreb, tour); alb = mix(alb, volc, volet); alb = mix(alb, mix(mix(cadreb, mur, mod_) * 0.55, cadreb * 1.15, fond), trou); alb = mix(alb, verre, vitre); alb = mix(alb, bois * 0.9, balc); lisse = vitre * (1.0 - balc);
+		alb = mix(mur, cadreb, tour); alb = mix(alb, volc, volet); alb = mix(alb, mix(mix(cadreb, mur, mod_) * 0.55, cadreb * 1.15, fond), trou); alb = mix(alb, verre, vitre); alb = mix(alb, bois * 0.9, balc); lisse = vitre * (1.0 - balc); k *= 1.0 - trou;
 		if (g_beau > 0.5) {
 			alb *= 1.0 - 0.45 * trou * smoothstep(y1 - 0.45, y1, p.y) * near; alb *= 1.0 - 0.35 * (1.0 - trou) * smoothstep(0.10, 0.0, abs(p.x) - hx - 0.11 - hx * (1.0 - mod_)) * smoothstep(0.10, 0.0, y0 - 0.12 - p.y) * smoothstep(y0, y0 - 0.12, p.y) * ok * near;      // ombre du linteau, dessous de l'appui
 			float bord = 0.03 + 0.06 * air_noise(vec2(UV.x * 2.3, id.y * 5.0 + v_b.x * 60.0)), ns = cadre(p, hx + 0.08, y0 - 0.02, y0 + bord, a) * ok * (1.0 - porte), pied = 0.10 + 0.55 * air_noise(vec2(UV.x * 0.42 + v_b.x * 40.0, 3.0)) + 0.10 * air_noise(vec2(UV.x * 2.7, 9.0));
@@ -76,5 +76,6 @@ void fragment() {
 		alb *= 1.0 - 0.45 * smoothstep(v_b.y - 2.9, v_b.y - 1.5, UV.y);                         // ombre sous l'avant-toit
 	}
 	if (near > 0.0) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_n - (tw * k.x + up * k.y) * (1.0 - lisse)), 0.0)).xyz);
-	ALBEDO = alb; ROUGHNESS = mix(0.85, 0.12, lisse); SPECULAR = 0.5; FOG = v_air;
+	ALBEDO = alb; ROUGHNESS = mix(0.92, 0.12, lisse); SPECULAR = mix(0.12, 0.5, lisse);      // bois et crépi mats : à contre-soleil, ils ne blanchissent pas
+	FOG = v_air;
 }
