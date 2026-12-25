@@ -68,8 +68,14 @@ func _prof(b: Dictionary, x: float) -> float:
 var nom := ""                    # dernier toit trouvé par ground() : « Toit » ou « Gare », et son centre
 var lieu := Vector2.ZERO
 
-## hauteur de la paroi rocheuse à la verticale d'un point (-INF s'il n'y en a pas)
+## hauteur de la paroi rocheuse à la verticale d'un point (-INF s'il n'y en a pas). Jamais loin de la neige : de dos, une paroi ne se dessine pas, et l'on flotterait au-dessus d'un creux (tools/make_assises.py)
+const SAILLIE := 0.15
 func cliff(x: float, z: float) -> float:
+	var c := paroi(x, z)
+	return c if c == -INF else minf(c, hf.height(x, z) + SAILLIE)
+
+## la même, telle qu'elle est dessinée
+func paroi(x: float, z: float) -> float:
 	var out := -INF
 	for t in _tg.get(Vector2i(floori(x / C), floori(z / C)), PackedInt32Array()):
 		var a := _tri[t * 3]; var b := _tri[t * 3 + 1]; var c := _tri[t * 3 + 2]
