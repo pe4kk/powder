@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-25 · Skieur plus vivant : le corps réagit, les vêtements bougent (sur la branche, attend son accord)
+- **Corps** (`vivant.gd`, lu par `SkierBody.pose`) : poids et retard du buste, des bras et des jambes ; en virage, épaules presque à plat et jambes couchées, main extérieure vers la neige ; en saut, il se ramasse puis tend les jambes ; avant-bras devant le visage dans les branches ; rattrapage d'un seul bras. Corrigé : c'est le ski intérieur qui avance en virage, c'était l'autre. La glisse et la caméra ne changent pas.
+- **Tissu** (`ski_wear.gdshader`) : ondule du côté abrité du vent, plis aux genoux, coudes et hanches selon la flexion, noir un peu plus clair pour qu'on voie les formes.
+- Vérifié : `etats`, `batons`, `arriere`, `amis`, `hasard` 1 à 3, sans défaut ; `corps`, à peu près comme avant (bâton à travers un ski 13 fois contre 11, main dans la jambe 14 contre 22). Images en Haute et en Très légère mobile. Pas joué à la main.
+- Reste : les amis et les autres skieurs gardent l'ancienne pose ; coût à mesurer.
+
 ## 2026-12-25 · Arbres qu'on touche : vrai tronc, feuillage qui bouge
 - **Collision** : avant, un cylindre invisible de 1,3 m arrêtait net au milieu des branches. Maintenant seul le tronc dessiné arrête (environ 34 cm de rayon pour un sapin de 19 m) ; le feuillage se traverse et freine, plus fort près du tronc, à la forme de chaque essence. Même règle pour le corps qui tombe.
 - **Feuillage** : les branches s'écartent du skieur au contact, dans le sens du passage, puis reviennent en se balançant (2,7 s), ombres comprises, dans toutes les qualités ; la neige des branches tombe sur le passage, le bruit suit la quantité de feuillage. Elles ne s'effacent plus entre la caméra et lui avant qu'il les ait touchées.

@@ -10,6 +10,10 @@ uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D matiere : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float neige = 0.0;      // poudre accrochée, 0..1
 uniform float vent = 0.0;       // vitesse, 0..1 : le tissu bat
+uniform vec3 air = vec3(0.0, 0.0, -1.0);      // sens de l'air de la course, repère du skieur
+uniform vec4 pli[6];            // genoux, coudes, hanches : place, flexion 0..1
+uniform vec3 axe[6];            // le long du membre
+uniform vec3 creux[6];          // vers l'intérieur de l'articulation
 global uniform float g_beau;     // 1 en qualité Haute
 global uniform vec4 g_haze;
 varying vec3 rp;
@@ -25,10 +29,24 @@ float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 void vertex() {
 	rp = VERTEX;
 	wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	if (vent > 0.0 && part != 2 && part < 4) {
-		float w = part == 3 ? 0.9 : COLOR.r * 0.6;
-		float q = sin(TIME * 31.0 + UV.y * 46.0 + UV.x * 21.0) + 0.6 * sin(TIME * 47.0 - UV.y * 71.0 + UV.x * 38.0);
-		VERTEX += NORMAL * q * 0.0022 * w * vent;
+	if (part != 2 && part < 4) {
+		vec3 g = vec3(0.0); float h = 0.0, ample = smoothstep(0.25, 0.85, COLOR.r);
+		// tissu dans l'air de la course : plaqué devant, il se gonfle et ondule du côté abrité ; les vagues filent avec le vent. Calculé sur la place du point, sans rupture aux coutures
+		if (vent > 0.0) {
+			float abri = smoothstep(-0.30, 0.75, dot(NORMAL, air)), a = vent * abri * ample * (part == 3 ? 1.3 : part == 1 ? 1.0 + 0.5 * smoothstep(0.75, 0.25, VERTEX.y) : 1.0), f = dot(VERTEX, air);
+			vec3 k1 = air * 28.0 + vec3(9.0, 37.0, 0.0), k2 = air * 52.0 + vec3(-31.0, 63.0, 0.0); float p1 = dot(VERTEX, k1) - TIME * 41.0, p2 = dot(VERTEX, k2) - TIME * 67.0 + 1.7 * sin(f * 9.0 + TIME * 5.3);
+			float raf = 0.72 + 0.28 * sin(TIME * 3.1 + 2.0 * sin(TIME * 1.27));      // rafales
+			h += a * raf * (0.0085 + 0.0070 * sin(p1) + 0.0026 * sin(p2)) - 0.0015 * vent * (1.0 - abri); g += a * raf * (0.0070 * cos(p1) * k1 + 0.0026 * cos(p2) * k2);
+		}
+		// plis aux articulations : le tissu se tasse au creux des genoux, des coudes et des hanches, d'autant plus qu'ils sont fléchis
+		if (part < 2) for (int i = 0; i < 6; i++) {
+			vec4 c = pli[i]; if (c.w <= 0.02) continue;
+			vec3 q = VERTEX - c.xyz; float d2 = dot(q, q); if (d2 > 0.055) continue;
+			float w = c.w * exp(-d2 / 0.013) * (0.30 + 0.70 * smoothstep(-0.05, 0.05, dot(q, creux[i]))) * smoothstep(0.1, 0.5, COLOR.r), u = dot(q, axe[i]);
+			vec3 t = cross(axe[i], creux[i]); vec3 k = axe[i] * 215.0 + creux[i] * 40.0; float ph = dot(q, k) + 1.1 * sin(dot(q, t) * 31.0 + float(i) * 2.1);
+			h += w * 0.0065 * sin(ph); g += w * 0.0065 * cos(ph) * (k + t * 34.0 * cos(dot(q, t) * 31.0 + float(i) * 2.1));
+		}
+		VERTEX += NORMAL * h; NORMAL = normalize(NORMAL - (g - NORMAL * dot(g, NORMAL)));
 	}
 }
 
@@ -49,6 +67,8 @@ void fragment() {
 	if (part == 4) { vec2 q = vec2(atan(rp.x, rp.z) * 0.09, rp.y) / 0.0042; float rib = abs(sin(q.x * 3.14159)); c *= 0.70 + 0.45 * rib * (0.75 + 0.25 * sin(q.y * 6.2832 + 3.14159 * floor(q.x))); rough = 0.95; n.x += cos(q.x * 6.2832) * 0.10; }
 	if (part == 2) { float g = vn3(rp * 420.0); c *= 0.80 + 0.4 * g; rough = 0.50 + 0.22 * g; }
 	if (part == 5 && sm == 1) c *= 0.85 + 0.3 * step(0.5, fract(UV.y * 330.0));
+	// un vrai tissu noir renvoie encore 3 ou 4 % de la lumière : en dessous, les plis disparaissent ; les couleurs vives ne changent pas
+	float clair = dot(c, vec3(0.3, 0.5, 0.2)); if (part != 5 || sm == 0) c += vec3(0.0072, 0.0079, 0.0094) * (0.55 + 0.9 * k.r) * (1.0 - smoothstep(0.0, 0.07, clair));
 	float ao = mix(0.35, 1.0, smoothstep(0.05, 0.75, COLOR.r));
 	// poudre accrochée au tissu : motif posé sur les UV (m, en mètres), jamais sur rp, qui suit la pose et ferait glisser les grains
 	float bas = part == 1 ? 1.0 - smoothstep(0.06, 0.60, 1.06 - UV.y * 0.98) : 0.0;

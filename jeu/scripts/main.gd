@@ -939,7 +939,10 @@ func _update_body(dt: float) -> void:
 	_snowy = move_toward(_snowy, maxf(got, 0.0), dt * (0.9 if got > _snowy else 0.03 + 0.004 * skier.speed())) if dt < 0.99 else 0.0
 	body.weather(_snowy, smoothstep(5.0, 28.0, skier.speed()))
 	body.neige = core; body.vite = skier.speed(); body.pas = dt; body.au_sol = tenu and not assis and not skier.riding and skier.doll == null
-	body.pose(crouch, 0.16 if poster else -vlean + sin(skier.t * 9.0) * 0.30 * skier.wobble + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, maxf(skier.wobble, 0.22 + 0.9 * smoothstep(0.1, 0.8, absf(skier.equi)) if skier.riding and not skier.rail.box else absf(skier.equi) * 0.8), _air)
+	if skier.speed() > 3.0: body.air = body.air.lerp(-(body.global_transform.basis.inverse() * skier.vel).normalized(), minf(1.0, dt * 8.0)).normalized()
+	body.viv.frame(dt, skier, body.global_transform, -vlean, forest, core)
+	if poster: body.viv.k = 0.0
+	body.pose(crouch, 0.16 if poster else -vlean + (sin(skier.t * 9.0) * 0.30 * skier.wobble if body.viv.k < 0.5 else body.viv.roule * 0.16) + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, maxf(skier.wobble, 0.22 + 0.9 * smoothstep(0.1, 0.8, absf(skier.equi)) if skier.riding and not skier.rail.box else absf(skier.equi) * 0.8), _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
 	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
 		var hd3 := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 1.0 else Vector3(sin(yaw), 0, cos(yaw))
