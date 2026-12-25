@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Accords qui fêtent une figure, sounds/bravo_1..4.wav : plus elle est difficile, plus l'accord monte, s'emplit et dure. Synthétisés, stéréo 44,1 kHz.
+"""Accords qui fêtent une figure, sounds/bravo_1..5.wav : plus elle est difficile, plus l'accord monte, s'emplit et dure. Synthétisés, stéréo 44,1 kHz.
 Timbre de lames de bois et de voix d'air, jamais de métal ; tout en do majeur, comme star.wav et find.wav. Usage : python make_bravo.py [dossier]"""
 import numpy as np, wave, os, sys
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sounds"); rng = np.random.default_rng(11)
-C = {n: 261.63 * 2 ** (d / 12) for n, d in dict(do2=-24, sol2=-17, do3=-12, sol3=-5, do4=0, mi4=4, sol4=7, do5=12, re5=14, mi5=16, sol5=19, do6=24, mi6=28).items()}
+C = {n: 261.63 * 2 ** (d / 12) for n, d in dict(do2=-24, sol2=-17, do3=-12, sol3=-5, do4=0, mi4=4, sol4=7, do5=12, re5=14, mi5=16, sol5=19, do6=24, mi6=28, sol6=31).items()}
 def filtre(x, f, genre): return sosfilt(butter(2, f, genre, fs=SR, output="sos"), x)
 def lame(f, sec, doux):
     """lame de bois frappée d'une mailloche : fondamentale longue, octave et quinte vite éteintes"""
@@ -30,3 +30,5 @@ accord("bravo_1", 1.3, [("sol4", .8), ("do5", 1)], .10, .22, force=.50)
 accord("bravo_2", 1.8, [("do4", .5), ("mi4", .6), ("sol4", .8), ("do5", 1)], .085, .30, [(["do3", "sol3"], .20, .25)], force=.58)
 accord("bravo_3", 2.8, [("do4", .6), ("sol4", .7), ("do5", .8), ("mi5", .9), ("sol5", 1)], .085, .42, [(["do3", "sol3", "mi4"], .42, .45)], .02, .22, .68)
 accord("bravo_4", 4.4, [("do4", .7), ("mi4", .7), ("sol4", .75), ("do5", .8), ("mi5", .85), ("sol5", .9), ("do6", .95), ("mi6", .55)], .080, .62, [(["do2", "sol2", "do3"], .55, .55), (["mi4", "sol4", "do5"], .38, .75)], .05, .30, .80)
+# légendaire : l'accord monte deux fois, la seconde plus haut, portée par une grande nappe qui s'ouvre et de la neige qui retombe
+accord("bravo_5", 6.4, [("do3", .7), ("sol3", .7), ("do4", .75), ("mi4", .75), ("sol4", .8), ("do5", .85), ("mi5", .85), ("sol5", .9), ("do6", .95), ("mi6", .7), ("sol5", .5), ("do6", .55), ("mi6", .5), ("sol6", .32)], .092, .85, [(["do2", "sol2", "do3"], .70, .8), (["mi4", "sol4", "do5"], .46, 1.05), (["sol4", "re5", "mi5"], .26, 1.5)], .07, .36, .86)

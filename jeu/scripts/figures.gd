@@ -4,7 +4,7 @@ class_name Figures
 extends Node
 
 const SAVE := "user://figures.json"
-const LEVELS := ["Facile", "Moyen", "Difficile", "Expert", "Extrême"]
+const LEVELS := ["Facile", "Moyen", "Difficile", "Expert", "Extrême", "Légendaire"]
 const FAMILIES := ["Rotations", "Saltos", "Corks", "Grabs", "En arrière", "Rails et box", "Misty et Rodeo", "Rewind et Late"]
 const EXPLOIT_FAMILIES := ["Grands sauts", "Montagne", "Snowpark", "Toits", "Remontées", "Enchaînements"]
 # rang, points à réunir, ce qu'il débloque (Monde.WEAR et SkierBody.LENS, à la même place). Rythme mesuré : un snowpark sans faute rapporte 8 000 à 10 000 points, une balade avec quelques figures 500 à 1 000 par minute
@@ -15,19 +15,19 @@ const LIST := [
 	["180", 0, 0, "180", "un demi-tour en l'air"], ["360", 0, 0, "360", "un tour complet"], ["360net", 0, 1, "360 posé net", "un tour, reçu bien dans l'axe"],
 	["540", 0, 1, "540", "un tour et demi"], ["720", 0, 1, "720", "deux tours : il faut de la hauteur"], ["900", 0, 2, "900", "deux tours et demi"], ["1080", 0, 2, "1080", "trois tours"],
 	["1260", 0, 3, "1260", "trois tours et demi : tenir un grab fait tourner plus vite"], ["1440", 0, 3, "1440", "quatre tours, ramassé sur le grab"], ["1620", 0, 3, "1620", "quatre tours et demi"], ["1800", 0, 4, "1800", "cinq tours : une très haute barre"],
-	["1980", 0, 4, "1980", "cinq tours et demi"], ["2160", 0, 4, "2160", "six tours : la plus grande falaise du domaine"], ["2340", 0, 4, "2340", "six tours et demi"], ["2520", 0, 4, "2520", "sept tours"], ["2700", 0, 4, "2700", "sept tours et demi"], ["2880", 0, 4, "2880", "huit tours : arriver avec tout son élan"],
+	["1980", 0, 4, "1980", "cinq tours et demi"], ["2160", 0, 4, "2160", "six tours : la plus grande falaise du domaine"], ["2340", 0, 4, "2340", "six tours et demi"], ["2520", 0, 4, "2520", "sept tours"], ["2700", 0, 4, "2700", "sept tours et demi"], ["2880", 0, 5, "2880", "huit tours : arriver avec tout son élan"],
 	["front", 1, 0, "Frontflip", "↑ en l'air : salto avant"], ["back", 1, 0, "Backflip", "↓ en l'air : salto arrière"], ["salto180", 1, 1, "Salto 180", "un salto et un demi-tour"],
 	["dback", 1, 2, "Double backflip", "garder ↓ sur un très grand saut, et lâcher avant la fin du tour"], ["dfront", 1, 2, "Double frontflip", "garder ↑ sur un très grand saut, et lâcher avant la fin du tour"],
 	["tback", 1, 3, "Triple backflip", "garder ↓, et un grab dès le deuxième salto"], ["tfront", 1, 3, "Triple frontflip", "garder ↑, et un grab dès le deuxième salto"], ["qback", 1, 4, "Quad backflip", "quatre saltos arrière"], ["qfront", 1, 4, "Quad frontflip", "quatre saltos avant"], ["cinqback", 1, 4, "Quintuple backflip", "cinq saltos arrière"],
 	["cork", 2, 1, "Cork 360", "salto et rotation en même temps"], ["cork540", 2, 1, "Cork 540", "un salto et un tour et demi"], ["cork720", 2, 2, "Cork 720", "un salto et deux tours"], ["cork900", 2, 2, "Cork 900", "un salto et deux tours et demi"], ["cork1080", 2, 3, "Cork 1080", "un salto et trois tours"],
 	["dcork720", 2, 2, "Double Cork 720", "deux saltos et deux tours"], ["dcork900", 2, 3, "Double Cork 900", "deux saltos et deux tours et demi"], ["dcork1080", 2, 3, "Double Cork 1080", "deux saltos et trois tours"], ["dcork1260", 2, 3, "Double Cork 1260", "deux saltos et trois tours et demi"], ["dcork1440", 2, 4, "Double Cork 1440", "deux saltos et quatre tours"],
-	["tcork1080", 2, 4, "Triple Cork 1080", "trois saltos et trois tours"], ["tcork1440", 2, 4, "Triple Cork 1440", "trois saltos et quatre tours"], ["tcork1620", 2, 4, "Triple Cork 1620", "trois saltos et quatre tours et demi"], ["qcork1440", 2, 4, "Quad Cork 1440", "quatre saltos et quatre tours"], ["qcork1800", 2, 4, "Quad Cork 1800", "quatre saltos et cinq tours"],
+	["tcork1080", 2, 4, "Triple Cork 1080", "trois saltos et trois tours"], ["tcork1440", 2, 4, "Triple Cork 1440", "trois saltos et quatre tours"], ["tcork1620", 2, 4, "Triple Cork 1620", "trois saltos et quatre tours et demi"], ["qcork1440", 2, 5, "Quad Cork 1440", "quatre saltos et quatre tours"], ["qcork1800", 2, 5, "Quad Cork 1800", "quatre saltos et cinq tours"],
 	["safety", 3, 0, "Safety", "Espace tenu en l'air"], ["mute", 3, 0, "Mute", "deuxième appui sur Espace, ou en tournant"], ["tail", 3, 1, "Tail", "troisième appui, ou deuxième en tournant"], ["truck", 3, 2, "Truck Driver", "quatrième appui dans le même saut"], ["japan", 3, 0, "Japan", "V tenu en l'air"], ["nose", 3, 1, "Nose", "deuxième appui sur V"], ["blunt", 3, 2, "Blunt", "troisième appui sur V"], ["octo", 3, 3, "Octograb", "quatrième appui sur V dans le même saut"],
 	["deuxgrabs", 3, 1, "Deux grabs", "deux grabs différents en un seul saut"], ["troisgrabs", 3, 2, "Trois grabs", "trois grabs différents en un seul saut"], ["cinqgrabs", 3, 4, "Cinq grabs", "cinq grabs différents en un seul saut : Espace et V"], ["360grab", 3, 1, "360 + grab", "attraper le ski pendant le tour"], ["saltograb", 3, 1, "Salto + grab", "attraper le ski la tête en bas"], ["720grab", 3, 2, "720 + grab", "deux tours et un grab"],
 	["1080deux", 3, 3, "1080 + deux grabs", "trois tours et deux grabs différents"], ["1440deux", 3, 4, "1440 + deux grabs", "quatre tours et deux grabs différents"], ["dcorkdeux", 3, 3, "Double Cork + deux grabs", "deux saltos, au moins deux tours, deux grabs"], ["tcorkgrab", 3, 4, "Triple Cork + grab", "trois saltos, au moins trois tours, un grab"],
 	["sw", 4, 0, "Décollage en arrière", "sauter en skiant en arrière : au moins 5 m"], ["sw180", 4, 0, "Switch 180", "parti en arrière, reçu en avant"], ["sw360", 4, 1, "Switch 360", "parti et reçu en arrière"], ["sw540", 4, 2, "Switch 540", "un tour et demi, parti en arrière"], ["swsalto", 4, 2, "Switch salto", "un salto, parti en arrière"],
 	["sw720", 4, 2, "Switch 720", "deux tours, parti et reçu en arrière"], ["sw900", 4, 3, "Switch 900", "deux tours et demi, parti en arrière"], ["sw1260", 4, 3, "Switch 1260", "trois tours et demi, parti en arrière"], ["sw1620", 4, 4, "Switch 1620", "quatre tours et demi, parti en arrière"],
-	["swcork720", 4, 3, "Switch Cork 720", "un salto et deux tours, parti en arrière"], ["swdcork1080", 4, 4, "Switch Double Cork 1080", "deux saltos et trois tours, parti en arrière"], ["swtcork1440", 4, 4, "Switch Triple Cork 1440", "trois saltos et quatre tours, parti en arrière"],
+	["swcork720", 4, 3, "Switch Cork 720", "un salto et deux tours, parti en arrière"], ["swdcork1080", 4, 4, "Switch Double Cork 1080", "deux saltos et trois tours, parti en arrière"], ["swtcork1440", 4, 5, "Switch Triple Cork 1440", "trois saltos et quatre tours, parti en arrière"],
 	["box", 5, 0, "50-50 sur box", "tout droit jusqu'au bout"], ["slidebox", 5, 0, "Slide sur box", "← ou → : skis en travers"], ["sliderail", 5, 0, "Slide sur rail", "sur la barre fine"], ["swap", 5, 1, "Swap", "changer de côté sur le rail"], ["swap2", 5, 2, "Double swap", "changer deux fois de côté"], ["swap3", 5, 3, "Triple swap", "changer trois fois de côté"], ["swrail", 5, 1, "Rail en arrière", "monter sur un rail ou un box en arrière"],
 	["in180", 5, 1, "180 in", "arriver sur le rail en tournant"], ["in270", 5, 2, "270 in", "trois quarts de tour, puis le rail"], ["in450", 5, 3, "450 in", "un tour et quart, puis le rail"], 
 	["out270", 5, 2, "270 out", "sauter du rail skis en travers, trois quarts de tour"], ["out450", 5, 3, "450 out", "sauter du rail skis en travers, un tour et quart"], ["saltout", 5, 3, "Salto out", "un salto en sautant d'un rail ou d'un box"],
@@ -65,10 +65,18 @@ func count(fam := -1, list := LIST) -> Vector2i:      # (réussies, en tout) ; l
 
 func total() -> int: return count().x + count(-1, EXPLOITS).x      # figures et exploits : ce qui débloque des masques
 static func exploit(k: String) -> bool: return EXPLOITS.any(func(e): return e[0] == k)
-## combien une figure se fête, selon sa difficulté : 0 (180, 360), 1 (Backflip, 720), 2 (Cork 720, 1080, Double Backflip), 3 (Double Cork 720, 1440, Triple Backflip), 4 (Triple Cork 1080 et au-delà, 2160)
-const PALIERS := [400, 1200, 2400, 4000]
-const TEINTES := [Color(1, 1, 1), Color(1.0, 0.94, 0.66), Color(1.0, 0.80, 0.30), Color(1.0, 0.60, 0.22), Color(1.0, 0.42, 0.56)]      # du blanc au rose du soir sur les sommets
+## combien une figure se fête, selon sa difficulté : 0 (180, 360), 1 (Backflip, 720), 2 (Cork 720, 1080, Double Backflip), 3 (Double Cork 720, 1440, Triple Backflip), 4 (Triple Cork 1080 et au-delà, 2160), 5 : légendaire (Quad Cork 1800, 2880 avec un grab, Triple Cork 1440 en arrière avec un grab)
+const PALIERS := [400, 1200, 2400, 4000, 6400]
+const TEINTES := [Color(1, 1, 1), Color(1.0, 0.94, 0.66), Color(1.0, 0.80, 0.30), Color(1.0, 0.60, 0.22), Color(1.0, 0.42, 0.56), Color(0.50, 0.96, 0.92)]      # du blanc au rose du soir sur les sommets, puis une aurore boréale pour les légendaires
 static func niveau(pts: int) -> int: return PALIERS.filter(func(p): return pts >= p).size()
+
+## la même chose d'après le seul nom (figure d'un ami, dont on ne reçoit que le nom) : même calcul que Skier.trick, sans les grabs
+static func niveau_nom(t: String) -> int:
+	var deg := 0; for mot in t.split(" "): if mot.is_valid_int(): deg = maxi(deg, int(mot))
+	var fl := 1 if ["flip", "Cork", "Misty", "Rodeo", "Salto"].any(func(x): return t.contains(x)) else 0
+	if fl > 0: for i in 4: if t.contains(["Double ", "Triple ", "Quad ", "Quintuple "][i]): fl = i + 2
+	var pts := float(maxi(0, 1000 * fl - 400) + deg + maxi(0, deg - 360) / 2 + maxi(0, deg - 900))
+	return niveau(roundi(pts * (1.1 if t.contains("Rodeo") else 1.0) * (1.35 if t.contains("Rewind") else 1.0) * (1.3 if t.contains("Late") else 1.0) * (1.2 if t.contains("Switch") else 1.0)))
 
 static func nom(k: String) -> String:
 	for e in LIST + EXPLOITS: if e[0] == k: return e[3]

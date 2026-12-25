@@ -26,6 +26,7 @@ class Ami:
 	var ecart := INF                   # notre horloge moins la sienne, au trajet le plus rapide
 	var pos := Vector3.ZERO
 	var cap := 0.0
+	var vel := Vector3.ZERO
 	var vu := -1.0                     # dernière pose reçue
 
 var etat := "seul"                     # seul, ouvre, invite, rejoint, ami
@@ -309,7 +310,7 @@ func montrer(cam: Vector3) -> void:
 		var u := 1.0 if q.t <= p.t else clampf((t - p.t) / (q.t - p.t), 0.0, 1.0)
 		var plus := clampf(t - q.t, 0.0, 0.25)                      # paquet en retard : il continue sur sa lancée, un quart de seconde
 		var o: Vector3 = (p.pos as Vector3).cubic_interpolate(q.pos, p.pos - p.vel * (q.t - p.t), q.pos + q.vel * (q.t - p.t), u) + q.vel * plus
-		var r: Quaternion = (p.rot as Quaternion).slerp(q.rot, u); a.pos = o; var f := Basis(r).z; a.cap = atan2(f.x, f.z)
+		var r: Quaternion = (p.rot as Quaternion).slerp(q.rot, u); a.pos = o; a.vel = (p.vel as Vector3).lerp(q.vel, u); var f := Basis(r).z; a.cap = atan2(f.x, f.z)
 		a.corps.global_transform = Transform3D(Basis(r), o); var d := cam.distance_to(o)
 		a.badge.visible = d > 3.5 and d < 1500.0; a.badge.global_position = o + Vector3(0, 2.05 + d * 0.012, 0)
 		a.corps.visible = d < 1200.0

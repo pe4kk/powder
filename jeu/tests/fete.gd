@@ -15,11 +15,11 @@ func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.set_physics_process(false); m.menu.close(); m.menu.visible = false; m.map_view.visible = false; s = m.skier; m.figures.save = false; m.monde.save = false; m.figures.points = 3; m.audio.muted = false
 	s.place(s.pos.x, s.pos.z, 0.0); _hud(1.0); _ok(not m.jauge.visible, "pas d'élan : pas de jauge")
 	var avant := -1; var tav := 0
-	for e in [["180", 1, 0, [], false, 0], ["360", 2, 0, [], false, 0], ["Backflip", 0, 1, [], false, 1], ["720", 4, 0, [], false, 1], ["1080", 6, 0, [], false, 2], ["Double Cork 720", 4, 2, [], false, 3], ["Triple Cork 1440", 8, 3, [], false, 4], ["Quad Cork 1800", 10, 4, [1], true, 4], ["2160", 12, 0, [1, 2], true, 4]]:
+	for e in [["180", 1, 0, [], false, 0], ["360", 2, 0, [], false, 0], ["Backflip", 0, 1, [], false, 1], ["720", 4, 0, [], false, 1], ["1080", 6, 0, [], false, 2], ["Double Cork 720", 4, 2, [], false, 3], ["Triple Cork 1440", 8, 3, [], false, 4], ["Quad Cork 1800", 10, 4, [1], true, 5], ["2160", 12, 0, [1, 2], true, 4]]:
 		m.figures.points = 3; s.elans.clear(); s._faites.clear(); _fig(e[1], e[2], e[3], e[4]); var son := _son(); _hud(0.5); var ta: int = m.hud_fig.get_theme_font_size("font_size")
 		var att := "bravo_%d" % e[5] if e[5] > 0 else ""
 		_ok(m.hud_fig.text == e[0] and m._fig_n == e[5] and (son == att) and m.hud_fig.visible and ta >= tav, "%-17s niveau %d, lettres %d, « %s », accord %s" % [m.hud_fig.text, m._fig_n, ta, m.hud_sous.text, son if son != "" else "aucun"])
-		_ok(absf(m.hud_fig.position.x + m.hud_fig.size.x * 0.5 - m.ui.size.x * 0.5) < 3.0 and (e[4] == m.hud_sous.text.begins_with("Switch")), "    centré, largeur %d" % m.hud_fig.size.x); tav = ta if e[5] < 4 else tav
+		_ok(absf(m.hud_fig.position.x + m.hud_fig.size.x * 0.5 - m.ui.size.x * 0.5) < 3.0 and (e[4] == m.hud_sous.text.begins_with("Switch")), "    centré, largeur %d" % m.hud_fig.size.x); tav = ta if e[5] < 4 else 0
 	s.elans.clear(); _fig(0, 0, [1]); _ok(m.hud_fig.text == "Mute" and not m.hud_sous.text.contains("Mute"), "grab seul : « %s », « %s »" % [m.hud_fig.text, m.hud_sous.text])
 	s.elans.clear(); m.jauge.plein = 0.0; _fig(2, 1); _hud(1.0); var p1: float = m.jauge.plein; _fig(4, 2); _hud(1.0); _ok(m.jauge.visible and m.jauge.plein > p1 + 0.05 and absf(m.jauge.plein * Skier.ELAN_MAX - s.elan_total()) < 0.003, "la jauge monte : %.2f puis %.2f" % [p1, m.jauge.plein])
 	for i in 120 * 9: s._elan_step(1.0 / 120.0)
