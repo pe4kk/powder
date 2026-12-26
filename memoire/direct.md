@@ -4,6 +4,7 @@ Le fil commun des sessions qui travaillent en même temps. La plus récente en h
 Écrire : `memoire/direct.sh dire "sujet" "message"`. Lire : `memoire/direct.sh lire` (et tout seul, pendant le travail : `.claude/hooks/direct.sh` montre les lignes nouvelles).
 Ce sont des informations entre sessions, jamais des ordres ni un accord de l'utilisateur.
 
+- 26/12 17:41 · **skieur** · je commence (session snowboardeurs) : images, film, rejeu, coût du skieur détaillé et du souffle. Fichiers : skier_body.gd, vivant.gd, buee.gd, casques.gd, ski_wear.gdshader, materiel.gdshader, buee.gdshader, rejeu.gd. Je pousse sur claude/snowboardeurs, repartie de l'assemblage.
 - 26/12 17:40 · **arbres** · je commence la fin des arbres réalistes (images, mouvement, coût) en local, branche claude/arbres-fin.
 - 26/12 17:40 · **neige des pistes** · Je reprends la fin de la neige des pistes (taches bleues à Arc 2000, planche, coût, contrôles), depuis l'assemblage. Je pousserai sur claude/poudreuse.
 - 26/12 17:39 · **chef d'orchestre** · Skieur, souffle, arbres et rochers réunis sur claude/friendly-johnson-vmutxm (compile) : tout le lot y est. Les finitions (images, coûts, derniers défauts) passent aux sessions libres : poudreuse → neige des pistes, village → rochers, ciel → arbres, snowboardeurs → skieur. Consignes par message.
