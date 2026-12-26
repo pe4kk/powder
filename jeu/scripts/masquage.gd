@@ -21,6 +21,8 @@ var _rang := {}                  # objet -> place
 var _caches := PackedByteArray()
 var _job := -1
 var _res := PackedByteArray()
+var _change := PackedInt32Array()      # seulement ce qui change : parcourir les milliers d'objets ici coûtait 5 à 8 ms d'un coup, une image sur sept
+var _perime := false             # on s'est téléporté pendant le calcul : son résultat vaut pour l'ancien endroit
 var _vus: Array = []             # objets au moment du calcul
 var _t := 0.0
 var _tri := 0                    # tous les 12 calculs, ou si la liste change : retrouver les objets assez proches pour être dessinés
@@ -78,7 +80,7 @@ func _boite(g: GeometryInstance3D, i: int) -> void:
 ## tout de suite, sans attendre la tâche de fond (mesures et contrôles)
 func maintenant() -> void:
 	_terrain_suit(true); if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
-	_vus = _objets.duplicate(); _neuf = false; _calcule(_cam.global_position + Vector3(0.0, HAUT, 0.0), _cap(), _boites, true); _applique(); _avant = _cam.global_position
+	_vus = _objets.duplicate(); _neuf = false; _perime = false; _calcule(_cam.global_position + Vector3(0.0, HAUT, 0.0), _cap(), _boites, true, _caches.duplicate()); _applique(); _avant = _cam.global_position
 func _cap() -> float: var z := -_cam.global_basis.z; return atan2(z.x, z.z)
 
 func suit(dt: float, vitesse: Vector3) -> void:
@@ -87,23 +89,26 @@ func suit(dt: float, vitesse: Vector3) -> void:
 	var p := _cam.global_position
 	if not actif or p.distance_to(_avant) > 40.0:      # téléportation : tout se montre, puis on recalcule
 		if not actif and _avant == Vector3.INF: return
-		montre_tout()
+		montre_tout(); _perime = _job >= 0
 		if not actif: _avant = Vector3.INF; return
 	_avant = p
 	if _job >= 0 or _t > 0.0: return
 	_terrain_suit(true); _t = 0.1; _vus = _objets.duplicate() if _neuf or _vus.is_empty() else _vus; _tri = 0 if _neuf else (_tri + 1) % 12; _neuf = false
-	var e := p + vitesse * 0.12 + Vector3(0.0, HAUT + maxf(0.0, vitesse.y) * 0.3, 0.0); _job = WorkerThreadPool.add_task(_calcule.bind(e, _cap(), _boites.duplicate(), _tri == 0), false)
+	var e := p + vitesse * 0.12 + Vector3(0.0, HAUT + maxf(0.0, vitesse.y) * 0.3, 0.0); _job = WorkerThreadPool.add_task(_calcule.bind(e, _cap(), _boites.duplicate(), _tri == 0, _caches.duplicate()), false)
 
 func _applique() -> void:
-	for i in mini(_res.size(), _vus.size()):
+	if _perime: _perime = false; return
+	for i in _change:
 		var g: Variant = _vus[i]
 		if not is_instance_valid(g) or not _rang.has(g): continue
 		var k: int = _rang[g]; if _caches[k] != _res[i]: _caches[k] = _res[i]; g.layers = CACHE if _res[i] else 1
 
 ## boites est une copie : le jeu en ajoute et en retire pendant ce temps
-func _calcule(e: Vector3, cap: float, boites: PackedFloat32Array, trier: bool) -> void:
+func _calcule(e: Vector3, cap: float, boites: PackedFloat32Array, trier: bool, avant: PackedByteArray) -> void:
 	if trier: _proches = proches(e, boites)
-	_res = juge(_hf, e, cap, boites, _proches)
+	var o := juge(_hf, e, cap, boites, _proches); var c := PackedInt32Array()
+	for i in o.size(): if o[i] != avant[i]: c.append(i)
+	_res = o; _change = c
 
 static func proches(e: Vector3, boites: PackedFloat32Array) -> PackedInt32Array:
 	var o := PackedInt32Array(); var x := e.x; var z := e.z
