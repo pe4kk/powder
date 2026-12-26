@@ -31,7 +31,7 @@ func _initialize() -> void:
 	dit(o.is_empty(), "parti entre les lignes : %s" % [o])
 	var lu := Radar.new(m.core, m.station, m.font_bold); dit(absf(lu.record - v1) < 0.02, "relu : %.2f pour %.2f" % [lu.record, v1]); lu.free()
 	# droit dans le tableau : il arrête
-	var w := Vector2(-Radar.SENS.y, Radar.SENS.x); var t: Vector2 = Radar.HAUT + Radar.SENS * (Radar.LONG + Radar.TABLEAU[0]) + w * Radar.TABLEAU[1]; var h: Vector2 = t - Radar.SENS * 12.0; m.skier.place(h.x, h.y, atan2(Radar.SENS.x, Radar.SENS.y)); m.skier.vel = Vector3(Radar.SENS.x, -0.4, Radar.SENS.y) * 14.0; var tombe := false
+	var w := Vector2(-Radar.SENS.y, Radar.SENS.x); var t: Vector2 = Radar.HAUT + Radar.SENS * (Radar.LONG + Radar.TABLEAU[0]) + w * Radar.TABLEAU[1]; var h: Vector2 = t - Radar.SENS * 14.0; m.skier.place(h.x, h.y, atan2(Radar.SENS.x, Radar.SENS.y)); m.skier.vel = Vector3(Radar.SENS.x, -0.4, Radar.SENS.y) * 14.0; var tombe := false
 	for q in 240: m.skier.step(1.0 / 120.0, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}); tombe = tombe or m.skier.crash_t > 0.0 or m.skier.wobble > 0.0
 	dit(tombe, "droit dans le tableau : arrêté %s" % tombe)
 	m._figure("", 0); m._radar({"v": 151.3, "avant": 140.0, "record": true}); dit(m.hud_fig.text == "151,3 km/h" and m.hud_sous.text == "Record", "affichage : %s / %s" % [m.hud_fig.text, m.hud_sous.text])
