@@ -6,7 +6,7 @@ extends Node
 
 signal neige_tombe(i: int)       # sapin i, quand la neige quitte la branche
 
-const FORCE := {"gens": 0.25, "galets": 0.32, "cable": 0.17, "paquet": 0.38, "mesange": 0.07, "corneille": 0.09, "cloches": 0.07, "tir": 0.40}      # jamais plus fort que la glisse
+const FORCE := {"gens": 0.25, "galets": 0.32, "cable": 0.17, "paquet": 0.38, "mesange": 0.07, "corneille": 0.11, "cloches": 0.125, "tir": 0.40}      # jamais plus fort que la glisse
 const ENTRE := 2.8               # secondes pour entrer, puis pour sortir
 const SORT := 1.6
 const AVANCE := 2.7              # le roulement est au plus fort 2,7 s après son début : il part avant que le siège n'arrive au pylône
@@ -33,7 +33,7 @@ var _cam := Vector3.INF
 
 func _ready() -> void:
 	for e in [["paquet", 5], ["mesange", 4], ["galets", 6], ["tir", 2]]: _sons[e[0]] = range(e[1]).map(func(i): return load("res://sounds/%s_%d.ogg" % [e[0], i])); _dernier[e[0]] = -1
-	_sons["corneille"] = range(4).map(func(i): return load("res://sounds/bird_%d.wav" % i)); _dernier["corneille"] = -1; _sons["cloches"] = [load("res://sounds/bells_0.wav")]; _dernier["cloches"] = -1
+	_sons["corneille"] = range(4).map(func(i): return load("res://sounds/bird_%d.ogg" % i)); _dernier["corneille"] = -1; _sons["cloches"] = [load("res://sounds/bells_0.ogg")]; _dernier["cloches"] = -1
 	_voix = _lecteur("terrasse", 0.55); _cable = _lecteur("remontee", 0.5); _evt = _lecteur("", 0.8)
 	for i in 2: _galets.append(_lecteur("", 0.6))
 	_dans.tir = randf_range(400.0, 1500.0); _dans.loin = randf_range(12.0, 50.0)

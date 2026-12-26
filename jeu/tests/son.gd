@@ -13,6 +13,7 @@ func _initialize() -> void:
 		var c := {"vmax": 65, "sec": 9.0, "in": {}, "pilot": false}; _start(n, c); m._sync_view(1.0); m._update_camera(1.0, true)
 		await create_timer(0.3).timeout
 		rec.set_recording_active(true)
+		var suivi := FileAccess.open("%s/%s.csv" % [out, n], FileAccess.WRITE); suivi.store_line("t;kmh;sol;piste;carve;derape;presse;lean")      # pour comparer le volume à la vitesse (tools/ecoute.py)
 		var t := 0.0; var last := Time.get_ticks_usec(); var acc := 0.0; var log := ""; var fr := 0; var cost := 0
 		while t < c.sec:
 			await process_frame
@@ -26,16 +27,22 @@ func _initialize() -> void:
 				var i: Dictionary = m._pilot() if c.pilot else {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false}
 				i.merge(c.in, true)
 				if n == "virages": i.steer = sin(t * 1.9) * 0.75
+				if n == "chute" and t > 1.5 and not c.has("tombe"): c.tombe = true; s._crash("Chute", s.vel, s.vel * 0.1)
+				if n == "rail": i.jump = not s.riding and s.grounded and _vers_rail > 0.5 and _bout(c.rail)
 				s.step(1.0 / 120.0, i)
 				for e in s.events:
-					if e in ["crash", "tree", "bump", "branch", "land", "jump", "thud"]: log += " %.1f:%s" % [t, s.crash_msg if e == "crash" else e]
+					if e in ["crash", "tree", "bump", "branch", "land", "jump", "thud", "railon", "assis", "metal", "stagger"]: log += " %.1f:%s" % [t, s.crash_msg if e == "crash" else e]
 			m.crowd.update(dt, s.pos); m._process(dt)
+			suivi.store_line("%.3f;%.1f;%d;%.2f;%.2f;%.2f;%.2f;%.2f" % [t, s.speed() * 3.6, int(s.grounded and s.crash_t <= 0.0), s.on_piste, s.carve, maxf(s.skid, s.brake), m.audio._presse, s.lean])
 			if OS.has_environment("SUIVI") and int(t) != int(t - dt): print("SON   %d s %d km/h étape %d %s" % [int(t), s.speed() * 3.6, m._route_i, s.pos])
 			if c.has("part") and int(t) != int(t - dt): var li = m.audio.lieux; print("LIEU %s %d s, %d km/h : %s %.2f, monde %.2f, pylône %.0f m%s" % [n, int(t), s.speed() * 3.6, li.ici, li.part, li._foule, m.station.lift_near, "" if not li._evt.playing else ", bruit rare %.0f dB" % li._evt.volume_db])
 			var q := Time.get_ticks_usec(); m.audio.update(0.0, s, false, m.station.lift_near, m.crowd.who, m.camera.position); cost += Time.get_ticks_usec() - q
 		rec.set_recording_active(false); rec.get_recording().save_to_wav("%s/%s.wav" % [out, n])
 		print("SON %-10s fin %d km/h, piste %.1f, %d i/s, calcul du son %.3f ms/image, %s" % [n, s.speed() * 3.6, s.on_piste, fr / t, cost / 1000.0 / fr, log.left(160)])
 	quit()
+
+var _vers_rail := 0.0
+func _bout(r: Dictionary) -> bool: var u: float = (Vector2(s.pos.x, s.pos.z) - r.o).dot(r.f); return u > -8.5 and u < -2.5
 
 ## Belvédère puis Cachette, prise en route après `skip` secondes
 func _run(c: Dictionary, skip: float) -> void:
@@ -112,4 +119,16 @@ func _start(n: String, c: Dictionary) -> void:
 		"sapin": _find("Sapin", m.forest.xs, m.forest.zs, 20000); c.sec = 4.0
 		"rocher": _find("Rocher", m.rocks.xs, m.rocks.zs, 9000); c.sec = 4.0
 		"piquet": var e: Array = m.station.props.of("JalonG").filter(func(q): return m.core.normal(q.o.x, q.o.z, 6.0).y < 0.997); _toward(Vector2(e[0].o.x, e[0].o.z), 40.0); c.sec = 4.0
+		"chute": c.vmax = 60; _run(c, 78.0); c.sec = 7.0
+		"rail": var r: Dictionary = m.parc.rails[1]; var q: Vector2 = r.o - r.f * 20.0; s.place(q.x, q.y, r.yaw); s.vel = Vector3(r.f.x, 0, r.f.y) * 50.0 / 3.6; c.rail = r; _vers_rail = 1.0; c.sec = 5.0
+		"siege":      # assis sur un siège qui monte, déposé juste sur une place libre
+			var st: Station = m.station
+			for l in st.lines:
+				if not (l.has("places") and l.mms.size() == 5 and not l.tram) or l.half < 500.0: continue
+				var pas: float = l.len / l.n; var i := posmod(roundi((0.3 * l.half - st._t * l.speed) / pas), l.n); var x := fposmod(st.abscisse(l, i, 0.0), l.len); var d: Vector3 = (st.cable(l, x + 0.5) - st.cable(l, x - 0.5)).normalized(); var f := Vector3(d.x, 0, d.z).normalized(); var w := Vector3(f.z, 0, -f.x)
+				var q := st.cable(l, x) + w * st.place_x(l, Station.LIBRES[l.places][st.occupe(i)][0]) + f * Station.PIEDS.z + Vector3(0, Station.PIEDS.y + 0.05, 0); s.place(q.x, q.z, atan2(f.x, f.z)); s._take_off(); s.pos = q; s.vel = f * l.speed + Vector3(0, -0.8, 0); s._rail_no = 0.0
+				for k in 60: st._t += 1.0 / 120.0; s.step(1.0 / 120.0, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}); if not s.assis.is_empty(): break
+				if not s.assis.is_empty(): break
+			print("SON siège : assis ", not s.assis.is_empty()); s.events.clear(); c.sec = 12.0
+		"descente": c.vmax = 95; _run(c, 20.0); c.sec = 75.0
 		"saut": var k: Dictionary = m._kicks[0]; s.place(k.x - sin(k.yaw) * 22.0, k.z - cos(k.yaw) * 22.0, k.yaw); s.vel = Vector3(sin(k.yaw), 0, cos(k.yaw)) * 16.0; c.sec = 5.0

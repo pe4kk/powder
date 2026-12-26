@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Tous les sons refaits
+
+- Vraies prises de ski (CC0) : glisse en couches selon la vitesse et la neige, virages qui suivent l'appui, dérapage qui s'éteint, poudreuse feutrée, réceptions choisies selon la force, corps qui glisse pendant une chute, air pendant les sauts, câble sur le télésiège. Plus de notes qui tintent. Outil `tools/ecoute.py`.
+- Son avis sur la vidéo : mitigé sur certains, à installer pour juger en jeu. Anciens sons gardés dans la version `fc3e9c7` (marche à suivre dans `CLAUDE.md`).
+
 ## 2026-12-26 · Matin, midi, nuit de pleine lune, heure affichée
 
 - **Lumières** : matin (9 h 30), midi et nuit (21 h, pleine lune, étoiles, village allumé) en plus des quatre d'avant, rangées dans l'ordre de la journée, avec leur heure. Ombres des montagnes recalculées pour le matin et midi. L'heure qui avance va maintenant du matin au crépuscule ; la nuit reste fixe.
