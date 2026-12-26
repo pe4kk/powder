@@ -564,7 +564,7 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("reset") and not menu.visible and not map_view.visible and not bench.on: _restart()
 		if Input.is_action_just_pressed("camera") and not menu.visible and not map_view.visible: cam_mode = (cam_mode + 1) % 3; _message(["Caméra proche", "Caméra large", "Première personne"][cam_mode], 1.0)
 		var frozen := menu.visible or map_view.visible
-		var hold := frozen or slalom.state == "count" or spect.on()
+		var hold := frozen or slalom.state == "count" or spect.on(); _attend = hold
 		var inp := {
 			"steer": _steer_axis(dt), "tuck": Input.get_action_strength("tuck"),
 			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"), "grab2": Input.is_action_pressed("grab2"),
@@ -577,7 +577,8 @@ func _process(dt: float) -> void:
 				_p0 = [skier.pos, skier.yaw, skier.lean, skier.flip]
 				station.avance = dt - acc + STEP; skier.step(STEP, inp); slalom.step(STEP, skier); acc -= STEP
 			_track_run(dt)
-		_sync_view(acc / STEP if not hold else 1.0)
+		var porte := hold and reseau.ensemble() and _porte(dt)
+		_sync_view(acc / STEP if not hold or porte else 1.0)
 		if not frozen:
 			slalom.frame(dt)
 			if not args.has("shot"):
@@ -630,7 +631,7 @@ func _process(dt: float) -> void:
 		if not args.has("side"):
 			_update_body(dt)
 			if not hold and not bench.on: rejeu.note(dt)
-			if spect.on(): _ensemble(vrai); _vu_par = true
+			if spect.on(): station.update(dt, camera.position); _ensemble(vrai); _vu_par = true      # les sièges d'abord : l'ami y est assis
 			if spect.on(): spect.image(dt)
 			if not spect.on(): _update_camera(dt, false)
 		masquage.suit(dt, spect.ami().vel if spect.on() else skier.vel)
@@ -642,7 +643,7 @@ func _process(dt: float) -> void:
 		Mood.sea(int(args.get("mood", menu.opts.mood)), camera.position.y)
 		audio.slow = _rate
 		audio.update(dt, skier, frozen, station.lift_near, crowd.who, camera.position)
-	if not (menu.visible and menu.page != "home") and not map_view.visible: station.update(dt, camera.position)
+	if not _vu_par and (reseau.ensemble() or not (menu.visible and menu.page != "home") and not map_view.visible): station.update(dt / _rate if reseau.ensemble() else dt, camera.position)      # à plusieurs, les remontées ne s'arrêtent jamais
 	var fs := clampf((skier.speed() - 6.0) / 22.0, 0.0, 1.0)
 	flakes.global_position = camera.position + skier.vel * 0.45; flakes.speed_scale = _rate
 	(flakes.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("vel", skier.vel)
@@ -1131,7 +1132,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 		camera.fov = lerpf(camera.fov, 86.0 + minf(8.0, sp * 0.25), 1.0 if snap else minf(1.0, dt * 2.0))
 		return
 	elif not skier.assis.is_empty():                              # sur le siège : du côté opposé aux pylônes ; de trois quarts arrière, ou de trois quarts avant quand des passagers le cacheraient, droit derrière et basse près des gares, pour passer sous la coque avec lui
-		var sg := skier.assis; var gare := maxf(1.0 - smoothstep(4.0, 16.0, sg.s), smoothstep(sg.l.half - 22.0, sg.l.half - 11.0, sg.s)); var but := 0.3 if sg.s > sg.l.half - 34.0 or sg.s < 8.0 else (2.25 if station.occupe(sg.i) > 0 and sg.x > -0.7 * (sg.l.places - 1) * 0.5 else 1.12)
+		var sg := skier.assis; var gare := maxf(1.0 - smoothstep(4.0, 16.0, sg.s), smoothstep(sg.l.half - 22.0, sg.l.half - 11.0, sg.s)); var but := 0.3 if sg.s > sg.l.half - 34.0 or sg.s < 8.0 else (2.25 if (station.occupe(sg.i, sg.l, sg.s) > 0 or station.prise(sg.l, sg.i)) and sg.x > -0.7 * (sg.l.places - 1) * 0.5 else 1.12)
 		if sg.t < 0.1: _tour = 0.3
 		_tour = but if snap else _tour + (but - _tour) * minf(1.0, dt * 0.9)
 		var fs := Vector3(sin(skier.assis.yaw), 0, cos(skier.assis.yaw)); var out := (-fs).rotated(Vector3.UP, _tour + look_off.x); var d := (3.9 if cam_mode == 0 else 9.0) * cam_zoom; var up := lerpf(2.0 if cam_mode == 0 else 3.6, 1.5, gare) + look_off.y * -3.0; d = lerpf(d, minf(d, 3.6), gare)
@@ -1553,6 +1554,7 @@ func _brancher_reseau() -> void:
 	reseau = Reseau.new(); reseau.police = font_bold; add_child(reseau); menu.reseau = reseau; menu.chez.connect(_retrouver)
 	reseau.horloge = func(): return station._t
 	reseau.regle = func(h: float): station.regler(h)
+	reseau.gare = station; station.cache = func() -> bool: return menu.visible and menu.page != "home" or map_view.visible or _fade.color.a > 0.9
 	rejeu = Rejeu.new(); rejeu.m = self; add_child(rejeu)
 	spect = Spectateur.new(); spect.m = self; add_child(spect); spect.nom = _label(40, Color.WHITE, police); spect.nom.visible = false; ui.add_child(spect.nom)
 	reseau.annonce.connect(_nouvelle)
@@ -1574,12 +1576,12 @@ func _se_presenter() -> void:
 	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, int(menu.opts.get("skis", 0)), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1)), body.porte])
 
 func _ensemble(dt: float) -> void:
-	reseau.update(dt)
+	reseau.update(dt); reseau.siege(skier)
 	if _find_t < 0.6 and not _dits.is_empty() and not menu.visible: _tell(_dits.pop_front(), 3.0)
 	if not reseau.ensemble():
 		if not map_view.amis.is_empty(): map_view.amis = []; mini_map.amis = []; map_view.voir_amis(); mini_map.queue_redraw()
 		return
-	if not bench.on: reseau.envoyer(dt, body, Vector3.ZERO if menu.visible or map_view.visible else skier.vel)
+	if not bench.on: reseau.envoyer(dt, body, Vector3.ZERO if _attend and skier.assis.is_empty() else skier.vel)
 	reseau.montrer(spect.ami().pos if spect.on() else camera.global_position); _traces_amis()
 	var l := []
 	for a: Reseau.Ami in reseau.amis.values(): if not a.poses.is_empty(): l.append([Vector2(a.pos.x, a.pos.z), a.cap, a.nom])
@@ -1598,11 +1600,12 @@ func _regarder(i := 0) -> void:
 ## revoir son saut (rejeu.gd)
 var rejeu: Rejeu
 ## sur un siège, on continue de monter pendant que le jeu attend (rejeu, menu à plusieurs) : le siège, lui, ne s'arrête pas
-func _porte(dt: float) -> void:
-	if skier.assis.is_empty(): return
+var _attend := false                   # le joueur ne skie pas : menu, plan, spectateur, rejeu
+func _porte(dt: float) -> bool:
+	if skier.assis.is_empty(): return false
 	acc += dt
 	while acc >= STEP: _p0 = [skier.pos, skier.yaw, skier.lean, skier.flip]; station.avance = dt - acc + STEP; skier.step(STEP, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "grab2": false, "flip": 0.0}); acc -= STEP
-	_sync_view(acc / STEP); _update_body(dt)
+	return true
 
 ## se retrouver à côté d'un ami : juste derrière lui, tourné comme lui
 func _retrouver(id: int) -> void:

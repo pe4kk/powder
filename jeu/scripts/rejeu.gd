@@ -176,7 +176,9 @@ func image(vrai: float) -> void:
 	var av := t; var dt := minf(vrai, 0.08); _vit = move_toward(_vit, LENT if lent else 1.0, dt * 3.0); t += dt * _vit
 	if t >= fin: sort(); return
 	var w := dt if m.reseau.ensemble() else dt * _vit      # le monde continue autour, au ralenti lui aussi ; à plusieurs, jamais
-	pose(t); m._porte(w); m.crowd.update(w, m.skier.pos); m._traces_foule(); m._ensemble(vrai)
+	pose(t); m._attend = true
+	if m._porte(w): m._sync_view(m.acc / m.STEP); m._update_body(w)      # assis, notre siège continue de monter
+	m.crowd.update(w, m.skier.pos); m._traces_foule(); m.station.update(w, m.camera.position); m._ensemble(vrai)
 	_filme(dt * _vit, dt <= 0.0)
 	# gerbes, ombre de la montagne et bruits : les mêmes fonctions qu'en jeu, le temps de cette image, avec l'état d'alors
 	var s0: Skier = m.skier; var b0: SkierBody = m.body; var p0: Vector3 = m.v_pos; var l0: float = m._laboure; var e0: Array[String] = s0.events; var c: Camera3D = m.camera
@@ -189,7 +191,7 @@ func image(vrai: float) -> void:
 	m.audio.slow = _vit; m.audio.update(dt, o, false, m.station.lift_near, m.crowd.who, c.position)
 	m.flakes.global_position = c.position + o.vel * 0.45; m.flakes.speed_scale = _vit; (m.flakes.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("vel", o.vel); m.flakes.amount_ratio = 0.15 + 0.85 * clampf((o.speed() - 6.0) / 22.0, 0.0, 1.0)
 	m.skier = s0; m.body = b0; m.v_pos = p0; m._laboure = l0; s0.events = e0; s0.events.erase("metal")
-	Mood.sea(int(m.args.get("mood", m.menu.opts.mood)), c.position.y); m.station.update(w, c.position); m.terrain.update(c.position); m.rocks.suit(c.position); m.voie.update(dt, centre); m.frames += 1
+	Mood.sea(int(m.args.get("mood", m.menu.opts.mood)), c.position.y); m.terrain.update(c.position); m.rocks.suit(c.position); m.voie.update(dt, centre); m.frames += 1
 
 func _bruit(e: Array) -> void:
 	var a: SkiAudio = m.audio; var f: float = e[1]

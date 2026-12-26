@@ -128,6 +128,7 @@ Deux plongeons raides donnent l'élan, avant les premiers sauts et après les ra
 - **Télésièges** : on s'assoit sur un siège qui monte. Le plus simple : grimper sur le **quai de neige** de la gare du bas, s'arrêter sur la ligne rouge face à la montée, le siège suivant cueille le skieur (un toutes les 5 s).
   On peut aussi sauter dessus en route. Il faut être à peu près en face d'une place libre et ne pas arriver trop vite ; sinon le siège passe, sans chute. **Espace** pour descendre quand on veut ; en haut, le skieur se lève et repart tout seul.
   Réglages : `PRISE` et `_assoir` (`skier.gd`), quais : `_quai` (`station.gd`, `QUAIS := false` les retire). Contrôle : `DUREE=900 tests/banc.sh telesiege [quai|prise|montee|saut]` ; images : `tests/telesiege_img.gd`.
+  **À plusieurs**, on peut monter côte à côte sur le même siège : les sièges de tous marchent à l'heure de celui qui invite (`TOP`/`TOC` dans `reseau.gd`, rattrapage de 10 % au plus dans `Station._accorde`), un siège sur deux part vide, une place prise ne l'est qu'une fois. L'ami assis est posé sur notre siège, pas là où le réseau le dit. Contrôle : `DUREE=500 tests/banc.sh siege_deux`.
 - Les points de tout le passage s'additionnent, avec un record.
 - **Ralenti** léger sur les grosses figures (salto, plus d'un tour, ou presque un tour avec un grab), seulement au snowpark. Réglages → « Ralenti au snowpark ».
 

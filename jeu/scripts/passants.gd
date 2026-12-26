@@ -435,7 +435,7 @@ func _file(k: int) -> void:
 	if (Vector2(u.pos.x, u.pos.z) - but).dot(w) * px < 0.0: px = -px
 	but += w * px; var trajet := Vector2(u.pos.x, u.pos.z).distance_to(but) / PATINE + 0.7; var s1 := _bout(l, but)
 	for i in l.n:
-		if station.occupe(i) != 0: continue
+		if i % 5 != 4 or station.prise(l, i): continue
 		var e := fposmod(s1 - station.abscisse(l, i, s1), l.len) / float(l.speed)
 		if e > trajet and e < trajet + 0.35: u.siege = i; u.px = px; u.ligne = l; q.remove_at(0); _va(u, [but.x, but.y, atan2(ax.x, ax.y)]); u.set_meta("s1", s1); return
 
@@ -457,7 +457,9 @@ func _patine(u: Un, dt: float) -> void:
 
 ## assis, il monte avec le siège ; loin d'ici, il n'est plus notre affaire
 func _monte(u: Un, _dt: float) -> void:
-	var l := u.ligne; var s := station.abscisse(l, u.siege, u.get_meta("s1")); u.set_meta("s1", s); var k := station._sur(l, s); var T := Transform3D(l.turn[k], station.cable(l, s)); var but := T * Transform3D(Basis.from_scale(Vector3.ONE * u.size), Vector3(u.px, Station.PIEDS.y, Station.PIEDS.z))
+	var l := u.ligne; var av: float = u.get_meta("s1"); var s := station.abscisse(l, u.siege, av); u.set_meta("s1", s)
+	if not u.fin and (absf(s - av) > 8.0 or station.prise(l, u.siege, u.px)): _parti(u); if absf(s - av) > 8.0: u.f = 0.0; return      # un ami a pris sa place, ou l'heure des sièges vient d'être réglée
+	var k := station._sur(l, s); var T := Transform3D(l.turn[k], station.cable(l, s)); var but := T * Transform3D(Basis.from_scale(Vector3.ONE * u.size), Vector3(u.px, Station.PIEDS.y, Station.PIEDS.z))
 	var de: Transform3D = u.get_meta("de"); u.n.transform = de.interpolate_with(but, smoothstep(0.0, 0.45, u.t)) if u.t < 0.45 else but; u.pos = u.n.position
 	if s > l.half - 12.0: _parti(u)                          # sous la gare d'arrivée
 	if u.fin and u.f <= 0.0: u.ligne.pris.erase(u.siege)
