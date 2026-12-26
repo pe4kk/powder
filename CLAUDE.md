@@ -5,15 +5,16 @@ conversation Claude Code ouverte sur ce dépôt. Projet personnel : l'utilisateu
 
 ## Tenir la mémoire à jour (obligatoire, plusieurs conversations travaillent en parallèle)
 
-Trois fichiers, trois rôles :
+Quatre fichiers, quatre rôles :
 
 | Fichier | Contenu | Quand l'écrire |
 |---|---|---|
 | `CLAUDE.md` (ici) | ce qui est vrai maintenant : règles, décisions, technique, reste à faire | dès qu'une décision, une règle ou l'architecture change |
 | `memoire/chantiers.md` | qui travaille sur quoi **en ce moment** | au début et à la fin de chaque chantier |
+| `memoire/direct.md` | le fil commun, en direct, des sessions qui travaillent en même temps (demandé le 2026-12-26) | en commençant, à chaque étape utile aux autres, en finissant : `memoire/direct.sh dire "sujet" "message"` |
 | `memoire/journal.md` | une entrée courte par travail terminé, la plus récente en haut | dans le **même commit** que le travail |
 
-1. **Au début** : lire ces trois fichiers dans leur version de `origin/main` (un script de démarrage affiche les deux derniers).
+1. **Au début** : lire ces fichiers dans leur version de `origin/main` (un script de démarrage affiche les deux derniers).
 2. **Avant de coder** : inscrire son chantier dans `memoire/chantiers.md`, avec les fichiers touchés, et pousser tout de suite.
    Si un autre chantier touche les mêmes fichiers, le dire à l'utilisateur avant de commencer.
 3. **À chaque demande ou remarque de l'utilisateur** qui vaut pour la suite : l'écrire ici aussitôt, sous forme de règle.
@@ -194,6 +195,8 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - Essais automatiques : `Relais.coupe = true` pour ne pas aller sur Internet ; `-- --relais=ws://…` pour passer par un relais (`relais/README.md`).
 - Corps qui tombe (`ragdoll.gd`) : `_joints` (limites des articulations), `_epaisseurs` (le corps ne se traverse pas), `_solids` (obstacles), `_reflexes`. Contrôle : `tests/banc.sh articulations`, à relancer après tout changement ; 0,24 défaut durable par chute le 2026-12-25 (5,3 avant).
 - Après une chute filmée en mode test (`--choc`), Godot peut planter en quittant : connu, sans effet en jeu.
+
+- Regarder le jeu : `tests/vues.sh sortie "nom:x,z,cap,ambiance,secondes,caméra[,mode[,vitesse[,nb,pas]]];…"` (vraie boucle du jeu, qualité Haute, touches simulées ; mode d'emploi en tête de `tests/vues.gd`).
 
 ### Commandes (depuis `jeu/`)
 
