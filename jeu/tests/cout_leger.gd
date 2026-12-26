@@ -1,0 +1,115 @@
+extends SceneTree
+# cout_leger.gd : coût de l'image en qualité Très légère, comme chez l'ami sans carte graphique : cinq vues, vraie boucle du jeu, touches simulées. Temps processeur du programme par image (avec le rendu logiciel, c'est le dessin ;
+# les autres programmes de la machine ne le faussent pas), et temps du script seul (médiane, pire image). Pour comparer deux versions : alterner les lancements et garder le minimum (cout_leger.sh).
+#   . tests/env.sh; ecran --rendering-method mobile --resolution 1920x1080 --fixed-fps 30 -s tests/cout_leger.gd -- [--lieux=0,1] [--n=16] [--qualite=0] [--sans=ombres,ciel…] [--image=/tmp/x]
+#   --fige : vue figée, chaque famille de --sans coupée tour à tour (celles de perf.gd)
+const LIEUX := [["piste", 377.0, 807.0, -1.75, "schuss"], ["poudreuse", 690.0, 390.0, -1.0, "virages"], ["forêt", 154.0, -1345.0, 0.0, "virages"], ["station", -560.0, -560.0, -2.6, "schuss"], ["panorama", 2716.0, 3330.0, -2.4, "arret"]]
+var m: Node; var dt := 1.0 / 30.0; var scr := PackedFloat32Array()
+## temps de calcul de tous les fils du programme (ms) ; schedstat est mille fois plus fin que /proc/self/stat, mais un fil qui finit en sort : ceux du rendu et du jeu durent toute la partie
+func _used() -> float:
+	var o := 0.0
+	for t in DirAccess.get_directories_at("/proc/self/task"): var f := FileAccess.open("/proc/self/task/%s/schedstat" % t, FileAccess.READ); if f != null: o += float(f.get_line().get_slice(" ", 0)) / 1e6
+	return o
+func _fils() -> Dictionary:
+	var o := {}
+	for t in DirAccess.get_directories_at("/proc/self/task"):
+		var f := FileAccess.open("/proc/self/task/%s/schedstat" % t, FileAccess.READ); var n := FileAccess.open("/proc/self/task/%s/comm" % t, FileAccess.READ)
+		if f != null and n != null: var k := n.get_line().rstrip("0123456789"); o[k] = o.get(k, 0.0) + float(f.get_line().get_slice(" ", 0)) / 1e6
+	return o
+## essais de réglages ; sinon une famille de perf.gd
+func _essai(g: String, h) -> Callable:
+	var e: Environment = m.env
+	if g == "rien2": return func(): pass
+	if g in ["vive", "passants", "wake", "tracks", "monde", "parc", "voie", "chrono", "radar", "vent", "memoire", "traces_foule", "loin"]:
+		var n: Node3D = m.terrain.loin if g == "loin" else m.get(g); if n == null or not n.visible: return func(): pass
+		n.visible = false; return func(): n.visible = true
+	if g == "sol_uni":      # sol sans calcul au pixel : ce que coûte sa couleur
+		var l := []; for q: ShaderMaterial in m.terrain.mats.filter(func(x): return x.shader.code.contains("LEGER")) + [m.terrain.vive]: l.append([q, q.shader])
+		for x in l:
+			if not _uni.has(x[1]): var c: String = x[1].code; var i := c.find("void fragment() {"); var j := c.find("\n}\n", i); var n := Shader.new(); n.code = c.substr(0, i) + "void fragment() { ALBEDO = vec3(0.8); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air; v_sunlit = 1.0; v_sheen = 0.0; v_soft = 1.0; " + c.substr(j); _uni[x[1]] = n
+			x[0].shader = _uni[x[1]]
+		return func(): for x in l: x[0].shader = x[1]
+	if g == "reflets": var a := e.reflected_light_source; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; return func(): e.reflected_light_source = a
+	if g == "ciel_ambiant": var a := e.ambient_light_sky_contribution; e.ambient_light_sky_contribution = 0.0; return func(): e.ambient_light_sky_contribution = a
+	if g == "ombre_loin":
+		var l := []; for q in [[m.terrain.mats, 2], [m.forest._far_mat, 0]]: for i in range(q[1], q[0].size()): if not "shadows_disabled" in q[0][i].shader.code: l.append([q[0][i], q[0][i].shader])
+		var neuf := {}
+		for x in l:
+			if not neuf.has(x[1]): var n := Shader.new(); n.code = _sans_ombre(x[1].code); neuf[x[1]] = n
+			x[0].shader = neuf[x[1]]
+		return func(): for x in l: x[0].shader = x[1]
+	return h._hide(g)
+static func _sans_ombre(c: String) -> String: return c.replace("render_mode ", "render_mode shadows_disabled, ") if "render_mode " in c else c.replace("shader_type spatial;", "shader_type spatial;\nrender_mode shadows_disabled;")
+var _uni := {}
+func _touche(n: String, v: float) -> void:
+	if v > 0.02: Input.action_press(n, v)
+	else: Input.action_release(n)
+func _image() -> void:
+	var a := Time.get_ticks_usec(); m._process(dt); scr.append((Time.get_ticks_usec() - a) / 1000.0); await process_frame
+func _initialize() -> void:
+	Relais.coupe = true; m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
+	m.args["qualite"] = m.args.get("qualite", "0"); m.args["perf"] = "1"; m._apply_options(); m.menu.close(); m._first_run = false; m.rocks.finish(); m.set_process(false)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; seed(7)
+	var n := int(m.args.get("n", "16")); var s: Skier = m.skier; var perf = load("res://tests/perf.gd")
+	for l in String(m.args.get("lieux", "0,1,2,3,4")).split(","):
+		var p: Array = LIEUX[int(l)]; var cap: float = p[3]; if m.args.has("lieu"): var o := String(m.args.lieu).split_floats(","); p = ["ici", o[0], o[1], o[2], "arret"]; cap = o[2]
+		m.aisance.coupe(true); m._depart(Vector3(p[1], 0, p[2]), cap); s.vel = Vector3(sin(cap), 0, cos(cap)) * (0.0 if p[4] == "arret" else 13.0); m._snap_view(); scr.clear(); var t0 := 0.0; var r := []
+		for i in 45 + n:
+			if i == 39: m.aisance.coupe(false)
+			if i == 45: await RenderingServer.frame_post_draw; t0 = _used(); scr.clear()
+			var t := i / 30.0; var err := wrapf(s.yaw - cap, -PI, PI); var st := clampf((err - (0.6 * sin(t * TAU / 2.8) if p[4] == "virages" else 0.0)) * 1.8, -0.9, 0.9) if p[4] != "arret" else 0.0
+			_touche("right", st); _touche("left", -st); _touche("tuck", 1.0 if p[4] == "schuss" else 0.0); _touche("brake", 1.0 if p[4] == "arret" else 0.0); await _image()
+		await RenderingServer.frame_post_draw; var c := (_used() - t0) / n; var tri := scr.duplicate(); tri.sort()
+		var vp: RID = m.aisance.vue().get_viewport_rid(); for ty in 2: for k in 2: r.append(RenderingServer.viewport_get_render_info(vp, ty, k + 1))
+		for q in ["left", "right", "tuck", "brake"]: Input.action_release(q)
+		print("COUT %-10s %6.1f ms  script %.2f (pire %.1f)  image %d k tri %d appels, ombres %d k tri %d appels  pos %s v %.0f chute %s" % [p[0], c, tri[tri.size() / 2], tri[-1], r[0] / 1000, r[1], r[2] / 1000, r[3], Vector2(s.pos.x, s.pos.z).round(), s.speed() * 3.6, s.crash_t > 0.0])
+		if m.args.has("image"): root.get_texture().get_image().save_png("%s_%s.png" % [m.args.image, p[0]])
+		var pa := m.find_children("*", "GPUParticles3D", true, false); if ["repos", "fige", "anime"].any(func(k): return m.args.has(k)): for g in pa: g.speed_scale = 0.0      # la neige en l'air s'arrête aussi, sinon elle s'accumule d'une mesure à l'autre
+		if m.args.has("repos"):      # vue figée, dix fois quatre images, le minimum : la mesure la plus fine pour comparer deux versions
+			var b := INF; for i in 12: await process_frame
+			for k in 10:
+				await RenderingServer.frame_post_draw; var a := _used(); for i in 4: await RenderingServer.frame_post_draw
+				b = minf(b, (_used() - a) / 4.0)
+			var f0 := _fils(); for i in 12: await RenderingServer.frame_post_draw
+			var f1 := _fils(); var de := ""; for k in f1: if f1[k] - f0.get(k, 0.0) > 6.0: de += "  %s %.1f" % [k, (f1[k] - f0.get(k, 0.0)) / 12.0]
+			print("COUT %-10s %6.1f ms  script 0.0 (pire 0.0) repos ; par fil :%s" % [p[0] + "=", b, de])
+		if m.args.has("fige"):
+			var h = perf.new(); h.m = m; var mn := {}; var nb := {}
+			for tour in int(m.args.get("tours", "3")):
+				var li := ["rien"] + Array(String(m.args.get("sans", "ombres,ciel,sapins,rochers,station,skieurs,joueur,terrain,neige,nuage,interface,etalonnage,fxaa,3d,moitie")).split(",")); if tour % 2 == 1: li.reverse()      # un ordre puis l'autre : ni l'un ni l'autre n'est favorisé
+				for g in li:
+					var back: Callable = (func(): pass) if g == "rien" else _essai(g, h); for i in 4: await RenderingServer.frame_post_draw
+					var a := _used()
+					for i in 6: await RenderingServer.frame_post_draw
+					mn[g] = minf(mn.get(g, INF), (_used() - a) / 6.0); nb[g] = [0, 1].map(func(ty): return [1, 2].map(func(k): return RenderingServer.viewport_get_render_info(vp, ty, k))); back.call()
+			for g in mn: print("   sans %-12s %6.1f ms  (%+.1f)   image %+d k tri %+d appels, ombres %+d k tri %+d appels" % [g, mn[g], mn[g] - mn.rien, (nb[g][0][0] - nb.rien[0][0]) / 1000, nb[g][0][1] - nb.rien[0][1], (nb[g][1][0] - nb.rien[1][0]) / 1000, nb[g][1][1] - nb.rien[1][1]])
+			h.free()
+		if m.args.has("anime"):      # vue figée, une seule fonction de la boucle rejouée à chaque image : ce que chacune coûte au dessin en plus de son script
+			var fn := {"rien": func(): pass, "tout": func(): m._process(dt), "skieurs": func(): m.crowd.update(dt, s.pos), "corps": func(): m._update_body(dt), "caméra": func(): m._update_camera(dt, false), "masquage": func(): m.masquage.suit(dt, s.vel), "sapins": func(): m.forest.see_through(m.camera.position, m.v_pos), "neige": func(): m._update_snow_fx(), "interface": func(): m._update_hud(dt), "station": func(): m.station.update(dt, m.camera.position), "ombre": func(): m._shade(dt), "terrain": func(): m.terrain.update(m.camera.position); m.rocks.suit(m.camera.position), "objets": func(): m._objects(dt), "voie": func(): m.voie.update(dt, s.pos), "rejeu": func(): m.rejeu.note(dt), "mer": func(): Mood.sea(m._mood(), m.camera.position.y), "physique": func(): for k in 4: s.step(1.0 / 120.0, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}), "son": func(): m.audio.update(dt, s, false, m.station.lift_near, m.crowd.who, m.camera.position)}
+			var mn := {}; var ms := {}
+			for tour in 3:
+				for g in fn:
+					await RenderingServer.frame_post_draw; fn[g].call(); await RenderingServer.frame_post_draw; var a := _used(); var u := 0
+					for i in 6: var b := Time.get_ticks_usec(); fn[g].call(); u += Time.get_ticks_usec() - b; await RenderingServer.frame_post_draw
+					mn[g] = minf(mn.get(g, INF), (_used() - a) / 6.0); ms[g] = minf(ms.get(g, INF), u / 6000.0)
+			for g in mn: print("   anime %-12s %6.1f ms  (%+.1f), dont script %.2f" % [g, mn[g], mn[g] - mn.rien, ms[g]])
+		if m.args.has("detail"):      # triangles et appels de chaque sorte d'objet (même famille, même modèle), image et ombres
+			var gr := {}; var info := func(): return [0, 1].map(func(ty): return [1, 2].map(func(k): return RenderingServer.viewport_get_render_info(vp, ty, k)))
+			for g: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
+				if not g.is_visible_in_tree() or g is GPUParticles3D or g is Label3D or (g.visibility_range_end > 0.0 and g.global_position.distance_to(m.camera.position) > g.visibility_range_end + 400.0 and g.global_position != Vector3.ZERO): continue
+				var me: Mesh = g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh != null else (g.mesh if g is MeshInstance3D else null); if me == null: continue
+				var fa: Node = g; while fa.get_parent() != m: fa = fa.get_parent()
+				var sc = fa.get_script(); var cl := "%s %s %s fin %.0f" % [sc.resource_path.get_file() if sc != null else fa.name, "multi" if g is MultiMeshInstance3D else "", me.resource_path.get_file() if me.resource_path != "" else "%s/%d tri/%s" % [me.resource_name, me.get_faces().size() / 3 if me.get_surface_count() > 0 and gr.size() < 400 else 0, g.get_parent().name if g.get_parent() != fa else ""], g.visibility_range_end]
+				if not gr.has(cl): gr[cl] = []
+				gr[cl].append(g)
+			await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw; var r0: Array = info.call(); var li := []
+			for cg in gr:
+				var et := []; for g in gr[cg]: et.append(g.layers); g.layers = 0
+				await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw; var r1: Array = info.call()
+				for i in gr[cg].size(): gr[cg][i].layers = et[i]
+				if r0[0][0] - r1[0][0] > 300 or r0[1][0] - r1[1][0] > 300: li.append([r0[0][0] - r1[0][0] + r0[1][0] - r1[1][0], cg, gr[cg].size(), r0[0][0] - r1[0][0], r0[0][1] - r1[0][1], r0[1][0] - r1[1][0], r0[1][1] - r1[1][1]])
+			li.sort_custom(func(a, b): return a[0] > b[0])
+			for e in li.slice(0, 40): print("   detail %-90s x%d  image %.1f k tri %d appels  ombres %.1f k tri %d appels" % [e[1], e[2], e[3] / 1000.0, e[4], e[5] / 1000.0, e[6]])
+		for g in pa: g.speed_scale = 1.0
+		if m.args.has("lieu"): break
+	quit()
