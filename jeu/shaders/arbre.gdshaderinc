@@ -2,21 +2,6 @@
 global uniform vec3 g_soleil;      // voir cristal.gdshaderinc
 const float A_FUITE = 0.45;        // soleil qui traverse les bouts de branches quand l'arbre est dans sa propre ombre
 const vec3 A_NEIGE = vec3(0.80, 0.83, 0.87);
-const vec2 VENTE = vec2(-0.86, -0.50);      // d'où vient le vent (VENT dans rocks.gd) : un peu plus de neige de ce côté des arbres
-// épaisseur de neige (arbres_neige.webp) à partir de laquelle elle se voit. sn : charge de la branche ; t : tirage de l'arbre ; cote : du tronc vers la branche
-float arbre_tirage(float t) {
-#ifdef CUISSON
-	return 0.005;
-#else
-	return (fract(t * 7.13) - 0.5) * 0.23 + 0.005;
-#endif
-}
-float arbre_seuil(float sn, float t, vec2 cote) {
-#ifdef CUISSON
-	cote = vec2(0.0);
-#endif
-	return 0.78 - 0.62 * sn - arbre_tirage(t) - 0.09 * dot(cote, VENTE);
-}
 // neige posée : au cœur de l'arbre, elle ne voit plus guère le ciel ; sans cet écart, on dirait du papier découpé
 vec3 arbre_neige(float occ) { return A_NEIGE * mix(vec3(0.46, 0.55, 0.68), vec3(1.0), occ); }
 // aiguilles : vert d'épicéa, une nuance par branche (h) et par arbre (t : tirage ; v : clarté)

@@ -525,7 +525,9 @@ func _quality(q: Dictionary) -> void:
 	if q.neige == 0: terrain.sans_ombre(sun.directional_shadow_max_distance)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if q.effets == 0 else Environment.REFLECTION_SOURCE_SKY      # Très légère : le reflet du ciel était cherché pour chaque pixel de l'image, neige et sapins compris, qui n'en montrent rien (8 % de la vue de piste)
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
-	sun.directional_shadow_blend_splits = q.ombres > 2
+	var fond: bool = q.ombres > 2; sun.directional_shadow_blend_splits = fond
+	# Haute : deuxième zone jusque vers 70 m, sinon les ombres des parasols et des arbres se précisent d'un coup devant soi. En Moyenne, sans fondu, elles sont déjà nettes de loin : rien à changer.
+	sun.directional_shadow_split_1 = 0.04 if fond else 0.035; sun.directional_shadow_split_2 = 0.17 if fond else 0.12; sun.directional_shadow_split_3 = 0.42 if fond else 0.40
 	env.glow_enabled = q.effets > 1; _pose_rayons.call_deferred(q.effets > 1 and full)      # la caméra n'existe pas encore au premier appel
 	station.reliefs.regle(q.neige)
 	forest.simple = q.bords < 3; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
