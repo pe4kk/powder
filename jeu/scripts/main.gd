@@ -1258,7 +1258,7 @@ func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("rider", v_pos + Vector3(0, 0.95, 0))
 	_thick = lerpf(_thick, lerpf(0.4, 1.45, smoothstep(0.1, 0.7, turn)), 0.08); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("thick", _thick)
-	var haut := turn * smoothstep(8.0, 20.0, sp)      # un grand virage lancé lève un mur de neige qui accompagne le skieur, un petit virage une simple volute
+	var haut := turn * smoothstep(8.0, 20.0, sp) * float(_q.effets > 0)      # un grand virage lancé lève un mur de neige qui accompagne le skieur, un petit virage une simple volute
 	var o := v_pos - ob.x * out * 0.30 + Vector3(0, 0.10, 0)
 	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * (0.7 - 0.45 * haut + 1.6 * (1.0 - turn)) + Vector3(0, 0.25, 0))
 	var side := -ob.x * out * (0.5 + 1.1 * turn)

@@ -16,6 +16,6 @@ vec3 pf_coupe(float v, vec4 s, vec3 k, vec3 n, float mie) {
 	// neige rejetée : bourrelet au bord du creux, en paquets inégaux, puis des miettes plus loin du côté où elle gicle
 	float cote = v < mi ? k.y : k.z, d = abs(v - mi) - demi, paquets = clamp(0.62 + 0.55 * n.x + 0.35 * n.y, 0.05, 1.5), x = (d - 0.14 - 0.5 * cote) / (0.10 + 0.55 * cote);
 	float bour = cote * paquets * exp(-x * x * (x < 0.0 ? 1.6 : 0.8)) * (1.0 + 0.20 * n.z);
-	float jet = smoothstep(0.02, 0.14, cote - 0.05) * exp(-max(d - 0.2, 0.0) * 3.2) * smoothstep(0.0, 0.2, d), miettes = jet * smoothstep(0.15, 0.55, mie + 0.3 * n.x);
-	return vec3(-k.x * c * (1.0 + 0.10 * n.y) + (bour + 0.035 * miettes) * (1.0 - c * 0.85), clamp(max(c, max(bour / 0.05, max(miettes, jet * 0.6))), 0.0, 1.0), clamp(max(c * 3.0, max(bour / 0.012, jet)), 0.0, 1.0));
+	float jet = smoothstep(0.02, 0.14, cote - 0.05) * exp(-max(d - 0.2, 0.0) * 3.2) * smoothstep(0.0, 0.2, d), miettes = jet * smoothstep(0.20, 0.36, mie + 0.3 * n.x) * (0.75 + 0.5 * n.z);      // des mottes aux bords francs, pas des vagues
+	return vec3(-k.x * c * (1.0 + 0.10 * n.y) + (bour + 0.045 * miettes) * (1.0 - c * 0.85), clamp(max(c, max(bour / 0.05, max(miettes, jet * 0.6))), 0.0, 1.0), clamp(max(c * 3.0, max(bour / 0.012, jet)), 0.0, 1.0));
 }
