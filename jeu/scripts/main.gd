@@ -426,7 +426,7 @@ func _cliffs(m: ShaderMaterial) -> void:
 		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | (0 if bords.is_empty() else Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
 		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0; mi.add_to_group("falaises")
 		add_child(mi)
-	solids.add_cliffs(hard); rocks.parois = Parois.new(core, rocks.mats.slice(Rocks.M_CARREAUX), hard); rocks.add_child(rocks.parois); solids.parois = rocks.parois
+	solids.add_cliffs(hard); rocks.parois = Parois.new(core, rocks.mats.slice(Rocks.M_CARREAUX, Rocks.M_MASSIF), hard); rocks.add_child(rocks.parois); solids.parois = rocks.parois
 
 ## quatre niveaux (0 très légère, 1 légère, 2 moyenne, 3 haute ; --qualite=0..3) : ce qui coûte cher baisse, le décor reste le même
 var aisance: Aisance

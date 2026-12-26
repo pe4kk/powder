@@ -9,7 +9,7 @@ from scipy.ndimage import gaussian_filter, distance_transform_edt, map_coordinat
 from skimage.measure import marching_cubes
 STEP, LO, NN = 0.064, np.array([-1.76, -1.04, -1.76]), (56, 47, 56)      # repris dans scripts/rocks.gd
 STEP2, NN2 = 0.044, (81, 67, 81)      # les massifs : mailles de 45 cm pour un bloc de 10 m
-FINESSES, MANTEAU = (4200, 760, 170, 44), (520, 150, 36, 0)
+FINESSES, MANTEAU = (4200, 700, 120, 36), (520, 130, 24, 0)
 # blocs : [demi-largeurs, hauteur, penchant, pointe, éclats voisins…] ; taille : nombre de bancs, coins tombés, retrait ; neige : épaisseur
 BLOCS = [
     dict(seed=3, corps=[((0, 0), (.86, .72), 1.00, (.26, .06), .34), ((.72, .30), (.46, .44), .52, (.28, .10), .42)], banc=(58, 20)),

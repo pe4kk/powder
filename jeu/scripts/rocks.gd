@@ -20,23 +20,27 @@ var _job := -1
 ## Formes : 0 à 3 les blocs, 4 à 7 les massifs (grands rayons : une pierre de cette taille ferait un pavé lisse). Sortes, dans les groupes : 0 à 3 blocs, 4 à 7 petits blocs, 8 talus, 9 à 12 massifs.
 const GRAND := 3.2
 const SORTES := 13
-func _forme(i: int) -> int: return int(_raw[i * 6 + 5]) + (4 if _raw[i * 6 + 2] > GRAND else 0)
-static func _modele(sorte: int) -> int: return sorte if sorte < 4 else sorte - 4 if sorte < 8 else sorte - 5
+var _simple := false      # Très légère : les grands rochers gardent les quatre blocs, à l'image comme au contact ; les massifs y coûtaient 6 % (mesuré le 2026-12-26)
+func _forme(i: int) -> int: return int(_raw[i * 6 + 5]) + (4 if _raw[i * 6 + 2] > GRAND and not _simple else 0)
+func _modele(sorte: int) -> int: return sorte if sorte < 4 else sorte - 4 if sorte < 8 else sorte - (9 if _simple else 5)
 
 ## Quatre finesses, choisies bloc par bloc dans rocher.gdshader (« plage ») : de près, les cases de 16 m des environs (reprises tous les 12 m) ; ensuite par carrés de 256 m ; au loin par carrés de 512 m.
 ## Un carré entier ne change plus de modèle, et ne disparaît plus, d'un seul coup.
 const PRES := 60.0
+const PRES_M := 36.0                # les massifs, bien plus fins : leur modèle de près s'arrête plus tôt, et porte l'ombre d'un modèle plus simple
 const MOYEN := 200.0
 const OMBRES := 340.0               # bout des ombres des blocs
 const LOIN := 650.0
 const RELAIS := 1.15               # deux finesses se recouvrent de 15 % de part et d'autre de la limite (rocher.gdshader)
 const DEMI := 370.0                 # demi-diagonale d'un carré de 512 m, et un peu ; la moitié pour ceux de 256 m
 enum {BLOC, TALUS, PAROI}
-enum {M_PRES, M_MOYEN, M_LOIN, M_FOND, M_PETITS, M_TALUS_PRES, M_TALUS, M_OMBRE, M_PAROIS, M_CARREAUX}
+enum {M_PRES, M_MOYEN, M_LOIN, M_FOND, M_PETITS, M_TALUS_PRES, M_TALUS, M_OMBRE, M_PAROIS, M_CARREAUX, M_MASSIF = 12, M_OMBRE_PRES = 15}      # M_MASSIF : les massifs de près, à mi-distance, leurs ombres (_mat)
 const PLAGES := [Vector2(0, PRES), Vector2(PRES, MOYEN), Vector2(MOYEN, LOIN), Vector2(LOIN, 1e6), Vector2(PRES, 1e6), Vector2(0, PRES), Vector2(PRES, 1e6), Vector2(PRES, OMBRES)]
 var mats: Array[ShaderMaterial] = []
 var _groupes := [[], [], [], [], [], [], [], []]      # par matière ; dans l'ordre : huit modèles de près, à mi-distance, au loin, au fond, petits, talus de près, talus, ombres à mi-distance
+var _ombres_pres: Array[MultiMeshInstance3D] = []      # ombres des massifs de près
 var _ou := Vector2(1e9, 0)
+func _mat(m: int, sorte: int) -> int: return m if sorte < 9 else M_MASSIF if m == M_PRES else M_MASSIF + 1 if m == M_MOYEN else M_MASSIF + 2 if m == M_OMBRE else m
 var _cases := {}                    # case de 16 m -> places de ses blocs, par modèle (_places), et de ses talus
 
 func ombres_courtes(on: bool) -> void:      # Très légère : les ombres s'arrêtent à 50 m
@@ -53,34 +57,44 @@ func suit(oeil: Vector3) -> void:
 	for i in range(-n, n + 1): for j in range(-n, n + 1):
 		var g := c + Vector2i(i, j); if not _grid.has(g) or p.distance_squared_to((Vector2(g) + Vector2(0.5, 0.5)) * GCELL) > (PRES * RELAIS + 24.0) * (PRES * RELAIS + 24.0): continue
 		if not _cases.has(g): _cases[g] = _places(_grid[g], Vector3.ZERO)
-		for e in _cases[g]: l[e[0]].append_array(e[1])
+		var loin := not _simple and p.distance_to((Vector2(g) + Vector2(0.5, 0.5)) * GCELL) > PRES_M * RELAIS + 24.0
+		for e in _cases[g]: if not (loin and e[0] > 8): l[e[0]].append_array(e[1])
 	for k in SORTES:
-		var mi: MultiMeshInstance3D = _groupes[M_TALUS_PRES][0] if k == 8 else _groupes[M_PRES][k if k < 8 else k - 1]; var mm := mi.multimesh; var nb: int = l[k].size() / 16; mi.visible = nb > 0; if nb == 0: continue
+		var mi: MultiMeshInstance3D = _groupes[M_TALUS_PRES][0] if k == 8 else _groupes[M_PRES][k if k < 8 else k - 1]; var mm := mi.multimesh; var nb: int = l[k].size() / 16; mi.visible = nb > 0; if k > 8 and nb == 0: _ombres_pres[k - 9].visible = false
+		if nb == 0: continue
 		if mm.instance_count < nb: mm.instance_count = nb + 32
 		l[k].resize(mm.instance_count * 16); mm.buffer = l[k]; mm.visible_instance_count = nb; mm.custom_aabb = AABB(Vector3(p.x - 110.0, oeil.y - 300.0, p.y - 110.0), Vector3(220.0, 600.0, 220.0))
+		if k > 8:
+			var om := _ombres_pres[k - 9].multimesh; _ombres_pres[k - 9].visible = not _simple; if _simple: continue
+			if om.instance_count < mm.instance_count: om.instance_count = mm.instance_count
+			l[k].resize(om.instance_count * 16); om.buffer = l[k]; om.visible_instance_count = nb; om.custom_aabb = mm.custom_aabb
 
 func _teinte(i: int) -> float: return 0.85 + fmod(i * 0.618, 1.0) * 0.35
 
 func _matieres() -> void:
-	for k in 12:      # les trois derniers : les parois de près, par finesse (parois.gd)
+	for k in 16:      # 9 à 11 : les parois de près, par finesse (parois.gd)
 		var m := ShaderMaterial.new(); mats.append(m); m.set_shader_parameter("core_h", _hf.texture); m.set_shader_parameter("sun_core", load("res://data/sun_core.png")); m.set_shader_parameter("fin", 1e5)
 		if k < 8: m.set_shader_parameter("plage", PLAGES[k])
-		if k == M_OMBRE: m.set_shader_parameter("serre", 0.94)
+		if k in [M_OMBRE, M_MASSIF + 2, M_OMBRE_PRES]: m.set_shader_parameter("serre", 0.94 if k != M_OMBRE_PRES else 0.96)
 		for n in ["bancs", "dalle"]: m.set_shader_parameter(n, load("res://data/roche_%s.webp" % n))
-		m.set_shader_parameter("roche_relief", load("res://data/roche_relief.png")); if k >= M_PAROIS: m.set_shader_parameter("paroi_bord", load("res://data/paroi_bord.png"))
+		m.set_shader_parameter("roche_relief", load("res://data/roche_relief.png")); if k >= M_PAROIS and k < M_MASSIF: m.set_shader_parameter("paroi_bord", load("res://data/paroi_bord.png"))
 
 ## après chaque changement de qualité. n : finesse du sol (Terrain.N) ; neige : son niveau, 0 dessin allégé (LEGER), 3 complet (FIN) ; leger : modèles d'un cran plus simples. Un carré apparaît d'un bloc : ses rochers doivent tous être effacés avant.
 var parois: Parois
 var _dessin := "?"
 func accorde(n: int, neige: int, leger: bool) -> void:
+	_simple = neige == 0
 	var dessin: String = ["\n#define LEGER", "", "", "\n#define FIN"][neige]
 	if dessin != _dessin:
 		_dessin = dessin; var code: String = load("res://shaders/rocher.gdshader").code; var sh := []
 		for t in ["", "\n#define TALUS", "\n#define PAROI", "\nrender_mode skip_vertex_transform;\n#define PAROI\n#define CARREAU"]: var s := Shader.new(); s.code = code.replace("shader_type spatial;", "shader_type spatial;" + t + dessin); sh.append(s)
-		for k in 9: mats[k].shader = sh[TALUS if k in [M_TALUS_PRES, M_TALUS] else PAROI if k == M_PAROIS else BLOC]
+		for k in [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15]: mats[k].shader = sh[TALUS if k in [M_TALUS_PRES, M_TALUS] else PAROI if k == M_PAROIS else BLOC]
 		if neige > 0: for k in range(M_CARREAUX, 12): mats[k].shader = sh[3]
 	if parois != null: parois.regle([0.0, 0.5, 0.6, 1.0][neige]); mats[M_PAROIS].set_shader_parameter("nu", parois.portee[2])
 	for m in mats: m.set_shader_parameter("maille", float(n))
+	var pm := PRES if _simple else PRES_M; _ou = Vector2(1e9, 0); _cases.clear()
+	for k in 4: mats[M_MASSIF + k].set_shader_parameter("plage", [Vector2(0, pm), Vector2(pm, MOYEN), Vector2(pm, OMBRES), Vector2(0, pm)][k])
+	for g in _groupes[M_PRES]: if int(g.get_meta("k")) > 8: g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _simple else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var fond: float = _groupes[M_FOND][0].visibility_range_end; mats[M_FOND].set_shader_parameter("fin", fond - DEMI); mats[M_LOIN].set_shader_parameter("fin", fond - DEMI if leger else 1e5)
 	for k in [M_PETITS, M_TALUS]: mats[k].set_shader_parameter("fin", _groupes[k][0].visibility_range_end - DEMI * 0.5)
 	mats[M_TALUS_PRES].set_shader_parameter("fin", 1e5); mats[M_LOIN].set_shader_parameter("plage", Vector2(MOYEN, 1e6 if leger else LOIN))
@@ -89,8 +103,9 @@ func accorde(n: int, neige: int, leger: bool) -> void:
 	for e in _groupes[M_LOIN]: e.visibility_range_begin = 0.0; e.visibility_range_end = fond if leger else LOIN * RELAIS + DEMI
 	for e in _groupes[M_FOND]: e.visible = not leger; e.visibility_range_begin = LOIN * 0.85 - DEMI
 	var d := 1 if leger else 0
-	for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); g.multimesh.mesh = _modeles[d + (0 if k < 4 else 1 if k < 8 else d)][_modele(k)]      # les massifs ont quatre fois plus de faces : un cran de moins sur les petites machines
+	for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); g.multimesh.mesh = _modeles[d + (0 if k < 4 or (k > 8 and _simple) else 1 if k < 8 else d)][_modele(k)]      # les massifs ont quatre fois plus de faces : un cran de moins sur les petites machines
 	for e in [[M_MOYEN, 1 + d], [M_OMBRE, 2 + d], [M_LOIN, 2 + d]]: for g in _groupes[e[0]]: g.multimesh.mesh = _modeles[e[1]][_modele(g.get_meta("k"))]
+	for k in 4: _ombres_pres[k].multimesh.mesh = _modeles[1 + d][4 + k]
 	_groupes[M_TALUS_PRES][0].multimesh.mesh = _talus[d]
 
 ## modèles, par finesse : [0] le plus fin
@@ -122,6 +137,8 @@ func _init(path: String, hf: HeightField) -> void:
 	var g := WorkerThreadPool.add_group_task(func(q: int): out[q] = _places(cells[keys[q]], _centre(keys[q], 256.0)), keys.size(), -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
 	for k in SORTES: if k != 8: _groupe(M_PRES, k, PackedFloat32Array(), Vector3.ZERO, 0.0)
 	_groupe(M_TALUS_PRES, 8, PackedFloat32Array(), Vector3.ZERO, 0.0)
+	for k in 4:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _modeles[1][4 + k]; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[M_OMBRE_PRES]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; mi.visible = false; add_child(mi); _ombres_pres.append(mi)
 	var loins := {}                                  # carré de 512 m et modèle -> places
 	for q in keys.size():
 		var gros := Vector2i(keys[q].x >> 1, keys[q].y >> 1); var o := _centre(keys[q], 256.0); var d := o - _centre(gros, 512.0)
@@ -140,7 +157,7 @@ func _centre(c: Vector2i, cote: float) -> Vector3: var o := Vector3((c.x + 0.5) 
 
 func _groupe(m: int, k: int, places: PackedFloat32Array, ou: Vector3, bout: float) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _talus[1] if k == 8 else _modeles[[0, 1, 2, 3, 3, 0, 0, 2][m]][_modele(k)]; mm.instance_count = places.size() / 16; if not places.is_empty(): mm.buffer = places
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[m]; mi.position = ou; mi.visibility_range_end = bout; mi.set_meta("k", k); add_child(mi); _groupes[m].append(mi)
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[_mat(m, k)]; mi.position = ou; mi.visibility_range_end = bout; mi.set_meta("k", k); add_child(mi); _groupes[m].append(mi)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if m == M_PRES else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi
 
 ## cases de recherche (collisions)

@@ -4,9 +4,9 @@ class_name Parois
 extends Node3D
 
 const FINS := [16, 8, 4]            # mailles par côté de triangle
-const PORTEE := [42.0, 105.0, 240.0]      # jusqu'où va chaque finesse (m) ; au-delà, les triangles nus
+const PORTEE := [30.0, 80.0, 200.0]      # jusqu'où va chaque finesse (m) ; au-delà, les triangles nus
 const CASES := [16.0, 16.0, 64.0]
-const PAS := 12.0
+const PAS := 8.0
 var mats: Array[ShaderMaterial] = []
 var portee := [0.0, 0.0, 0.0]
 var actif := false                  # faux en Très légère : triangles nus, à l'image comme pour les skis
