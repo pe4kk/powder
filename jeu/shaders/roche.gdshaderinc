@@ -24,8 +24,8 @@ vec3 ro_sol(vec2 p) { const float o = 2.0; return normalize(vec3(ro_h(p - vec2(o
 vec3 ro_neige(vec3 p, vec3 n, vec3 v, float dist, float ech, out vec3 nw) {
 	vec2 so = normalize(g_sun.xz);
 	if (g_beau > 0.5) {
-		float creux; float plat = smoothstep(0.40, 0.80, n.y); vec2 pe = plat * cr_relief(p.xz, dist * (0.0004 + 0.0009 * ech) / max(abs(dot(n, v)), 0.12), 0.0, cr_ondes(p.xz, dist), creux); creux *= plat;      // relief lu à plat : sur un pan raide, il s'étirerait en rayures
-	
+		float creux = 0.0, plat = smoothstep(0.40, 0.80, n.y); vec2 pe = vec2(0.0);      // relief lu à plat : sur un pan raide, il s'étirerait en rayures ; rien à calculer là
+		if (plat > 0.0) { pe = plat * cr_relief(p.xz, dist * (0.0004 + 0.0009 * ech) / max(abs(dot(n, v)), 0.12), 0.0, cr_ondes(p.xz, dist), creux); creux *= plat; }
 		nw = normalize(n - vec3(pe.x, 0.0, pe.y)); return cr_blanc(creux, 0.0) * cr_modele(clamp(dot(nw.xz - n.xz * 0.5, so) * 1.5, -1.0, 1.0));
 	}
 	nw = n; return mix(snow_cool, snow_sun, 0.55) * vec3(0.761, 0.799, 0.832) * mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(n.xz, so)));

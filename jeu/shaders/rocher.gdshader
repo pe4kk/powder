@@ -18,6 +18,11 @@ varying float v_ecart;     // de combien le bloc a suivi le sol affiché : la ph
 #if !defined(PAROI) || defined(CARREAU)
 varying float v_corr;       // hauteur de la neige affichée ici = ro_h(point) + v_corr ; CARREAU : hauteur de la roche au-dessus de la neige
 #endif
+// D'une finesse à l'autre, la roche ne bouge jamais : chaque modèle reste immobile, et l'un se fond dans l'autre point par point. Avant, le relief glissait et les blocs grandissaient : on voyait les rochers bouger devant soi.
+#ifndef CARREAU
+varying flat vec2 v_fondu;  // part déjà laissée à la finesse suivante ; part prise à la précédente
+#endif
+float grain(vec2 p) { return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711056, 0.00583715)))); }
 uniform float fin = 700.0;               // distance où l'objet a fini de s'effacer
 uniform vec2 plage = vec2(0.0, 1e6);     // distances entre lesquelles ce modèle est dessiné (plusieurs finesses, choisies bloc par bloc)
 #ifdef TALUS
@@ -40,7 +45,7 @@ varying vec3 v_lit;         // où lire le relief fin
 varying vec2 v_sur;         // part de la deuxième lecture ; force du relief ici (0 au loin)
 uniform float nu = 0.0;                  // les triangles nus commencent à cette distance (en deçà : carreaux)
 uniform float tuile_lod = 1.0;
-uniform float maillon = 0.0;             // 1 : dernière finesse, son relief s'efface au bout
+const float PA_RELAIS = 0.80;            // chaque finesse commence à se fondre dans la suivante à cette part de sa portée
 #endif
 varying vec3 v_bord;       // distance aux trois côtés libres du triangle, en mètres / 31,9 (tools/make_bords_parois.py)
 varying vec3 v_lisse;       // pente du relief, sans les triangles
@@ -63,21 +68,19 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 #ifdef CARREAU
 	vec3 g = o + (MODEL_MATRIX[0].xyz + MODEL_MATRIX[1].xyz + MODEL_MATRIX[2].xyz) / 3.0; float dg = distance(g, g_eye); mat3 f = mat3(MODEL_MATRIX);
-	if (dg < plage.x || dg >= plage.y || dot(g - CAMERA_POSITION_WORLD, -INV_VIEW_MATRIX[2].xyz) < -40.0) { VERTEX = vec3(0.0); POSITION = vec4(2.0, 2.0, 2.0, 1.0); }
+	float rt = sqrt(max(dot(f[0], f[0]), max(dot(f[1], f[1]), dot(f[2], f[2]))));
+	if (dg + rt < plage.x * PA_RELAIS || dg - rt >= plage.y || dot(g - CAMERA_POSITION_WORLD, -INV_VIEW_MATRIX[2].xyz) < -40.0) { VERTEX = vec3(0.0); POSITION = vec4(2.0, 2.0, 2.0, 1.0); }
 	else {
 		v_w = o + f * VERTEX; float h = ro_h(v_w.xz), ecart = ro_affiche(v_w.xz, h) - h; const float e = 6.0; v_ecart = ecart; v_teinte = 0.5; v_bord = vec3(1.0);
 		v_lisse = normalize(vec3(h - ro_h(v_w.xz + vec2(e, 0.0)), e, h - ro_h(v_w.xz + vec2(0.0, e))));
-		// d'une finesse à l'autre, chaque point glisse vers le milieu de ses deux voisins que la suivante garde : ni saut, ni jour entre deux carreaux
-		vec3 ou; float w; float d = distance(v_w, g_eye), t = smoothstep(mix(plage.y, plage.x, 0.55), plage.y - 11.0, d), y = pa_relief(v_w, v_lisse, pa_bord(v_w.xz), h, tuile_lod, ou, w); v_lit = ou; v_sur.x = w;
-		if (maillon > 0.5) { y = mix(y, pa_loin(v_lisse), t); v_sur.y = 1.0 - t; }
-		else { v_sur.y = 1.0; if (t > 0.0 && UV != vec2(0.0)) { vec3 k, u = f * vec3(UV, -UV.x - UV.y); float l; y = mix(y, 0.5 * (pa_relief(v_w + u, v_lisse, pa_bord(v_w.xz + u.xz), h, tuile_lod, k, l) + pa_relief(v_w - u, v_lisse, pa_bord(v_w.xz - u.xz), h, tuile_lod, k, l)), t); } }
+		vec3 ou; float w, y = pa_relief(v_w, v_lisse, pa_bord(v_w.xz), h, tuile_lod, ou, w); v_lit = ou; v_sur = vec2(w, 1.0);
 		v_w += v_lisse * y; v_corr = v_w.y - ro_h(v_w.xz); v_w.y += ecart; vec3 q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; float l = length(q); VERTEX = q; NORMAL = mat3(VIEW_MATRIX) * v_lisse;
 		vec4 a = PROJECTION_MATRIX * vec4(q, 1.0), b = PROJECTION_MATRIX * vec4(q * (1.0 - clamp((l - 50.0) * 0.008, 0.0, 1.6) / l), 1.0); POSITION = vec4(a.xy, b.z / b.w * a.w, a.w); o = v_w;
 	}
 #elif defined(PAROI)
 	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #ifdef BANCS
-	if (nu > 0.0 && distance(v_w + CUSTOM1.xyz, g_eye) < nu) { VERTEX = vec3(0.0); POSITION = vec4(2.0, 2.0, 2.0, 1.0); }      // un carreau le dessine : rien d'autre à calculer
+	if (nu > 0.0 && distance(v_w + CUSTOM1.xyz, g_eye) < nu * PA_RELAIS - 37.0) { VERTEX = vec3(0.0); POSITION = vec4(2.0, 2.0, 2.0, 1.0); }      // un carreau le dessine, même au coin le plus loin du triangle : rien d'autre à calculer
 	else {
 #else
 	{
@@ -97,9 +100,11 @@ void vertex() {
 	float r = length(MODEL_MATRIX[1].xyz), d = distance(o, g_eye); bool vu = d >= plage.x * 0.85 && d < plage.y * 1.15;
 #ifndef TALUS
 	v_plein = 1.0; float taille = serre;
-	if (serre == 1.0) taille = mix(0.90, 1.0, smoothstep(plage.x * 0.85, plage.x + 0.001, d) * (1.0 - smoothstep(plage.y, plage.y * 1.15, d)));      // d'une finesse à l'autre : la nouvelle grandit dans l'ancienne, puis l'ancienne rétrécit dans la nouvelle ; rien ne change d'un coup
+	if (serre == 1.0 && IN_SHADOW_PASS) taille = mix(0.90, 1.0, smoothstep(plage.x * 0.85, plage.x + 0.001, d) * (1.0 - smoothstep(plage.y, plage.y * 1.15, d)));      // les ombres, elles, ne se fondent pas : la nouvelle grandit dans l'ancienne, puis l'ancienne rétrécit dans la nouvelle
+	v_fondu = vec2(0.0, 1.0);
 	if (vu && !IN_SHADOW_PASS) { v_plein = ro_taille(r, d, r * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / max(d, 0.1), fin); vu = v_plein > 0.0; }
 #endif
+	if (!IN_SHADOW_PASS) v_fondu = vec2(smoothstep(plage.y * 0.85, plage.y * 1.15, d), plage.x > 0.0 ? smoothstep(plage.x * 0.85, plage.x * 1.15, d) : 1.0);
 	if (!vu) { VERTEX = vec3(0.0); POSITION = vec4(2.0, 2.0, 2.0, 1.0); }      // une autre finesse le dessine : rien d'autre à calculer
 	else {
 		float h = ro_h(o.xz), e = ro_affiche(o.xz, h) - h; v_ecart = e; v_corr = o.y + e + INSTANCE_CUSTOM.a - h;
@@ -242,6 +247,14 @@ void fragment() {
 		vec3 sn = ro_neige(v_w, ns, vue, dist, CR_ECHELLE, nw); c = mix(c, sn, s); nr = normalize(mix(nr, nw, s));
 	}
 	ALBEDO = c; v_neige = s; NORMAL = normalize((VIEW_MATRIX * vec4(nr, 0.0)).xyz);
+#endif
+	// au bout seulement : un point retiré plus tôt fausse les pentes et les photos de ses voisins, la roche pâlissait pendant le fondu
+#ifdef CARREAU
+	{ float d = distance(v_w, g_eye); if (d > plage.y * PA_RELAIS || d < plage.x) { float g = grain(FRAGCOORD.xy); if (g < smoothstep(plage.y * PA_RELAIS, plage.y, d) || (plage.x > 0.0 && g >= smoothstep(plage.x * PA_RELAIS, plage.x, d) + 0.05)) discard; } }      // 0,05 : les deux reliefs ne sont pas tout à fait à la même distance ; mieux vaut deux fois la roche qu'un trou
+#elif defined(BANCS)
+	if (nu > 0.0) { float d = distance(v_w, g_eye); if (d < nu && grain(FRAGCOORD.xy) >= smoothstep(nu * PA_RELAIS, nu, d) + 0.05) discard; }
+#elif !defined(PAROI)
+	if (v_fondu.x > 0.0 || v_fondu.y < 1.0) { float g = grain(FRAGCOORD.xy); if (g < v_fondu.x || g >= v_fondu.y) discard; }
 #endif
 }
 #ifdef TALUS

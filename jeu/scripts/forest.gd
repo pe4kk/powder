@@ -168,13 +168,18 @@ func _habille(on: bool) -> void:
 		jeune = ShaderMaterial.new(); jeune.set_shader_parameter("sun_core", _mat.get_shader_parameter("sun_core")); Arbres.matiere(jeune)
 	if _habits.is_empty(): return
 	var h: Variant = false if not on else "simple" if simple else "plein"; for i in 5: mats[i].shader = _habits[h][i]
-	for m in _far_mat: m.shader = _habits.loin[h]
+	for l in 3: _far_mat[l].shader = _habits.loin[h] if l < 2 or not on else _nu_loin(_habits.loin[h])      # le fond commence après la dernière ombre portée (420 m) : sans cela, chaque point va la chercher pour rien
 	if _sans_ombre: _sans_ombre = false; sans_ombre(not on)
 	if on: jeune.shader = _habits[h][5]
 	if not change: return
 	for i in SP: for q in [1, 2]: _near_mi[i * 5 + q].material_override = _near_mat[1] if on else cast_mat
 	for t in _open.values(): for g in t.groups: _ote(g)
 	_open.clear(); _growing.clear(); _faded.clear(); _shaking.clear(); _more = true
+
+var _nus := {}
+func _nu_loin(s: Shader) -> Shader:
+	if not _nus.has(s): _nus[s] = Shader.new(); _nus[s].code = s.code.replace("render_mode ", "render_mode shadows_disabled, ")
+	return _nus[s]
 
 var masque: Masquage               # ce que la montagne cache
 func confie(m: Masquage) -> void:
