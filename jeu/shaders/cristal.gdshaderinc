@@ -17,10 +17,10 @@ vec3 cr_ondes(vec2 p, float d) {
 // relief fin : pente à ajouter à la normale ; creux : 0 sur les dos, 1 au fond. px : taille d'un pixel au sol (m). Du plus grand au plus petit, chaque couche entre en scène sur une longue distance,
 // avant que la précédente ait fini : aucun endroit où le détail « s'allume », et rien de plus fin qu'un pixel
 vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
-	vec2 s = ondes.xy * (1.0 - 0.62 * piste), k = vec2(0.0); creux = (0.30 + ondes.z) * (1.0 - 0.62 * piste) * 0.8; float v = (1.0 - smoothstep(0.15, 2.0, px)) * (1.0 - piste);
+	vec2 s = ondes.xy * (1.0 - 0.62 * piste), k = vec2(0.0); creux = (0.30 + ondes.z) * (1.0 - 0.62 * piste) * 0.8; float v = (1.0 - smoothstep(0.20, 3.4, px)) * (1.0 - piste);      // coussins : ils entrent dès qu'un point de l'écran peut les montrer, et lentement ; plus tard, on voyait des taches bleues pousser devant soi
 	if (v > 0.01) {      // coussins : grandes ondulations molles de la poudreuse
 		v *= 0.35 + 0.65 * smoothstep(-0.45, 0.35, cr_g(p / 21.0 + 60.0).x); vec3 a = cr_g(p / 7.5 + 3.1), b = cr_g(p / 3.1 + a.yz * 0.10 + 11.0);
-		s += (a.yz * 0.24 + b.yz * 0.18 * (1.0 - smoothstep(0.08, 0.80, px))) * v; creux += (0.5 - a.x * 0.5 - b.x * 0.4) * v * 0.55;
+		s += (a.yz * 0.24 + b.yz * 0.18 * (1.0 - smoothstep(0.08, 1.45, px))) * v; creux += (0.5 - a.x * 0.5 - b.x * 0.4) * v * 0.55;
 	}
 	v = (1.0 - smoothstep(0.03, 0.34, px)) * 0.30;
 	if (v > 0.01) {      // rides de vent : dos arrondi, face abrupte sous le vent
@@ -34,6 +34,10 @@ vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
 	v = 1.0 - smoothstep(0.006, 0.055, px); if (v > 0.01) { vec3 a = cr_g(CR_V * p * 5.3 + (s + k) * 4.0); s += (a.yz * CR_V * 0.1375 + cr_g(p * 13.0 + 7.0).yz * 0.106 * (1.0 - smoothstep(0.006, 0.028, px))) * v * mix(1.0, 0.45, piste); creux -= a.x * 0.22 * v; }      // petites cuvettes et grumeaux ; tournées et tordues par ce qui précède, sinon leur grille se lit en vue rasante
 	v = 1.0 - smoothstep(0.003, 0.012, px); if (v > 0.01) s += (cr_g(p * 41.0).yz * 0.16 + cr_g(p * 23.0 + 5.0).yz * 0.10) * v;      // grain
 	creux = clamp(creux, 0.0, 1.0); return s + k * CR_V;
+}
+// pente p, vue du soleil : le relief fin ne creuse pas d'ombre franche dans une neige que le soleil frôle déjà (sinon, des taches bleues sans volume). nl : éclairement sans ce relief
+vec2 cr_rase(vec2 p, float nl, vec3 soleil) {
+	float c = length(soleil.xz), e = dot(p, soleil.xz) / c, l = max(nl, 0.06) * 0.48 / c; return e > l ? p - soleil.xz / c * (e - l) * (1.0 - 1.0 / (1.0 + (e - l) / l)) : p;
 }
 // couleur propre de la neige : presque neutre, froide au creux ; le chaud ne vient que du soleil
 vec3 cr_blanc(float creux, float piste) { return vec3(0.61, 0.665, 0.73) * mix(vec3(1.0), vec3(0.80, 0.90, 1.0), creux) * mix(vec3(0.985, 0.99, 1.0), vec3(1.075, 1.07, 1.06), piste); }
