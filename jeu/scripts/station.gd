@@ -10,6 +10,7 @@ var mid: HeightField
 var mask: Mask
 var kit := {}
 var mat: ShaderMaterial
+var mat_gare: ShaderMaterial     # gares vues de près
 var font: Font
 var lines: Array = []            # remontées : {path, cum, len, n, speed, mms, box}
 var _polys := {}                 # case de 24 m -> emprises de bâtiments
@@ -38,8 +39,9 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/objet.gdshader")
 	var g: Node3D = load("res://models/station.glb").instantiate()
 	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
-	if QUAIS: kit["Gare"] = _hausse(kit["Gare"])
-	kit["DepartTK"] = _bout(true); kit["ArriveeTK"] = _bout(false)
+	g.free(); g = load("res://models/gares.glb").instantiate()
+	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
+	mat_gare = ShaderMaterial.new(); mat_gare.shader = load("res://shaders/gare.gdshader"); for q in ["planches", "crepi"]: mat_gare.set_shader_parameter(q, load("res://data/mur_%s.webp" % q))
 	g.free(); g = load("res://models/monde.glb").instantiate()
 	for mi in g.find_children("GareTram", "MeshInstance3D", true, false): kit["GareTram"] = mi.mesh
 	g.free()
@@ -110,6 +112,20 @@ func _hard(nm: String, t: Transform3D, mi: Node3D) -> void:
 		"Matelas": pads[Vector2(t.origin.x, t.origin.z)] = true
 
 # ------------------------------------------------------------------ remontées
+## gare : de près, le modèle détaillé (en un ou deux morceaux) ; au-delà de Aisance.GARE, et partout en Très légère, le modèle simple. Même boîte pour tous : ils se relaient exactement à la même distance
+const FIXES := ["Comborcière", "Clocheret", "Saint-Jacques", "Combettes", "Droset", "Lanchettes", "Parchey", "2300", "Jardin Alpin", "Plagnettes", "Grand Col", "Charmettoger"]      # pinces fixes : la grande roue sous un auvent de bois ; les autres ont un capot
+const TEINTES := [Color(0.56, 0.58, 0.60), Color(0.105, 0.125, 0.145), Color(0.30, 0.33, 0.35), Color(0.065, 0.100, 0.145), Color(0.52, 0.50, 0.46), Color(0.07, 0.135, 0.105), Color(0.24, 0.035, 0.03)]      # tôles des capots
+func _gare(pres: Array, loin: String, t: Transform3D, tint: Color, far: float, root: Node3D) -> void:
+	var b: AABB = kit[loin].get_aabb()
+	for nm in pres: b = b.merge(kit[nm].get_aabb())
+	for nm in pres + [loin]:
+		var mi := _many(nm, [[t, tint]], far, root); mi.custom_aabb = Transform3D(t.basis, Vector3.ZERO) * b; mi.multimesh.custom_aabb = mi.custom_aabb; mi.set_meta("gare", nm != loin)
+		if nm != loin: mi.material_override = mat_gare
+		if kit.has(nm + "_o"): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _ombre(nm + "_o", t, mi)      # 17 000 triangles redessinés à chaque étage d'ombre : des enveloppes de 500 en tout suffisent
+func _ombre(nm: String, t: Transform3D, modele: MultiMeshInstance3D) -> void:
+	var o := _many(nm, [[t, Color.BLACK]], modele.visibility_range_end, modele.get_parent()); o.custom_aabb = modele.custom_aabb; o.multimesh.custom_aabb = o.custom_aabb; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; o.set_meta("gare", true)
+func _cabane(t: Transform3D, tirage: int, root: Node3D) -> void:
+	var k := 0 if tirage % 3 < 2 else 1; _hard("Cabane", t, null); _gare(["Cabane%d" % k], "Cabane%d_l" % k, t, TEINTES[tirage % TEINTES.size()], 1500.0, root)
 func _lift(l: Dictionary) -> void:
 	var raw: Array = l["pts"]
 	var pts: Array[Vector2] = []
@@ -202,16 +218,16 @@ func _lift(l: Dictionary) -> void:
 		var key := Vector2i(floori(k.x / 16.0), floori(k.z / 16.0))
 		if not pylons.has(key): pylons[key] = []
 		pylons[key].append(Vector2(k.x, k.z))
-		if maxf(maxf(mask.piste(k.x - 4.0, k.z), mask.piste(k.x + 4.0, k.z)), maxf(mask.piste(k.x, k.z - 4.0), mask.piste(k.x, k.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(k.x, gy, k.z)), Color(0.75, 0.05, 0.04)])
+		if maxf(maxf(mask.piste(k.x - 4.0, k.z), mask.piste(k.x + 4.0, k.z)), maxf(mask.piste(k.x, k.z - 4.0), mask.piste(k.x, k.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(k.x, gy, k.z)), Color(0.46, 0.035, 0.035)])
 	if drag:                                                 # aux deux bouts, un mât porte la poulie de retour ; il est derrière elle, hors du passage des perches
 		for e in 2:
 			var k := knots[0] if e == 0 else knots[-1]; var o := knots[1] if e == 0 else knots[-2]; var d := (o - k); d.y = 0; d = d.normalized(); var q := k - d * MAT; var gy := _ground(q.x, q.z)
 			futs.append([Transform3D(Basis().scaled(Vector3(1, k.y + 0.75 - gy + 1.0, 1)), Vector3(q.x, gy - 1.0, q.z)), grey])
-			_many("DepartTK" if e == 0 else "ArriveeTK", [[Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), k), Color(0.45, 0.035, 0.03)]], 1800.0, root)
+			_gare(["TKBas" if e == 0 else "TKHaut"], "TKBas_l" if e == 0 else "TKHaut_l", Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), k), Color(0.30, 0.035, 0.03) if l["name"].length() % 2 == 0 else TEINTES[5], 1800.0, root)
 			var key := Vector2i(floori(q.x / 16.0), floori(q.z / 16.0))
 			if not pylons.has(key): pylons[key] = []
 			pylons[key].append(Vector2(q.x, q.z)); if hf.parc != null: hf.parc.poses[Vector2(q.x, q.z)] = true
-			if maxf(maxf(mask.piste(q.x - 4.0, q.z), mask.piste(q.x + 4.0, q.z)), maxf(mask.piste(q.x, q.z - 4.0), mask.piste(q.x, q.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(q.x, gy, q.z)), Color(0.75, 0.05, 0.04)])
+			if maxf(maxf(mask.piste(q.x - 4.0, q.z), mask.piste(q.x + 4.0, q.z)), maxf(mask.piste(q.x, q.z - 4.0), mask.piste(q.x, q.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(q.x, gy, q.z)), Color(0.46, 0.035, 0.035)])
 	if futs.size() > 0:
 		_many("Fut", futs, 3000.0, root); _many("TetePerche" if drag else "Tete", heads, 2200.0, root, true).set_meta("sobre", 800.0)
 	if pads.size() > 0: _many("Matelas", pads, 900.0, root)
@@ -231,7 +247,7 @@ func _lift(l: Dictionary) -> void:
 	var cmat := ShaderMaterial.new(); cmat.shader = load("res://shaders/cable.gdshader")
 	ci.material_override = cmat; ci.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ci.visibility_range_end = 1800.0; root.add_child(ci)
 	# gares
-	var tint := Color.from_hsv(fmod(absf(String(l["name"]).hash()) * 0.000137, 1.0) * 0.12 + 0.54, 0.55, 0.30)
+	var tirage := absi(String(l["name"]).hash()); var tint: Color = TEINTES[tirage % TEINTES.size()]; var fixe: bool = l["name"] in FIXES
 	if not drag: gares.append(a); gares.append(b)
 	for e in 2:
 		var k := knots[0] if e == 0 else knots[-1]
@@ -246,15 +262,16 @@ func _lift(l: Dictionary) -> void:
 				for sg in [1.0, -1.0]: if e == 0 and not ok: at = Vector3(d.z, 0, -d.x) * ec * sg; ok = mask.piste(k.x + at.x, k.z + at.z) < 0.6
 			if e == 0 and not ok: at = -d * (MAT + 3.6); ok = true
 			if drag and _axe(Vector2(k.x + at.x, k.z + at.z)) < 6.0: ok = false      # sur le passage d'une piste (Arpette) : pas de cabane, le mât et son moteur suffisent
-			if ok: _many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x + at.x, minf(gy, _ground(k.x + at.x, k.z + at.z)) - 0.2, k.z + at.z)), tint]], 1500.0, root)
+			if ok: _cabane(Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x + at.x, minf(gy, _ground(k.x + at.x, k.z + at.z)) - 0.2, k.z + at.z)), tirage, root)
 		elif tram:
 			_many("GareTram", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy, k.z)), Color(0.45, 0.035, 0.03)]], 4000.0, root)
 			_text(String(l["name"]).to_upper(), Vector3(k.x, gy + 1.9, k.z) + d * 9.88, yaw, 0.012, 350.0, Color(1, 1, 1))
 		else:
-			_many("Gare", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy - 0.25, k.z)), tint]], 3000.0, root)
-			_many("Cabane", [[Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, _ground(k.x + d.z * 8.5, k.z - d.x * 8.5) - 0.3, k.z) + Vector3(d.z, 0, -d.x) * 8.5), tint]], 1500.0, root)
+			var tr := Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy - 0.25, k.z)); _hard("Gare", tr, null)
+			_gare(["Auvent" if fixe else "Capot", "SolBas" if e == 0 else "SolHaut"], "Gare%d%d_l" % [int(fixe), int(e == 0)], tr, tint, 3000.0, root)
+			_cabane(Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, _ground(k.x + d.z * 8.5, k.z - d.x * 8.5) - 0.3, k.z) + Vector3(d.z, 0, -d.x) * 8.5), tirage + e, root)
 			for f in [1.0, -1.0]:
-				_text(String(l["name"]).to_upper(), Vector3(k.x, gy + 6.45, k.z) + d * (7.25 if f > 0 else -9.25), yaw + (0.0 if f > 0 else PI), 0.012, 350.0, Color(1, 1, 1))
+				_text(String(l["name"]).to_upper(), Vector3(k.x, gy + (6.09 if fixe else 6.05), k.z) + d * ((7.07 if f > 0 else -9.07) if fixe else (7.20 if f > 0 else -9.20)), yaw + (0.0 if f > 0 else PI), 0.0074, 350.0, Color(0.95, 0.96, 0.97))
 	# véhicules
 	# [au loin (simplifié, sans ombre) vide, au loin occupé, de près vide, de près occupé 1 et 2]
 	var six: bool = l["name"] in SIX
@@ -281,7 +298,7 @@ func _lift(l: Dictionary) -> void:
 	if not drag and not cabin: _montee(lines[-1], up.size()); _quai(knots[0], knots[1], false, root); _quai(knots[-1], knots[-1] * 2.0 - knots[-2], true, root)
 	_brins(lines[-1], up.size(), 1.0 if drag else (12.5 if tram else 7.3), "" if drag or tram else ("Cabine" if cabin else "Siège"), 1.7 if six else 1.2, n1)
 
-## bout d'un téléski : le câble fait le tour d'une poulie couchée, tenue par une potence ; au départ, le moteur est au-dessus du mât. Origine : au milieu de la poulie, +Z vers la ligne
+## bout d'un téléski : le câble fait le tour d'une poulie couchée, tenue par une potence (tools/make_gares.py, teleski)
 var _pistes := []
 func _axe(p: Vector2) -> float:      # distance au milieu de la piste chronométrée la plus proche
 	var out := INF
@@ -295,21 +312,6 @@ const MAT := 2.1                 # du centre de la poulie au mât
 func _tour_poulie(a: Vector3, b: Vector3, dehors: Vector3) -> PackedVector3Array:
 	var c := (a + b) * 0.5; var out := PackedVector3Array(); for i in range(1, 6): out.append(c + (a - c) * cos(i * PI / 6.0) + dehors * (a.distance_to(b) * 0.5) * sin(i * PI / 6.0))
 	return out
-func _bout(moteur: bool) -> ArrayMesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var acier := Color(0.42, 0.44, 0.47); var noir := Color(0.06, 0.065, 0.075); var teinte := Color(1, 0, 1); var neige := Color(0.80, 0.84, 0.90)
-	var add := func(m: PrimitiveMesh, t: Transform3D, col: Color) -> void:
-		var a := m.get_mesh_arrays(); st.set_color(col)
-		for i in a[Mesh.ARRAY_INDEX]: st.set_normal((t.basis * a[Mesh.ARRAY_NORMAL][i]).normalized()); st.add_vertex(t * a[Mesh.ARRAY_VERTEX][i])
-	var box := func(c: Vector3, h: Vector3, col: Color, b := Basis()) -> void: var m := BoxMesh.new(); m.size = h; add.call(m, Transform3D(b, c), col)
-	var rod := func(c: Vector3, r: float, h: float, col: Color) -> void: var m := CylinderMesh.new(); m.top_radius = r; m.bottom_radius = r; m.height = h; m.radial_segments = 14; m.rings = 0; add.call(m, Transform3D(Basis(), c), col)
-	var jante := TorusMesh.new(); jante.inner_radius = 0.90; jante.outer_radius = 1.09; jante.rings = 24; jante.ring_segments = 6; add.call(jante, Transform3D(Basis(), Vector3.ZERO), noir)
-	for i in 3: box.call(Vector3.ZERO, Vector3(1.9, 0.07, 0.13), acier, Basis(Vector3.UP, i * PI / 3.0))
-	rod.call(Vector3(0, 0.02, 0), 0.20, 0.26, teinte); rod.call(Vector3(0, 0.28, 0), 0.09, 0.50, acier)
-	box.call(Vector3(0, 0.55, -0.80), Vector3(0.30, 0.30, 3.1), teinte); box.call(Vector3(0, 0.735, -0.80), Vector3(0.28, 0.08, 3.0), neige)
-	box.call(Vector3(0, -0.05, -1.62), Vector3(0.14, 0.14, 1.45), acier, Basis(Vector3.RIGHT, -0.86))       # jambe de force
-	if moteur: box.call(Vector3(0, 1.10, -1.75), Vector3(0.95, 0.80, 1.55), teinte); box.call(Vector3(0, 1.56, -1.75), Vector3(1.05, 0.14, 1.65), neige); box.call(Vector3(0.49, 1.12, -1.75), Vector3(0.03, 0.45, 1.1), noir); box.call(Vector3(-0.49, 1.12, -1.75), Vector3(0.03, 0.45, 1.1), noir)
-	else: box.call(Vector3(0, -0.55, -2.62), Vector3(0.62, 1.1, 0.42), acier); rod.call(Vector3(0, 0.25, -2.55), 0.03, 0.6, noir); rod.call(Vector3(0, 0.0, -2.1), 0.42, 0.10, acier)      # contrepoids derrière le mât
-	return st.commit()
 
 ## chaque câble, entre deux pylônes, devient un rail comme ceux du snowpark (mêmes champs que Parc.rails), dans le sens de la descente ;
 ## côté descente, un second rail plus bas suit les sièges (vides) ou le toit des cabines, qui avancent. bout = longueur couverte par la gare.
@@ -408,14 +410,6 @@ func siege_pres(p: Vector3) -> Dictionary:
 ## quai de neige sous le câble, à l'embarquement (le siège arrive à hauteur de jambes) et au débarquement (il se lève, la rampe le rend à la piste)
 const QUAIS := true
 var quais := []                  # [centre, axe, demi-longueur] (contrôles)
-## la grande roue et le train de pneus remontent un peu sous la coque : on passe debout dessous
-func _hausse(m: Mesh) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	for f in m.get_surface_count():
-		var arr := m.surface_get_arrays(f); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		for i in v.size(): if v[i].y > 3.1 and v[i].y < 3.99: v[i].y += 0.62
-		arr[Mesh.ARRAY_VERTEX] = v; out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); out.surface_set_material(f, m.surface_get_material(f))
-	return out
 func quai_pres(p: Vector2) -> float: return quais.reduce(func(d, q): return d if q[3] else minf(d, p.distance_to(q[0])), INF)      # quai d'embarquement le plus proche (m)
 func _quai(k: Vector3, vers: Vector3, haut: bool, root: Node3D) -> void:
 	if not QUAIS or hf.reach(k.x, k.z) > hf.half - Skier.EDGE - 12.0: return                    # au bord du domaine, on ne peut pas s'y rendre
@@ -445,6 +439,36 @@ func _quai(k: Vector3, vers: Vector3, haut: bool, root: Node3D) -> void:
 		if i % 2 == 0: top = minf(top, (pts[mini(i + 2, pts.size() - 1)] as Vector2).y - 0.05); var e: Vector2 = pts[mini(i + 2, pts.size() - 1)]; solids.box(tr, Vector2((a.x + e.x) * 0.5 - m, 0), Vector2((e.x - a.x) * 0.5, 1.28), lo.y, top, "Quai !", true)
 	if not haut: _quad(st, [P.call(Vector2(1.4, H + 0.02), -1.2), P.call(Vector2(1.4, H + 0.02), 1.2), P.call(Vector2(1.55, H + 0.02), 1.2), P.call(Vector2(1.55, H + 0.02), -1.2)], Vector3.UP, [], Color(0.62, 0.03, 0.04))      # ligne d'attente
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.visibility_range_end = 900.0; root.add_child(mi)
+	_habille(pts, m, H, haut, side, tr, root)
+## de près : tapis d'embarquement entre ses deux profilés, bords coffrés de planches et de piquets. Rien ne dépasse de plus de 5 cm du volume dur
+func _habille(pts: Array, m: float, H: float, haut: bool, side: Callable, tr: Transform3D, root: Node3D) -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var boite := func(c: Vector3, h: Vector3, col: Color, ma: int, jour: float) -> void:
+		var u := Vector2((ma + 0.5) / 16.0, jour)
+		for ax in 3:
+			for sg in [-1.0, 1.0]:
+				var n := Vector3.ZERO; n[ax] = sg; var a := Vector3.ZERO; a[(ax + 1) % 3] = h[(ax + 1) % 3] * 0.5; var b := Vector3.ZERO; b[(ax + 2) % 3] = h[(ax + 2) % 3] * 0.5; var o := c + n * h[ax] * 0.5
+				_quad(st, [o - a - b, o + a - b, o + a + b, o - a + b], n, [u, u, u, u], col)
+	if not haut:
+		boite.call(Vector3(0.9 - m, 0.004, 0), Vector3(5.3, 0.03, 2.02), Color(0.030, 0.032, 0.036), 3, 0.9)
+		for k in 17: boite.call(Vector3(-1.55 + k * 0.306 - m, 0.021, 0), Vector3(0.03, 0.012, 1.96), Color(0.06, 0.062, 0.068), 3, 0.9)      # tasseaux du tapis
+		for v in [-1.0, 1.0]: boite.call(Vector3(0.9 - m, 0.010, v * 1.05), Vector3(5.3, 0.05, 0.09), Color(0.47, 0.49, 0.51), 2, 0.9)
+		boite.call(Vector3(-1.72 - m, 0.012, 0), Vector3(0.12, 0.05, 2.2), Color(0.47, 0.49, 0.51), 2, 0.9); boite.call(Vector3(1.47 - m, 0.026, 0), Vector3(0.12, 0.012, 1.96), Color(0.42, 0.035, 0.03), 1, 0.9)
+	for v in [-1.0, 1.0]:
+		for i in pts.size() - 1:      # planches couchées, parallèles à la pente
+			var a: Vector2 = pts[i]; var b: Vector2 = pts[i + 1]; var n := maxi(1, roundi((b.x - a.x) / 0.95))
+			for e in n:
+				var p := a.lerp(b, float(e) / n); var q := a.lerp(b, float(e + 1) / n); var la: float = side.call(p.x) - 0.3; var lb: float = side.call(q.x) - 0.3; var k := 0.20
+				while p.y - k > la or q.y - k > lb:
+					var c := Color(0.36, 0.205, 0.115) * (0.82 + 0.36 * fposmod(k * 3.7 + floorf((p.x - pts[0].x) / 2.0) * 0.37, 1.0)); var h := 0.19; var w: float = v * 1.325; var j := clampf(1.0 - k * 0.12, 0.6, 0.85)
+					_quad(st, [Vector3(p.x - m, p.y - k - H, w), Vector3(q.x - m, q.y - k - H, w), Vector3(q.x - m, q.y - k - h - H, w), Vector3(p.x - m, p.y - k - h - H, w)], Vector3(0, 0, v), [Vector2(6.5 / 16.0, j), Vector2(6.5 / 16.0, j), Vector2(6.5 / 16.0, j - 0.22), Vector2(6.5 / 16.0, j - 0.22)], c); k += 0.205
+		var t: float = pts[0].x + 0.4
+		while t < pts[-1].x - 0.3:
+			var i := 0
+			while i < pts.size() - 2 and pts[i + 1].x < t: i += 1
+			var y := lerpf(pts[i].y, pts[i + 1].y, (t - pts[i].x) / maxf(0.01, pts[i + 1].x - pts[i].x)) - 0.19; var lo: float = side.call(t) - 0.25; t += 1.4
+			if y - lo > 0.15: boite.call(Vector3(t - 1.4 - m, (y + lo) * 0.5 - H, v * 1.345), Vector3(0.10, y - lo, 0.06), Color(0.24, 0.135, 0.075), 6, 0.75)
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat_gare; mi.transform = tr.translated(Vector3(0, H, 0)); mi.visibility_range_end = 900.0; mi.set_meta("gare", true); root.add_child(mi)
 
 func _outside(b: AABB, planes: Array[Plane]) -> bool:
 	for p in planes:

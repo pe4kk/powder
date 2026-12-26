@@ -168,7 +168,7 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 
 - Relief : © IGN (RGE ALTI®) ; paysage lointain (`data/loin*`) : © IGN, RGE ALTI®, modèle de surface, hauteur des arbres LiDAR HD et Corine Land Cover 2018 (Union européenne, SDES), pris sur la Géoplateforme (data.geopf.fr), licence ouverte Etalab 2.0 ; au-delà de la frontière : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
 - Pistes, remontées, bâtiments : © contributeurs OpenStreetMap (ODbL).
-- Sapins, rochers, remontées, matériel de ski : modélisés pour ce jeu dans Blender (`tools/make_nature.py`, `make_station.py`, `make_outfit.py`).
+- Sapins, rochers, remontées, matériel de ski : modélisés pour ce jeu dans Blender (`tools/make_nature.py`, `make_station.py`, `make_gares.py` pour les gares, `make_outfit.py`).
 - Arbres de la qualité Haute (`models/arbres_*.webp`, `data/arbres.bin`) : branches composées par `tools/make_arbres.py` à partir des rameaux et écorces scannés « Fir Tree 01 » et « Pine Tree 01 », Poly Haven, CC0 ; les branches nues du mélèze sont dessinées par l'outil.
 - Textures de roche `data/roche_bancs.webp` et `data/roche_dalle.webp` : tirées de « Cliff Side » (James Ray Cock, Jenelle van Heerden, Dario Barresi) et « Dark Rock 02 » (Amal Kumar), Poly Haven, CC0. Rouge et vert : la pente ; bleu : la clarté.
 - Matières des murs `data/mur_*.webp` (`tools/make_murs.py`) : tirées de « Weathered Plank Siding » (Dimitrios Savva), « Old Planks 02 » et « Yellow Plaster » (Rob Tuytel), « Old Stone Wall » (Charlotte Baglioni), Poly Haven, CC0. Rouge et vert : la pente ; bleu : la clarté.
