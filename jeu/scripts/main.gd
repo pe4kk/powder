@@ -531,6 +531,7 @@ func _souris(dt: float) -> void:
 func _process(dt: float) -> void:
 	var vrai := dt
 	dt = minf(dt, 0.08)      # au-dessous de 12 images par seconde seulement, le temps ralentit
+	if rejeu.on(): rejeu.image(vrai); return
 	# ralenti : léger, et seulement sur les grosses figures lancées dans le snowpark ; jamais ailleurs sur la montagne
 	var act := 0.0 if skier.grounded or skier.crash_t > 0.0 or not skier.big else clampf(maxf(absf(skier.spin_v) / 5.0, maxf(1.0 if skier.flip_way != 0 else 0.0, skier.grab)), 0.0, 1.0)
 	_show = move_toward(_show, act, dt * (4.0 if act > _show else 2.5))
@@ -557,6 +558,7 @@ func _process(dt: float) -> void:
 			if Input.is_action_just_pressed("left"): spect.suivant(-1)
 			if Input.is_action_just_pressed("right"): spect.suivant(1)
 			for x in ["map", "reset", "spectateur"]: if Input.is_action_just_pressed(x): spect.sort(); break
+		elif Input.is_action_just_pressed("revoir") and not menu.visible and not map_view.visible and rejeu.entre(): return
 		elif Input.is_action_just_pressed("spectateur") and not menu.visible and not map_view.visible and not bench.on and slalom.state == "off": _regarder()
 		if Input.is_action_just_pressed("map") and not menu.visible and not bench.on: _toggle_map(not map_view.visible)
 		if Input.is_action_just_pressed("reset") and not menu.visible and not map_view.visible and not bench.on: _restart()
@@ -589,6 +591,7 @@ func _process(dt: float) -> void:
 			w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN else Window.MODE_FULLSCREEN
 		if Input.is_action_just_pressed("mute") and not menu.ecrit():
 			audio.toggle_mute(); _message("Son coupé" if audio.muted else "Son activé", 1.2)
+		rejeu.entend(skier.events)
 		for ev in skier.events:
 			if ev == "crash":
 				run["falls"] = run.get("falls", 0) + 1
@@ -626,6 +629,7 @@ func _process(dt: float) -> void:
 		if not hold: _edge(dt)
 		if not args.has("side"):
 			_update_body(dt)
+			if not hold and not bench.on: rejeu.note(dt)
 			if spect.on(): _ensemble(vrai); _vu_par = true
 			if spect.on(): spect.image(dt)
 			if not spect.on(): _update_camera(dt, false)
@@ -822,7 +826,7 @@ func _pilot() -> Dictionary:
 
 func _inputs() -> void:
 	var keys := {"left": [KEY_LEFT, KEY_A, KEY_Q], "right": [KEY_RIGHT, KEY_D], "tuck": [KEY_UP, KEY_W, KEY_Z], "brake": [KEY_DOWN, KEY_S],
-		"jump": [KEY_SPACE], "reset": [KEY_R], "replace": [KEY_T], "camera": [KEY_C], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "lift": [KEY_E], "grab2": [KEY_V], "spectateur": [KEY_F], "fullscreen": [KEY_F11]}
+		"jump": [KEY_SPACE], "reset": [KEY_R], "replace": [KEY_T], "camera": [KEY_C], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "lift": [KEY_E], "grab2": [KEY_V], "spectateur": [KEY_F], "revoir": [KEY_B], "fullscreen": [KEY_F11]}
 	for act in keys:
 		if not InputMap.has_action(act): InputMap.add_action(act, 0.15)
 		for k in keys[act]:
@@ -835,7 +839,7 @@ func _inputs() -> void:
 	for act in pads:
 		var j := InputEventJoypadMotion.new(); j.axis = pads[act][0]; j.axis_value = pads[act][1]; InputMap.action_add_event(act, j)
 	var b := InputEventJoypadButton.new(); b.button_index = JOY_BUTTON_A; InputMap.action_add_event("jump", b)
-	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER], ["lift", JOY_BUTTON_RIGHT_SHOULDER], ["grab2", JOY_BUTTON_RIGHT_STICK]]:
+	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER], ["lift", JOY_BUTTON_RIGHT_SHOULDER], ["grab2", JOY_BUTTON_RIGHT_STICK], ["revoir", JOY_BUTTON_DPAD_UP]]:
 		var jb := InputEventJoypadButton.new(); jb.button_index = e[1]; InputMap.action_add_event(e[0], jb)
 
 ## vue de côté pour les captures
@@ -1314,8 +1318,16 @@ func _update_snow_fx() -> void:
 	if memoire.ami_depuis == 0 and reseau.ensemble(): memoire.ami_depuis = MemoireNeige.maintenant()
 	memoire.suit(v_pos, pas)
 	if vive.actif: _marques(tombe, prof, pas)
+	_carre_vif()
+	_laboure = lerpf(_laboure, prof * smoothstep(0.0, 5.0, skier.doll.down) if tombe and not skier.rising else 0.0, minf(1.0, pas * 14.0))      # un corps qui touche la neige la fait voler, un corps en l'air non
+	_gerbes(on, b)
+
+func _carre_vif() -> void:
 	if terrain.trou != _carre: _carre = terrain.trou; wake.carre(_carre); tracks.material.set_shader_parameter("carre", _carre)
-	var inten := skier.skid * minf(1.0, sp / 5.0) + skier.carve * 0.35 + (1.0 - skier.on_piste) * minf(1.0, sp / 12.0) * 0.5
+
+## neige qui vole ; b : repère de la course
+func _gerbes(on: bool, b: Transform3D) -> void:
+	var sp := skier.speed(); var inten := skier.skid * minf(1.0, sp / 5.0) + skier.carve * 0.35 + (1.0 - skier.on_piste) * minf(1.0, sp / 12.0) * 0.5
 	inten += skier.brake * minf(1.0, sp / 7.0) * 0.6
 	if skier.crash_t > 0.0 and sp > 2.0: inten = 1.0
 	spray.emitting = (on or skier.crash_t > 0.0) and inten > 0.04
@@ -1328,7 +1340,6 @@ func _update_snow_fx() -> void:
 	pm.direction = (ob.inverse() * (skier.vel * 0.02 - ob.x * out * 1.4 + Vector3(0, 0.55, 0))).normalized()
 	pm.initial_velocity_max = 2.5 + sp * 0.16 * (0.5 + skier.skid)
 	pm.emission_box_extents = Vector3(0.12 if out != 0.0 else 0.3, 0.03, 0.45)
-	_laboure = lerpf(_laboure, prof * smoothstep(0.0, 5.0, skier.doll.down) if tombe and not skier.rising else 0.0, minf(1.0, pas * 14.0))      # un corps qui touche la neige la fait voler, un corps en l'air non
 	_powder_fx(on or _laboure > 0.05, ob, out)
 
 # --------------------------------------------------------------- interface
@@ -1542,6 +1553,7 @@ func _brancher_reseau() -> void:
 	reseau = Reseau.new(); reseau.police = font_bold; add_child(reseau); menu.reseau = reseau; menu.chez.connect(_retrouver)
 	reseau.horloge = func(): return station._t
 	reseau.regle = func(h: float): station.regler(h)
+	rejeu = Rejeu.new(); rejeu.m = self; add_child(rejeu)
 	spect = Spectateur.new(); spect.m = self; add_child(spect); spect.nom = _label(40, Color.WHITE, police); spect.nom.visible = false; ui.add_child(spect.nom)
 	reseau.annonce.connect(_nouvelle)
 	reseau.change.connect(func(): if menu.visible and menu.page == "amis" and not menu.ecrit(): menu.open("amis"))
@@ -1582,6 +1594,15 @@ func _foyer() -> Vector3: return spect.ami().pos if spect.on() and spect.ami() !
 func _regarder(i := 0) -> void:
 	if spect.entre(i): menu.close()
 	elif reseau.actif(): _tell("Aucun ami à regarder pour l'instant", 3.0)
+
+## revoir son saut (rejeu.gd)
+var rejeu: Rejeu
+## sur un siège, on continue de monter pendant que le jeu attend (rejeu, menu à plusieurs) : le siège, lui, ne s'arrête pas
+func _porte(dt: float) -> void:
+	if skier.assis.is_empty(): return
+	acc += dt
+	while acc >= STEP: _p0 = [skier.pos, skier.yaw, skier.lean, skier.flip]; station.avance = dt - acc + STEP; skier.step(STEP, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "grab2": false, "flip": 0.0}); acc -= STEP
+	_sync_view(acc / STEP); _update_body(dt)
 
 ## se retrouver à côté d'un ami : juste derrière lui, tourné comme lui
 func _retrouver(id: int) -> void:
