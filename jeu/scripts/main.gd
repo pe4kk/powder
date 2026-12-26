@@ -586,19 +586,21 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("reset") and not menu.visible and not map_view.visible and not bench.on: _restart()
 		if Input.is_action_just_pressed("camera") and not menu.visible and not map_view.visible: cam_mode = (cam_mode + 1) % 3; _message(["Caméra proche", "Caméra large", "Première personne"][cam_mode], 1.0)
 		var frozen := menu.visible or map_view.visible
-		var hold := frozen or slalom.state == "count" or spect.on()
+		var porte := spect.porte(); var hold := frozen or slalom.state == "count" or spect.on() and not porte      # assis, le siège avance même quand on regarde un ami : arrêté, il le rattrapait d'un bond au retour
 		var inp := {
 			"steer": _steer_axis(dt), "tuck": Input.get_action_strength("tuck"),
 			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"), "grab2": Input.is_action_pressed("grab2"),
 			"flip": (Input.get_action_strength("tuck") - Input.get_action_strength("brake")) if slalom.state == "off" else 0.0,
 		}
 		if bench.on: inp = bench.input()
+		if porte: inp = {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}
 		if not args.has("shot") and not hold:
 			acc += dt
 			while acc >= STEP:
 				_p0 = [skier.pos, skier.yaw, skier.lean, skier.flip]
 				station.avance = dt - acc + STEP; skier.step(STEP, inp); slalom.step(STEP, skier); acc -= STEP
-			_track_run(dt)
+				if porte and skier.assis.is_empty(): spect.depose(); acc = 0.0; break
+			if not porte: _track_run(dt)
 		_sync_view(acc / STEP if not hold else 1.0)
 		if not frozen:
 			slalom.frame(dt)
@@ -647,7 +649,7 @@ func _process(dt: float) -> void:
 			var tn := forest.nearest(skier.pos.x, skier.pos.z, 3.2)
 			if tn.i >= 0: audio.play("whoosh", _loud(0.6)); _whoosh_t = 0.35
 		_objects(dt)
-		if not hold: _edge(dt)
+		if not hold and not porte: _edge(dt)
 		if not args.has("side"):
 			_update_body(dt)
 			if spect.on(): _ensemble(vrai); _vu_par = true
@@ -927,6 +929,10 @@ func _sync_view(u: float) -> void:
 
 var _tour := 0.6                 # angle de la caméra autour du siège
 var _tele_hint := false          # « Espace : descendre », une fois par partie
+var _salto_reste := 0.0          # angle de salto affiché qui reste à effacer après la réception, dernier angle montré, et centre du pivot (1 : le corps, 0 : les skis)
+var _salto_vu := 0.0
+var _pivot := 1.0
+var _tenu_av := true
 func _update_body(dt: float) -> void:
 	var goal := skier.normal; var assis := not skier.assis.is_empty(); var tenu := skier.grounded or skier.riding or assis
 	if not tenu and skier.speed() > 3.0:                  # en l'air : skis dans le sens du vol
@@ -1007,10 +1013,14 @@ func _update_body(dt: float) -> void:
 	if poster: body.viv.k = 0.0
 	body.pose(crouch, 0.16 if poster else -vlean + (sin(skier.t * 9.0) * 0.30 * skier.wobble if body.viv.k < 0.5 else body.viv.roule * 0.16) + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, maxf(skier.wobble, 0.22 + 0.9 * smoothstep(0.1, 0.8, absf(skier.equi)) if skier.riding and not skier.rail.box else absf(skier.equi) * 0.8), _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
-	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
+	var salto := 0.0 if tenu else wrapf(-v_flip if skier._sw0 else v_flip, -PI, PI)
+	if not tenu or dt >= 0.99 or skier.doll != null: _salto_reste = 0.0; _pivot = 1.0
+	elif not _tenu_av: _salto_reste = _salto_vu      # posé avec un peu de tour en trop ou en moins : le corps finit de se redresser au lieu de se retrouver debout d'un coup (affichage seulement)
+	_salto_reste = _salto_reste * exp(-dt * 13.0) if absf(_salto_reste) > 0.01 else 0.0; _pivot *= exp(-dt * 13.0) if tenu else 1.0; _tenu_av = tenu; salto += _salto_reste; _salto_vu = salto
+	if skier.doll == null and (absf(salto) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
 		var hd3 := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 1.0 else Vector3(sin(yaw), 0, cos(yaw))
-		var turn := Basis(Vector3.UP.cross(hd3), -v_flip if skier._sw0 else v_flip) * Basis(hd3, _cork) * Basis(Vector3.UP.cross(hd3), -absf(_cork) * 0.55)
-		var c := body.global_transform.basis.y * body.com; var bt := body.global_transform
+		var turn := Basis(Vector3.UP.cross(hd3), salto) * Basis(hd3, _cork) * Basis(Vector3.UP.cross(hd3), -absf(_cork) * 0.55)
+		var c := body.global_transform.basis.y * body.com * (_pivot if _salto_reste != 0.0 else 1.0); var bt := body.global_transform
 		body.global_transform = Transform3D(turn * bt.basis, bt.origin + c - turn * c + bt.basis.y * maxf(0.0, 0.92 - body.com) * _air * 0.7)
 	if skier.doll != null:            # chute : le corps suit Ragdoll ; relevé : il revient en douceur à la pose debout
 		var w := smoothstep(0.0, 0.10, skier.doll.t) if not skier.doll.renverse else 1.0
@@ -1144,6 +1154,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 		eye += fwd * 0.12 * (1.0 - cos(_fp_off))                       # en arrière, penché par-dessus l'épaule : le pantalon sort du champ
 		var upv := bb.y.normalized()
 		var tilt := bb.x * (-v_lean * 0.3) * cos(_fp_off)
+		eye.y = maxf(eye.y, core.height(eye.x, eye.z) + 0.16)      # la tête dans la poudreuse, on voyait la montagne par en dessous
 		cam_pos = eye
 		camera.position = eye
 		var gz := fwd.rotated(Vector3.UP, look_off.x)
@@ -1520,7 +1531,7 @@ func _lift_here() -> void:
 func _ride() -> void:
 	if _at_lift < 0 or _fade.color.a > 0.0 or slalom.state != "off" or bench.on: return      # pendant un slalom, la remontée d'avant le départ ne compte plus
 	var i := _at_lift; var tw := create_tween(); audio.play("go", 0.2)
-	_fade.visible = true; tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): if not menu.visible and not map_view.visible and slalom.state == "off" and not bench.on: _spawn_at_lift(i));      # Échap ou M pendant le fondu : on reste
+	_fade.visible = true; tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): if not menu.visible and not map_view.visible and slalom.state == "off" and not bench.on and not spect.on(): _spawn_at_lift(i));      # Échap ou M pendant le fondu : on reste
 	tw.tween_interval(0.12); tw.tween_property(_fade, "color:a", 0.0, 0.55); tw.tween_callback(_fade.hide)
 var _fade: ColorRect
 
