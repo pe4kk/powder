@@ -425,7 +425,7 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - p);
 	if (g_beau > 0.5 && !tout_loin) {
 		vec3 nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
-		vec2 pe = cr_rase(cr_relief(p.xz, dist * (0.0004 + 0.0009 * CR_ECHELLE) / max(abs(dot(n0, v)), 0.12), piste, v_ondes, creux), dot(nb, g_sun), g_sun) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche) * (1.0 - 0.7 * glace) + pg;
+		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE) / max(abs(dot(n0, v)), 0.12); vec2 pe = cr_rase(cr_relief(p.xz, px, piste, v_ondes, creux), dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche) * (1.0 - 0.7 * glace) + pg;
 		nw = normalize(nb - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
 		if (mog > 0.0) alb *= mix(vec3(1.0), vec3(0.80, 0.88, 0.98), bshade * mog);
 		// à l'ombre, la lumière du ciel est la même partout : c'est la teinte seule qui montre le relief, d'où un modelé plus appuyé ; la pente générale compte peu, sinon elle écrase le détail

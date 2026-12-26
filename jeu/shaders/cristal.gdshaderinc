@@ -35,9 +35,9 @@ vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
 	v = 1.0 - smoothstep(0.003, 0.012, px); if (v > 0.01) s += (cr_g(p * 41.0).yz * 0.16 + cr_g(p * 23.0 + 5.0).yz * 0.10) * v;      // grain
 	creux = clamp(creux, 0.0, 1.0); return s + k * CR_V;
 }
-// pente p, vue du soleil : le relief fin ne creuse pas d'ombre franche dans une neige que le soleil frôle déjà (sinon, des taches bleues sans volume). nl : éclairement sans ce relief
-vec2 cr_rase(vec2 p, float nl, vec3 soleil) {
-	float c = length(soleil.xz), e = dot(p, soleil.xz) / c, l = max(nl, 0.06) * mix(0.24, 0.48, smoothstep(0.10, 0.42, nl)) * (e > 0.0 ? 1.0 : 1.6) / c, d = max(abs(e) - l, 0.0); return p - soleil.xz / c * sign(e) * d * d / (l + d);      // des deux côtés : ni ombre franche, ni pastille claire
+// pente p, vue du soleil : le relief fin ne creuse pas d'ombre franche dans une neige que le soleil frôle déjà (sinon, des taches bleues sans volume). nl : éclairement sans ce relief ; px : taille d'un pixel au sol. De loin en vue rasante, les creux restent pâles : ils ne bleuissent qu'en arrivant dessus, peu à peu
+vec2 cr_rase(vec2 p, float nl, vec3 soleil, float px) {
+	float c = length(soleil.xz), e = dot(p, soleil.xz) / c, l = max(nl, 0.06) * mix(0.24, 0.48, smoothstep(0.10, 0.42, nl)) * mix(1.0, 0.30, smoothstep(0.10, 0.42, px)) * (e > 0.0 ? 1.0 : 1.6) / c, d = max(abs(e) - l, 0.0); return p - soleil.xz / c * sign(e) * d * d / (l + d);      // des deux côtés : ni ombre franche, ni pastille claire
 }
 // couleur propre de la neige : presque neutre, froide au creux ; le chaud ne vient que du soleil
 vec3 cr_blanc(float creux, float piste) { return vec3(0.61, 0.665, 0.73) * mix(vec3(1.0), vec3(0.80, 0.90, 1.0), creux) * mix(vec3(0.985, 0.99, 1.0), vec3(1.075, 1.07, 1.06), piste); }
