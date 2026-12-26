@@ -347,7 +347,22 @@ func update(dt: float, me: Vector3) -> void:
 		if off and full > 0.0 and w.path >= 0 and not w.fresh and w.pos.distance_squared_to(was) < 4.0 and w.n.position.distance_squared_to(at) < 1.0:
 			w.glide = (w.n.position + w.pos - was - at) / full; w.n.position = at
 		else: w.glide = Vector3.ZERO
-	passants.few = few; passants.update(dt, me, _coupe)
+	passants.few = few; passants.update(dt, me, _coupe); _jette(me)
+
+## petite gerbe sous la carre du snowboardeur le plus proche, à moins de 45 m : un seul lanceur pour tous, donné par main.gd ; aucun dans les qualités légères
+var gerbe: GPUParticles3D
+func regle_gerbe() -> void:
+	gerbe.amount = 80; gerbe.lifetime = 0.55; var m := gerbe.process_material as ParticleProcessMaterial; m.emission_box_extents = Vector3(0.05, 0.02, 0.45); m.spread = 15.0; m.initial_velocity_min = 1.2; m.initial_velocity_max = 2.8; m.scale_min = 0.40; m.scale_max = 1.0; m.inherit_velocity_ratio = 0.25; m.direction = Vector3(0, 1, 0); add_child(gerbe)
+func _jette(me: Vector3) -> void:
+	if gerbe == null: return
+	var b: One = null; var bd := 2025.0; var force := 0.0
+	if few >= 1.0: for i in SURF:
+		var w := who[i]; if w.path < 0 or w.fall > 0.0 or w.arret != null or not w.n.visible: continue
+		var d := w.pos.distance_squared_to(me); var k := smoothstep(0.35, 0.9, absf(w.lean)) * smoothstep(3.0, 9.0, w.vel.length())
+		if d < bd and k > 0.05: bd = d; b = w; force = k
+	gerbe.emitting = b != null; if b == null: return
+	var m := gerbe.process_material as ParticleProcessMaterial; var x := signf(b.lean); if m.direction.x * x <= 0.0: m.direction = Vector3(x, 0.38, 0.15)      # elle part vers l'extérieur du virage
+	var o := b.n.global_basis.orthonormalized(); gerbe.global_transform = Transform3D(o, b.pos - o.x * 0.10 * b.lean * b.size + b.vel * 0.02); gerbe.amount_ratio = force
 
 func _one(w: One, dt: float, me: Vector3) -> void:
 	if w.arret != null: return                                   # il souffle au bord (passants.gd)
@@ -380,7 +395,7 @@ func _one(w: One, dt: float, me: Vector3) -> void:
 	if p.bout and fini: _pose_ailleurs(w, p); return
 	if fini and w.frein == 0.0: var n := passants.nombre(p.pts[-1], 60.0); w.frein = 0.001; w.cote = 1.0 if n % 2 == 0 else -1.0; w.bord = 8.5 - 1.4 * (n / 2 % 4)
 	if w.frein > 0.0:                                            # il vient au bord en ralentissant, puis se met en travers
-		w.frein = minf(1.0, w.frein + dt / 3.4)
+		w.frein = minf(1.0, w.frein + dt / (3.4 if w.surf == 0 else 3.4 + 0.22 * maxf(0.0, w.bord - 6.0)))
 		if w.frein >= 1.0:
 			w.n.visible = false; w.vel = Vector3.ZERO
 			if p.suite.is_empty() and reste < 60.0: passants.accueille(w, "repos", null); _parti(w)
@@ -398,15 +413,15 @@ func _one(w: One, dt: float, me: Vector3) -> void:
 	var talon := 0.0; var want := atan2(f.x, f.z) - w.cote * 1.25 * smoothstep(0.45, 0.95, w.frein)
 	var sn := sin(ph)
 	if w.surf > 0:      # il passe vite d'une carre à l'autre et y reste ; pour s'arrêter, planche en travers sur les talons, face à la vallée
-		sn = signf(sn) * pow(absf(sn), 0.65) * 1.22; want = atan2(f.x, f.z) + sn * 0.10 * (1.0 - w.frein)
-		if w.frein > 0.3: var n4 := hf.normal(q.x, q.y, 4.0); var st := 1.0 if w.surf == 1 else -1.0; want = lerp_angle(want, atan2(n4.x, n4.z) + st * 1.5, smoothstep(0.35, 0.80, w.frein)); talon = st * 0.36 * smoothstep(0.40, 0.65, w.frein) * (1.0 - smoothstep(0.86, 0.99, w.frein))
+		sn = signf(sn) * pow(absf(sn), 0.65) * 1.22; want = (atan2(f.x, f.z) if w.frein <= 0.0 or mv.length() < 0.5 * dt or dt == 0.0 else atan2(mv.x, mv.y)) + sn * 0.10 * (1.0 - w.frein)
+		if w.frein > 0.3: var n4 := hf.normal(q.x, q.y, 4.0); var st := 1.0 if w.surf == 1 else -1.0; want = lerp_angle(want, atan2(n4.x, n4.z) + st * 1.5, smoothstep(0.50, 0.85, w.frein)); talon = st * 0.36 * smoothstep(0.52, 0.72, w.frein) * (1.0 - smoothstep(0.88, 0.99, w.frein))
 	w.yaw = lerp_angle(w.yaw, want, minf(1.0, dt * 5.0)) if dt > 0.0 else want
-	w.lean0 = talon + sn * (1.0 - w.frein) * 0.32 * clampf(w.v / 10.0, 0.4, 1.0) * w.slow + sin(w.sway * 11.0) * 0.4 * w.sway
+	w.lean0 = talon + sn * (1.0 - w.frein) * 0.32 * clampf(w.v / 10.0, 0.4 if w.surf == 0 else 0.7, 1.0) * w.slow + sin(w.sway * 11.0) * 0.4 * w.sway
 	_stand(w, up, w.lean0, 0.02)
 
 ## l'envie de souffler : seulement sur du doux, loin d'un croisement, et s'il y a de la place au bord
 func _souffler(w: One, p: Path) -> void:
-	w.halte = 6.0; if p.bout or w.s < 40.0 or p.len - w.s < 70.0 or hf.normal(w.pos.x, w.pos.z, 4.0).y < 0.968: return
+	w.halte = 6.0; if p.bout or w.s < 40.0 or p.len - w.s < 70.0 or hf.normal(w.pos.x, w.pos.z, 4.0).y < (0.968 if w.surf == 0 else 0.95): return      # assis, une pente un peu plus raide ne gêne pas
 	var l := _tight(p, int((w.s + 20.0) / 4.0)); w.cote = 1.0 if l.y > -l.x else -1.0
 	if maxf(l.y, -l.x) < 5.5: return
 	w.frein = 0.001; w.halte = _rng.randf_range(50.0, 160.0); w.bord = 8.5 - (w.i % 3) * 1.1
@@ -415,7 +430,9 @@ func _souffler(w: One, p: Path) -> void:
 ## où s'asseoir : tout au bord de la piste damée, un pas à l'intérieur
 func _lisiere(p: Path, s: float, cote: float, libre: float) -> float:
 	var a := _at(p, s); var g := Vector2(-a[1].y, a[1].x) * cote; var d := 5.0
-	while d < 11.5 and d < libre and pistes.piste(a[0].x + g.x * (d + 1.2), a[0].y + g.y * (d + 1.2)) > 0.6: d += 0.5
+	while d < 20.0 and pistes.piste(a[0].x + g.x * (d + 1.2), a[0].y + g.y * (d + 1.2)) > 0.6:
+		var q: Vector2 = a[0] + g * (d + 0.5); if d + 0.5 > libre and (libre < 11.0 or forest != null and not forest.around(q, 2.5).is_empty() or solids.near(q.x, q.y) or solids.boxes.has(Solids._k(q.x, q.y))): break      # au-delà de 12 m, _free ne sait plus ce qu'il y a
+		d += 0.5
 	return d
 
 ## reposé, il repart (passants.gd)
@@ -472,6 +489,7 @@ func _line(p: Path, w: One) -> Array:
 	var u := (sin(ph) * w.amp + w.off) * fade; var ed := smoothstep(0.0, 0.8, w.frein); if ed > 0.0: u = lerpf(u, w.cote * w.bord, ed)
 	var k := w.s / 4.0; var i := int(k)
 	var l := _tight(p, i).lerp(_tight(p, i + 1.0), k - i)          # interpolé : la trace s'écarte en douceur
+	if ed > 0.0 and w.surf > 0: l = Vector2(minf(l.x, -w.bord), maxf(l.y, w.bord))      # il va s'asseoir jusqu'au bord (_lisiere)
 	return [_pt(p, w.s) + side * clampf(u, l.x, l.y), (dir + side * (cos(ph) * w.amp * TAU / w.wl)).normalized(), ph]
 
 func _stand(w: One, up: Vector3, lean: float, lift: float) -> void:

@@ -1,12 +1,25 @@
 extends SceneTree
 # vues.gd sortie "nom:x,z,cap,ambiance,secondes,cam[,mode[,vitesse[,nb,pas]]];…" : vraie boucle du jeu, touches simulées
+# cam « surf » : un snowboardeur descend 14 m devant le joueur, vu de derrière ; surfface, surfcote, surfassis (il va s'asseoir au bord)
 # cam : jeu fps loin contre dos cote face haut mains pieds oeil<h> ; mode : virages droit chute saut salto arret
 class Oeil extends Node:
-	var m; var k := "jeu"; var p0 := Vector3.ZERO; var cap := 0.0; var tilt := 0.0
+	var m; var k := "jeu"; var p0 := Vector3.ZERO; var cap := 0.0; var tilt := 0.0; var surf0 := Vector3.INF; var age := 0.0
 	func _process(_d: float) -> void:
 		var c: Camera3D = m.camera; var p: Vector3 = m.v_pos
 		m.body.visible = not k.begins_with("oeil")
 		if k == "jeu" or k == "fps": return
+		if k.begins_with("surf"):
+			var w = m.crowd.who[int(k.right(2))] if k.right(2).is_valid_int() else m.crowd.who[7]
+			if surf0 != p0: surf0 = p0; m.crowd._locate(p); w.path = m.crowd._mine[0]; w.s = m.crowd._mine[1] + 14.0; w.v = 10.0; w.amp = 5.5; w.wl = 48.0; w.off = 0.0; w.halte = 99.0; w.frein = 0.0; w.fall = 0.0; m.crowd._put(w); age = 0.0
+			age += _d; if "assis" in k and w.arret == null and w.frein == 0.0 and age > 1.0: w.halte = -1.0
+			if w.arret != null: w.arret.halte = 1e6
+			var q: Vector3 = w.arret.pos if w.arret != null else w.n.global_position; var dd: Vector3 = Vector3(m.crowd._at(m.crowd.paths[w.path], w.s)[1].x, -0.15, m.crowd._at(m.crowd.paths[w.path], w.s)[1].y).normalized() if w.path >= 0 else Vector3.BACK; var sd := dd.cross(Vector3.UP).normalized(); c.fov = 45.0; m.body.visible = false
+			if int(age * 30.0) % 10 == 0: print("AB surf lean ", snappedf(w.lean, 0.01), " v ", snappedf(w.vel.length(), 0.1), " frein ", snappedf(w.frein, 0.01), " gerbe ", m.crowd.gerbe.emitting, " ", snappedf(m.crowd.gerbe.amount_ratio, 0.01), " few ", m.crowd.few, " a ", snappedf(m.crowd.gerbe.global_position.distance_to(w.pos), 0.1))
+			var o: Vector3 = -dd * 4.2 + sd * 1.0 + Vector3(0, 1.7, 0); if "face" in k: o = dd * 4.4 + sd * 1.5 + Vector3(0, 0.9, 0)
+			elif "pied" in k: o = -dd * 2.2 + sd * 1.0 + Vector3(0, 0.8, 0)
+			elif "cote" in k: o = dd * 0.5 + sd * 4.4 + Vector3(0, 1.2, 0)
+			elif "assis" in k: o = dd * 3.6 - sd * w.cote * 2.0 + Vector3(0, 1.3, 0)
+			var e := q + o; e.y = maxf(e.y, m.core.height(e.x, e.z) + 0.6); c.look_at_from_position(e, q + Vector3(0, 0.75, 0)); m.terrain.update(c.position); m.rocks.suit(c.position); RenderingServer.global_shader_parameter_set("g_eye", c.position); return
 		if k == "foule":
 			var b = null; var bd := 1e9
 			for w in m.crowd.who:

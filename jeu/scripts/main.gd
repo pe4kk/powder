@@ -193,7 +193,7 @@ func _ready() -> void:
 	plume = _make_spray(); plume.amount = 5200; plume.lifetime = 1.3; plume.visibility_aabb = AABB(Vector3(-40, -15, -40), Vector3(80, 35, 80)); add_child(plume)
 	var pp := plume.process_material as ParticleProcessMaterial
 	pp.gravity = Vector3(0, -6.0, 0); pp.damping_min = 1.5; pp.damping_max = 4.0; pp.spread = 24.0; pp.scale_min = 0.4; pp.scale_max = 1.5
-	cloud = _make_cloud(); add_child(cloud); jet = _make_jet(); add_child(jet)
+	cloud = _make_cloud(); add_child(cloud); crowd.gerbe = _make_jet(); _mat_gerbe = _mat_jet; _mat_gerbe.set_shader_parameter("dame", 1.0); crowd.regle_gerbe(); jet = _make_jet(); add_child(jet)
 	_index_pistes()
 	audio = SkiAudio.new()
 	add_child(audio)
@@ -426,7 +426,7 @@ func _cliffs(m: ShaderMaterial) -> void:
 var aisance: Aisance
 func _apply_options() -> void:
 	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
-	for k in ["lit_top", "lit_low"]: _mat_jet.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
+	for k in ["lit_top", "lit_low"]: for mj: ShaderMaterial in [_mat_jet, _mat_gerbe]: mj.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
 	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti])
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); aisance.limit(int(menu.opts.get("cap", 0)))
@@ -1197,6 +1197,7 @@ func _make_cloud() -> GPUParticles3D:
 
 ## jet de poudreuse : paquets denses, étirés dans le sens du vol, qui s'effilochent en retombant
 var _mat_jet: ShaderMaterial
+var _mat_gerbe: ShaderMaterial          # celle des snowboardeurs (crowd.gd)
 func _make_jet() -> GPUParticles3D:
 	var p := GPUParticles3D.new(); p.amount = 300; p.lifetime = 0.8; p.local_coords = false; p.emitting = false; p.randomness = 0.3
 	p.visibility_aabb = AABB(Vector3(-25, -10, -25), Vector3(50, 25, 50)); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Y_TO_VELOCITY
