@@ -36,6 +36,17 @@ G.fini0 = G.fini; G.fini = lisse_neige
 def voile(m, a, b, c, d, col, dos=None, e=.005):
     """tissu vu des deux côtés : deux peaux à un cheveu l'une de l'autre (sur les mêmes points, la soudure en supprimerait une)"""
     n = (V(c) - V(a)).cross(V(d) - V(b)).normalized() * e; m.quad(a + n, b + n, c + n, d + n, col, TOILE); m.quad(a - n, d - n, c - n, b - n, dos or col, TOILE)
+def petit_sapin(m, x, y0, z, H, R, g, lampes=False):
+    """jeune épicéa : rameaux étroits qui retombent, en couronnes serrées et inégales, un peu de neige sur le dessus"""
+    q0 = random.Random(g); m.cyl((x, y0 - .05, z), (x, y0 + H * .9, z), .018, CUIR, POUTRE, 5, .006); nc = 11
+    for k in range(nc):
+        u = k / nc; n = 9 if u < .5 else (7 if u < .8 else 5)
+        for i in range(n):
+            a = (i + .5 * (k % 2) + q0.uniform(-.3, .3)) / n * math.tau; l = R * (1 - u) ** .85 * q0.uniform(.72, 1.12) + .03; y = y0 + H * (.10 + .84 * u) + q0.uniform(-.02, .02); d = V((math.cos(a), 0, math.sin(a))); t = V((-d.z, 0, d.x)); w = l * .30 + .012
+            A = V((x, y + l * .28, z)); M = V((x, y + l * .10, z)) + d * l * .55; E = V((x, y - l * .22, z)) + d * l; c = tuple(v * q0.uniform(.75, 1.25) for v in (.052, .088, .042)); f = tuple(v * .55 for v in c)
+            for s in (-1, 1): B = M + t * s * w - V((0, .05 * l + .01, 0)); m.p_face([A, M, B][::-s], c, TOILE); m.p_face([M, E, B][::-s], c, TOILE); m.p_face([A - V((0, .02, 0)), B - V((0, .004, 0)), E - V((0, .004, 0))][::-s], f, TOILE)
+            if q0.random() < .45: h = V((0, .012, 0)); m.p_face([M - t * w * .55 + h, A.lerp(M, .45) + h, M + t * w * .55 + h], BLANC, NEIGE); m.p_face([M + t * w * .55 + h, E.lerp(M, .25) + h, M - t * w * .55 + h], BLANC, NEIGE)
+            if lampes and i % 3 == k % 3: m.box(E, (.022, .022, .022), (1, .8, .4), LUMIERE)
 def ski(m, a, b, l, col, av):
     """ski de a (talon) à b (spatule), large de l ; av : vers où regarde la semelle"""
     a, b, av = V(a), V(b), V(av).normalized(); t = (b - a).normalized(); x = t.cross(av).normalized(); av = x.cross(t); q = []
@@ -99,10 +110,7 @@ for x in (-1.02, 1.02): m.box((x, .60, .26), (.07, 1.35, .44), SAPIN2, POUTRE)
 m.box((0, 1.27, .28), (2.24, .04, .62), SAPIN2, BOIS, Matrix.Rotation(.10, 3, 'X')); coussin(m, -1.13, 1.13, -.02, .60, 1.26, .26, 8, 4, 3.1, .18, .06); m.fini("Buches")
 m = G()      # bac à fleurs de l'hiver : petit épicéa enneigé et branches (dur : 0,9 m sur 0,45, 0,5 de haut)
 m.box((0, .24, .26), (.92, .50, .44), SAPIN, BOIS, bev=.012); m.box((0, .49, .26), (.98, .05, .50), SAPIN2, POUTRE); coussin(m, -.44, .44, .06, .46, .50, .09, 5, 4, 1.9, .10)
-for k in range(6):      # étages du petit épicéa
-    y = .62 + k * .17; q = .27 - k * .042; n = 9; A = V((0, y + .24, .26)); L = [V((math.cos(i / n * math.tau + k) * q * (1.16 if i % 2 else .84), y + (.0 if i % 2 else .045), .26 + math.sin(i / n * math.tau + k) * q * (1.16 if i % 2 else .84))) for i in range(n)]
-    for i in range(n): a, b = L[i], L[(i + 1) % n]; m.tri(A, b, a, VERTS, TOILE); m.tri(V((0, y + .04, .26)), a, b, tuple(c * .5 for c in VERTS), TOILE); s = .62; d = V((0, .02, 0)); m.tri(A + d, A.lerp(b, s) + d, A.lerp(a, s) + d, BLANC, NEIGE) if (i + k) % 3 else None
-m.fini("Bac")
+petit_sapin(m, 0, .55, .26, 1.0, .33, 3); m.fini("Bac")
 m = G()      # poubelles en bois, deux trappes, un toit de neige (dur : 1,5 m sur 0,75, 1,25 de haut)
 m.box((0, .58, .38), (1.5, 1.30, .74), SAPIN2, BOIS, bev=.01)
 for x, c in ((-.37, BLEU), (.37, JAUNE)): m.box((x, .55, .765), (.62, 1.02, .03), SAPIN, BOIS); m.box((x, .92, .785), (.36, .16, .02), SOMBRE, NOIR); m.box((x, 1.02, .79), (.38, .03, .03), c, LAQUE); m.cyl((x + .24, .45, .80), (x + .24, .62, .80), .012, ZINC, GALVA, 5)
@@ -141,11 +149,7 @@ for s in (-1, 1):
     m.box((x, .45, .52), (.38, .03, .38), SAPIN, POUTRE); m.box((x + s * .19, .84, .52), (.03, .14, .38), SAPIN, POUTRE); coussin(m, x - .19, x + .19, .33, .71, .46, .14, 4, 4, s + 2.0, .12)
 m.fini("TableBalcon")
 m = G(); m.box((0, .15, .52), (.34, .34, .34), OCRE, BETON, bev=.03)      # petit sapin en pot, guirlande
-for k in range(7):
-    y = .30 + k * .19; q = .34 - k * .044; n = 9; A = V((0, y + .30, .52)); L = [V((math.cos(i / n * math.tau + k) * q * (1.15 if i % 2 else .85), y + (0 if i % 2 else .05), .52 + math.sin(i / n * math.tau + k) * q * (1.15 if i % 2 else .85))) for i in range(n)]
-    for i in range(n): a, b = L[i], L[(i + 1) % n]; m.tri(A, b, a, VERTS, TOILE); m.tri(V((0, y + .05, .52)), a, b, tuple(c * .5 for c in VERTS), TOILE); d = V((0, .02, 0)); m.tri(A + d, A.lerp(b, .55) + d, A.lerp(a, .55) + d, BLANC, NEIGE) if (i + k) % 3 == 0 else None
-    for i in range(0, n, 2): m.box(L[i], (.028, .028, .028), (1, .8, .4), LUMIERE)
-m.fini("SapinPot")
+petit_sapin(m, 0, .32, .52, 1.25, .36, 9, True); m.fini("SapinPot")
 m = G()      # parabole au mur
 m.cyl((0, 0, 0), (0, 0, .28), .02, ZINC, GALVA, 6); R = Matrix.Rotation(-.45, 4, 'X'); m.pose(Matrix.Translation((0, .08, .32)) @ R @ Matrix.Rotation(math.pi / 2, 4, 'X')); m.tour((0, 0, 0), [(.36, .09), (.24, .03), (.0, .0)], CLAIR, TOLE, 16); m.tour((0, -.012, 0), [(.0, .0), (.24, .03), (.36, .09)], GRIS, TOLE, 16); m.pose(None)
 m.cyl((0, -.05, .34), (0, .12, .78), .010, ZINC, GALVA, 5); m.box((0, .13, .78), (.07, .08, .10), GRIS, TOLE); m.fini("Parabole")
