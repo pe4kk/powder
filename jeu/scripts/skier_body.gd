@@ -120,7 +120,7 @@ func _plis() -> void:
 ## mains de la vue subjective : mêmes tissus que le skieur, ils changent avec la tenue
 func dress_hand(h: MeshInstance3D) -> void:
 	h.set_surface_override_material(0, _wear["Gants"]); h.set_surface_override_material(1, _wear["Veste"])
-	var q := poles[0].find_children("*", "MeshInstance3D", true, false); if poles[0] is MeshInstance3D: q.push_front(poles[0])
+	var q := poles[0].find_children("*", "MeshInstance3D", true, false); if poles[0] is MeshInstance3D: q.push_front(poles[0]); q = q.filter(func(x): return x.name != &"Ombre")
 	var i := 2
 	for m in q:
 		for f in m.mesh.get_surface_count():
@@ -200,8 +200,8 @@ func _gear() -> void:
 ## matériel détaillé (tools/make_materiel.py, materiel.gdshader) en Moyenne et Haute ; en dessous, le modèle simple d'origine (gear_leger.glb). Skis.poser remet ensuite la couleur choisie
 var _pieces: Array[MeshInstance3D] = []
 static var _mailles := {}
-static func _maille(nm: String) -> Mesh:
-	var k := "gear" if _fin else "gear_leger"
+static func _maille(nm: String, fin := _fin) -> Mesh:
+	var k := "gear" if fin else "gear_leger"
 	if not _mailles.has(k):
 		var g: Node3D = load("res://models/%s.glb" % k).instantiate(); var d := {}
 		for o: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): d[String(o.name)] = o.mesh
@@ -216,6 +216,9 @@ func _materiel() -> void:
 	for o in _pieces:
 		for f in o.get_surface_override_material_count(): o.set_surface_override_material(f, null)
 		o.mesh = _maille(o.get_meta("piece"))
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if _fin else GeometryInstance3D.SHADOW_CASTING_SETTING_ON      # le matériel détaillé porte l'ombre du modèle simple : 35 000 faces de moins à redessiner dans chacune des quatre passes
+		if _fin and not o.has_meta("ombre"): var mo := MeshInstance3D.new(); mo.name = "Ombre"; mo.mesh = _maille(o.get_meta("piece"), false); mo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; o.add_child(mo); o.set_meta("ombre", mo)
+		if o.has_meta("ombre"): o.get_meta("ombre").visible = _fin
 		for f in o.mesh.get_surface_count():
 			var mt := o.mesh.surface_get_material(f) as StandardMaterial3D; var nm := mt.resource_name; var r: Material = null
 			if _fin:

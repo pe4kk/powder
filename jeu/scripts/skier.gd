@@ -1120,7 +1120,7 @@ func _murs(dt: float) -> void:
 func _impact(n: Vector2, depth: float, msg: String, soft := false, facing := 1.0) -> void:
 	var u := Vector3(n.x, 0, n.y)
 	pos += u * (depth if depth < 0.6 else 0.10)
-	if grounded: pos.y = maxf(_h(pos.x, pos.z) if on_rock == 2 else hf.height(pos.x, pos.z), pos.y - 0.15)      # sur un toit, on reste dessus : chaque choc contre la façade d'à côté l'y enfonçait, puis il tombait à travers
+	if grounded: pos.y = maxf(_h(pos.x, pos.z) if on_rock == 2 else maxf(hf.height(pos.x, pos.z), solids.cliff(pos.x, pos.z)) if on_rock == 1 else hf.height(pos.x, pos.z), pos.y - 0.15)      # sur un toit, on reste dessus : chaque choc contre la façade d'à côté l'y enfonçait, puis il tombait à travers
 	var c := -vel.dot(u)
 	if c <= 0.0: return
 	var before := vel
