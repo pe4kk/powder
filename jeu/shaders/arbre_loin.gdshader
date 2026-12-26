@@ -23,8 +23,8 @@ void vertex() {
 	float grow = add < 0.5 ? 1.0 : (IN_SHADOW_PASS ? 0.0 : smoothstep(0.0, 260.0, d - 280.0 - add * 25.0));
 	v_loin = arbre_relais(d, r_loin, t); if (IN_SHADOW_PASS) v_loin = step(0.5, v_loin); if (v_loin <= 0.0) grow = 0.0;
 	vec2 f = IN_SHADOW_PASS ? g_sun.xz : CAMERA_POSITION_WORLD.xz - o.xz; f /= max(length(f), 0.001); vec3 cote = vec3(f.y, 0.0, -f.x);
-	float w = length(MODEL_MATRIX[0].xyz) * 0.56 * (1.0 + large * smoothstep(250.0, 1900.0, d)) * grow, h = length(MODEL_MATRIX[1].xyz) * grow; vec2 q = VERTEX.xy;      // q.x de -1 à 1, q.y de 0 à 1
-	vec3 p = o + cote * q.x * w + vec3(0.0, (q.y * 1.10 - 0.03) * h, 0.0); VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
+	float w = length(MODEL_MATRIX[0].xyz) * 0.56 * (1.0 + large * smoothstep(250.0, 1900.0, d)) * grow; vec2 q = VERTEX.xy;      // q.x de -1 à 1, q.y de 0 à 1
+	vec3 p = o + cote * q.x * w + MODEL_MATRIX[1].xyz * ((q.y * 1.10 - 0.03) * grow); VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
 	int vue = int(t * 3.999); UV = vec2((float(sp + 4 * (vue / 2)) + 0.5 + 0.5 * q.x) / 8.0, (float(vue % 2) + 1.0 - q.y) / 2.0);
 	v_cote = cote; if (!IN_SHADOW_PASS) { v_air = air_objet(o, CAMERA_POSITION_WORLD); v_arbre = vec4(smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)), r - add * 2.0, t, float(sp)); }
 }
@@ -33,7 +33,7 @@ void fragment() {
 	vec4 t = texture(l_col, UV), q = texture(l_nor, UV); vec2 ux = dFdx(UV) * vec2(2048.0, 1024.0), uy = dFdy(UV) * vec2(2048.0, 1024.0);
 	ALPHA = t.a * (1.0 + 0.30 * max(0.0, 0.5 * log2(max(dot(ux, ux), dot(uy, uy))))); ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;
 	vec2 e = q.rg * 2.0 - 1.0; vec3 n = v_cote * e.x + vec3(0.0, e.y, 0.0) + cross(v_cote, vec3(0.0, 1.0, 0.0)) * sqrt(max(0.0, 1.0 - dot(e, e)));
-	float s = smoothstep(0.25, 0.75, q.b), occ = q.a; vec3 c = v_arbre.w < 2.5 ? arbre_vert(t.rgb, 0.62, v_arbre.z, v_arbre.y) * (v_arbre.w > 1.5 ? 1.8 : 1.0) : t.rgb * vec3(0.60, 0.67, 0.78);
+	float plus = arbre_tirage(v_arbre.z) - 0.005 + 0.12 * dot(n.xz, VENTE), s = smoothstep(0.25 - plus, 0.75 - plus, q.b), occ = q.a; vec3 c = v_arbre.w < 2.5 ? arbre_vert(t.rgb, 0.62, v_arbre.z, v_arbre.y) * (v_arbre.w > 1.5 ? 1.8 : 1.0) : t.rgb * vec3(0.60, 0.67, 0.78);
 	ALBEDO = mix(c * mix(0.30, 1.0, occ), arbre_neige(occ), s); AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air;
 }
