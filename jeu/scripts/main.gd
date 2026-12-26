@@ -958,7 +958,7 @@ func _update_body(dt: float) -> void:
 		var vd := skier.vel.normalized(); var h2 := Vector3(vd.x, 0.0, vd.z); var pique := clampf(atan2(vd.y, maxf(0.05, h2.length())), -0.35, 0.45); h2 = h2.normalized()
 		goal = (Vector3.UP * cos(pique) - h2 * sin(pique)).slerp(skier.sol, 1.0 - smoothstep(0.18, 0.75, skier.eta))
 		goal = goal.rotated(Vector3.UP.cross(h2).normalized(), skier.assiette * (-1.0 if skier.facing_back() else 1.0)) if h2 != Vector3.ZERO else goal
-	_up = goal if dt >= 0.99 else _up.slerp(goal, 1.0 - exp(-dt * (18.0 if tenu else 9.0))).normalized()
+	_up = goal if dt >= 0.99 or _up.distance_squared_to(goal) < 1e-5 else _up.slerp(goal, 1.0 - exp(-dt * (18.0 if tenu else 9.0))).normalized()
 	_air = move_toward(_air, 0.0 if tenu else 1.0, dt * (4.0 if not skier.riding else 9.0))
 	var up := _up
 	var vlean := -v_lean if skier.switch else v_lean              # en arrière, la gauche du corps est la droite de la course
