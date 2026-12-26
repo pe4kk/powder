@@ -1,6 +1,6 @@
 // Arbres réalistes de près (qualité Haute) : branches scannées sur cartes pliées, neige en coussins posés dessus (tools/make_arbres.py).
 // COLOR.a : 0 écorce, 0,5 mélèze, 0,8 coussin de neige (seulement de près), 1 aiguilles.
-// Relève des niveaux, comme sapin.gdshader : branche par branche entre « près », « moyen » et « tuile » (r_in, r_out) ; arbre par arbre, en fondu, vers les images de loin (r_loin).
+// Relève des niveaux, comme sapin.gdshader : branche par branche entre « près », « moyen » et « tuile » (r_in, r_out), étalée sur 10 m ; arbre par arbre, en fondu, vers les images de loin (r_loin).
 // Variantes choisies par Arbres.matieres : PRES (aiguilles en relief), FONDU (s'efface entre l'œil et le skieur), RELAIS (niveau « tuile »), SEUL (aucun arbre détaillé à côté).
 shader_type spatial;
 render_mode cull_disabled, alpha_to_coverage;
@@ -18,6 +18,7 @@ uniform sampler2D t_eco : source_color, filter_linear_mipmap, repeat_enable;
 uniform float r_in = 0.0;
 uniform float r_out = 0.0;
 uniform float shadow_all = 0.0;
+uniform float r_ombre = 1e6;
 uniform float r_loin = 120.0;
 uniform vec3 eye;
 #ifdef FONDU
@@ -49,8 +50,8 @@ void vertex() {
 #ifdef FONDU
 	VERTEX = branches(MODEL_MATRIX, VERTEX);
 #endif
-	v_show = vec2(r_in > 0.0 ? smoothstep(r_in - 2.0, r_in + 2.0, d) : 1.0, r_out > 0.0 ? smoothstep(r_out - 2.0, r_out + 2.0, d) : 0.0);
-	if (IN_SHADOW_PASS) v_show = vec2(shadow_all > 0.5 ? 1.0 : step(0.5, v_show.x), step(0.5, v_show.y));
+	v_show = vec2(r_in > 0.0 ? smoothstep(r_in - 5.0, r_in + 5.0, d) : 1.0, r_out > 0.0 ? smoothstep(r_out - 5.0, r_out + 5.0, d) : 0.0);
+	if (IN_SHADOW_PASS) v_show = vec2(shadow_all > 0.5 ? 1.0 : step(0.5, v_show.x), max(step(0.5, v_show.y), smoothstep(r_ombre - 4.0, r_ombre + 4.0, d)));      // l'ombre aussi passe branche par branche aux triangles pleins (Arbres.OMBRE)
 #ifndef SEUL
 	if (v_h >= v_show.x || v_h < v_show.y) VERTEX = vec3(0.0);
 #endif
@@ -87,7 +88,7 @@ void fragment() {
 			if (nu < 0.5) { s *= 0.5 * smoothstep(0.02, 0.22, t.g); creux = 1.0 - 0.35 * smoothstep(0.0, 0.5, e); } else a = max(a, s * 0.95 * smoothstep(0.02, 0.20, t.a));
 		}
 #else
-		a = max(a, s * mix(0.95, smoothstep(0.05, 0.4, t.a), max(nu, v_pin * 0.8))); n = normalize(mix(n, vec3(n.x * 0.5, 1.0, n.z * 0.5), s * 0.7)); creux = mix(1.0, mix(0.80, 1.0, smoothstep(0.0, 0.5, e)), s);
+		a = max(a, s * mix(0.95, smoothstep(0.05, 0.4, t.a), max(nu, v_pin * 0.2))); n = normalize(mix(n, vec3(n.x * 0.5, 1.0, n.z * 0.5), s * 0.7)); creux = mix(1.0, mix(0.80, 1.0, smoothstep(0.0, 0.5, e)), s);
 #endif
 		a *= smoothstep(0.04, 0.26, abs(face));      // carte vue par la tranche : effacée
 		ALPHA = a;      // bords adoucis par le lissage de l'image (4 points par pixel en Haute)

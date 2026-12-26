@@ -202,8 +202,8 @@ func _tree_xf(id: int) -> Transform3D:
 ## Un arbre hors champ dont l'ombre ne peut pas entrer dans l'image n'est pas envoyé du tout.
 func _pick(eye: Vector3, dir: Vector3) -> void:
 	if _more or Vector2(eye.x - _at.x, eye.z - _at.y).length_squared() > 36.0: _stream(eye)
-	var pres2 := (R2 + 7.0) * (R2 + 7.0); var long := 0.0 if sun == null else clampf(14.0 * Vector2(sun.global_basis.z.x, sun.global_basis.z.z).length() / maxf(0.05, sun.global_basis.z.y), 0.0, 90.0)      # longueur de l'ombre d'un sapin
-	var far := R2 + 7.0 if not solo else OMBRE + long; var far2 := far * far; var near2 := (R1 + 6.0) * (R1 + 6.0) if R1 > 0.0 else -1.0; var cast2 := RS * RS; var half := _hf.half
+	var m2 := 8.5 if vrai else 7.0; var pres2 := (R2 + m2) * (R2 + m2); var long := 0.0 if sun == null else clampf(14.0 * Vector2(sun.global_basis.z.x, sun.global_basis.z.z).length() / maxf(0.05, sun.global_basis.z.y), 0.0, 90.0)      # longueur de l'ombre d'un sapin
+	var far := R2 + m2 if not solo else OMBRE + long; var far2 := far * far; var m1 := 8.5 if vrai else 6.0; var near2 := (R1 + m1) * (R1 + m1) if R1 > 0.0 else -1.0; var cast2 := (RS + 7.0) * (RS + 7.0) if vrai else RS * RS; var half := _hf.half
 	# champ de vision vu de dessus, élargi de 15° et de M mètres : f.q > -M et |r.q| < T f.q + M
 	const M := 9.0
 	var flat := Vector2(dir.x, dir.z); var c := flat.length(); var f := flat / maxf(c, 0.001); var tv := 1.0; var th := 1.8; var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -531,6 +531,7 @@ func reach(d: Array) -> void:
 	_nu = bare; restyle(_famille)
 	for m in [_mat, _fade, _plain] + _far_mat + ([_ombre_vraie] if _ombre_vraie != null else []): m.set_shader_parameter("r_loin", SHOW0)
 	if _ombre_vraie != null: _ombre_vraie.set_shader_parameter("r_pres", RS)
+	for m in _near_mat: m.set_shader_parameter("r_ombre", RS)
 
 ## arbres a..b, toutes espèces, en un seul groupe
 func _far_group(a: int, b: int, l: int, from: float, to: float) -> MultiMeshInstance3D:

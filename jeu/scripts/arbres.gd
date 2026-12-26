@@ -34,7 +34,7 @@ uniform float r_loin = 120.0;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz);
 	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.02, 0.10, VERTEX.y));
-	if (d < r_pres || arbre_relais(d, r_loin, fract(o.x * 0.37 + o.z * 0.61)) >= 0.5) VERTEX = vec3(0.0);
+	if (COLOR.b * 0.96 + 0.02 >= smoothstep(r_pres - 4.0, r_pres + 4.0, d) || arbre_relais(d, r_loin, fract(o.x * 0.37 + o.z * 0.61)) >= 0.5) VERTEX = vec3(0.0);
 }"""
 
 ## image de loin : un carré, de -1 à 1 en largeur et de 0 à 1 en hauteur (arbre_loin.gdshader)
