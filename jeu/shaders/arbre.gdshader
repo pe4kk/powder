@@ -42,7 +42,7 @@ void vertex() {
 	v_pin = INSTANCE_CUSTOM.r >= 0.0 && INSTANCE_CUSTOM.a < 0.0 ? 1.0 : 0.0; v_h = COLOR.b * 0.96 + 0.02; vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), t = fract(o.x * 0.37 + o.z * 0.61); vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz;
 	v_tas = arbre_seuil(COLOR.g, t, off / max(length(off), 0.3));
 #ifndef PRES
-	v_tas += 0.45 * v_pin * (1.0 - smoothstep(0.40, 0.90, normalize(NORMAL).y));      // touffe de pin : la neige tient sur le dessus, comme le coussin de près, pas sur le flanc
+	v_tas += 0.45 * v_pin * (1.0 - smoothstep(0.15, 0.70, normalize(NORMAL).y));      // touffe de pin : la neige tient sur le dessus, comme le coussin de près, pas sur le flanc
 #endif
 	v_sol = VERTEX.y * length(MODEL_MATRIX[1].xyz) - 0.4;
 #ifdef CUISSON
@@ -58,6 +58,9 @@ void vertex() {
 	if (IN_SHADOW_PASS) v_show = vec2(shadow_all > 0.5 ? 1.0 : step(0.5, v_show.x), max(step(0.5, v_show.y), smoothstep(r_ombre - 4.0, r_ombre + 4.0, d)));      // l'ombre aussi passe branche par branche aux triangles pleins (Arbres.OMBRE)
 #ifndef SEUL
 	if (v_h >= v_show.x || v_h < v_show.y) VERTEX = vec3(0.0);
+#endif
+#ifdef PRES
+	if (IN_SHADOW_PASS && abs(COLOR.a - 0.76) < 0.1) VERTEX = vec3(0.0);      // coussin de neige : sa branche fait déjà l'ombre
 #endif
 #ifdef RELAIS
 	v_loin = arbre_relais(d, r_loin, t); if (v_loin >= 1.0) VERTEX = vec3(0.0);
@@ -77,7 +80,12 @@ void fragment() {
 	vec3 n = normalize(v_n), c, c0 = vec3(0.0); float s = 0.0, occ = COLOR.r, dessous = 0.0, creux = 1.0;
 	if (COLOR.a > 0.25) {
 		vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); float face = dot(g, VIEW); g *= sign(face); dessous = step(dot(g, (VIEW_MATRIX * vec4(n, 0.0)).xyz), -0.08) * step(0.001, COLOR.g);      // branche vue par-dessous : la neige est de l'autre côté
-		bool cou = abs(COLOR.a - 0.8) < 0.1; vec4 t = cou ? vec4(0.0, 0.0, 0.0, 1.0) : texture(t_col, UV); vec3 nei = COLOR.g > 0.001 ? texture(t_nei, UV).arg : vec3(0.0);      // chaque triangle ne lit que ce qui lui sert
+#ifdef PRES
+		const float flou = 0.0;
+#else
+		float flou = 1.5 * v_pin;      // neige des pins lue un peu floue : ses petits creux faisaient des points noirs
+#endif
+		bool cou = abs(COLOR.a - 0.8) < 0.1; vec4 t = cou ? vec4(0.0, 0.0, 0.0, 1.0) : texture(t_col, UV); vec3 nei = COLOR.g > 0.001 ? texture(t_nei, UV, flou).arg : vec3(0.0);      // chaque triangle ne lit que ce qui lui sert
 		 vec2 ux = dFdx(UV) * vec2(4096.0, 2048.0), uy = dFdy(UV) * vec2(4096.0, 2048.0);
 		float nu = step(COLOR.a, 0.6), a = t.a * (1.0 + (0.42 - 0.18 * v_pin) * max(0.0, 0.5 * log2(max(dot(ux, ux), dot(uy, uy)))));      // de loin, l'image réduite perd ses aiguilles fines : on les lui rend
 		vec3 bosse = vec3(0.5, 0.0, 0.0); float loupe = 0.0;
@@ -97,7 +105,7 @@ void fragment() {
 			if (nu < 0.5) { s *= 0.5 * smoothstep(0.02, 0.22, t.g); creux = 1.0 - 0.35 * smoothstep(0.0, 0.5, e); } else a = max(a, s * 0.95 * smoothstep(0.02, 0.20, t.a));
 		}
 #else
-		a = max(a, s * mix(0.95, smoothstep(0.05, 0.4, t.a), max(nu, v_pin * 0.2))); n = normalize(mix(n, vec3(n.x * 0.5, 1.0, n.z * 0.5), s * 0.7)); creux = mix(1.0, mix(0.80, 1.0, smoothstep(0.0, 0.5, e)), s);
+		a = max(a, s * mix(0.95, smoothstep(0.05, 0.4, t.a), max(nu, v_pin * 0.2))); a = mix(a, 1.0, v_pin * s); n = normalize(mix(n, vec3(n.x * 0.5, 1.0, n.z * 0.5), s * 0.7)); creux = mix(1.0, mix(0.80, 1.0, smoothstep(0.0, 0.5, e)), s);
 #endif
 		a *= smoothstep(0.04, 0.26, abs(face));      // carte vue par la tranche : effacée
 		ALPHA = min(a, 1.0);      // jamais plus de 1 : l'adoucissement compare au point voisin, un écart trop grand perçait la neige de points noirs ; bords adoucis par le lissage de l'image (4 points par pixel en Haute)
