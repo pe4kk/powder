@@ -21,7 +21,7 @@ func _initialize() -> void:
 	for b in ge.files: for q in b.place: libre.call(q[0], q[1])
 	for q in [3, 2, 1, 0]:
 		d.regle(q); var s := "qualité %d :" % q
-		for e in [["1950", 2096, 1905], ["2000", 2430, 1960], ["1800", -1690, 2085], ["1600", -625, -635]]: d.vide(); var t0 := Time.get_ticks_msec(); var t := d.maintenant(Vector3(e[1], hf.height(e[1], e[2]) + 2.0, e[2])); s += "  Arc %s %d triangles, %d cases, %d ms" % [e[0], t, d._la[0].size() + d._la[1].size(), Time.get_ticks_msec() - t0]
+		for e in [["1950", 2096, 1905], ["2000", 2430, 1960], ["1800", -1690, 2085], ["1600", -625, -635]]: d.vide(); var t0 := Time.get_ticks_msec(); var t := d.maintenant(Vector3(e[1], hf.height(e[1], e[2]) + 2.0, e[2])); s += "  Arc %s %d triangles, %d cases, %d ms" % [e[0], t, d._la[0].size() + d._la[1].size() + d._la[2].size(), Time.get_ticks_msec() - t0]
 		print(s, "  visible ", d.visible)
 	var y0 := (m.solids as Solids); d.regle(0); var libre0 := true
 	for k in y0.boxes: for b in y0.boxes[k]: if b.node == d and b.node.is_visible_in_tree(): libre0 = false
