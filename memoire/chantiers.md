@@ -11,4 +11,5 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 | 2026-12-26 | Skieur encore plus réaliste et détaillé | `skier_body.gd`, `ski_wear.gdshader`, `vivant.gd`, `models/` du skieur (binaire) | sous-agent, images à montrer avant livraison |
 | 2026-12-26 | Neige des pistes plus détaillée | `terrain.gdshader`, `cristal.gdshaderinc`, `tracks.gd` | sous-agent, images à montrer avant livraison |
 | 2026-12-26 | Rochers et parois sans « papier découpé » | `rocks.gd`, `roche*.gdshader*`, `tools/make_roches.py`, `data/cliffs*.bin` et `models/` des roches (binaires) | sous-agent, images à montrer avant livraison |
-| 2026-12-26 | Critiques : idées à ajouter, chasse aux bugs, défauts en mouvement | rien dans `jeu/` (rapports), sauf corrections de bugs simples | sous-agents |
+| 2026-12-26 | Critiques : chasse aux bugs, défauts en mouvement | rien dans `jeu/` (rapports), sauf corrections de bugs simples | sous-agents |
+| 2026-12-26 | Idées choisies : radar du KL (session principale) ; sons selon l'endroit ; siège à deux et revoir son saut (sous-agents) | `chrono.gd`, `main.gd` ; `ski_audio.gd`, `sounds/` (binaire) ; `reseau.gd`, `spectateur.gd`, `skier.gd`, `station.gd` | en cours ; ensuite vent, heure qui avance, snowboardeurs |
