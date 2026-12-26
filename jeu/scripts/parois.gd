@@ -46,7 +46,7 @@ static func milieux(v: PackedVector3Array) -> PackedFloat32Array:
 func regle(k: float) -> void:
 	for i in 3: portee[i] = PORTEE[i] * (k if i > 0 else floorf(k))
 	for i in 3: mats[i].set_shader_parameter("plage", Vector2(portee[i - 1] if i > 0 else 0.0, portee[i])); mats[i].set_shader_parameter("nu", portee[2]); mats[i].set_shader_parameter("maillon", [0.0, 0.0, 1.0][i]); mats[i].set_shader_parameter("tuile_lod", [1.7, 2.7, 3.7][i])
-	_ou = Vector2(1e9, 0); actif = k > 0.0; visible = actif
+	_ou = Vector3(1e9, 0, 0); actif = k > 0.0; visible = actif
 
 ## triangle régulier de n mailles par côté ; UV : vers les deux voisins que la finesse suivante garde (0 : ce sommet y reste)
 func _carreau(n: int) -> ArrayMesh:
