@@ -114,6 +114,7 @@ var hud_time: Label
 var hud_info: Label
 var hud_panel: VBoxContainer
 var hud_fps: Label
+var hud_heure: Label
 var look_off := Vector2.ZERO        # regard libre (clic droit ou stick droit)
 var rocks: Rocks
 var solids: Solids
@@ -433,26 +434,29 @@ func _cliffs(m: ShaderMaterial) -> void:
 
 ## quatre niveaux (0 très légère, 1 légère, 2 moyenne, 3 haute ; --qualite=0..3) : ce qui coûte cher baisse, le décor reste le même
 var aisance: Aisance
-## la journée avance en remontant (Réglages, Lumière) : l'ambiance choisie est l'heure du premier départ, 1200 m de montée mènent à la suivante. Le soir dure un moment, puis, à un départ, un nouveau matin commence
-const JOUR := 1200.0
-var _heure := -1.0           # 0 grand bleu … 2 crépuscule ; -1 : heure fixe
+## la journée avance en remontant (Réglages, Lumière) : l'ambiance choisie est l'heure du premier départ, 1000 m de montée font une heure. Le soir dure un moment, puis, à un départ, un nouveau matin commence. La nuit et la mer de nuages ne bougent pas
+const JOUR := 1000.0
+var _heure := -1.0           # 9.5 matin … 17.75 crépuscule ; -1 : heure fixe
 var _heure_de := -1          # ambiance dont elle est partie
 var _heure_vue := -1.0
 var _mele := 0
 func _mood() -> int: return _mele if _heure >= 0.0 else int(args.get("mood", menu.opts.mood))
+func heure() -> float: return _heure if _heure >= 0.0 else float(Mood.HEURES[_mood()])
 func _regle_heure() -> void:
-	var i := int(args.get("mood", menu.opts.mood)); var on: bool = i < 3 and (args.has("heure") or (int(menu.opts.get("jour", 1)) == 1 and not args.has("sim") and not args.has("shot") and not args.has("perf")))
+	var i := int(args.get("mood", menu.opts.mood)); var on: bool = i in Mood.SUITE and (args.has("heure") or (int(menu.opts.get("jour", 1)) == 1 and not args.has("sim") and not args.has("shot") and not args.has("perf")))
 	if not on: _heure = -1.0; _heure_de = -1
-	elif _heure_de != i: _heure_de = i; _heure = float(args.get("heure", i))
+	elif _heure_de != i: _heure_de = i; _heure = float(args.get("heure", Mood.HEURES[i]))
 	if _heure >= 0.0: _mele = Mood.a_l_heure(_heure); _heure_vue = _heure
 func _avance_heure(montee: float, coupe := false) -> void:
 	if _heure < 0.0: return
-	_heure += maxf(0.0, montee) / JOUR
-	if _heure > 2.6 and coupe: _heure = 0.0
-	if absf(minf(_heure, 2.0) - minf(_heure_vue, 2.0)) < 0.004: return      # assis, une petite touche toutes les cinq secondes : rien ne saute
-	_heure_vue = _heure; _mele = Mood.a_l_heure(_heure); _lumiere(); _beau(_q.neige > 2)
+	_heure = minf(_heure + maxf(0.0, montee) / JOUR, SOIR + 0.25)
+	if _heure > SOIR and coupe: _heure = Mood.HEURES[Mood.SUITE[0]]
+	if absf(minf(_heure, 17.75) - minf(_heure_vue, 17.75)) < 0.004: return      # assis, une petite touche toutes les cinq secondes : rien ne saute
+	_heure_vue = _heure; _mele = Mood.a_l_heure(_heure); _lumiere(not coupe); _beau(_q.neige > 2)
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
-func _lumiere() -> void:
+const SOIR := 18.35
+func _lumiere(doux := false) -> void:
+	Mood.ombres(Mood.M[_mood()].get("jeu", Mood.JEU[mini(_mood(), 6)]), not doux)
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
 	for k in ["lit_top", "lit_low"]: for mj: ShaderMaterial in [_mat_jet, _mat_gerbe, buee.mat]: mj.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
 	vent.lumiere(_mat_jet.get_shader_parameter("lit_low"), _mat_jet.get_shader_parameter("lit_top"))
@@ -1490,6 +1494,7 @@ func _build_ui() -> void:
 	hud_fig.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; var ecl := ShaderMaterial.new(); ecl.shader = load("res://shaders/eclat.gdshader"); hud_fig.material = ecl
 	# nom de la piste, à côté de la petite carte, deux secondes
 	hud_piste = _label(50, Color.WHITE, police); _place(hud_piste, Control.PRESET_BOTTOM_LEFT, Vector2(306, -46)); hud_piste.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hud_heure = _label(30, Color.WHITE, police); _place(hud_heure, Control.PRESET_BOTTOM_LEFT, Vector2(44, -282)); hud_heure.grow_vertical = Control.GROW_DIRECTION_BEGIN      # l'heure, petite, au-dessus de la carte
 	hud_msg = _label(46, Color.WHITE, police); hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _place(hud_msg, Control.PRESET_CENTER_TOP, Vector2(0, 110))
 	# chrono et slalom, en haut à droite
 	hud_panel = VBoxContainer.new(); hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud_panel.add_theme_constant_override("separation", -8); hud_panel.visible = false; _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-70, 44))
@@ -2120,6 +2125,7 @@ func _update_hud(dt: float) -> void:
 	var hide := menu.visible
 	if hide or map_view.visible: dt = 0.0      # un message ou le résultat du slalom ne s'efface pas pendant qu'il est caché
 	for c in [mini_map, hud_speed, hud_msg]: c.visible = not hide
+	hud_heure.visible = not hide and int(menu.opts.get("montre", 1)) == 1; if hud_heure.visible: hud_heure.text = Mood.en_clair(heure())
 	var foy := _foyer(); var vu := spect.on(); hud_speed.text = str(roundi((spect.ami().vel.length() if vu and spect.ami() != null else skier.speed()) * 3.6))
 	var ps := _piste_at(foy.x, foy.z, _ici)
 	if ps.size() > 0 and str(ps[2]) != "": _ici = str(ps[2])

@@ -8,6 +8,16 @@ uniform vec4 nues = vec4(0.3, 0.4, 0.0, 0.0);      // part des cumulus montrés,
 uniform vec3 clair = vec3(2.0); uniform vec3 sombre = vec3(0.6);      // sur les nuages : lumière du soleil, lumière du ciel et de la neige
 uniform bool voiles = true;      // Très légère : cumulus seulement
 uniform float derive = 0.0;      // dérive du vent, en tours
+uniform float tour = 0.0;        // matin, midi : le ciel de nuages tourne avec le soleil, leur lumière est calculée pour lui (tools/make_ciel.py)
+uniform float nuit = 0.0;        // étoiles et lune
+// une étoile au plus par case ; peu de brillantes, beaucoup de faibles
+vec3 etoiles(vec3 d) {
+	vec3 a = abs(d); vec3 q = a.x > a.y && a.x > a.z ? vec3(d.yz / a.x, sign(d.x)) : a.y > a.z ? vec3(d.xz / a.y, 3.0 * sign(d.y)) : vec3(d.xy / a.z, 5.0 * sign(d.z)); vec3 c = vec3(0.0);
+	for (int i = 0; i < 2; i++) {
+		float n = i == 0 ? 26.0 : 74.0; vec2 g = q.xy * n, k = floor(g); float s = q.z * 17.0 + float(i) * 41.0; vec2 o = vec2(air_hash(k + s), air_hash(k + s + 7.3)) * 0.8 + 0.1; float m = air_hash(k + s + 13.7), r = length(g - k - o) / n;
+		float f = i == 0 ? pow(m, 5.0) * 2.4 : m * m * 0.40; c += f * smoothstep(i == 0 ? 0.0011 + 0.0005 * m : 0.0010, 0.0002, r) * mix(vec3(1.0, 0.86, 0.72), vec3(0.76, 0.87, 1.0), air_hash(k + s + 3.1)); }
+	return c;
+}
 void sky() {
 	vec3 d = EYEDIR; float h = max(d.y, 0.0);
 	vec3 low = air_color(d, 40000.0);
@@ -19,9 +29,12 @@ void sky() {
 	float bas = exp(-h * 15.0); c = mix(c, low, bas * 0.45) * mix(vec3(1.0), vec3(0.80, 0.87, 0.94), smoothstep(0.10, 0.70, h));
 	if (g_beau > 0.5) c += g_glow * (pow(s, 24.0) * 0.14 + pow(s, 220.0) * 0.45 + pow(s, 1800.0) * 1.9);      // Haute : soleil plus petit, qui se fond dans son éclat
 	else c += g_glow * (pow(s, 40.0) * 0.35 + pow(s, 400.0) * 0.8);
+	if (nuit > 0.0) {      // pleine lune : un disque pâle et ses taches, un halo fin ; les étoiles s'éteignent autour d'elle et près de l'horizon
+		c += etoiles(d) * nuit * smoothstep(0.02, 0.30, h) * (1.0 - smoothstep(0.90, 0.997, s) * 0.9); vec3 u = normalize(cross(vec3(0.0, 1.0, 0.0), g_sun)), v = cross(g_sun, u); vec2 l = vec2(dot(d, u), dot(d, v)) / 0.0115;
+		float b = smoothstep(0.25, 0.75, air_noise(l * 1.7 + 4.0) * 0.65 + air_noise(l * 4.1) * 0.35); c = mix(c, vec3(1.9, 2.0, 2.15) * (0.62 + 0.38 * b), smoothstep(1.0, 0.90, length(l)) * step(0.0, dot(d, g_sun))); } else
 	c = g_beau > 0.5 ? mix(c, vec3(5.0, 4.9, 4.6) * g_glow, smoothstep(0.99962, 0.99992, s)) : mix(c, vec3(6.0, 5.4, 4.4) * g_glow, smoothstep(0.99955, 0.9997, s));
 	if (h > 0.0 && h < 0.79) {      // lod 0 : sinon une ligne se voit au raccord du tour
-		vec2 q = vec2(atan(d.x, d.z) / TAU + derive, 1.0 - h / 0.80);
+		vec2 q = vec2(atan(d.x, d.z) / TAU + derive + tour, 1.0 - h / 0.80);
 		vec3 dore = mix(clair, g_glow * 2.6, s * s * s * 0.6);      // vers le soleil, les voiles s'allument
 		if (voiles) { vec4 v = textureLod(voile, q, 0.0); c = mix(c, mix(streak, dore, 0.75), v.r * nues.y); c = mix(c, mix(sombre, dore, 0.45 + 0.35 * v.a), v.a * nues.z); }
 		if (h < 0.395) {      // l'image des cumulus s'arrête là

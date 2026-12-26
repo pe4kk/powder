@@ -45,7 +45,7 @@ func _initialize() -> void:
 						"menu": m.menu.open("pause"); await images(3); ok(not m.rejeu.on(), "menu ouvert, rejeu encore là"); m.menu.close()
 						"plan": await touche("map"); if m.map_view.visible: await touche("map")
 						"qualité": m.menu.opts.quality = randi_range(-1, 2); m._apply_options(); await images(3); m.rejeu.sort()
-						"ambiance": m.menu.opts.mood = randi() % 4; m._apply_options(); await images(3); m.rejeu.sort()
+						"ambiance": m.menu.opts.mood = randi() % Mood.NAMES.size(); m._apply_options(); await images(3); m.rejeu.sort()
 						"caméra": await touche("camera"); await images(10); juge(); await touche("jump"); await images(10); m.rejeu.sort()
 						"fin": m.rejeu.t = m.rejeu.fin - 0.05; await images(12); ok(not m.rejeu.on(), "le rejeu ne finit pas"); if m.rejeu.on(): m.rejeu.sort()
 						_: await touche(x)
@@ -58,13 +58,13 @@ func _initialize() -> void:
 			"câble": var c: Dictionary = fils.pick_random(); var q := Parc.rail_at(c, lerpf(c.a, c.b, 0.2)); s._lache(); s.place(q.x, q.z, c.yaw); s._take_off(); s.pos = q + Vector3.UP * 1.5; s.vel = Vector3(c.f.x, 0, c.f.y) * 9.0; m._snap_view()
 			"siège":
 				var c: Dictionary = m.lifts.pick_random(); m._depart(Vector3(c.bot.x, 0, c.bot.y), 0.0) if c.has("bot") else null; m._ride()
-			"ambiance": m.menu.opts.mood = randi() % 4; m._apply_options()
+			"ambiance": m.menu.opts.mood = randi() % Mood.NAMES.size(); m._apply_options()
 			"saut": await touche("jump"); Input.action_press("jump"); await images(25); Input.action_release("jump")
 			"caméra": await touche("camera")
 			"surf":
 				var w = m.crowd.who.filter(func(o): return o.surf > 0 and o.path >= 0 and o.n.visible); if not w.is_empty(): var o = w.pick_random(); s.place(o.pos.x + 1.5, o.pos.z + 3.0, atan2(o.vel.x, o.vel.z)); s.vel = o.vel * 1.4; m._snap_view()
 			"spectateur":
-				m.menu.opts.mood = randi() % 4; m._apply_options(); m.spect.entre()
+				m.menu.opts.mood = randi() % Mood.NAMES.size(); m._apply_options(); m.spect.entre()
 				if m.spect.on():
 					await images(20); juge(); for q in ["revoir", "camera", "lift", "camera", "replace"]: await touche(q); await images(5); fil.append("en spectateur : " + q); juge()
 					m.menu.opts.quality = randi_range(-1, 2); m._apply_options(); await images(5); juge(); await touche(["quit", "map", "reset", "spectateur"].pick_random()); await images(2); if m.map_view.visible: await touche("map")
