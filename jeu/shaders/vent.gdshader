@@ -13,8 +13,8 @@ uniform float force = 1.0;
 #ifdef SOL
 uniform sampler2D core_h : filter_linear, repeat_disable;
 #endif
-#define LONG 1.9                 // panaches : longueur et densité
-#define DENSE 0.80
+#define LONG 2.1                 // panaches : longueur et densité
+#define DENSE 0.88
 const vec3 VENT = vec3(0.8645, 0.0, 0.5026);
 varying vec2 v_m;                 // mètres le long du ruban, et part de sa hauteur (-1 à 1)
 varying flat vec4 v_g;            // force, longueur, graine, jour
