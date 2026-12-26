@@ -84,7 +84,7 @@ func casque(i: int) -> void:
 	for c: MeshInstance3D in _tete.get_children():
 		for k in c.mesh.get_surface_count(): c.set_surface_override_material(k, null)
 		_tete.remove_child(c); c.queue_free()
-	for mi: MeshInstance3D in Casques.pieces(i, _lens, _fin): mi.transform = _pose_tete; _tete.add_child(mi)
+	for mi: MeshInstance3D in Casques.pieces(i, _lens, _fin): mi.transform = _pose_tete; _tete.add_child(mi); if _detail: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_lueur.x = -1.0
 	_show()
 ## soleil reçu par le skieur, pour son liseré à contre-jour (lisere.gdshaderinc)
@@ -160,6 +160,7 @@ func _init() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for nm in mat_for:
 			if String(mi.name).begins_with(nm): mi.material_override = mat_for[nm]
+	if compact: leger(true)
 	_wear = mat_for; wear(0); _lens.shader = load("res://shaders/masque.gdshader"); lens(0); _show()
 	for mi in meshes:
 		if String(mi.name).begins_with("Masque"):
@@ -224,6 +225,10 @@ func _materiel() -> void:
 				r = simple[cle]
 			elif nm == "mat_v" and String(o.get_meta("piece")).get_slice("_", 0) in ["Chaussure", "Tige"]:      # coque noire et satinée : au soleil, la chaussure paraissait grise sous le pantalon
 				mt = mt.duplicate(); mt.albedo_color = Color(0.62, 0.62, 0.64); mt.roughness = 0.5; r = mt
+			if compact and (nm in ["metal_v", "ski_dessus"] or nm == "mat_v" and String(o.get_meta("piece")).begins_with("Ski")):      # le reflet du ciel n'est pas calculé (main.gd, _quality) : une part de sa clarté est rendue ici, sinon l'acier et le dessus des skis noircissent
+				mt = mt.duplicate(); r = mt
+				if nm == "metal_v": mt.metallic = 0.35
+				else: mt.emission_enabled = true; mt.emission = Color(0.165, 0.165, 0.17)
 			o.set_surface_override_material(f, r); o.set_meta("mat%d" % f, r)
 
 # ------------------------------------------------------------------ doigts : poing fermé
@@ -301,12 +306,49 @@ func set_first_person(on: bool) -> void:
 	_fp = on; for p in poles: p.visible = not on
 	_show()
 
+## Très légère : à chaque mouvement, tous les points du corps sont déplacés un par un, même quand on n'en dessine qu'une version simple (20 000 triangles sur 200 000).
+## Les mêmes versions simples, sans les points qui ne servent qu'à moins d'un mètre et demi de l'œil : même image, dix fois moins de points à déplacer.
+static var compact := false
+var _allege := false
+static var _reduits := {}
+func leger(on: bool) -> void:
+	compact = on; _lens.set_shader_parameter("mat", 0.6 if on else 0.0)
+	if on != _allege: _allege = on; _materiel()
+	for mi in meshes:
+		if not mi.has_meta("plein"): mi.set_meta("plein", mi.mesh)
+		var m: Mesh = _reduit(mi.get_meta("plein")) if on else mi.get_meta("plein")
+		if mi.mesh != m: mi.mesh = m
+static func _reduit(m: ArrayMesh, finesse := 0.0165) -> ArrayMesh:
+	if _reduits.has(m): return _reduits[m]
+	var o := ArrayMesh.new(); var infos: Array = m.get("_surfaces"); _reduits[m] = o
+	for s in m.get_surface_count():
+		var arr := m.surface_get_arrays(s); var nv: int = arr[Mesh.ARRAY_VERTEX].size(); var l: Array = infos[s].get("lods", []); var base: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var suite := {}      # finesses : écart à la vraie forme (m), triangles
+		for i in range(0, l.size(), 2):
+			var b: PackedByteArray = l[i + 1]; var ix := PackedInt32Array()
+			if nv <= 65535: ix.resize(b.size() / 2); for q in ix.size(): ix[q] = b.decode_u16(q * 2)
+			else: ix = b.to_int32_array()
+			if l[i] <= finesse: base = ix
+			else: suite[l[i]] = ix
+		var place := PackedInt32Array(); place.resize(nv); place.fill(-1); var garde := PackedInt32Array()
+		for ix: PackedInt32Array in [base] + suite.values(): for v in ix: if place[v] < 0: place[v] = garde.size(); garde.append(v)
+		for k in Mesh.ARRAY_INDEX:
+			if arr[k] == null or arr[k].size() == 0: continue
+			var pas: int = arr[k].size() / nv; var c = arr[k].duplicate(); c.resize(garde.size() * pas)
+			for q in garde.size(): for u in pas: c[q * pas + u] = arr[k][garde[q] * pas + u]
+			arr[k] = c
+		for q in base.size(): base[q] = place[base[q]]
+		for e in suite: var ix: PackedInt32Array = suite[e]; for q in ix.size(): ix[q] = place[ix[q]]; suite[e] = ix
+		arr[Mesh.ARRAY_INDEX] = base; o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], suite); o.surface_set_material(s, m.surface_get_material(s)); o.surface_set_name(s, m.surface_get_name(s))
+	return o
+
 func _show() -> void:
 	for mi in meshes:
 		var nm := String(mi.name); mi.visible = nm.begins_with("Pantalon") or not _fp
 		if nm == "Sac" or nm == "Capuchesac": mi.visible = mi.visible and bag
 		if nm == "Capuche": mi.visible = mi.visible and not bag
 		if nm == "Casque" or nm == "Masque": mi.visible = mi.visible and porte == 0 and not _detail
+		if nm == "Casque" and _detail: mi.visible = not _fp; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY      # le modèle simple ne sert plus qu'à l'ombre, le détaillé (34 000 triangles) n'est dessiné qu'une fois
+		elif nm == "Casque": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if _tete != null: _tete.visible = not _fp
 
 ## position des yeux (repère monde)

@@ -113,6 +113,16 @@ func sunlit(p: Vector3, sun: Vector3) -> float:
 		if k < 1.0: lit = minf(lit, smoothstep(0.6, 1.5, absf(o.cross(f)) / maxf(0.3, hs[id] * 0.17 * (1.0 - k))))
 	return lit
 
+## les ombres portées s'arrêtent avant les sapins de loin (Très légère) : ne pas les y chercher au pixel, l'image est la même
+var _far_base: Shader
+var _far_nu: Shader
+var _sans_ombre := false
+func sans_ombre(on: bool) -> void:
+	if vrai: on = false
+	if on == _sans_ombre: return
+	_sans_ombre = on; if on and _far_nu == null: _far_nu = Shader.new(); _far_nu.code = _far_base.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode shadows_disabled;")
+	if not vrai: for m in _far_mat: m.shader = _far_nu if on else _far_base
+
 ## change la famille d'arbres sans rien reconstruire (trois niveaux de détail x quatre espèces, puis les deux niveaux de près)
 func restyle(meshes: Array) -> void:
 	_famille = meshes; var real := meshes.size() > SP * 3      # familles d'origine : elles gardent leurs modèles
@@ -153,12 +163,13 @@ func _habille(on: bool) -> void:
 	var change := on != vrai; vrai = on; _simple = simple; var mats := [_mat, _fade, _plain, _near_mat[0], _near_mat[1]]
 	if on and _arbres.is_empty():
 		_arbres = Arbres.modeles(); _habits = {false: mats.map(func(m): return m.shader), true: null, "plein": Arbres.shaders(), "simple": Arbres.shaders(true)}; for m in mats: Arbres.matiere(m)
-		_habits.loin = {false: _far_mat[0].shader, "plein": Arbres.shader_loin(false), "simple": Arbres.shader_loin(true)}; for m in _far_mat: Arbres.matiere_loin(m)
+		_habits.loin = {false: _far_base, "plein": Arbres.shader_loin(false), "simple": Arbres.shader_loin(true)}; for m in _far_mat: Arbres.matiere_loin(m)
 		_ombre_vraie = ShaderMaterial.new(); _ombre_vraie.shader = Shader.new(); _ombre_vraie.shader.code = Arbres.OMBRE
 		jeune = ShaderMaterial.new(); jeune.set_shader_parameter("sun_core", _mat.get_shader_parameter("sun_core")); Arbres.matiere(jeune)
 	if _habits.is_empty(): return
 	var h: Variant = false if not on else "simple" if simple else "plein"; for i in 5: mats[i].shader = _habits[h][i]
 	for m in _far_mat: m.shader = _habits.loin[h]
+	if _sans_ombre: _sans_ombre = false; sans_ombre(not on)
 	if on: jeune.shader = _habits[h][5]
 	if not change: return
 	for i in SP: for q in [1, 2]: _near_mi[i * 5 + q].material_override = _near_mat[1] if on else cast_mat
@@ -499,7 +510,7 @@ func build(base: Material, meshes: Array) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q in [1, 2, 3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 			_near.append(mm); _near_mi.append(mi); _near_ids.append(PackedInt32Array()); _near_was.append(PackedInt32Array())
 	var far := ShaderMaterial.new(); far.shader = load("res://shaders/sapin_loin.gdshader"); far.set_shader_parameter("sun_core", base.get_shader_parameter("sun_core"))
-	for l in 3: _far_mesh.append(ArrayMesh.new()); _far_mat.append(far.duplicate())
+	_far_base = far.shader; for l in 3: _far_mesh.append(ArrayMesh.new()); _far_mat.append(far.duplicate())
 	_meshes = meshes; _layout(); _fill(); restyle(meshes)
 	# très loin : carrés de 256 m, puis fond par carrés de 512 m : bien moins d'appels de dessin ; un niveau s'affiche quand le suivant se cache : ni trou ni doublon
 	var big := {}

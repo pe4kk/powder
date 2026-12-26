@@ -172,10 +172,16 @@ void vertex() {
 	float o = max(s, 2.0); bool ici = core_reach(w.xz) < core_half - 4.0; const float fm = 38.0;
 #if defined(VIVE) && !defined(LEGER)
 	v_nrm = pente(k0, o) * po.x + pente(k1, o) * po.y + pente(k2, o) * po.z;
+#elif defined(LEGER)
+	v_nrm = cd < 800.0 ? pente(w.xz, o) : vec3(0.0, 1.0, 0.0);      // plus loin, la pente est lue au pixel : quatre lectures du relief pour rien
 #else
 	v_nrm = pente(w.xz, o);
 #endif
+#ifdef LEGER
+	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), cd < 1100.0 ? (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * 14.0 : vec2(0.0));      // facettes : rien au-delà de 1 000 m
+#else
 	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * 14.0);
+#endif
 	float bois = ici ? smoothstep(0.6, 4.6, textureLod(woods, core_uv(w.xz), 0.0).r) : 0.0; v_bois = sous_bois * bois * smoothstep(260.0, 900.0, cd) * (0.72 + 0.4 * v_big.x);
 #ifndef LEGER
 	v_couvert = bois * (1.0 - smoothstep(260.0, 900.0, cd));
@@ -187,7 +193,12 @@ void vertex() {
 	}
 #endif
 	v_ondes = ici && cd < 2000.0 ? cr_ondes(w.xz, cd) : vec3(0.0);
-	v_air = air_objet(v_world, CAMERA_POSITION_WORLD); }
+#ifdef LEGER
+	{ vec3 va = v_world - CAMERA_POSITION_WORLD; float da = length(va); va /= max(da, 0.001); v_air = vec4(air_color(va, da), air_part(v_world, CAMERA_POSITION_WORLD, va, da)); }      // sans la mer de nuages, que le pixel calcule
+#else
+	v_air = air_objet(v_world, CAMERA_POSITION_WORLD);
+#endif
+	}
 }
 
 // Bord de piste : la dameuse a coupé la poudreuse. Le relief joué est une pente douce de 1,3 m ; l'œil, lui, voit une vraie marche : le rayon du regard est prolongé jusqu'à elle (replat, tranche
@@ -283,7 +294,7 @@ void fragment() {
 	if (kl > 0.0) { vec3 ml, al = loin_teinte(p, texture(loin_sol, loin_uv(p.xz)).rgb, dist * 0.00115 * CR_ECHELLE * 2.0, normalize(g_sun.xz), 1.0, 0.0, nw, ml); alb = mix(alb, al, kl); rock = mix(rock, max(ml.x, ml.y), kl); }
 	ALBEDO = alb; ROUGHNESS = 0.9; SPECULAR = 0.0; v_sheen = 0.0;
 	v_sunlit = smoothstep(0.31, 0.85, dot(vis, g_mood)) * (1.0 - 0.62 * bshade * mk) * (1.0 - 0.60 * bd.w); v_soft = 1.0 - rock;
-	FOG = g_cloud_low.a > 0.01 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief
+	FOG = g_cloud_low.a > 0.01 && p.y < g_cloud.w + 120.0 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief ; au-dessus d'elle, l'air suffit
 	if (g_mood.z > 0.5) {      // crépuscule : sommets embrasés, lueur des fenêtres
 		EMISSION = vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock);
 		if (in_core && dist < 1800.0) EMISSION += vec3(1.0, 0.36, 0.07) * alb * 3.2 * texture(glow_map, cu).r * (1.0 - 0.75 * v_sunlit);
@@ -379,12 +390,12 @@ void fragment() {
 		float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.25, g.g));
 		float fw = fwidth(across);
 		// ce que les skieurs ont fait de la neige : couv, le velours est effacé ; rac, neige raclée (-) ou repoussée (+)
-		float couv = 0.0, rac = 0.0, kt = 1.0 - smoothstep(90.0, 240.0, dist); vec3 am = vec3(0.0);
+		float couv = 0.0, rac = 0.0, kt = 1.0 - smoothstep(mix(45.0, 90.0, g_beau), mix(120.0, 240.0, g_beau), dist); vec3 am = vec3(0.0);
 		if (kt > 0.0 && v_usage.y + v_usage.z > 0.01) {
 			const mat2 RA = mat2(vec2(0.8480, 0.5299), vec2(-0.5299, 0.8480)); am = textureGrad(piste_amas, RA * p.xz / 26.0, RA * dpx / 26.0, RA * dpy / 26.0).rgb;
 			float br = v_usage.z * kt; pg += ((am.rg * 2.0 - 1.0) * 0.6 * RA) * br * 1.5; couv = br * smoothstep(0.02, 0.35, am.b); rac = br * (am.b * 0.9 - 0.30); glace = v_usage.w * (1.0 - 0.85 * smoothstep(0.0, 0.55, am.b)) * kt;
 			// les passages sont posés selon le sens de la descente, par seizièmes de tour ; le tirage change aussi d'un endroit à l'autre, donc rien ne se répète en rang
-			float se = atan(sens.y, sens.x) * 2.546479 + v_usage.x * 3.0, k0 = floor(se), f = smoothstep(0.36, 0.64, se - k0), dens = v_usage.y * 1.04;
+			float se = atan(sens.y, sens.x) * 2.546479 + v_usage.x * 3.0, k0 = floor(se), f = smoothstep(mix(0.46, 0.36, g_beau), mix(0.54, 0.64, g_beau), se - k0), dens = v_usage.y * 1.04;
 			for (float j = 0.0; j < 2.0; j += 1.0) {
 				float po = (j < 0.5 ? 1.0 - f : f) * kt; if (po < 0.01) continue;
 				float a = (k0 + j) * 0.3926991; vec2 d = vec2(cos(a), sin(a)); mat2 ro = mat2(vec2(-d.y, d.x), vec2(d.x, d.y)); vec2 qa = p.xz / 20.0;      // ro * v : écart en travers, puis le long

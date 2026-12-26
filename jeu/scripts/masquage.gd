@@ -48,7 +48,10 @@ func ajoute(g: GeometryInstance3D) -> bool:
 
 func _portee(g: GeometryInstance3D, i: int) -> void: _boites[i * 6 + 5] = (g.visibility_range_end if g.visibility_range_end > 0.0 else 9000.0) + 120.0
 ## les distances d'affichage ont changé (qualité)
-func portees() -> void: for i in _objets.size(): _portee(_objets[i], i)
+func portees() -> void:
+	for i in _objets.size():
+		if _objets[i].has_meta("mele"): _boite(_objets[i], i)      # rochers réunis ou séparés selon la qualité : leur boîte a changé
+		_portee(_objets[i], i)
 
 func retire(g: GeometryInstance3D) -> void:
 	if not _rang.has(g): return
