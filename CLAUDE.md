@@ -5,15 +5,16 @@ conversation Claude Code ouverte sur ce dépôt. Projet personnel : l'utilisateu
 
 ## Tenir la mémoire à jour (obligatoire, plusieurs conversations travaillent en parallèle)
 
-Trois fichiers, trois rôles :
+Quatre fichiers, quatre rôles :
 
 | Fichier | Contenu | Quand l'écrire |
 |---|---|---|
 | `CLAUDE.md` (ici) | ce qui est vrai maintenant : règles, décisions, technique, reste à faire | dès qu'une décision, une règle ou l'architecture change |
 | `memoire/chantiers.md` | qui travaille sur quoi **en ce moment** | au début et à la fin de chaque chantier |
+| `memoire/direct.md` | le fil commun, en direct, des sessions qui travaillent en même temps (demandé le 2026-12-26) | en commençant, à chaque étape utile aux autres, en finissant : `memoire/direct.sh dire "sujet" "message"` |
 | `memoire/journal.md` | une entrée courte par travail terminé, la plus récente en haut | dans le **même commit** que le travail |
 
-1. **Au début** : lire ces trois fichiers dans leur version de `origin/main` (un script de démarrage affiche les deux derniers).
+1. **Au début** : lire ces fichiers dans leur version de `origin/main` (un script de démarrage affiche les deux derniers).
 2. **Avant de coder** : inscrire son chantier dans `memoire/chantiers.md`, avec les fichiers touchés, et pousser tout de suite.
    Si un autre chantier touche les mêmes fichiers, le dire à l'utilisateur avant de commencer.
 3. **À chaque demande ou remarque de l'utilisateur** qui vaut pour la suite : l'écrire ici aussitôt, sous forme de règle.
@@ -127,8 +128,11 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Demandes du 2026-12-26** : **touche E** : on arrive en haut du télésiège lui-même, jamais en haut de la piste du même nom (`_arrivee` dans `main.gd`, contrôle `arrivees`) ; **bosses de Tuffes** plus grosses que les autres pistes faciles (1,15 m) ; **bosses jusqu'au bord** de la piste, des deux côtés, sur toutes les pistes à bosses (règle : plus de bande lisse sur le côté ; seuls les abords des sauts, des croisements et des départs restent lisses) : faits le 2026-12-26, attendre son avis ;
   **gares de télésiège** refaites (capot moderne, ou auvent en bois pour les vieux télésièges, liste `Station.FIXES` à faire vérifier par son ami) et **contact avec la neige** (bord de piste, poudre à l'ombre, gerbe sur piste, ombre sous les skis, dameuse) : acceptés sur images et installés le 2026-12-26, attendre son avis en jeu.
 - **Demandes du 2026-12-26 après-midi** : le **skieur** « déjà très bien », mais encore plus réaliste et plus détaillé ; la **neige au sol, surtout sur les pistes**, encore plus détaillée ; plusieurs agents très exigeants qui cherchent partout ce qui manque de réalisme et des **idées de choses à ajouter** : lui en rendre compte, images d'abord pour tout choix visuel.
+- **Tout améliorer, même ce qui est déjà très beau** (demandé le 2026-12-26 après-midi) : arbres, poudreuse, village et le reste, « en termes de réalisme surtout », par des agents qui cherchent quoi améliorer dans chacun. Cela lève le « ne pas y toucher » de la critique et de la poudreuse ; règle qui reste : garder ce qu'il aime (Cristal, silhouette, style), montrer des images avant/après, et ne pas alourdir.
+- **Idées choisies le 2026-12-26** (parmi quatorze, agent « idées ») : réalisme : 1. vent qui arrache la neige des crêtes ; 2. souffle visible dans le froid, surtout à l'arrêt ; 5. l'heure qui avance pendant les remontées (réglable, « fixe » possible) ; 6. snowboardeurs parmi les skieurs, sans ajouter de monde ; 7. sons selon l'endroit (lointains, rares, doux ; lui envoyer une vidéo mp4 avant). Pour jouer : 1. radar du Kilomètre Lancé (vitesse deux secondes, record, 229,299 km/h des Jeux de 1992) ; 4. revoir son saut (une touche, jamais automatique ni proposé à l'écran ; accepté alors que le mode photo reste refusé) ; 7. s'asseoir à côté d'un ami sur le même siège de télésiège.
+  Pas choisies : cours de ski, dameuses au crépuscule, animaux à approcher, flambeaux, loup à skis, se retourner sur sa trace. Ne pas les faire sans son accord.
 - **Critique visuelle** (2026-12-26, agent exigeant, planches envoyées) ; défauts réels, du plus gênant au moins gênant : 1. rochers et parois « papier découpé » (gros triangles de `cliffs.bin`, collision à refaire avec) ; 2. neige des sapins en feuilles plates de tout près (un réglage de couleur n'y change rien, essayé : il faut refaire les branches) ; 3. nuages flous comme en mouvement (`sky.gdshader`) ; 4. contact du skieur, gerbe sur piste, bord de piste, poudre mauve, dameuse en labyrinthe, fenêtres allumées le jour, petits sapins sans ombre (fait le 2026-12-26).
-  Déjà réussi, ne pas y toucher : montagnes du fond, crépuscule en forêt, poudreuse au soleil, sapins à moyenne distance, silhouette du skieur, cabines, façades. Les gros morceaux (parois ; ciel et arbres de près) attendent son choix.
+  Déjà réussi (à améliorer seulement avec soin, images à l'appui) : montagnes du fond, crépuscule en forêt, poudreuse au soleil, sapins à moyenne distance, silhouette du skieur, cabines, façades. Les gros morceaux (parois ; ciel et arbres de près) attendent son choix.
 - **Sous-agents** (2026-12-25) : il laisse Claude en créer quand ça semble utile, sans lui demander. La machine ne fait qu'un rendu à la fois : deux ou trois au plus.
 - **PC de son ami, sans carte graphique** (redemandé le 2026-12-25) : continuer l'optimisation, pour qu'il puisse jouer avec des graphismes « un tout petit peu au-dessus » de Très légère. Le gain sert donc à la fluidité (but 40 images/s) puis à embellir un peu Très légère, ou à rendre Légère jouable chez lui.
 - **Refusé pour l'instant** : le mode photo.
@@ -191,6 +195,8 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - Essais automatiques : `Relais.coupe = true` pour ne pas aller sur Internet ; `-- --relais=ws://…` pour passer par un relais (`relais/README.md`).
 - Corps qui tombe (`ragdoll.gd`) : `_joints` (limites des articulations), `_epaisseurs` (le corps ne se traverse pas), `_solids` (obstacles), `_reflexes`. Contrôle : `tests/banc.sh articulations`, à relancer après tout changement ; 0,24 défaut durable par chute le 2026-12-25 (5,3 avant).
 - Après une chute filmée en mode test (`--choc`), Godot peut planter en quittant : connu, sans effet en jeu.
+
+- Regarder le jeu : `tests/vues.sh sortie "nom:x,z,cap,ambiance,secondes,caméra[,mode[,vitesse[,nb,pas]]];…"` (vraie boucle du jeu, qualité Haute, touches simulées ; mode d'emploi en tête de `tests/vues.gd`).
 
 ### Commandes (depuis `jeu/`)
 
