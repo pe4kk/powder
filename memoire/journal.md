@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Coût du grand lot en Haute, remesuré
+
+- Outil seulement, le jeu ne change pas : `tests/cout_leger.gd --peinture` ne compte que le dessin, sans les recompilations du rendu logiciel.
+- Poudreuse : + 3 à 4 % (annoncé avant : 12 à 15). Station : + 7,6 % (annoncé : 13 à 15), pas de coupable unique. Mesuré sans carte graphique ; attendre son « Tester la fluidité ».
+
 ## 2026-12-26 · Caméra plus douce en forêt, et un tremplin en bas du Kilomètre Lancé
 
 - **Caméra** : quand un arbre passe entre elle et le skieur, elle se rapproche en douceur au lieu de bondir, et presque pas si l'on va vite. Images où elle bouge de plus de 0,9 m en un quart de seconde : 2,7 → 1,2 % lentement, 4,2 → 1,4 % à 40 km/h, 6,9 → 0,9 % à 70 km/h. Le reste de la caméra est inchangé (`cadrage`, `camera`, `regard`, `amis`, `rejeu camera` sans défaut nouveau). Nouveau contrôle : `camera_foret`.
