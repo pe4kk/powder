@@ -7,7 +7,7 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 |---|---|---|---|
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
 | 2026-12-24 | Progression : premier secteur et première légende | à définir (`monde.gd`, `chrono.gd`, `crowd.gd`, `menu.gd`) | accepté, prochain grand chantier |
-| 2026-12-26 | Très légère encore plus fluide (PC de son ami, sans carte graphique) | `aisance.gd`, `station.gd`, `skier_body.gd`, `ski_wear.gdshader`, `main.gd` | petite carte livrée, suite en cours |
+| 2026-12-26 | Très légère encore plus fluide (PC de son ami, sans carte graphique) | `aisance.gd`, `station.gd`, `skier_body.gd`, `ski_wear.gdshader`, `main.gd` | petite carte livrée ; suite en session séparée, branche `claude/tres-legere` (part de l'assemblage) |
 | 2026-12-26 | Skieur encore plus réaliste et détaillé | `skier_body.gd`, `ski_wear.gdshader`, `vivant.gd`, `models/` du skieur (binaire) | sous-agent, images à montrer avant livraison |
 | 2026-12-26 | Neige des pistes plus détaillée | `terrain.gdshader`, `cristal.gdshaderinc`, `tracks.gd` | sous-agent, images à montrer avant livraison |
 | 2026-12-26 | Rochers et parois sans « papier découpé » | `rocks.gd`, `roche*.gdshader*`, `tools/make_roches.py`, `data/cliffs*.bin` et `models/` des roches (binaires) | sous-agent, images à montrer avant livraison |
@@ -17,4 +17,4 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 | 2026-12-26 | Village et bâtiments encore plus réalistes | `facade.gdshaderinc`, `building.gdshader`, `reliefs.gd`, `station.gd` (décor), `passants.gd` | prêt, réuni sur la branche de travail ; attend son accord au bilan |
 | 2026-12-26 | Ciel et nuages plus réalistes | `sky.gdshader`, `mood.gd` (ciel seulement), `air.gdshaderinc` (mer de nuages) | prêt, réuni sur la branche de travail ; attend son accord au bilan |
 | 2026-12-26 | Snowboardeurs parmi les skieurs | `crowd.gd`, `passants.gd`, `foule*.gdshader*`, `tools/make_foule.py`, `tools/bake_foule.gd`, `models/` de la foule (binaire) | prêts, réunis sur la branche de travail ; attendent son accord au bilan |
-| 2026-12-26 | Poudreuse encore plus réaliste | `neige_vive.gd`, `wake.gd`, `sillage.gdshader`, `nuage.gdshader`, `jet.gdshader`, parties hors-piste de `terrain.gdshader` et `cristal.gdshaderinc` (les parties piste sont à la neige des pistes) | panache prêt, réuni sur la branche de travail ; dernières retouches (boules de neige dans le rejeu) |
+| 2026-12-26 | Poudreuse encore plus réaliste | `neige_vive.gd`, `wake.gd`, `sillage.gdshader`, `nuage.gdshader`, `jet.gdshader`, parties hors-piste de `terrain.gdshader` et `cristal.gdshaderinc` (les parties piste sont à la neige des pistes) | prête, réunie sur la branche de travail ; attend son accord au bilan |
