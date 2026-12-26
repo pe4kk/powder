@@ -412,15 +412,21 @@ func _cliffs(m: ShaderMaterial) -> void:
 	var f := FileAccess.open("res://data/cliffs.bin", FileAccess.READ)
 	var hard := []; var q := 0; var bords := FileAccess.get_file_as_bytes("res://data/cliffs_bord.bin"); bords = bords.slice(4).decompress(bords.decode_u32(0), FileAccess.COMPRESSION_DEFLATE)      # distances aux bords libres (tools/make_bords_parois.py)
 	var nb := f.get_32(); if bords.size() != (f.get_length() - 4 - nb * 16) / 6: bords = PackedByteArray(); push_warning("cliffs_bord.bin à refaire")
+	var tous := []
 	for i in nb:
 		var n := f.get_32(); var c := Vector3(f.get_float(), f.get_float(), f.get_float())
 		var arr := []; arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); hard.append([arr[Mesh.ARRAY_VERTEX], c]); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
 		if not bords.is_empty(): arr[Mesh.ARRAY_CUSTOM0] = bords.slice(q, q + n * 4); q += n * 4
-		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, 0 if bords.is_empty() else Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		tous.append([arr, c])
+	var mil := []; mil.resize(nb)      # du sommet au milieu de son triangle : de près, un carreau le remplace (parois.gd)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(func(i: int): mil[i] = Parois.milieux(hard[i][0]), nb, -1, true))
+	for i in nb:
+		var arr: Array = tous[i][0]; arr[Mesh.ARRAY_CUSTOM1] = mil[i]; var c: Vector3 = tous[i][1]
+		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | (0 if bords.is_empty() else Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
 		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0; mi.add_to_group("falaises")
 		add_child(mi)
-	solids.add_cliffs(hard)
+	solids.add_cliffs(hard); rocks.parois = Parois.new(core, rocks.mats.slice(Rocks.M_CARREAUX), hard); rocks.add_child(rocks.parois); solids.parois = rocks.parois
 
 ## quatre niveaux (0 très légère, 1 légère, 2 moyenne, 3 haute ; --qualite=0..3) : ce qui coûte cher baisse, le décor reste le même
 var aisance: Aisance

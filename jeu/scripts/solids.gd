@@ -6,6 +6,7 @@ extends RefCounted
 const C := 4.0
 var hf: HeightField
 var rocks: Rocks
+var parois: Parois                # leur relief de près (parois.gd) ; null, ou éteint en Très légère : triangles nus
 var station: Station
 var boxes := {}                  # case de 8 m -> [ {c, ax, hx, hz, y0, y1, soft, msg} ]
 var _tri := PackedVector3Array()  # parois, triplets de sommets (monde)
@@ -40,7 +41,7 @@ func add_cliffs(list: Array) -> void:
 
 func finish() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
-	rocks.finish()
+	rocks.finish(); if parois != null: parois.finish()
 	for k in rocks._near: _mark(k.x * 8.0 + 1.0, k.y * 8.0 + 1.0, k.x * 8.0 + 7.0, k.y * 8.0 + 7.0)
 	for k in station._polys: _mark(k.x * 24.0, k.y * 24.0, k.x * 24.0 + 23.9, k.y * 24.0 + 23.9)
 	for k in boxes: _mark(k.x * 8.0 + 1.0, k.y * 8.0 + 1.0, k.x * 8.0 + 7.0, k.y * 8.0 + 7.0)
@@ -71,11 +72,15 @@ var lieu := Vector2.ZERO
 ## hauteur de la paroi rocheuse à la verticale d'un point (-INF s'il n'y en a pas). Jamais loin de la neige : de dos, une paroi ne se dessine pas, et l'on flotterait au-dessus d'un creux (tools/make_assises.py)
 const SAILLIE := 0.15
 func cliff(x: float, z: float) -> float:
-	var c := paroi(x, z)
-	return c if c == -INF else minf(c, hf.height(x, z) + SAILLIE)
+	var c := triangle(x, z); if c == -INF: return c
+	var h := hf.height(x, z); if parois == null or not parois.actif: return minf(c, h + SAILLIE)
+	var r := parois.relief(x, z, c); return -INF if c + r < h + 0.02 else minf(c, h + SAILLIE) + maxf(r, 0.0) if r > 0.0 else minf(c + r, h + SAILLIE)      # la roche qui rentre sous la neige ne porte plus : c'est la neige
 
 ## la même, telle qu'elle est dessinée
 func paroi(x: float, z: float) -> float:
+	var c := triangle(x, z); return c if c == -INF or parois == null or not parois.actif else c + parois.relief(x, z, c)
+
+func triangle(x: float, z: float) -> float:
 	var out := -INF
 	for t in _tg.get(Vector2i(floori(x / C), floori(z / C)), PackedInt32Array()):
 		var a := _tri[t * 3]; var b := _tri[t * 3 + 1]; var c := _tri[t * 3 + 2]
