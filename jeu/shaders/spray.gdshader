@@ -17,6 +17,7 @@ void vertex() {
 	if (-(MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).z < 1.9) VERTEX = vec3(0.0);      // collé à l'œil : pas dessiné
 	v_n = normalize(vec3(fract(h * 7.0) - 0.5, 0.45 + g * 0.5, fract(h * 13.0) - 0.5));
 	v_c = mix(vec3(0.86, 0.89, 0.97), vec3(0.98, 0.98, 0.97), step(0.4, fract(h * 23.0)));
+	v_c *= 1.0 + 2.2 * g_beau * step(0.94, fract(h * 91.0 + TIME * (1.5 + 2.0 * g))) * v_sunlit;      // Haute : un grain sur vingt renvoie le soleil, le temps d'un tour sur lui-même
 }
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(v_n, 0.0)).xyz); ALBEDO = v_c; ROUGHNESS = 1.0;
