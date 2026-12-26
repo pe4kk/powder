@@ -83,7 +83,7 @@ func casque(i: int) -> void:
 	for c: MeshInstance3D in _tete.get_children():
 		for k in c.mesh.get_surface_count(): c.set_surface_override_material(k, null)
 		_tete.remove_child(c); c.queue_free()
-	for mi: MeshInstance3D in Casques.pieces(i, _lens, _fin): mi.transform = _pose_tete; _tete.add_child(mi)
+	for mi: MeshInstance3D in Casques.pieces(i, _lens, _fin): mi.transform = _pose_tete; _tete.add_child(mi); if _detail: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_lueur.x = -1.0
 	_show()
 ## soleil reçu par le skieur, pour son liseré à contre-jour (lisere.gdshaderinc)
@@ -306,6 +306,8 @@ func _show() -> void:
 		if nm == "Sac" or nm == "Capuchesac": mi.visible = mi.visible and bag
 		if nm == "Capuche": mi.visible = mi.visible and not bag
 		if nm == "Casque" or nm == "Masque": mi.visible = mi.visible and porte == 0 and not _detail
+		if nm == "Casque" and _detail: mi.visible = not _fp; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY      # le modèle simple ne sert plus qu'à l'ombre, le détaillé (34 000 triangles) n'est dessiné qu'une fois
+		elif nm == "Casque": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if _tete != null: _tete.visible = not _fp
 
 ## position des yeux (repère monde)
