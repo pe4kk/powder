@@ -10,7 +10,7 @@ class Oeil extends Node:
 		var c: Camera3D = m.camera; var p: Vector3 = m.v_pos
 		m.body.visible = not k.begins_with("oeil")
 		if k == "jeuvers": var f := -c.global_basis.z; m.look_off.x += wrapf(cap - atan2(f.x, f.z), -PI, PI) * 0.4; return
-		if k == "jeusurf" and surf0 != p0 or age > 0.0 and k == "jeusurf" and age < 0.05: surf0 = p0; m.crowd._locate(p); var w = m.crowd.who[7]; w.path = m.crowd._mine[0]; w.s = m.crowd._mine[1] + 13.0; w.v = 11.0; w.amp = 5.0; w.wl = 48.0; w.off = 0.0; w.halte = 99.0; w.frein = 0.0; w.fall = 0.0; m.crowd._put(w)
+		if k == "jeusurf" and surf0 != p0 or age > 0.0 and k == "jeusurf" and age < 0.05: surf0 = p0; m.crowd._locate(p); var w = m.crowd.who[7]; w.path = m.crowd._mine[0]; w.s = m.crowd._mine[1] + 20.0; w.v = 13.0; w.amp = 5.0; w.wl = 48.0; w.off = 0.0; w.halte = 99.0; w.frein = 0.0; w.fall = 0.0; m.crowd._put(w)
 		if k == "jeu" or k == "fps" or k == "jeusurf": return
 		if k.begins_with("surf"):
 			var w = m.crowd.who[int(k.right(2))] if k.right(2).is_valid_int() else m.crowd.who[7]
@@ -79,7 +79,7 @@ func _initialize() -> void:
 			touche("tuck", 1.0 if (mode in ["schuss"]) or (mode == "salto" and not s.grounded) else 0.0)
 			touche("jump", 1.0 if mode in ["saut", "salto", "vrille"] and i < n and s.grounded and i > 6 else 0.0)
 			if mode == "rejeu":
-				if air > 20 and s.grounded and not m.rejeu.on(): sol += 1; if sol == 30: m.rejeu.entre(); m.rejeu.lent = true
+				if air > 20 and s.grounded and not m.rejeu.on(): sol += 1; if sol == 30: m.rejeu.entre(); m.rejeu.lent = true; m.rejeu.t = maxf(m.rejeu.debut, m.rejeu.fin - 2.6)
 			if mode == "rejeu" and (sol > 0 or m.rejeu.on()): touche("jump", 0.0)
 			elif mode in ["grab", "rejeu"]: air = air + 1 if not s.grounded else (air if mode == "rejeu" and air > 20 else 0); touche("jump", 1.0 if (air > 3 if not s.grounded else Vector2(s.pos.x - x, s.pos.z - z).length() > 20.0) else 0.0)      # partir 34 m avant un tremplin
 			touche("brake", 1.0 if mode == "frein" and i > n - 15 or mode == "stop" else 0.0)
