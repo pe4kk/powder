@@ -80,11 +80,11 @@ func _initialize() -> void:
 		if not par.has(hs.c): continue
 		var l: Array = par[hs.c].filter(func(f): return f.L > 3.2); l.sort_custom(func(a, b): return a.fac < b.fac); var aire: float = absf(Station._area(hs.poly)); var vie: int = vivant.call(hs.c, 75.0); if l.is_empty(): continue
 		# vitrines d'abord, là où il y a du monde ; puis les entrées ; puis ce qui traîne contre les murs
-		if vie > 0 and aire > 150.0 and nb < 90:
+		if vie > 0 and aire > 150.0 and nb < 60:
 			for f in l:
 				if f.L < 6.0 or vivant.call(Vector2(f.o.x, f.o.z), 60.0) == 0: continue
 				var x := 2.9; var ici := 0
-				while x < f.L - 2.7 and ici < 4:
+				while x < f.L - 2.7 and ici < 2:
 					var y := mur(f, x, 4.9, 1.25, 3.2, 0.45, false)
 					if is_nan(y): x += 0.9; continue
 					plaque("Boutique%d" % (rng.randi() % 3), f, x, 4.9, y, 1.5); nb += 1; ici += 1; x += 5.1
@@ -95,21 +95,22 @@ func _initialize() -> void:
 			var x := rng.randf_range(larg * 0.5 + 0.3, f.L - larg * 0.5 - 0.3); if f.n > 0 and essai < 40: x = f.deb + (floorf((x - f.deb) / f.larg) + 0.5) * f.larg      # d'aplomb avec une travée
 			var y := mur(f, x, larg, 1.5 if petit else 1.2, 3.45 if petit else 3.0, 0.42, false); if is_nan(y): continue
 			voulu -= 1; plaque(nm, f, x, larg, y, 1.6)
-			for s in [-1.0, 1.0]: if rng.randf() < 0.45: var xb: float = x + s * (larg * 0.5 + 0.65); var yb := mur(f, xb, 0.95, 0.5, 1.0, 0.25, false); if not is_nan(yb): plaque("Bac", f, xb, 0.95, yb)
+			for s in [-1.0, 1.0]: if rng.randf() < 0.28: var xb: float = x + s * (larg * 0.5 + 0.65); var yb := mur(f, xb, 0.95, 0.5, 1.0, 0.25, false); if not is_nan(yb): plaque("Bac", f, xb, 0.95, yb)
 		for f in l:
-			var x := rng.randf_range(1.0, 5.0)
+			if rng.randf() < (0.2 if petit else 0.45): continue      # bien des murs n'ont rien : un village, pas un catalogue
+			var x := rng.randf_range(1.0, 9.0)
 			while x < f.L:
 				var s := tire({"Buches": 3.0, "SkisMur": 2.0, "Banc": 2.2, "Luges": 1.6, "Velo": 0.5, "Bac": 0.8} if petit else {"SkisMur": 3.0, "Banc": 2.2, "Bac": 1.8, "Poubelles": 0.9, "Luges": 1.0, "Velo": 0.7, "BacSel": 0.8})
 				var o: Array = {"Buches": [2.3, 0.6, 1.4], "SkisMur": [2.2, 0.45, 1.75], "Banc": [1.9, 0.6, 0.9], "Luges": [1.2, 0.45, 1.3], "Velo": [1.75, 0.5, 1.0], "Bac": [1.0, 0.5, 0.8], "Poubelles": [1.7, 0.9, 1.5], "BacSel": [1.0, 0.7, 0.9]}[s]
 				var y := mur(f, x, o[0], o[1], o[2], 0.30, s != "Banc" and s != "Bac")
 				if is_nan(y): x += 1.1; continue
-				plaque(s, f, x, o[0], y); x += o[0] + rng.randf_range(2.5, 8.0 if petit else 14.0)
+				plaque(s, f, x, o[0], y); x += o[0] + rng.randf_range(5.0, 15.0 if petit else 26.0)
 	# ---- balcons
 	for b in bal:
-		var x := rng.randf_range(0.7, 1.6)
+		var x := rng.randf_range(0.7, 1.6); var part: float = [0.0, 0.10, 0.22, 0.45][rng.randi() % 4]      # volets clos, occupé un peu, beaucoup : jamais deux balcons pareils
 		while x < b.L - 0.7:
-			if rng.randf() < 0.5:
-				var s := tire({"SkisBalcon": 3.0, "Linge": 1.7, "TableBalcon": 1.6, "SapinPot": 1.2, "Parabole": 0.5}); var p: Vector3 = b.o + b.x * x + b.z * (0.10 if s == "SkisBalcon" else (0.17 if s == "Parabole" else 0.0))
+			if rng.randf() < part:
+				var s := tire({"SkisBalcon": 2.4, "Linge": 1.2, "TableBalcon": 1.7, "SapinPot": 0.8, "Parabole": 0.4}); var p: Vector3 = b.o + b.x * x + b.z * (0.10 if s == "SkisBalcon" else (0.17 if s == "Parabole" else 0.0))
 				pose(s, p + Vector3(0, {"Linge": 0.13, "Parabole": 1.55}.get(s, 0.10), 0), atan2(b.z.x, b.z.z))
 			x += rng.randf_range(1.9, 5.5)
 	# ---- toits : souches, fumées, sorties d'air, antennes

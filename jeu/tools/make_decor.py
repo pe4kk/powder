@@ -4,20 +4,49 @@ Posés par tools/place_decor.gd -> data/decor.bin ; dessinés par scripts/decor.
 import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_gares.py")).read().split("# -----")[0])
 LAQUE = 12      # peinture unie, sans les panneaux des gares ; couleur KEY : la teinte de l'exemplaire
 CUIR, OCRE, VERTS, CREME, BRAISE = (.10, .055, .03), (.40, .22, .07), (.035, .10, .06), (.62, .56, .45), (1.0, .62, .25)
-TEXT = [(.52, .05, .05), (.05, .16, .40), (.62, .34, .04), (.05, .28, .22), (.60, .58, .54), (.30, .07, .28)]
-def coussin(m, x0, x1, z0, z1, y, e, n=5, k=4, g=0.0, rond=.10, pente=0.0):
-    """neige posée sur un dessus : bombée, irrégulière, arrondie au bord ; pente : montée vers le mur"""
-    nx = max(n, 3); nz = max(k, 3); P = []
-    for j in range(nz + 1):
+TEXT = [(.40, .055, .05), (.055, .12, .27), (.48, .27, .07), (.06, .16, .14), (.55, .54, .50), (.09, .095, .11)]
+VITRINE = 13      # ce qui est derrière la vitre d'une devanture
+def pas(a, b, n, rond, fin):
+    """découpe de a à b : serrée dans l'arrondi des bords, large au milieu"""
+    rond = min(rond, (b - a) * .45); B = [0, .12, .45, 1.0] if fin else [0, .3, 1.0]; g = [a + rond * q for q in B]; d = [b - rond * q for q in B][::-1]; k = max(1, n - 2); return g + [g[-1] + (d[0] - g[-1]) * i / k for i in range(1, k)] + d
+def coussin(m, x0, x1, z0, z1, y, e, n=5, k=4, g=0.0, rond=.10, pente=0.0, fond=None):
+    """neige posée sur un dessus : bombée, irrégulière, au bord rond ; pente : montée vers le mur ; fond(x, z) : hauteur de ce qu'il y a dessous"""
+    X = pas(x0, x1, n, rond, x1 - x0 > .6); Z = pas(z0, z1, k, rond, z1 - z0 > .6); P = []
+    for z in Z:
         L = []
-        for i in range(nx + 1):
-            u, v = i / nx, j / nz; du = min(u, 1 - u) * (x1 - x0); dv = min(v, 1 - v) * (z1 - z0); f = min(1.0, min(du, dv) / rond); b = bruit(u * 7 + g * 3, v * 5 + g, g)
-            h = e * (0.0 if f <= 0 else (.72 + .28 * math.sin(math.pi * u) * math.sin(math.pi * v)) * (1 + .22 * b)); d = (.02 + .025 * b) * (1 if f <= 0 else 0)
-            L.append(V((x0 + u * (x1 - x0) + (d if u in (0, 1) else 0) * (1 if u else -1), y + h + pente * (1 - v), z0 + v * (z1 - z0) + (d if v in (0, 1) else 0) * (1 if v else -1))))
+        for x in X:
+            u, v = (x - x0) / (x1 - x0), (z - z0) / (z1 - z0); f = min(1.0, min(x - x0, x1 - x, z - z0, z1 - z) / min(rond, (x1 - x0) * .45, (z1 - z0) * .45)); f = 1 - (1 - f) * (1 - f); b = bruit(x * 2.6 + g * 3, z * 2.6 + g, g)
+            h = e * math.sqrt(max(0.0, f)) * (.80 + .20 * math.sin(math.pi * u) * math.sin(math.pi * v)) * (1 + .20 * b); q = .02 + .02 * b
+            L.append(V((x + (-q if u < 1e-6 else q if u > 1 - 1e-6 else 0), (fond(x, z) if fond else y + pente * (1 - v)) + h, z + (-q if v < 1e-6 else q if v > 1 - 1e-6 else 0))))
         P.append(L)
-    for j in range(nz):
-        for i in range(nx): m.quad(P[j][i], P[j + 1][i], P[j + 1][i + 1], P[j][i + 1], BLANC, NEIGE)
+    for A, B in zip(P, P[1:]):
+        for i in range(len(X) - 1): m.quad(A[i], B[i], B[i + 1], A[i + 1], BLANC, NEIGE)
     return m
+def lisse_neige(s, nom, **o):
+    """fini(), puis plus aucune arête vive dans la neige : elle est ronde, jamais à facettes"""
+    G.fini0(s, nom, **o)
+    if o.get("loin"): return s
+    me = bpy.data.objects[nom].data; uv = me.uv_layers[0].data; ng = [int(uv[p.loop_start].uv[0] * 16) == NEIGE for p in me.polygons]; bon = {}
+    for p in me.polygons:
+        for e in p.edge_keys: bon[e] = bon.get(e, True) and ng[p.index]
+    for e in me.edges:
+        if bon.get(e.key): e.use_edge_sharp = False
+    return s
+G.fini0 = G.fini; G.fini = lisse_neige
+def voile(m, a, b, c, d, col, dos=None, e=.005):
+    """tissu vu des deux côtés : deux peaux à un cheveu l'une de l'autre (sur les mêmes points, la soudure en supprimerait une)"""
+    n = (V(c) - V(a)).cross(V(d) - V(b)).normalized() * e; m.quad(a + n, b + n, c + n, d + n, col, TOILE); m.quad(a - n, d - n, c - n, b - n, dos or col, TOILE)
+def petit_sapin(m, x, y0, z, H, R, g, lampes=False):
+    """jeune épicéa : rameaux étroits qui retombent, en couronnes serrées et inégales, un peu de neige sur le dessus"""
+    q0 = random.Random(g); m.cyl((x, y0 - .05, z), (x, y0 + H * .9, z), .018, CUIR, POUTRE, 5, .006); nc = 11
+    for k in range(nc):
+        u = k / nc; n = 9 if u < .5 else (7 if u < .8 else 5)
+        for i in range(n):
+            a = (i + .5 * (k % 2) + q0.uniform(-.3, .3)) / n * math.tau; l = R * (1 - u) ** .85 * q0.uniform(.72, 1.12) + .03; y = y0 + H * (.10 + .84 * u) + q0.uniform(-.02, .02); d = V((math.cos(a), 0, math.sin(a))); t = V((-d.z, 0, d.x)); w = l * .30 + .012
+            A = V((x, y + l * .28, z)); M = V((x, y + l * .10, z)) + d * l * .55; E = V((x, y - l * .22, z)) + d * l; c = tuple(v * q0.uniform(.75, 1.25) for v in (.052, .088, .042)); f = tuple(v * .55 for v in c)
+            for s in (-1, 1): B = M + t * s * w - V((0, .05 * l + .01, 0)); m.p_face([A, M, B][::-s], c, TOILE); m.p_face([M, E, B][::-s], c, TOILE); m.p_face([A - V((0, .02, 0)), B - V((0, .004, 0)), E - V((0, .004, 0))][::-s], f, TOILE)
+            if q0.random() < .45: h = V((0, .012, 0)); m.p_face([M - t * w * .55 + h, A.lerp(M, .45) + h, M + t * w * .55 + h], BLANC, NEIGE); m.p_face([M + t * w * .55 + h, E.lerp(M, .25) + h, M - t * w * .55 + h], BLANC, NEIGE)
+            if lampes and i % 3 == k % 3: m.box(E, (.022, .022, .022), (1, .8, .4), LUMIERE)
 def ski(m, a, b, l, col, av):
     """ski de a (talon) à b (spatule), large de l ; av : vers où regarde la semelle"""
     a, b, av = V(a), V(b), V(av).normalized(); t = (b - a).normalized(); x = t.cross(av).normalized(); av = x.cross(t); q = []
@@ -71,19 +100,17 @@ coussin(m, -.90, .25, .15, .54, .465, .15, 6, 4, .7, .12); coussin(m, -.90, .90,
 m = G()      # bûches rangées sous leur neige (dur : 2,1 m sur 0,5, 1,25 de haut)
 for j in range(9):
     for i in range(15 - j % 2):
-        x = -.96 + (i + .5 * (j % 2)) * .137 + r.uniform(-.012, .012); y = .04 + j * .122; q = r.uniform(.055, .070); d = r.uniform(-.03, .02); n = r.choice((5, 6, 3)); c = r.choice(((.48, .31, .17), (.40, .25, .14), (.55, .38, .22))); a0 = r.uniform(0, 6)
-        P = [V((x + math.cos(a0 + k / n * math.tau) * q, y + math.sin(a0 + k / n * math.tau) * q, .44 + d)) for k in range(n)]; Q = [V((p.x, p.y, .30)) for p in P]
+        x = -.96 + (i + .5 * (j % 2)) * .137 + r.uniform(-.014, .014); y = .04 + j * .122 + r.uniform(-.008, .008); q = r.uniform(.062, .078); d = r.uniform(-.05, .02); a0 = r.uniform(0, 6); t = r.uniform(.62, 1.05); c = tuple(k * t for k in r.choice(((.36, .245, .145), (.31, .225, .15), (.40, .26, .14))))
+        s_ = r.choice((8, 8, 5, 4, 4)); ar = [a0 + k / 8 * math.tau for k in range(8)] if s_ == 8 else [a0 + k / 5 * (math.pi if s_ == 5 else math.pi * .62) for k in range(6)]; o = V((0, 0, 0)) if s_ == 8 else V((-math.cos(a0 + (1.57 if s_ == 5 else .97)), -math.sin(a0 + (1.57 if s_ == 5 else .97)), 0)) * q * (.42 if s_ == 5 else .62)      # rondin entier, fendu en deux ou en quatre
+        P = [V((x + math.cos(a) * q, y + math.sin(a) * q, .44 + d)) + o for a in ar] + ([V((x, y, .44 + d)) + o] if s_ == 4 else []); n = len(P); Q = [V((p.x, p.y, .30)) for p in P]
         for k in range(1, n - 1): m.tri(P[0], P[k], P[k + 1], c, TOILE)
-        for k in range(n): m.quad(P[k], Q[k], Q[(k + 1) % n], P[(k + 1) % n], CUIR, POUTRE)
+        for k in range(n): m.quad(P[k], Q[k], Q[(k + 1) % n], P[(k + 1) % n], (.075, .06, .05) if s_ == 8 or k < 5 else c, POUTRE)
 m.box((0, .56, .15), (2.0, 1.12, .30), CUIR, TOILE)
 for x in (-1.02, 1.02): m.box((x, .60, .26), (.07, 1.35, .44), SAPIN2, POUTRE)
 m.box((0, 1.27, .28), (2.24, .04, .62), SAPIN2, BOIS, Matrix.Rotation(.10, 3, 'X')); coussin(m, -1.13, 1.13, -.02, .60, 1.26, .26, 8, 4, 3.1, .18, .06); m.fini("Buches")
 m = G()      # bac à fleurs de l'hiver : petit épicéa enneigé et branches (dur : 0,9 m sur 0,45, 0,5 de haut)
 m.box((0, .24, .26), (.92, .50, .44), SAPIN, BOIS, bev=.012); m.box((0, .49, .26), (.98, .05, .50), SAPIN2, POUTRE); coussin(m, -.44, .44, .06, .46, .50, .09, 5, 4, 1.9, .10)
-for k in range(6):      # étages du petit épicéa
-    y = .62 + k * .17; q = .27 - k * .042; n = 9; A = V((0, y + .24, .26)); L = [V((math.cos(i / n * math.tau + k) * q * (1.16 if i % 2 else .84), y + (.0 if i % 2 else .045), .26 + math.sin(i / n * math.tau + k) * q * (1.16 if i % 2 else .84))) for i in range(n)]
-    for i in range(n): a, b = L[i], L[(i + 1) % n]; m.tri(A, b, a, VERTS, TOILE); m.tri(V((0, y + .04, .26)), a, b, tuple(c * .5 for c in VERTS), TOILE); s = .62; d = V((0, .02, 0)); m.tri(A + d, A.lerp(b, s) + d, A.lerp(a, s) + d, BLANC, NEIGE) if (i + k) % 3 else None
-m.fini("Bac")
+petit_sapin(m, 0, .55, .26, 1.0, .33, 3); m.fini("Bac")
 m = G()      # poubelles en bois, deux trappes, un toit de neige (dur : 1,5 m sur 0,75, 1,25 de haut)
 m.box((0, .58, .38), (1.5, 1.30, .74), SAPIN2, BOIS, bev=.01)
 for x, c in ((-.37, BLEU), (.37, JAUNE)): m.box((x, .55, .765), (.62, 1.02, .03), SAPIN, BOIS); m.box((x, .92, .785), (.36, .16, .02), SOMBRE, NOIR); m.box((x, 1.02, .79), (.38, .03, .03), c, LAQUE); m.cyl((x + .24, .45, .80), (x + .24, .62, .80), .012, ZINC, GALVA, 5)
@@ -112,7 +139,7 @@ m = G()      # serviette et combinaison qui sèchent sur la rambarde
 for x0, x1, h, c, u in ((-.62, -.12, .62, KEY, 1), (.02, .42, .50, TEXT[4], 2)):
     n = 5; P = [[V((x0 + (x1 - x0) * i / n, .99 + dy, dz + .015 * math.sin(i * 1.9 + u + dy * 5))) for i in range(n + 1)] for dy, dz in ((-.42, .93), (0, .96), (.035, 1.06), (.0, 1.155), (-h * .5, 1.16), (-h, 1.155))]
     for A, B in zip(P, P[1:]):
-        for i in range(n): m.quad(A[i], A[i + 1], B[i + 1], B[i], c, TOILE); m.quad(A[i], B[i], B[i + 1], A[i + 1], tuple(k * .6 for k in c) if c != KEY else KEY, TOILE)
+        for i in range(n): voile(m, A[i], A[i + 1], B[i + 1], B[i], c)
 m.fini("Linge")
 m = G()      # table et deux chaises pliantes, neige dessus
 m.cyl((0, 0, .52), (0, .70, .52), .02, ANTH, TOLE, 6); m.cyl((0, .70, .52), (0, .73, .52), .34, ANTH, TOLE, 14); m.tour((0, .73, .52), [(0, .19), (.17, .17), (.29, .10), (.33, 0)], BLANC, NEIGE, 14)
@@ -122,11 +149,7 @@ for s in (-1, 1):
     m.box((x, .45, .52), (.38, .03, .38), SAPIN, POUTRE); m.box((x + s * .19, .84, .52), (.03, .14, .38), SAPIN, POUTRE); coussin(m, x - .19, x + .19, .33, .71, .46, .14, 4, 4, s + 2.0, .12)
 m.fini("TableBalcon")
 m = G(); m.box((0, .15, .52), (.34, .34, .34), OCRE, BETON, bev=.03)      # petit sapin en pot, guirlande
-for k in range(7):
-    y = .30 + k * .19; q = .34 - k * .044; n = 9; A = V((0, y + .30, .52)); L = [V((math.cos(i / n * math.tau + k) * q * (1.15 if i % 2 else .85), y + (0 if i % 2 else .05), .52 + math.sin(i / n * math.tau + k) * q * (1.15 if i % 2 else .85))) for i in range(n)]
-    for i in range(n): a, b = L[i], L[(i + 1) % n]; m.tri(A, b, a, VERTS, TOILE); m.tri(V((0, y + .05, .52)), a, b, tuple(c * .5 for c in VERTS), TOILE); d = V((0, .02, 0)); m.tri(A + d, A.lerp(b, .55) + d, A.lerp(a, .55) + d, BLANC, NEIGE) if (i + k) % 3 == 0 else None
-    for i in range(0, n, 2): m.box(L[i], (.028, .028, .028), (1, .8, .4), LUMIERE)
-m.fini("SapinPot")
+petit_sapin(m, 0, .32, .52, 1.25, .36, 9, True); m.fini("SapinPot")
 m = G()      # parabole au mur
 m.cyl((0, 0, 0), (0, 0, .28), .02, ZINC, GALVA, 6); R = Matrix.Rotation(-.45, 4, 'X'); m.pose(Matrix.Translation((0, .08, .32)) @ R @ Matrix.Rotation(math.pi / 2, 4, 'X')); m.tour((0, 0, 0), [(.36, .09), (.24, .03), (.0, .0)], CLAIR, TOLE, 16); m.tour((0, -.012, 0), [(.0, .0), (.24, .03), (.36, .09)], GRIS, TOLE, 16); m.pose(None)
 m.cyl((0, -.05, .34), (0, .12, .78), .010, ZINC, GALVA, 5); m.box((0, .13, .78), (.07, .08, .10), GRIS, TOLE); m.fini("Parabole")
@@ -135,7 +158,7 @@ m = G()      # chaise longue
 for s in (-1, 1): m.tube([(s * .29, .06, .72), (s * .29, .34, -.15), (s * .29, .78, -.72)], .020, SAPIN, POUTRE, 5); m.cyl((s * .29, -.05, -.45), (s * .29, .42, -.25), .020, SAPIN, POUTRE, 5); m.cyl((s * .27, -.05, .45), (s * .27, .18, .38), .020, SAPIN, POUTRE, 5)
 n = 8; P = [V((0, .10 + .02 + .66 * (k / n) ** 1.7 - .05 * math.sin(k / n * math.pi), .66 - 1.34 * k / n)) for k in range(n + 1)]
 for a, b in zip(P, P[1:]):
-    x = V((.26, 0, 0)); m.quad(a - x, a + x, b + x, b - x, KEY, TOILE); m.quad(a - x, b - x, b + x, a + x, KEY, TOILE)
+    x = V((.26, 0, 0)); voile(m, a - x, a + x, b + x, b - x, KEY)
 m.fini("Transat")
 m = G()      # ardoise du menu (écriture à la craie : traits)
 for s in (-1, 1):
@@ -144,14 +167,20 @@ for s in (-1, 1):
 coussin(m, -.30, .30, -.05, .05, 1.03, .06, 5, 3, 1.1, .05); m.fini("Ardoise")
 m = G()      # plan des pistes sous son petit toit (dur : 2,9 m sur 0,3)
 for x in (-1.32, 1.32): m.box((x, 1.15, 0), (.17, 2.9, .17), SAPIN2, POUTRE, bev=.015)
-m.box((0, 1.55, 0), (2.52, 1.62, .08), SAPIN, BOIS); m.box((0, 1.55, .045), (2.36, 1.48, .012), (.42, .56, .72), LAQUE); R0 = random.Random(8)
-z = .053; cr = [(-1.16, 1.60), (-.86, 1.95), (-.62, 1.78), (-.30, 2.16), (-.02, 1.92), (.24, 2.22), (.52, 1.90), (.82, 2.06), (1.16, 1.70)]
-for a, b in zip(cr, cr[1:]): m.quad(V((a[0], .84, z)), V((b[0], .84, z)), V((b[0], b[1], z)), V((a[0], a[1], z)), (.80, .84, .90), LAQUE)
-for i in range(46): x = R0.uniform(-1.1, 1.1); y = R0.uniform(.90, 1.32 + .1 * math.sin(x * 4)); q = R0.uniform(.022, .040); m.tri(V((x - q, y, z + .002)), V((x + q, y, z + .002)), V((x, y + q * 2.6, z + .002)), (.09, .20, .14), LAQUE)
-for i, c in enumerate(((.02, .30, .10), (.02, .17, .62), (.62, .03, .04), (.03, .03, .035), (.02, .17, .62), (.62, .03, .04), (.02, .30, .10))):      # quelques pistes, qui serpentent
-    x, y = -.86 + i * .27, 1.95 - .10 * (i % 3); p = V((x, y, z + .004))
-    for k in range(9): q = V((p.x + .07 * math.sin(k * 1.1 + i * 2) + .015 * (3 - i), p.y - .105, z + .004)); u = V((.013, 0, 0)); m.quad(q - u, q + u, p + u, p - u, c, LAQUE); p = q
-for i in range(5): a = V((-.95 + i * .46, .95 + .05 * (i % 2), z + .006)); b = V((-.70 + i * .42, 1.80 + .06 * (i % 3), z + .006)); u = V((.005, 0, 0)); m.quad(a - u, a + u, b + u, b - u, SOMBRE, LAQUE)
+m.box((0, 1.55, 0), (2.52, 1.62, .08), SAPIN, BOIS); m.box((0, 1.55, .045), (2.36, 1.48, .012), (.20, .33, .50), LAQUE); R0 = random.Random(8); z = .053
+def crete(x, base, amp, g): return base + amp * (.55 * abs(math.sin(x * 2.3 + g)) + .30 * abs(math.sin(x * 5.1 + g * 2.3)) + .15 * abs(math.sin(x * 11.7 + g * 3.1)))
+for couche, (base, amp, c0, c1, g) in enumerate(((1.80, .34, (.42, .50, .60), (.30, .39, .50), 1.1), (1.52, .52, (.74, .78, .84), (.46, .54, .66), 2.4), (1.18, .34, (.80, .83, .87), (.56, .63, .73), 4.0))):      # trois plans de crêtes, versant clair et versant d'ombre
+    n = 48; z += .0012; H = [(-1.16 + 2.32 * i / n, crete(-1.16 + 2.32 * i / n, base, amp, g)) for i in range(n + 1)]
+    for (x0, y0), (x1, y1) in zip(H, H[1:]): d = .10 + .16 * R0.random(); m.quad(V((x0, .84, z)), V((x1, .84, z)), V((x1, y1, z)), V((x0, y0, z)), c0, LAQUE); m.quad(V((x0, y0 - d, z + .0006)), V((x1, y1 - d * .6, z + .0006)), V((x1, y1, z + .0006)), V((x0, y0, z + .0006)), c1 if y1 < y0 else c0, LAQUE)
+z += .002
+for i in range(150): x = R0.uniform(-1.12, 1.12); y = R0.uniform(.86, 1.16 + .16 * math.sin(x * 3.1 + 1)); q = R0.uniform(.010, .017); m.tri(V((x - q, y, z)), V((x + q, y, z)), V((x, y + q * 3.4, z)), R0.choice(((.06, .13, .09), (.09, .17, .12))), LAQUE)
+for i in range(13):      # pistes fines, qui serpentent et se rejoignent
+    c = ((.02, .24, .09), (.02, .13, .50), (.50, .03, .04), (.03, .03, .035))[(i * 7 + i // 3) % 4]; x = -1.0 + i * .165; y = 1.78 + .10 * math.sin(i * 1.9); xb = (-.72, -.05, .62)[i * 3 // 13]; p = V((x, y, z + .001)); nb = 16
+    for k in range(1, nb + 1): u = k / nb; q = V((x + (xb - x) * u ** 1.6 + .035 * math.sin(u * 9 + i * 2) * (1 - u), y + (.90 - y) * u, z + .001)); t = (q - p).normalized(); n_ = V((-t.y, t.x, 0)) * .0065; m.quad(p + n_, p - n_, q - n_, q + n_, c, LAQUE); p = q
+for a, b in (((-.72, .92), (-.88, 1.80)), ((-.68, .92), (-.38, 1.86)), ((-.05, .92), (.02, 1.90)), ((.0, .92), (.34, 1.78)), ((.62, .92), (.60, 1.84)), ((.66, .92), (.98, 1.72))): a, b = V((*a, z + .002)), V((*b, z + .002)); u = V((.0035, 0, 0)); m.quad(a - u, a + u, b + u, b - u, SOMBRE, LAQUE); [m.box(q, (.030, .022, .002), (.50, .30, .05), LAQUE) for q in (a, b)]
+m.box((0, .855, z), (2.32, .07, .003), (.60, .61, .60), LAQUE)      # légende : pastilles et lignes trop petites pour être lues
+for i in range(12): m.box((-1.08 + i * .19, .855, z + .002), (.024, .024, .002), ((.02, .24, .09), (.02, .13, .50), (.50, .03, .04), (.03, .03, .035))[i % 4], LAQUE); m.box((-1.0 + i * .19, .855, z + .002), (.09, .008, .002), GRIS, LAQUE)
+m.box((-.82, 2.215, z), (.56, .075, .003), (.05, .10, .24), LAQUE); m.box((-.82, 2.215, z + .002), (.44, .020, .002), (.70, .71, .70), LAQUE)
 for s in (-1, 1): m.box((0, 2.66, s * .26), (3.16, .05, .62), SAPIN2, BOIS, Matrix.Rotation(s * .45, 3, 'X')); 
 P = [(-.56, 2.56), (-.50, 2.70), (-.22, 2.90), (0, 2.98), (.24, 2.89), (.50, 2.68), (.56, 2.55)]
 for (a, b), (c, d) in zip(P, P[1:]):
@@ -166,14 +195,7 @@ def auvent(m, w, y0, y1, d, g, poteaux=False):
     """petit toit en pente devant l'entrée, planches dessous, neige dessus"""
     a = math.atan2(y1 - y0, d); L = math.hypot(d, y1 - y0); R = Matrix.Rotation(a, 3, 'X'); c = V((0, (y0 + y1) / 2, d / 2)); m.box(c, (w, .06, L), SAPIN2, BOIS, R); m.box((0, y0 - .02, d), (w + .04, .15, .05), SAPIN2, POUTRE)
     for i in range(max(3, int(w / .7))): x = -w / 2 + .1 + i * (w - .2) / (max(3, int(w / .7)) - 1); m.box(V((x, 0, 0)) + c - V((0, .09, 0)), (.08, .13, L * .97), SAPIN, POUTRE, R)
-    n, k = max(6, int(w * 2.5)), 5; P = []
-    for j in range(k + 1):
-        v = j / k
-        P.append([V((-w / 2 - .03 + (w + .06) * i / n, y1 + (y0 - y1) * v + .03 + (0 if j == k else (.24 + .05 * bruit(i * .9, j * .8, g)) * (1.0 if 0 < i < n else .45)), -.02 + (d + .09 + .05 * bruit(i * .8, 2, g)) * v - (.04 if j == k else 0))) for i in range(n + 1)])
-    for j in range(k):
-        for i in range(n): m.quad(P[j][i], P[j + 1][i], P[j + 1][i + 1], P[j][i + 1], BLANC, NEIGE)
-    for i, s in ((0, 1), (n, -1)):
-        for j in range(k): q = [P[j][i], P[j + 1][i], V((P[j + 1][i].x, y1 + (y0 - y1) * (j + 1) / k, P[j + 1][i].z)), V((P[j][i].x, y1 + (y0 - y1) * j / k, P[j][i].z))]; m.p_face(q[::-s], BLANC, NEIGE)
+    coussin(m, -w / 2 - .04, w / 2 + .04, -.02, d + .08, y0 + .03, .27, max(6, int(w * 2.2)), 5, g, .17, y1 - y0)
     if poteaux:
         for x in (-w / 2 + .12, w / 2 - .12): m.box((x, y0 / 2 - .15, d - .10), (.13, y0 + .3, .13), SAPIN2, POUTRE, bev=.012); m.box((x, y0 - .30, d - .42), (.08, .08, .72), SAPIN2, POUTRE, Matrix.Rotation(-.75, 3, 'X'))
 def porte(m, x, w, h, y, z, col, vitre=.5):
@@ -191,14 +213,36 @@ for i in range(4): x = -1.17 + i * .78; m.box((x, 1.22, .32), (.70, 2.24, .015),
 for x in (-.06, .06): m.cyl((x, .85, .39), (x, 1.45, .39), .015, ZINC, GALVA, 6)
 m.box((0, 2.32, .345), (3.0, .06, .02), (.95, .80, .55), LUMIERE); m.box((0, 2.62, .72), (3.7, .16, .95), GRIS, TOLE, bev=.02); coussin(m, -1.85, 1.85, .24, 1.20, 2.70, .30, 10, 5, .9, .26); m.box((0, .015, .85), (2.2, .05, 1.0), SOMBRE, NOIR)
 m.box((-1.55, .30, .55), (.34, .62, .34), GRIS, BETON, bev=.02); coussin(m, -1.72, -1.38, .38, .72, .61, .12, 4, 4, 1.0, .1); m.fini("Hall")
-def devanture(nom, g, col, stores):
+PAIN, CROUTE, POT, PAILLE = (.42, .24, .10), (.30, .15, .055), (.35, .10, .05), (.36, .26, .13)
+def rayon(m, R0, sorte, x, y, w, h):
+    """une étagère garnie : pains et bocaux, lainages et chaussures, livres et vaisselle ; des trous, des hauteurs, des tons sourds"""
+    u = -w / 2 + .10; z = .262
+    while u < w / 2 - .12:
+        q = R0.random(); t = R0.uniform(.7, 1.1); c = lambda k: tuple(min(1, v * t) for v in k)
+        if q < .16: u += R0.uniform(.06, .16); continue
+        if sorte == 0:
+            if q < .50: l = .13; m.cyl((x + u + .05, y, z), (x + u + .05, y + .12, z), .046, c(R0.choice((POT, OCRE, CREME, (.10, .13, .06)))), VITRINE, 8); m.cyl((x + u + .05, y + .12, z), (x + u + .05, y + .145, z), .049, c(CREME), VITRINE, 8)
+            elif q < .80: l = .27; [m.tour((x + u + .07 + .11 * k, y - .005, z), [(.0, .085), (.035, .075), (.055, .04), (.05, .0)], c(R0.choice((PAIN, CROUTE))), VITRINE, 8) for k in range(2)]
+            else: l = .30; m.box((x + u + .13, y + .05, z), (.25, .10, .09), c(PAILLE), VITRINE, bev=.012); [m.cyl((x + u + .05 + .05 * k, y + .06, z), (x + u + .03 + .06 * k, y + min(.30, h - .08), z - .01), .018, c(PAIN), VITRINE, 6) for k in range(4)]
+        elif sorte == 1:
+            if q < .62: l = .27; [m.box((x + u + .12, y + .022 + .042 * k, z), (.23 - .01 * (k % 2), .038, .09), c(R0.choice((TEXT[0], TEXT[1], TEXT[3], CREME, OCRE, GRIS))), VITRINE, bev=.010) for k in range(R0.randint(2, 5))]
+            elif q < .85: l = .17; b = c(R0.choice((TEXT[0], TEXT[1], CREME, TEXT[3]))); m.tour((x + u + .07, y, z), [(.0, .15), (.045, .135), (.062, .08), (.062, .03)], b, VITRINE, 9); m.tour((x + u + .07, y, z), [(.066, .045), (.066, .0)], c(CREME), VITRINE, 9); m.tour((x + u + .07, y + .14, z), [(.0, .05), (.026, .03), (.0, .0)], c(CREME), VITRINE, 7)
+            else: l = .22; m.box((x + u + .10, y + .05, z), (.19, .10, .09), c(CUIR), VITRINE, bev=.02); m.box((x + u + .06, y + .14, z), (.10, .12, .085), c(CUIR), VITRINE, bev=.02)
+        else:
+            if q < .66:
+                l = 0
+                for k in range(R0.randint(4, 9)): e = R0.uniform(.018, .042); H = R0.uniform(.15, .24); m.box((x + u + l + e / 2, y + H / 2, z), (e * .94, H, .09), c(R0.choice((TEXT[0], TEXT[1], TEXT[3], CREME, OCRE, GRIS, CUIR, PAILLE))), VITRINE); l += e
+                l += .03
+            elif q < .84: l = .19; H = .20; m.box((x + u + .08, y + H / 2, z + .02), (.15, H, .014), c(R0.choice((CREME, TEXT[1], TEXT[0]))), VITRINE, Matrix.Rotation(-.15, 3, 'X')); m.box((x + u + .08, y + H * .62, z + .032), (.10, H * .35, .004), c(R0.choice((GRIS, OCRE, PAILLE))), VITRINE, Matrix.Rotation(-.15, 3, 'X'))
+            else: l = .17; m.tour((x + u + .07, y, z), [(.0, .13), (.02, .12), (.05, .09), (.058, .05), (.035, .0)], c(R0.choice((CREME, TEXT[3], POT))), VITRINE, 9)
+        u += l + R0.uniform(.02, .07)
+def devanture(nom, g, col, stores, sorte):
     """vitrine de bois : porte à droite, deux grandes vitres éclairées, étagères, bandeau pour l'enseigne, store ou auvent (dur : 4,8 m sur 0,6)"""
     m = G(); R0 = random.Random(g); m.box((0, 1.50, -.02), (4.9, 3.3, .44), col, BOIS); m.box((0, 2.60, .22), (4.7, .50, .06), tuple(c * .62 for c in col), BOIS)
     for x, w in ((-1.55, 1.42), (-.02, 1.42)):
-        m.box((x, 1.42, .20), (w, 1.70, .02), (1.0, .62, .26), LAQUE); m.box((x, .30, .30), (w + .1, .52, .22), tuple(c * .75 for c in col), BOIS)
-        for y in (.86, 1.38, 1.84):      # étagères garnies
-            m.box((x, y - .03, .26), (w - .06, .025, .10), SAPIN, POUTRE); u = -w / 2 + .12
-            while u < w / 2 - .1: l = R0.uniform(.07, .19); h = R0.uniform(.10, .32); c = R0.choice(TEXT + [CREME, OCRE, CUIR]); m.box((x + u + l / 2, y - .015 + h / 2, .255), (l, h, .08), c, TOILE); u += l + R0.uniform(.02, .09)
+        m.box((x, 1.42, .20), (w, 1.70, .02), (.30, .205, .125), VITRINE); m.box((x, .30, .30), (w + .1, .52, .22), tuple(c * .75 for c in col), BOIS)
+        for y, h in ((.62, .42), (1.06, .40), (1.48, .38), (1.88, .30)):      # étagères garnies
+            m.box((x, y - .03, .26), (w - .06, .022, .10), CUIR, VITRINE); rayon(m, R0, sorte, x, y - .018, w, h)
         m.box((x, 2.20, .27), (w - .1, .03, .03), (.98, .82, .52), LUMIERE)
         for q in (-w / 2, 0, w / 2): m.box((x + q, 1.42, .335), (.06, 1.74, .05), col, POUTRE)
         for q in (.55, 2.29): m.box((x, q, .335), (w + .06, .07, .05), col, POUTRE)
@@ -207,35 +251,48 @@ def devanture(nom, g, col, stores):
     if stores:      # store de toile rayé, chargé de neige
         n = 16
         for i in range(n):
-            x0, x1 = -2.4 + i * .30, -2.4 + (i + 1) * .30; c = KEY if i % 2 else (.70, .67, .60); A = [V((x0, 2.98, .22)), V((x1, 2.98, .22)), V((x1, 2.46, 1.18)), V((x0, 2.46, 1.18))]; m.quad(A[0], A[3], A[2], A[1], c, TOILE); m.quad(A[0], A[1], A[2], A[3], c, TOILE); B = [A[3], A[2], V((x1, 2.28, 1.19)), V((x0, 2.28, 1.19))]; m.quad(B[0], B[3], B[2], B[1], c, TOILE); m.quad(*B, c, TOILE)
+            x0, x1 = -2.4 + i * .30, -2.4 + (i + 1) * .30; c = KEY if i % 2 else (.70, .67, .60); A = [V((x0, 2.98, .22)), V((x1, 2.98, .22)), V((x1, 2.46, 1.18)), V((x0, 2.46, 1.18))]; voile(m, *A, c); B = [A[3], A[2], V((x1, 2.28, 1.19)), V((x0, 2.28, 1.19))]; voile(m, *B, c)
         coussin(m, -2.38, 2.38, .20, .74, 2.74, .10, 12, 4, 2.0, .10, .30)
     else: auvent(m, 5.0, 2.86, 3.24, 1.15, g * .7)
     lanterne(m, 2.30, 2.30, .34); m.fini(nom)
-devanture("Boutique0", 3, SAPIN, False); devanture("Boutique1", 11, (.16, .22, .20), True); devanture("Boutique2", 21, (.36, .10, .07), False)
+devanture("Boutique0", 3, SAPIN, False, 0); devanture("Boutique1", 11, (.14, .19, .17), True, 1); devanture("Boutique2", 21, (.26, .085, .06), False, 2)
 # ------------------------------------------------------------------ voitures garées, sous la neige (dures : 1,8 m sur 4,3, 1,5 de haut)
+def loft(m, R, f, axe):
+    """peau tendue entre des tranches de même nombre de points ; f(tranche, bande) -> (couleur, matière) ; axe : hauteur du cœur, pour savoir où est le dehors"""
+    for i, (A, B) in enumerate(zip(R, R[1:])):
+        for j in range(len(A) - 1):
+            q = [A[j], A[j + 1], B[j + 1], B[j]]; c = sum(q, V()) / 4; n = (q[2] - q[0]).cross(q[3] - q[1]); m.p_face(q if n.dot(c - V((0, axe, c.z * .55))) > 0 else q[::-1], *f(i, j))
 def voiture(nom, g, L, H, neuve):
-    m = G(); hw = .88; prof = [(-L / 2, .28), (-L / 2, .80), (-L / 2 + .10, .95), (-L * .36, 1.02 if H < 1.6 else H - .1), (-L * .28, H - .02), (L * .10, H), (L * .25, .98), (L / 2 - .12, .84), (L / 2, .66), (L / 2, .28)]
-    def x_(y, H=H): return hw * (1.0 if y < 1.0 else 1.0 - .30 * (y - 1.0) / (H - .9))
-    for i, ((z0, y0), (z1, y1)) in enumerate(zip(prof, prof[1:])):
-        vit = i in (3, 5) and H < 1.6 or i in (2, 5) and H >= 1.6; q = [V((-x_(y0), y0, z0)), V((x_(y0), y0, z0)), V((x_(y1), y1, z1)), V((-x_(y1), y1, z1))]; m.p_face(q[::-1], VERRE if vit else KEY, VITRE if vit else LAQUE)
+    """carrosserie ronde : caisse, pavillon vitré, passages de roue, phares ; puis la neige, épaisse, qui en suit les formes"""
+    m = G(); haut = H > 1.6; T = [(-.500, .76, .50, .56), (-.492, .83, .70, .80), (-.47, .865, .84, .93), (-.40, .885, .90, .98), (-.20, .90, .90, .985), (.05, .90, .89, .98), (.22, .89, .87, .965), (.32, .88, .84, .925), (.42, .85, .78, .855), (.475, .80, .69, .76), (.500, .72, .52, .58)]
+    def dessus(z):
+        u = z / L
+        for (a, _, _, ya), (b, _, _, yb) in zip(T, T[1:]):
+            if u <= b: return ya + (yb - ya) * max(0, (u - a) / (b - a))
+        return T[-1][3]
+    R = [[V((k * w * p, y, z * L)) for k, p, y in ((-1, .90, .24), (-1, .985, .36), (-1, 1.0, .5 * (s_ + .36)), (-1, .975, s_), (-1, .86, t - .015), (-1, .45, t + .012), (0, 0, t + .02), (1, .45, t + .012), (1, .86, t - .015), (1, .975, s_), (1, 1.0, .5 * (s_ + .36)), (1, .985, .36), (1, .90, .24))] for z, w, s_, t in T]
+    loft(m, R, lambda i, j: ((SOMBRE, NOIR) if j in (0, 11) else (KEY, LAQUE)), .5)
+    for k, B in ((-1, R[0]), (1, R[-1])):      # bouts
+        c = V((0, .42, B[0].z)); [m.p_face([c, a, b][::k * -1], KEY if .3 < (a.y + b.y) / 2 else SOMBRE, LAQUE) for a, b in zip(B, B[1:])]
+    zr, zf = (-.485, .19) if haut else (-.455, .20); C = [(zr, .80, .76, .93), (zr + (.05 if haut else .13), .82, .66, H - .06), (-.20, .83, .67, H), (-.04, .83, .66, H - .01), (.035, .83, .64, H - .055), (zf + .03, .80, .74, .945)]      # pavillon : z, largeur en bas, en haut, hauteur
+    P = [[V((k * x, y, z * L)) for k, x, y in ((-1, b, .90), (-1, h_ + (b - h_) * .12, t - .07 if t > 1.0 else t - .01), (-1, h_ * .90, t - .01), (-1, h_ * .5, t + .012), (0, 0, t + .018), (1, h_ * .5, t + .012), (1, h_ * .90, t - .01), (1, h_ + (b - h_) * .12, t - .07 if t > 1.0 else t - .01), (1, b, .90))] for z, b, h_, t in C]
+    loft(m, P, lambda i, j: (VERRE, VITRE) if j in (0, 7) or (i in (0, 4) and 2 <= j <= 5) else (KEY, LAQUE), 1.0)
     for s in (-1, 1):
-        pts = [V((s * x_(y), y, z)) for z, y in prof]; cz = V((s * hw, .5, 0))
-        bas = [p for p in pts if p.y <= 1.021]; 
-        q = [V((s * hw, .28, -L / 2)), V((s * hw, .28, L / 2)), V((s * hw, .66, L / 2)), V((s * hw, .84, L / 2 - .12)), V((s * hw, .98, L * .25)), V((s * hw, 1.0, -L * .36)), V((s * hw, .95, -L / 2 + .1)), V((s * hw, .80, -L / 2))]
-        for k in range(1, 7): m.p_face([q[0], q[k], q[k + 1]][::s * -1], KEY, LAQUE)
-        q = [V((s * hw, .98, L * .25)), V((s * x_(H), H, L * .10)), V((s * x_(H), H - .02, -L * .28)), V((s * hw, 1.0, -L * .36))]; m.p_face(q[::s], VERRE, VITRE)
-        m.box((s * (hw - .10), 1.25, -L * .06), (.06, .56, .07), SOMBRE, LAQUE, Matrix.Rotation(s * .28, 3, 'Z')); m.box((s * (hw + .09), 1.02, L * .20), (.18, .12, .08), KEY, LAQUE)
-        for z in (-L * .31, L * .31): m.cyl((s * (hw - .16), .24, z), (s * (hw + .015), .24, z), .32, GOMME, NOIR, 16); m.cyl((s * (hw - .02), .24, z), (s * (hw + .022), .24, z), .19, ZINC, GALVA, 10)
-        m.box((s * .62, .68, L / 2 - .02), (.34, .14, .06), (.75, .78, .80), VITRE); m.box((s * .70, .78, -L / 2 - .005), (.20, .16, .04), (.45, .02, .02), LAQUE)
-        m.box((s * .62, H + .02, -L * .09), (.05, .06, L * .34), SOMBRE, TOLE)
-    m.box((0, .42, L / 2 + .01), (1.70, .20, .08), SOMBRE, LAQUE); m.box((0, .44, -L / 2 - .01), (1.70, .20, .08), SOMBRE, LAQUE); m.box((0, .56, L / 2 + .03), (.50, .11, .02), (.62, .62, .60), LAQUE)
-    e = .10 if neuve else .30; hwt = x_(H)      # neige : sur le toit, le capot, le pare-brise ; plus la voiture est ancienne, moins on la voit
-    coussin(m, -hwt - .02, hwt + .02, -L * .29, L * .11, H + .0, e, 6, 7, g, .28)
-    n = 6; f = lambda u, z, y, d: V((u * x_(y) * .97, y + d + .02 * bruit(u * 3, z * 2, g), z)); R1 = [(L * .10, H, e * .85), (L * .175, (H + .98) / 2 + .02, e * .55), (L * .25, .98, e * .9), (L * .37, .91, e * 1.0), (L / 2 - .10, .84, e * .75), (L / 2 + .02, .70, .0)]
-    if neuve: R1 = R1[2:]; R1[0] = (L * .25, .98, .01)
-    for (z0, y0, d0), (z1, y1, d1) in zip(R1, R1[1:]):
-        for i in range(n): u0, u1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n; k = lambda u: .25 if abs(u) > .99 else 1.0; m.quad(f(u0, z0, y0, d0 * k(u0)), f(u0, z1, y1, d1 * k(u0)), f(u1, z1, y1, d1 * k(u1)), f(u1, z0, y0, d0 * k(u1)), BLANC, NEIGE)
-    for s in (-1, 1): coussin(m, s * hw - .28, s * hw + .28, -L / 2 - .1, L / 2 + .1, -.12, .30 if neuve else .48, 4, 9, g + s, .30)      # bourrelet au pied : elle n'a pas bougé depuis la dernière chute
+        for z in (-.23, -.02): a, b = [V((s * x, y, z * L)) for x, y in ((.845, .92), (.685, H - .06))]; m.cyl(a, b, .030, SOMBRE, LAQUE, 5)      # montants
+        for z in (-.30, .31):      # roues dans leur passage
+            z *= L; w = .885 if z > 0 else .89; m.cyl((s * (w - .10), .33, z), (s * (w + .012), .33, z), .385, SOMBRE, NOIR, 20); m.cyl((s * (w - .10), .28, z), (s * (w + .020), .28, z), .315, GOMME, NOIR, 20); m.cyl((s * w, .28, z), (s * (w + .027), .28, z), .20, GRIS, GALVA, 14)
+            for q in range(5): a = q / 5 * math.tau; m.box((s * (w + .028), .28 + math.sin(a) * .11, z + math.cos(a) * .11), (.008, .055, .13), SOMBRE, NOIR, Matrix.Rotation(-a, 3, 'X'))
+        for z in (-.215, .015, .195): m.box((s * .893, .63, z * L), (.012, .50, .010), SOMBRE, NOIR)      # joints de portes, poignées, rétroviseurs
+        for z in (-.175, .05): m.box((s * .905, .80, z * L), (.02, .025, .16), SOMBRE, TOLE, bev=.005)
+        m.box((s * .97, .99, .155 * L), (.17, .12, .09), KEY, LAQUE, bev=.03); m.box((s * .60, .66, .4855 * L), (.34, .11, .10), (.62, .65, .68), VITRE, Matrix.Rotation(s * .22, 3, 'Y') @ Matrix.Rotation(-.35, 3, 'X'), .02); m.box((s * .69, .74, -.4905 * L), (.22, .17, .06), (.26, .015, .015), LAQUE, Matrix.Rotation(-s * .22, 3, 'Y'), .015)
+    m.box((0, .43, .502 * L), (1.10, .16, .05), SOMBRE, NOIR, bev=.015); m.box((0, .40, -.503 * L), (1.36, .13, .05), SOMBRE, NOIR, bev=.015); m.box((0, .50, .509 * L), (.50, .105, .015), (.58, .58, .56), LAQUE); m.box((0, .62, -.505 * L), (.50, .105, .015), (.58, .58, .56), LAQUE)
+    e = .09 if neuve else .26; toit = lambda x, z: H - .02 - .5 * max(0, abs(x) - .45) ** 2 - .30 * max(0, abs(z / L + .13) - .13)
+    coussin(m, -.70, .70, C[1][0] * L - .03, .045 * L, 0, e, 7, 9, g, .20, fond=toit)
+    capot = lambda x, z: dessus(z) - .02 - .16 * max(0, abs(x) - .55); coussin(m, -.82, .82, (zf - .005) * L, .488 * L, 0, e * .85, 7, 7, g + 1.7, .19, fond=capot)
+    if not neuve:      # pare-brise et lunette sous la neige, plus mince
+        for (za, _, _, ya), (zb, _, _, yb) in ((C[4], C[5]), (C[1], C[0])): lo, hi = sorted((za, zb)); coussin(m, -.72, .72, lo * L - .05, hi * L + .05, 0, .11, 6, 5, g + za, .14, fond=lambda x, z: ya + (yb - ya) * min(1, max(0, (z / L - za) / (zb - za))) - .035 * abs(x))
+        if not haut: pass
+    for s in (-1, 1): coussin(m, s * .95 - .46, s * .95 + .46, -L / 2 - .35, L / 2 + .35, -.16, .20 if neuve else .32, 6, 14, g + s, .44)      # bourrelet au pied : elle n'a pas bougé depuis la dernière chute
     m.fini(nom)
     m = G(); m.box((0, .62, 0), (1.76, .74, L), KEY, LAQUE); m.box((0, 1.22, -L * .07), (1.44, .52, L * .46), VERRE_L, LAQUE); m.box((0, H + e * .4, -L * .09), (1.42, e * .9 + .1, L * .42), BLANC, NEIGE, bev=.05); m.box((0, .99, L * .36), (1.66, e * .8, L * .26), BLANC, NEIGE)
     for z in (-L * .31, L * .31): m.box((0, .24, z), (1.80, .52, .56), GOMME, NOIR)

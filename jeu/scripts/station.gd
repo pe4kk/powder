@@ -622,11 +622,12 @@ func _calme(dt: float) -> void:
 # ------------------------------------------------------------------ bâtiments
 func finish_near() -> void:
 	WorkerThreadPool.wait_for_task_completion(_job2); _place(_near_shapes, 512.0, true); _near_shapes = []; reliefs = Reliefs.new(self, _morceaux, _murs[0]); reliefs.mats.assign(_murs); _morceaux = []; add_child(reliefs); decor = Decor.new(self); add_child(decor)
-	for q in _stacks: solids.box(Transform3D(Basis(), q), Vector2.ZERO, Vector2(0.55, 0.55), -0.6, 1.95, "Cheminée !", true)
+	for i in _stacks.size(): solids.box(Transform3D(Basis(Vector3.UP, _caps[i]), _stacks[i]), Vector2.ZERO, Vector2(0.55, 0.55), -0.6, 1.95, "Cheminée !", true)
 var reliefs: Reliefs                    # épaisseur des façades proches
 var decor: Decor                        # entrées, vitrines, bancs, balcons habités, cheminées, voitures
 var _morceaux := []                    # façades, bords de toit et balcons à mettre en relief
 var _murs: Array[ShaderMaterial] = []
+var _caps := PackedFloat32Array()        # leur cap, celui du faîte
 var _stacks := PackedVector3Array()      # cheminées des toits où l'on peut se poser
 
 ## attend les bâtiments lointains et les pose (à la fin du chargement)
@@ -732,8 +733,8 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 			var cp := c + Vector2(-axis.y, axis.x) * (ci - 0.5) * minf(9.0, ext * 0.5) + axis * minf(1.6, ext * 0.25)
 			if not Geometry2D.is_point_in_polygon(cp, poly): continue
 			var cy: float = rz.call(cp) + 0.4; var hw := 0.55
-			if solid: _stacks.append(Vector3(cp.x, cy, cp.y))
-			var cc := [Vector2(-hw, -hw), Vector2(hw, -hw), Vector2(hw, hw), Vector2(-hw, hw)]
+			if solid: _stacks.append(Vector3(cp.x, cy, cp.y)); _caps.append(atan2(axis.x, axis.y))
+			var ax := axis * hw; var ay := Vector2(-axis.y, axis.x) * hw; var cc := [-ax - ay, ax - ay, ax + ay, ay - ax]
 			for q4 in 4:
 				var ca: Vector2 = cp + cc[q4]; var cb: Vector2 = cp + cc[(q4 + 1) % 4]; var nn: Vector2 = (cc[q4] + cc[(q4 + 1) % 4]).normalized()
 				_quad(R, [Vector3(ca.x, cy, ca.y) - o, Vector3(cb.x, cy, cb.y) - o, Vector3(cb.x, cy + 1.7, cb.y) - o, Vector3(ca.x, cy + 1.7, ca.y) - o], Vector3(nn.x, 0, nn.y), [], Color(0.20, 0.15, 0.13))

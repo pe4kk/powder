@@ -26,7 +26,7 @@ void fragment() {
 		if (neige) {      // coussins mous, petites cuvettes, creux bleutés
 			vec3 o = air_noise_d(q * 0.36 + 9.0), w = air_noise_d(q * 1.5), p = mi > 0.0 ? air_noise_d(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * q * 6.5 + 3.0) : vec3(0.5, 0.0, 0.0);
 			float pm = 1.0 - smoothstep(0.35, 1.6, px); if (g.x + g.y + g.z <= 0.0) pm = 0.0; a *= mix(vec3(1.0), vec3(0.84, 0.92, 1.0), clamp(0.95 - o.x * 0.6 - w.x * 0.5 * pm - p.x * 0.25 * mi, 0.0, 1.0));
-			if (g.y > max(g.x, g.z)) { vec2 s = o.yz * 0.10 + w.yz * 0.11 * pm + p.yz * 0.07 * mi + (pr > 0.0 ? air_noise_d(q * 26.0).yz * 0.05 * pr : vec2(0.0)); NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(mat3(MODEL_MATRIX) * vec3(s.x, 0.0, s.y), 0.0)).xyz); }
+			if (g.y > max(g.x, g.z)) { vec2 s = (o.yz * 0.10 + w.yz * 0.09 * pm + p.yz * 0.035 * mi + (pr > 0.0 ? air_noise_d(q * 26.0).yz * 0.03 * pr : vec2(0.0))) * smoothstep(0.55, 0.85, g.y / length(g)); NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(mat3(MODEL_MATRIX) * vec3(s.x, 0.0, s.y), 0.0)).xyz); }
 			ROUGHNESS = 0.85; SPECULAR = 0.0;
 		} else if (c.r > 0.08 && c.r < 0.6 && abs(c.g / c.r - 0.53) < 0.09 && abs(c.b / c.r - 0.29) < 0.09) {
 			float x = q.x / 0.145, i = floor(x), v = air_hash(vec2(i, 7.0)), f = abs(fract(x) - 0.5);

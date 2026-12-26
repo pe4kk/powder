@@ -101,7 +101,7 @@ void fragment() {
 		alb = mix(mur, cadreb, tour); alb = mix(alb, volc, volet); alb = mix(alb, mix(mix(cadreb, mur, mod_) * 0.55, cadreb * 1.15, fond), trou); alb = mix(alb, verre, vitre); alb = mix(alb, bois * 0.9, balc); lisse = vitre * (1.0 - balc); k *= 1.0 - trou;
 		if (g_beau > 0.5) {
 			alb *= 1.0 - 0.45 * trou * smoothstep(y1 - 0.45, y1, p.y) * near; alb *= 1.0 - 0.35 * (1.0 - trou) * smoothstep(0.10, 0.0, abs(p.x) - hx - 0.11 - hx * (1.0 - mod_)) * smoothstep(0.10, 0.0, y0 - 0.12 - p.y) * smoothstep(y0, y0 - 0.12, p.y) * ok * near;      // ombre du linteau, dessous de l'appui
-			float bord = 0.03 + 0.06 * air_noise(vec2(UV.x * 2.3, id.y * 5.0 + graine * 60.0)), ns = cadre(p, hx + 0.08, y0 - 0.02, y0 + bord, a) * ok * (1.0 - porte), pied = 0.10 + 0.55 * air_noise(vec2(UV.x * 0.42 + graine * 40.0, 3.0)) + 0.10 * air_noise(vec2(UV.x * 2.7, 9.0));
+			float bord = 0.03 + 0.06 * air_noise(vec2(UV.x * 2.3, id.y * 5.0 + graine * 60.0)), ns = cadre(p, hx + 0.08, y0 - 0.02, y0 + bord, a) * ok * (1.0 - porte), pied = 0.06 + 0.30 * air_noise(vec2(UV.x * 0.42 + graine * 40.0, 3.0)) + 0.08 * air_noise(vec2(UV.x * 2.7, 9.0));
 			ns = max(ns, smoothstep(pied + 0.05, pied - 0.05, UV.y) * step(0.0, UV.y)); alb = mix(alb, BLANC, ns); blanc = ns; lisse *= 1.0 - ns; EMISSION *= 1.0 - ns; k *= 1.0 - ns;      // neige sur les appuis et au pied du mur
 			alb *= mix(0.74, 1.0, smoothstep(-0.2, 2.2, UV.y) + ns * 0.5);                                               // le sol masque une part du ciel
 		}
@@ -111,7 +111,7 @@ void fragment() {
 	v_sol = mix(vec3(1.0), g_soleil, blanc); v_mat = 1.0;
 	if (blanc > 0.5 && (v_genre > 0.8)) {      // neige en relief : modelé rond, creux bleutés, grain ; jamais un aplat à facettes
 		alb = BLANC; if (g_beau > 0.5) { vec2 u = v_w; vec3 o = air_noise_d(u * 1.6), p = air_noise_d(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * u * 7.0 + 3.0); float w = clamp(px * 14.0, 0.0, 1.0);
-			alb *= mix(vec3(1.0), vec3(0.84, 0.92, 1.0), clamp(0.75 - o.x * 0.7 - p.x * 0.3 * (1.0 - w), 0.0, 1.0)); vec2 s = o.yz * 0.10 + p.yz * 0.08 * (1.0 - w) + (near > 0.0 ? air_noise_d(u * 24.0).yz * 0.05 * near : vec2(0.0));
+			alb *= mix(vec3(1.0), vec3(0.84, 0.92, 1.0), clamp(0.75 - o.x * 0.7 - p.x * 0.3 * (1.0 - w) * smoothstep(0.35, 0.85, v_n.y), 0.0, 1.0)); vec2 s = (o.yz * 0.10 + p.yz * 0.045 * (1.0 - w) + (near > 0.0 ? air_noise_d(u * 24.0).yz * 0.03 * near : vec2(0.0))) * smoothstep(0.35, 0.85, v_n.y);
 			NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(s.x, 0.0, s.y, 0.0)).xyz); }
 	} else if (near > 0.0) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_n - (tw * k.x + up * k.y) * (1.0 - lisse)), 0.0)).xyz);
 	ALBEDO = alb; ROUGHNESS = mix(0.92, 0.12, lisse); SPECULAR = mix(0.12, 0.5, lisse);      // bois et crépi mats : à contre-soleil, ils ne blanchissent pas
