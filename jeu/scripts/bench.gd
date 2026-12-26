@@ -29,16 +29,24 @@ var _vsync := DisplayServer.VSYNC_ENABLED
 var _max := 0                 # limite d'images par seconde du joueur, rendue à la fin
 var aisance: Aisance
 var _label := ""
+var loupe := Loupe.new()      # test détaillé : chaque partie de l'image coupée tour à tour (loupe.gd)
+
+func _ready() -> void: add_child(loupe); loupe.finished.connect(func(t: String): stop(); finished.emit("%s · %d × %d\n%s\n%s" % [RenderingServer.get_video_adapter_name(), get_window().size.x, get_window().size.y, _label, t]))
+func detail(main) -> void: _ouvre(); loupe.start(main)
 
 func start() -> void:
+	_ouvre(); _rows = []; place = -1; _next()
+
+func _ouvre() -> void:
 	_vsync = DisplayServer.window_get_vsync_mode(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_max = Engine.max_fps; Engine.max_fps = 0
 	aisance.mesure(true)
 	for p in [-4096, 4096]: var n := Top.new(); n.process_priority = p; add_child(n); _top.append(n)
-	on = true; _rows = []; place = -1; _next()
+	on = true
 
 func stop() -> void:
 	if not on: return
+	loupe.stop()
 	for n in _top: n.queue_free()
 	_top.clear(); on = false; _label = aisance.label() if aisance != null else ""; DisplayServer.window_set_vsync_mode(_vsync); Engine.max_fps = _max; aisance.mesure(false)
 
@@ -47,15 +55,16 @@ func _next() -> void:
 	if place < PLACES.size(): depart.call(Vector3(PLACES[place][1], 0, PLACES[place][2]), PLACES[place][3]); return
 	stop(); finished.emit(report())
 
-func label() -> String: return "Test de fluidité  %d / %d · %s        Échap : arrêter" % [place + 1, PLACES.size(), PLACES[place][0]] if on else ""
+func label() -> String: return loupe.label() if loupe.on else "Test de fluidité  %d / %d · %s        Échap : arrêter" % [place + 1, PLACES.size(), PLACES[place][0]] if on else ""
 
 ## pilote : suit la pente en virages réguliers
 func input() -> Dictionary:
+	if loupe.on: return loupe.input()
 	var n := core.normal(skier.pos.x, skier.pos.z, 6.0); var err := wrapf(skier.yaw - atan2(n.x, n.z), -PI, PI)
 	return {"steer": clampf((err - 0.6 * signf(sin(_t * TAU / 2.8))) * 1.6, -0.8, 0.8), "tuck": 0.0, "push": 1.0 if skier.speed() < 6.0 else 0.0, "brake": 0.0, "jump": false, "flip": 0.0}
 
 func _process(_dt: float) -> void:
-	if not on: return
+	if not on or loupe.on: return
 	var now := Time.get_ticks_usec(); var d := (now - _prev) / 1000.0; var first := _prev == 0; _prev = now; var code: float = (_top[1].at - _begin) / 1000.0; _begin = _top[0].at      # image d'avant : celle-ci n'est pas finie
 	if first: return
 	_t += d / 1000.0

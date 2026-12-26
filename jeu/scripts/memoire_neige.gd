@@ -15,6 +15,8 @@ const MAX_PTS := 600
 const PLEIN := 96 * 1024               # octets par secteur : au-delà, les plus vieux passages s'effacent
 const LONG := 2.6                      # écart entre deux points, en ligne droite
 const VOIR := 420.0
+const ALLEE := 8.0                     # sur piste : largeur d'une allée (m), et passages gardés dans chacune
+const PASSES := 2
 const LAME := 64.0                     # côté d'un morceau de sillons
 const DOSSIER := "user://neige/"
 static var coupe := false              # essais automatiques : rien n'est lu ni gardé
@@ -184,12 +186,21 @@ func _lance(s: int) -> void:
 static func _calcule(o: Dictionary, l: Array, core: HeightField) -> void:
 	var s: int = o.s; var a := Vector2(OX + (s % NB) * COTE - MARGE, OX + int(s / float(NB)) * COTE - MARGE); var ech := (COTE + MARGE * 2.0) / 65535.0; var cote := int((COTE + MARGE * 2.0) * 2.0); var foule := PackedByteArray(); foule.resize(cote * cote)
 	var tv := PackedVector3Array(); var tu := PackedVector2Array(); var td := PackedVector2Array(); var tix := PackedInt32Array(); var lames := {}
+	var cotd := int((COTE + MARGE * 2.0) / ALLEE) + 1; var dame := PackedByteArray(); dame.resize(cotd * cotd)
 	for z in range(l.size() - 1, -1, -1):
 		var b: PackedByteArray = l[z][0]; var n := b.decode_u16(8); var bords := []; var avant := {}; var cases := {}
+		# sur piste, la dameuse passe : il ne reste que les PASSES derniers passages d'une même allée. Un passage est montré en entier ou pas du tout : une trace ne commence ni ne finit au milieu de la neige
+		var allees := {}; var sur := 0; var plein := 0
+		for i in n:
+			var k := TETE + i * PT; if b[k + 9] > 60: continue
+			var c := int(b.decode_u16(k + 2) * ech / ALLEE) * cotd + int(b.decode_u16(k) * ech / ALLEE); allees[c] = true; sur += 1; plein += int(dame[c] >= PASSES)
+		var efface := plein > sur * 0.34
+		if not efface: for c in allees: dame[c] = mini(dame[c] + 1, 200)
 		for i in n:
 			var k := TETE + i * PT; var p := a + Vector2(b.decode_u16(k), b.decode_u16(k + 2)) * ech; var g := b.decode_u16(k + 4) / 65535.0 * TAU; var x := Vector2(sin(g), cos(g)); var e := [b.decode_s8(k + 6) * 0.012, b.decode_s8(k + 7) * 0.012]; var la := b[k + 8] / 250.0; var deep := b[k + 9] / 255.0
 			var c := int((p.y - a.y) * 2.0) * cote + int((p.x - a.x) * 2.0); c = clampi(c, 0, foule.size() - 1); var deja := foule[c]; cases[c] = true
 			var force: float = [1.0, 0.85, 0.65, 0.5, 0.35, 0.22, 0.12][mini(deja, 6)] * (0.85 + 0.6 * deep) if deja < 7 else 0.0
+			if deep < 0.24: force = 0.0 if efface else 0.85
 			var neuf := []
 			for w in 2:
 				var m: Vector2 = p + x * e[w]; var y0 := m - x * la; var y1 := m + x * la
