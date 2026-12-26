@@ -213,8 +213,8 @@ func _tree_xf(id: int) -> Transform3D:
 ## Un arbre hors champ dont l'ombre ne peut pas entrer dans l'image n'est pas envoyé du tout.
 func _pick(eye: Vector3, dir: Vector3) -> void:
 	if _more or Vector2(eye.x - _at.x, eye.z - _at.y).length_squared() > 36.0: _stream(eye)
-	var m2 := 8.5 if vrai else 7.0; var pres2 := (R2 + m2) * (R2 + m2); var long := 0.0 if sun == null else clampf(14.0 * Vector2(sun.global_basis.z.x, sun.global_basis.z.z).length() / maxf(0.05, sun.global_basis.z.y), 0.0, 90.0)      # longueur de l'ombre d'un sapin
-	var far := R2 + m2 if not solo else OMBRE + long; var far2 := far * far; var m1 := 8.5 if vrai else 6.0; var near2 := (R1 + m1) * (R1 + m1) if R1 > 0.0 else -1.0; var cast2 := (RS + 7.0) * (RS + 7.0) if vrai else RS * RS; var half := _hf.half
+	var pres2 := (R2 + 7.0) * (R2 + 7.0); var long := 0.0 if sun == null else clampf(14.0 * Vector2(sun.global_basis.z.x, sun.global_basis.z.z).length() / maxf(0.05, sun.global_basis.z.y), 0.0, 90.0)      # longueur de l'ombre d'un sapin
+	var far := R2 + 7.0 if not solo else OMBRE + long; var far2 := far * far; var near2 := (R1 + 6.0) * (R1 + 6.0) if R1 > 0.0 else -1.0; var cast2 := RS * RS; var half := _hf.half
 	# champ de vision vu de dessus, élargi de 15° et de M mètres : f.q > -M et |r.q| < T f.q + M
 	const M := 9.0
 	var flat := Vector2(dir.x, dir.z); var c := flat.length(); var f := flat / maxf(c, 0.001); var tv := 1.0; var th := 1.8; var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -542,7 +542,6 @@ func reach(d: Array) -> void:
 	_nu = bare; restyle(_famille)
 	for m in [_mat, _fade, _plain] + _far_mat + ([_ombre_vraie] if _ombre_vraie != null else []): m.set_shader_parameter("r_loin", SHOW0)
 	if _ombre_vraie != null: _ombre_vraie.set_shader_parameter("r_pres", RS)
-	for m in _near_mat: m.set_shader_parameter("r_ombre", RS)
 
 ## arbres a..b, toutes espèces, en un seul groupe
 func _far_group(a: int, b: int, l: int, from: float, to: float) -> MultiMeshInstance3D:
@@ -574,7 +573,7 @@ func _layout() -> void:
 		order.sort(); _buf.resize(count * 16)
 		for r in count:
 			var id := order[r] & 0xffffff; var sp := (order[r] >> 24) & 3; var x := xs[id]; var z := zs[id]; var h := hs[id]; var o := r * 16
-			var w := h * 0.56 * (0.88 + float((id * 7919) % 100) / 100.0 * 0.30); var b := _penche(id, h) * Basis(Vector3.UP, fmod(id * 2.399, TAU)).scaled(Vector3(w, h, w))
+			var w := h * 0.56 * (0.88 + float((id * 7919) % 100) / 100.0 * 0.30); var b := Basis(Vector3.UP, fmod(id * 2.399, TAU)).scaled(Vector3(w, h, w))
 			_buf[o] = b.x.x; _buf[o + 1] = b.y.x; _buf[o + 2] = b.z.x; _buf[o + 3] = x; _buf[o + 4] = b.x.y; _buf[o + 5] = b.y.y; _buf[o + 6] = b.z.y; _buf[o + 7] = ys[id] - 0.4; _buf[o + 8] = b.x.z; _buf[o + 9] = b.y.z; _buf[o + 10] = b.z.z; _buf[o + 11] = z
 			# teinte ; pente du terrain au pied ; nuance de vert. Les signes de la première et de la dernière disent l'espèce aux modèles de loin
 			_buf[o + 12] = (0.82 + float((id * 104729) % 100) / 100.0 * 0.32) * (-1.0 if sp & 1 else 1.0)
@@ -594,12 +593,8 @@ func _layout() -> void:
 			var q := g >> 6; var k := Vector2i(((q >> 4) & 1023) * 4 + ((q >> 1) & 2) + (q & 1), (q >> 14) * 4 + ((q >> 2) & 2) + ((q >> 1) & 1)); t = {"a": r, "b": count, "runs": [], "mi": null, "on": true, "top": -INF}; _tiles[k] = t; t.k = k
 		t.top = maxf(t.top, tall)
 		t.runs.append(PackedInt32Array([g & 3, r, count, roundi(t.k.x * TILE - half + hf.cx + ((g >> 2) & 3) * SUB), roundi(t.k.y * TILE - half + hf.cz + ((g >> 4) & 3) * SUB)])); last = g
-## aucun arbre n'est tout à fait droit : un degré ou deux, plutôt sous le vent ; un sur douze penche pour de bon (4 à 6°), jamais les plus grands. Le pied, donc la collision, ne bouge pas
-static func _penche(id: int, h: float) -> Basis:
-	var u := float((id * 48271) % 997) / 997.0; var v := float((id * 31337) % 991) / 991.0; var a := atan2(0.50, 0.86) + (v - 0.5) * 4.6
-	return Basis(Vector3(sin(a), 0, -cos(a)), deg_to_rad(0.3 + 1.5 * u * u if u < 0.92 else lerpf(5.6, 2.5, smoothstep(9.0, 20.0, h))))
 const CACHE := "user://foret.bin"
-const LAYOUT := 3                   # à augmenter si ce calcul change
+const LAYOUT := 2                   # à augmenter si ce calcul change
 
 # --- sapins d'appoint : purement visuels, dessinés seulement par les niveaux de loin (sapin_loin.gdshader les fait pousser entre 305 et 715 m de l'œil)
 var _mask: Mask
