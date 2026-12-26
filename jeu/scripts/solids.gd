@@ -74,7 +74,7 @@ const SAILLIE := 0.15
 func cliff(x: float, z: float) -> float:
 	var c := triangle(x, z); if c == -INF: return c
 	var h := hf.height(x, z); if parois == null or not parois.actif: return minf(c, h + SAILLIE)
-	var r := parois.relief(x, z, c); return -INF if c + r < h + 0.02 else minf(c, h + SAILLIE) + maxf(r, 0.0) if r > 0.0 else minf(c + r, h + SAILLIE)      # la roche qui rentre sous la neige ne porte plus : c'est la neige
+	var r := parois.relief(x, z, c); return -INF if c + r < h + 0.02 else minf(c, h + 0.6) + r      # la roche qui rentre sous la neige ne porte plus : c'est la neige
 
 ## la même, telle qu'elle est dessinée
 func paroi(x: float, z: float) -> float:
@@ -95,7 +95,7 @@ func triangle(x: float, z: float) -> float:
 func ground(x: float, z: float, y: float, with_rocks := true) -> Array:
 	var h := -INF; var m := 0
 	var c := cliff(x, z)
-	if c < y + 1.0 and c > h: h = c; m = 1
+	if c > h and (c < y + 1.0 or c < hf.height(x, z) + 2.2): h = c; m = 1      # une croûte posée sur la neige : on n'est jamais dessous
 	if with_rocks:
 		c = rocks.top(x, z, y)
 		if c > h: h = c; m = 1

@@ -9,13 +9,14 @@ from scipy.ndimage import gaussian_filter, distance_transform_edt, map_coordinat
 from skimage.measure import marching_cubes
 STEP, LO, NN = 0.064, np.array([-1.76, -1.04, -1.76]), (56, 47, 56)      # repris dans scripts/rocks.gd
 STEP2, NN2 = 0.044, (81, 67, 81)      # les massifs : mailles de 45 cm pour un bloc de 10 m
-FINESSES, MANTEAU = (4200, 700, 120, 36), (520, 130, 24, 0)
+FINESSES, MANTEAU = (4000, 440, 110, 34), (500, 90, 24, 0)
+FINESSES1, MANTEAU1 = (620, 200, 56, 20), (170, 60, 16, 0)      # les blocs
 # blocs : [demi-largeurs, hauteur, penchant, pointe, éclats voisins…] ; taille : nombre de bancs, coins tombés, retrait ; neige : épaisseur
-BLOCS = [
-    dict(seed=3, corps=[((0, 0), (.86, .72), 1.00, (.26, .06), .34), ((.72, .30), (.46, .44), .52, (.28, .10), .42)], banc=(58, 20)),
-    dict(seed=11, corps=[((0, 0), (.66, .58), 1.50, (.20, .02), .20), ((-.62, .12), (.50, .42), .84, (.16, .05), .30), ((.34, -.48), (.40, .34), .56, (.20, 0), .36)], banc=(62, 70)),
-    dict(seed=23, corps=[((0, 0), (1.12, .66), .70, (.34, .10), .50), ((-.74, .36), (.48, .46), .58, (.22, 0), .42)], banc=(38, 200)),
-    dict(seed=37, corps=[((0, 0), (.88, .62), 1.12, (.24, .05), .36), ((.22, -.62), (.46, .40), .50, (.28, 0), .40), ((-.70, -.10), (.36, .38), .62, (.18, .06), .34)], banc=(50, 310))]
+BLOCS = [      # mêmes écritures que les massifs, plus bas : un ou deux morceaux trapus, gros bancs, peu de cassures
+    dict(seed=203, banc=(16, 20), pas=.27, corps=[((0, 0), (.88, .72), .98, (.18, .05), 6), ((.66, .30), (.46, .44), .54, (.18, .08), 5)]),
+    dict(seed=211, banc=(24, 70), pas=.25, corps=[((0, 0), (.70, .62), 1.36, (.12, .02), 6), ((-.56, .12), (.50, .44), .80, (.10, .05), 5), ((.34, -.46), (.42, .36), .54, (.14, 0), 5)]),
+    dict(seed=223, banc=(10, 200), pas=.21, corps=[((0, 0), (1.12, .74), .70, (.20, .08), 7), ((-.70, .36), (.50, .48), .56, (.14, 0), 5)]),
+    dict(seed=237, banc=(20, 310), pas=.26, corps=[((0, 0), (.86, .66), 1.10, (.16, .05), 6), ((.22, -.60), (.48, .42), .54, (.16, 0), 5), ((-.66, -.10), (.40, .40), .62, (.12, .06), 5)])]
 # grands blocs (rayon de plus de 3,2 m) : à cette taille, une seule pierre fait un pavé lisse. Ce sont des massifs : plusieurs aiguilles pointues, débitées en bancs et en joints, dont des morceaux manquent.
 # corps : [centre, demi-largeurs, hauteur, penchant, côtés] ; banc : inclinaison et direction des bancs (degrés) ; pas : épaisseur moyenne d'un banc
 GRANDS = [
@@ -188,9 +189,8 @@ if __name__ == '__main__':
         S = STYLES[st]; f = open(os.path.join(D, 'roches.bin'), 'wb'); vol, vol2 = [], []
         for b in BLOCS + GRANDS:
             vide(); gros = b in GRANDS; r = np.random.default_rng(1); dans = None
-            if gros: Ts, plein, dans = massif(b, FINESSES)
-            else: Ts, plein = roche(b, *S['taille'])
-            Ns = neige(Ts[0], .06 if gros else S['neige'], S['pente'], MANTEAU if gros else (220, 70, 18, 0))
+            Ts, plein, dans = massif(b, FINESSES if gros else FINESSES1)
+            Ns = neige(Ts[0], .06 if gros else .085, S['pente'], MANTEAU if gros else MANTEAU1)
             if isinstance(Ns, tuple): Ns = [Ns] * 4
             T = np.concatenate([Ts[0], Ns[0][0]]); B = arbre(T); BC = arbre(np.concatenate([plein, Ns[0][0]]))
             for T0, (Tn, Nn) in zip(Ts, Ns):
@@ -201,7 +201,7 @@ if __name__ == '__main__':
                 P = P.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3); N = N.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3); ao = ao.reshape(-1, 3)[:, ::-1].ravel()      # face avant de Godot : sens horaire
                 ecrit(f, P, N, ao, g, np.concatenate([np.zeros(len(T0) * 3), np.ones(len(Tn) * 3)]), T0 is Ts[0])
             pas, nn = (STEP2, NN2) if gros else (STEP, NN); Q = np.stack(np.meshgrid(*[LO[i] + pas * np.arange(nn[i]) for i in range(3)], indexing='ij'), -1).reshape(-1, 3); d = np.array([BC.find_nearest(Vector(q))[3] for q in Q])
-            w = dans(Q) if gros else np.abs(tours(Q, plein)) > .5
+            w = dans(Q)
             if len(Ns[0][0]): w |= np.abs(tours(Q, Ns[0][0])) > .5
             d[w] *= -1; (vol2 if gros else vol).append(d.astype('<f2')); print('style', st, 'bloc', b['seed'], [len(t) for t in Ts], [len(t[0]) for t in Ns], 'bornes', T.min((0, 1)).round(2), T.max((0, 1)).round(2), 'dedans %.1f %%' % (100 * w.mean()))
         f.close(); np.concatenate(vol).tofile(os.path.join(D, 'roches_sdf.f16')); np.concatenate(vol2).tofile(os.path.join(D, 'roches_grands.f16'))
