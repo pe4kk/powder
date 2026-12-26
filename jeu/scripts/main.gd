@@ -60,6 +60,7 @@ var _spots := []                    # endroits des dernières figures : [positio
 var run := {}                       # descente libre en cours : temps, vitesse max, sauts…
 var voie: Voie                         # film de couleur sur les itinéraires
 var chrono: Chrono
+var radar: Radar
 var glades: Array = []
 var _map_seen := false
 var _wild: Array = []                 # tronçons des itinéraires : [a, b, nom]
@@ -96,6 +97,7 @@ var police_gras: Font
 var ui: Control
 var flakes: GPUParticles3D
 var poussiere: MultiMeshInstance3D
+var vent: Vent
 var hud_fig: Label                       # dernière figure
 var jauge: Jauge                         # vitesse en plus, tant qu'elle dure
 const FIG_Y := 74.0                      # bas du nom de la figure, depuis le bas de l'écran : au milieu, sous les skis
@@ -167,7 +169,7 @@ func _ready() -> void:
 	for g in JSON.parse_string(FileAccess.get_file_as_string("res://data/itineraires.json")):
 		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
 		wild.append([str(g.nom), gl]); for i in gl.size() - 1: _wild.append([gl[i], gl[i + 1], str(g.nom)])
-	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades, wild); add_child(chrono); chrono.save = not args.has("sim")
+	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades, wild); add_child(chrono); chrono.save = not args.has("sim"); radar = Radar.new(core, station, font_bold); add_child(radar); radar.save = chrono.save
 	voie = Voie.new(core, mask, chrono.lines, tex.sun_core); add_child(voie)
 	home_spot = _first_spot()
 	skier.place(spawn.x, spawn.z, spawn_yaw)
@@ -424,15 +426,38 @@ func _cliffs(m: ShaderMaterial) -> void:
 
 ## quatre niveaux (0 très légère, 1 légère, 2 moyenne, 3 haute ; --qualite=0..3) : ce qui coûte cher baisse, le décor reste le même
 var aisance: Aisance
-func _apply_options() -> void:
-	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
+## la journée avance en remontant (Réglages, Lumière) : l'ambiance choisie est l'heure du premier départ, 1200 m de montée mènent à la suivante. Le soir dure un moment, puis, à un départ, un nouveau matin commence
+const JOUR := 1200.0
+var _heure := -1.0           # 0 grand bleu … 2 crépuscule ; -1 : heure fixe
+var _heure_de := -1          # ambiance dont elle est partie
+var _heure_vue := -1.0
+var _mele := 0
+func _mood() -> int: return _mele if _heure >= 0.0 else int(args.get("mood", menu.opts.mood))
+func _regle_heure() -> void:
+	var i := int(args.get("mood", menu.opts.mood)); var on: bool = i < 3 and (args.has("heure") or (int(menu.opts.get("jour", 1)) == 1 and not args.has("sim") and not args.has("shot") and not args.has("perf")))
+	if not on: _heure = -1.0; _heure_de = -1
+	elif _heure_de != i: _heure_de = i; _heure = float(args.get("heure", i))
+	if _heure >= 0.0: _mele = Mood.a_l_heure(_heure); _heure_vue = _heure
+func _avance_heure(montee: float, coupe := false) -> void:
+	if _heure < 0.0: return
+	_heure += maxf(0.0, montee) / JOUR
+	if _heure > 2.6 and coupe: _heure = 0.0
+	if absf(minf(_heure, 2.0) - minf(_heure_vue, 2.0)) < 0.004: return      # assis, une petite touche toutes les cinq secondes : rien ne saute
+	_heure_vue = _heure; _mele = Mood.a_l_heure(_heure); _lumiere(); _beau(_q.neige > 2)
+	if rayons != null: rayons.teinte = Mood.rayon(_mood())
+func _lumiere() -> void:
+	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
 	for k in ["lit_top", "lit_low"]: _mat_jet.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
+	vent.lumiere(_mat_jet.get_shader_parameter("lit_low"), _mat_jet.get_shader_parameter("lit_top"))
+
+func _apply_options() -> void:
+	_regle_heure(); _lumiere()
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
 	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti])
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
-	skier.elan_libre = int(args.get("elan_libre", menu.opts.get("elan_libre", 0))) == 1; chrono.essai = skier.elan_libre; slalom.essai = skier.elan_libre      # à l'essai : les records ne bougent pas
+	skier.elan_libre = int(args.get("elan_libre", menu.opts.get("elan_libre", 0))) == 1; chrono.essai = skier.elan_libre; radar.essai = skier.elan_libre; slalom.essai = skier.elan_libre      # à l'essai : les records ne bougent pas
 	memoire.partage = int(menu.opts.get("traces", 1)) == 1; var part_traces: float = [0.3, 0.6, 1.0, 1.0][_q.neige]
 	if memoire.dense != part_traces: memoire.dense = part_traces; memoire.refais()
 	forest.perce = int(args.get("perce", menu.opts.get("perce", 1))) == 1
@@ -449,10 +474,10 @@ func _apply_options() -> void:
 func _beau(on: bool) -> void:
 	RenderingServer.global_shader_parameter_set("g_beau", 1.0 if on else 0.0); wake.fin = on      # le reste ne coûte rien (des couleurs seulement) : toutes les qualités en profitent
 	sun.shadow_blur = 0.9
-	var o: Dictionary = Mood.M[int(args.get("mood", menu.opts.mood))]
-	env.tonemap_exposure = o.expo * 0.83; env.adjustment_contrast = 1.12; env.adjustment_saturation = o.sat * (0.90 if o.el < 10.0 else 0.99)
+	var o: Dictionary = Mood.M[_mood()]
+	env.tonemap_exposure = o.expo * 0.83; env.adjustment_contrast = 1.12; var soir := smoothstep(16.0, 8.0, o.el); env.adjustment_saturation = o.sat * lerpf(0.99, 0.90, soir)
 	env.ambient_light_color = (o.amb as Color).lerp(Color(0.76, 0.81, 0.93), 0.62); env.ambient_light_energy = o.amb_e * 1.30      # ombres moins « plastique bleu », éclairées par tout le ciel
-	RenderingServer.global_shader_parameter_set("g_far", Mood._v(o.far, o.halo) * (Vector4(1.25, 1.25, 1.3, 1.0) if o.el < 10.0 else Vector4(1.18, 1.26, 1.36, 1.0)))      # horizon lumineux et bleuté, ni gris ni laiteux : les lointains gardent leur modelé
+	RenderingServer.global_shader_parameter_set("g_far", Mood._v(o.far, o.halo) * Vector4(1.18, 1.26, 1.36, 1.0).lerp(Vector4(1.25, 1.25, 1.3, 1.0), soir))      # horizon lumineux et bleuté, ni gris ni laiteux : les lointains gardent leur modelé
 	RenderingServer.global_shader_parameter_set("g_haze", Mood._v(o.haze, o.dens * 0.78))
 	sun.light_energy = o.power * 0.88; env.tonemap_white = 7.0      # la neige au soleil garde son modelé au lieu de plafonner
 	env.glow_intensity = 0.38; env.glow_bloom = 0.0
@@ -460,9 +485,8 @@ func _beau(on: bool) -> void:
 	if _lueur.is_empty(): _lueur = range(7).map(func(i): return env.get_glow_level(i))
 	for i in 7: env.set_glow_level(i, [0.8, 1.0, 0.7][i] if i < 3 else _lueur[i])
 	env.glow_hdr_threshold = 1.25
-	if int(args.get("mood", menu.opts.mood)) == 0: env.ambient_light_color = Color(0.66, 0.79, 1.0)
-	Mood.vraie(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun)
-	poussiere.visible = _q.neige > 2
+	Mood.vraie(_mood(), env, sky_mat, sun)
+	poussiere.visible = _q.neige > 2; vent.regle(_q.neige)
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
@@ -475,12 +499,12 @@ const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 42
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
-	if rayons != null: rayons.teinte = Mood.rayon(int(args.get("mood", menu.opts.mood)))
+	if rayons != null: rayons.teinte = Mood.rayon(_mood())
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
 	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0); if masquage != null: masquage.terrain(terrain)
 	vive.regle([6, 8, 8, 8][q.neige], q.ombres > 1)
-	Mood.apply(int(args.get("mood", menu.opts.mood)), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
+	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
 	aisance.loin = q.decor; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q.bords]
@@ -635,7 +659,7 @@ func _process(dt: float) -> void:
 		_update_hud(dt)
 		if skier.plant < _plant_prev - 0.5: audio.play("pole", _loud(0.6))
 		_plant_prev = skier.plant
-		Mood.sea(int(args.get("mood", menu.opts.mood)), camera.position.y)
+		Mood.sea(_mood(), camera.position.y)
 		audio.slow = _rate
 		audio.update(dt, skier, frozen, station.lift_near, crowd.who, camera.position)
 	if not (menu.visible and menu.page != "home") and not map_view.visible: station.update(dt, camera.position)
@@ -1073,7 +1097,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 	if menu.affiche():      # affiche : skieur de trois quarts, soleil et vallée derrière lui
 		body.set_first_person(false)
 		for h in hands: h.visible = false
-		var a := deg_to_rad(Mood.M[int(args.get("mood", menu.opts.mood))].az + 34.0); var to := Vector3(sin(a), 0, -cos(a)); var rt := Vector3(-to.z, 0, to.x)
+		var a := deg_to_rad(Mood.M[_mood()].az + 34.0); var to := Vector3(sin(a), 0, -cos(a)); var rt := Vector3(-to.z, 0, to.x)
 		skier.yaw = atan2(-to.x, -to.z) - 0.75; v_yaw = skier.yaw
 		camera.fov = 46.0; camera.position = p - to * 4.4 - rt * 1.15 + Vector3(0, 0.95, 0)
 		camera.position.y = maxf(camera.position.y, core.height(camera.position.x, camera.position.z) + 0.5)
@@ -1431,14 +1455,14 @@ func _build_ui() -> void:
 		_slalom_end = {"title": "Slalom  ·  Cachette  ·  arrivée", "time": r.time, "info": t + "\nR : recommencer", "k": 1.0, "diff": "intermediate", "hot": 1 if r.record or r.medal != "" else 0}; _slalom_t = 14.0)
 	_fade = ColorRect.new(); _fade.color = Color(0.93, 0.95, 0.98, 0.0); _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; _fade.set_anchors_preset(Control.PRESET_FULL_RECT); _fade.visible = false; ui.add_child(_fade)      # caché hors des fondus : même transparent, il repeignait tout l'écran à chaque image
 	map_view.places = monde.places; map_view.found = monde.found; mini_map.places = monde.places; mini_map.found = monde.found; menu.carnet = _carnet
-	flakes = _make_flakes(); add_child(flakes); poussiere = _make_poussiere(); add_child(poussiere)
+	flakes = _make_flakes(); add_child(flakes); poussiere = _make_poussiere(); add_child(poussiere); vent = Vent.new(terrain.material.get_shader_parameter("sun_core"), terrain.material.get_shader_parameter("core_h")); add_child(vent)
 	_apply_options()
 
 ## rayons de soleil dans l'air (rayons.gd) ; éteints, la caméra n'a plus d'effet du tout : coût nul
 var rayons: Rayons
 func _pose_rayons(on: bool) -> void:
 	if not on: camera.compositor = null; return
-	if rayons == null: rayons = Rayons.new(); rayons.teinte = Mood.rayon(int(args.get("mood", menu.opts.mood)))
+	if rayons == null: rayons = Rayons.new(); rayons.teinte = Mood.rayon(_mood())
 	if camera.compositor == null: var c := Compositor.new(); c.compositor_effects = [rayons]; camera.compositor = c
 
 ## à l'ombre d'une montagne trop lointaine pour la carte d'ombres : un écran invisible, entre le soleil et le skieur, lui coupe la lumière
@@ -1688,7 +1712,7 @@ func _spawn_at_lift(i: int) -> void:
 	var top: Vector2 = lifts[i].top
 	var st: Array = [parc.at(20.0), parc.yaw_at(20.0)] if lifts[i].name == "Snow Park" else [Vector3(top.x, 0, top.y), lifts[i].yaw] if lifts[i].has("yaw") else _arrivee(top, lifts[i].bottom)
 	home_spot = [st[0], st[1], "Sommet : " + str(lifts[i].name), "départ " + str(lifts[i].name)]      # le troisième sert de clé aux records
-	slalom.stop(); _toggle_map(false)
+	slalom.stop(); _toggle_map(false); if not lifts[i].has("line"): _avance_heure(core.height(top.x, top.y) - core.height(lifts[i].bottom.x, lifts[i].bottom.y), true)
 	_depart(st[0], st[1])
 	_message("D" + String(home_spot[3]).substr(1), 3.0)
 
@@ -1802,12 +1826,20 @@ func _track_run(dt: float) -> void:
 	run.time += dt; run.vmax = maxf(run.vmax, skier.speed() * 3.6)
 	var stepd := skier.pos.distance_to(run.last)
 	if stepd < 10.0: run.dist += stepd
+	if not skier.assis.is_empty(): _avance_heure(skier.pos.y - run.last.y if stepd < 10.0 else 0.0)
 	run.last = skier.pos
+	var kl := radar.step(dt, skier); if not kl.is_empty(): _radar(kl)
 	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos, skier.vel); _lift_here(); _park_step(dt)
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 and _at_lift < 0 and skier.assis.is_empty() else 0.0
 	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
 	chrono.sounds.clear()
+
+## passage au radar du Kilomètre Lancé : la vitesse deux secondes, en or si c'est un record
+func _radar(k: Dictionary) -> void:
+	var fou: bool = k.v > Radar.JEUX; var bat: bool = k.record and k.avant > 0.0
+	_figure(Radar.nb(k.v) + " km/h", 5 if fou else 2 if bat else 0, "Plus vite qu'aux Jeux de 1992" if fou else "Record" if bat else "Record  " + Radar.nb(k.avant) if k.avant > 0.0 and not k.record else "")
+	audio.play("medal" if bat or fou else "gate", 0.4 if bat or fou else 0.3); _new_tricks(figures.vitesse(k.v if not radar.essai else 0.0))
 
 ## passage dans le snowpark : les points des figures s'additionnent de l'entrée à la sortie, record gardé
 var _park := {"on": false, "pts": 0, "n": 0, "out": 0.0}

@@ -40,7 +40,7 @@ const LIST := [
 const EXPLOITS := [
 	["20m", 0, 0, "Saut de 20 m", "un vol d'au moins 20 m, reçu debout"], ["35m", 0, 1, "Saut de 35 m", "un vol d'au moins 35 m, reçu debout"], ["50m", 0, 2, "Saut de 50 m", "un vol d'au moins 50 m, reçu debout"], ["70m", 0, 3, "Saut de 70 m", "un vol d'au moins 70 m, reçu debout"],
 	["air2", 0, 1, "Deux secondes en l'air", "rester 2 s en l'air, reçu debout"], ["air3", 0, 2, "Trois secondes en l'air", "rester 3 s en l'air, reçu debout"], ["air4", 0, 4, "Quatre secondes en l'air", "rester 4 s en l'air, reçu debout"],
-	["libre", 1, 1, "Figure en hors-piste", "une figure posée hors des pistes, sur un vol d'au moins 10 m"], ["cinq", 1, 2, "Cinq figures", "cinq figures différentes dans la même descente"],
+	["libre", 1, 1, "Figure en hors-piste", "une figure posée hors des pistes, sur un vol d'au moins 10 m"], ["cinq", 1, 2, "Cinq figures", "cinq figures différentes dans la même descente"], ["kl140", 1, 1, "140 km/h au radar", "Kilomètre Lancé : bien groupé, du haut du mur jusqu'aux lignes rouges"], ["kl170", 1, 3, "170 km/h au radar", "Kilomètre Lancé : y arriver avec l'élan de plusieurs figures"],
 	["sapins3", 1, 0, "3 sapins frôlés", "3 troncs à moins de 1,5 m, à plus de 30 km/h, 3 s au plus entre deux"], ["sapins8", 1, 2, "8 sapins frôlés", "8 troncs à la suite, même règle"], ["bosses8", 1, 0, "8 virages dans les bosses", "8 virages de suite, 2 s au plus entre deux, sans tomber"], ["bosses25", 1, 2, "25 virages dans les bosses", "25 virages de suite, même règle"],
 	["Rouleaux", 2, 0, "Les Rouleaux", "ligne bleue : décoller d'un rouleau et voler 8 m"], ["Baleine", 2, 1, "La Baleine", "ligne bleue : une figure en décollant de son dos"], ["Hip", 2, 1, "Le Hip", "ligne rouge : une figure en décollant de sa lèvre"], ["Dôme", 2, 0, "Le Dôme", "ligne rouge : glisser au moins 10 m sur la box bombée"], ["Step-up", 2, 1, "Le Step-up", "ligne noire : une figure en décollant de sa lèvre"], ["Spine", 2, 2, "La Spine", "ligne noire : une figure en décollant de sa lèvre"],
 	["parc3000", 2, 1, "3 000 points au snowpark", "3 000 points en un seul passage, de l'entrée à la sortie"], ["parc8000", 2, 3, "8 000 points au snowpark", "8 000 points en un seul passage"],
@@ -102,6 +102,9 @@ func _palier(pre: String, deg: int) -> Array:
 		for e in LIST: if e[0] == pre + str(d) or (pre == "cork" and d == 360 and e[0] == "cork"): return [e[0]]
 		d -= 180
 	return []
+
+## passage au radar du Kilomètre Lancé, en km/h
+func vitesse(v: float) -> PackedStringArray: return _add((["kl140"] if v >= 140.0 else []) + (["kl170"] if v >= 170.0 else []), roundi(v))
 
 ## un saut vient de se poser ; pts = points gagnés, free = loin des pistes, kinds = figures différentes de la descente ; j.lieu : module du snowpark quitté. Rend les clefs des nouvelles
 func jump(j: Dictionary, pts: int, free: bool, kinds: int) -> PackedStringArray:

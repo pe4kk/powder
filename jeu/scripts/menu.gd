@@ -130,7 +130,7 @@ func open(p: String, data := {}) -> void:
 			for cote in 2:
 				_box = VBoxContainer.new(); _box.add_theme_constant_override("separation", 0); _box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(_box)
 				if cote == 0:
-					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
+					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Heure", ["Fixe", "Avance en montant"], "jour"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
 					_gap(26); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Souris", ["Tourne la caméra", "Tourne doucement", "Avec le clic droit", "Ne fait rien"], "souris"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow"); _cycle("Limite d'élan", ["Non", "Oui"], "elan")
 				else:
 					_titre("Skieur"); _pseudo(); _cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Casque", Casques.LISTE.map(func(l): return l[0]), "casque"); _cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis")
@@ -259,6 +259,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"cam": return clampi(int(opts.get("cam", 0)), 0, 2)
 			"souris": return clampi(int(opts.get("souris", 0)), 0, 3)
 			"mood": return int(opts.mood)
+			"jour": return clampi(int(opts.get("jour", 1)), 0, 1)
 			"wear": return clampi(int(opts.get("wear", 0)), 0, Monde.WEAR.size() - 1)
 			"trees": return clampi(int(opts.trees), 0, 5)
 			"volume": return roundi(opts.volume * 5.0)
@@ -293,6 +294,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"cam": opts.cam = i
 			"souris": opts.souris = i
 			"mood": opts.mood = i
+			"jour": opts.jour = i
 			"trees": opts.trees = i
 			"wear": opts.wear = i
 			"volume": opts.volume = i / 5.0
