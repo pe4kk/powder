@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Chasse aux bugs : gares posées sur la neige, regarder un ami sans rien casser, salto qui se redresse en douceur
+- **Gares** : 50 barrières sur 122 et 13 pieds flottaient, jusqu'à 6 m au Cabriolet ; ils suivent la neige, dessin et collision (152 défauts, puis 0), avec un socle de béton là où le sol s'éloigne. Toit du poste rogné pour les sièges à six.
+- **Regarder un ami** depuis un slalom, un siège ou l'accueil : chronos, siège et cap retrouvés au retour. **Première personne** : plus jamais sous la neige pendant une chute.
+- **Réception d'un salto** : le corps sautait de 33° en une image ; il finit de se redresser en une dizaine d'images (8° au plus). Glisse identique.
+- Contrôles neufs : `amis_etats`, `gares`, `yeux`, `brutal` (390 000 images, 0 faute) ; `menu`, `etats`, `masquage` 0 défaut. Gares du Varet, du Mont-Blanc et du Cabriolet regardées en images. Immeuble vers (-1745, 2442) : pas reproduit. Restes : sièges qui coupent la tôle du capot ; coût des barrières séparées non mesuré (dessinées jusqu'à 450 m seulement).
+
 ## 2026-12-26 · Mémoire commune en direct, et plusieurs sessions en même temps
 
 Fil commun `memoire/direct.md` (`memoire/direct.sh dire` et `lire`), montré tout seul pendant le travail par `.claude/hooks/direct.sh` (toutes les trois minutes au plus) et au début de chaque conversation. Outil pour regarder le jeu : `jeu/tests/vues.sh`. Deux sessions séparées ouvertes à sa demande : ciel et nuages, snowboardeurs ; la poudreuse suivra. Vérifié : les deux s'y sont annoncées au démarrage.

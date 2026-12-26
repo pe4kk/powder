@@ -96,8 +96,6 @@ func _hard(nm: String, t: Transform3D, mi: Node3D) -> void:
 		"Gare":
 			for z in [3.5, -5.5]: solids.box(t, Vector2(0, z), Vector2(0.58, 0.68), -0.3, 4.2, "Gare !")
 			solids.box(t, Vector2(0, -2.2), Vector2(1.27, 1.52), -0.3, 3.0, "Gare !")
-			for x in [-7.0, 7.0]: solids.box(t, Vector2(x, 5.75), Vector2(0.06, 2.8), -0.3, 1.0, "Barrière !")
-			solids.box(t, Vector2(-5.75, 5.6), Vector2(1.25, 0.08), -0.3, 1.15, "Portillon !", true)
 			solids.box(t, Vector2(0, -1.0), Vector2(4.2, 7.8), 4.5, 5.5, "Gare !", true)      # la coque ; au-dessus, le toit porte ; dessous, on passe debout sur le quai
 			solids.toit(t, [[-4.68, 5.0], [-4.18, 6.25], [-2.45, 7.28], [2.45, 7.28], [4.18, 6.25], [4.68, 5.0]], -9.15, 7.15, "Gare")
 		"GareTram": solids.box(t, Vector2(0, 1.5), Vector2(8.7, 8.0), -7.0, 11.0, "Gare !"); solids.toit(t, [[-9.75, 12.0], [9.75, 14.0]], -7.55, 12.35, "Gare"); solids.box(t, Vector2(11.8, 6.5), Vector2(3.3, 1.2), 2.0, 3.4, "Passerelle !")
@@ -125,7 +123,7 @@ func _gare(pres: Array, loin: String, t: Transform3D, tint: Color, far: float, r
 func _ombre(nm: String, t: Transform3D, modele: MultiMeshInstance3D) -> void:
 	var o := _many(nm, [[t, Color.BLACK]], modele.visibility_range_end, modele.get_parent()); o.custom_aabb = modele.custom_aabb; o.multimesh.custom_aabb = o.custom_aabb; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; o.set_meta("gare", true)
 func _cabane(t: Transform3D, tirage: int, root: Node3D) -> void:
-	var k := 0 if tirage % 3 < 2 else 1; _hard("Cabane", t, null); _gare(["Cabane%d" % k], "Cabane%d_l" % k, t, TEINTES[tirage % TEINTES.size()], 1500.0, root)
+	var k := 0 if tirage % 3 < 2 else 1; _hard("Cabane", t, null); _socle(t, Vector2.ZERO, Vector2(1.54, 1.74), "Cabane !", root); _gare(["Cabane%d" % k], "Cabane%d_l" % k, t, TEINTES[tirage % TEINTES.size()], 1500.0, root)
 func _lift(l: Dictionary) -> void:
 	var raw: Array = l["pts"]
 	var pts: Array[Vector2] = []
@@ -268,7 +266,8 @@ func _lift(l: Dictionary) -> void:
 			_text(String(l["name"]).to_upper(), Vector3(k.x, gy + 1.9, k.z) + d * 9.88, yaw, 0.012, 350.0, Color(1, 1, 1))
 		else:
 			var tr := Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, gy - 0.25, k.z)); _hard("Gare", tr, null)
-			_gare(["Auvent" if fixe else "Capot", "SolBas" if e == 0 else "SolHaut"], "Gare%d%d_l" % [int(fixe), int(e == 0)], tr, tint, 3000.0, root)
+			_gare(["Auvent" if fixe else "Capot", "SolBas" if e == 0 else "SolHaut"], "Gare%d%d_l" % [int(fixe), int(e == 0)], tr, tint, 3000.0, root); _cotes(tr, e == 0, tint, root)
+			for q in [[Vector2(0, 3.5), Vector2(0.58, 0.68)], [Vector2(0, -5.5), Vector2(0.58, 0.68)], [Vector2(0, -2.2), Vector2(1.26, 1.51)]]: _socle(tr, q[0], q[1], "Gare !", root)
 			_cabane(Transform3D(Basis(Vector3.UP, yaw), Vector3(k.x, _ground(k.x + d.z * 8.5, k.z - d.x * 8.5) - 0.3, k.z) + Vector3(d.z, 0, -d.x) * 8.5), tirage + e, root)
 			for f in [1.0, -1.0]:
 				_text(String(l["name"]).to_upper(), Vector3(k.x, gy + (6.09 if fixe else 6.05), k.z) + d * ((7.07 if f > 0 else -9.07) if fixe else (7.20 if f > 0 else -9.20)), yaw + (0.0 if f > 0 else PI), 0.0074, 350.0, Color(0.95, 0.96, 0.97))
@@ -411,6 +410,33 @@ func siege_pres(p: Vector3) -> Dictionary:
 const QUAIS := true
 var quais := []                  # [centre, axe, demi-longueur] (contrôles)
 func quai_pres(p: Vector2) -> float: return quais.reduce(func(d, q): return d if q[3] else minf(d, p.distance_to(q[0])), INF)      # quai d'embarquement le plus proche (m)
+## barrières et portillons : posés sur la neige et inclinés avec elle, dessin et volume dur ensemble (à la hauteur de la gare, une barrière sur deux avait les pieds en l'air, jusqu'à 6 m au Cabriolet). Terrain trop raide ou trop bossu : pas de barrière.
+const COTES := [["Barriere", Vector2(-7.0, 5.75)], ["Barriere", Vector2(7.0, 5.75)], ["Seuil", Vector2(-5.75, 5.6)]]
+func _cotes(t: Transform3D, bas: bool, tint: Color, root: Node3D) -> void:
+	for c in COTES:
+		var large: bool = c[0] == "Seuil"; var dir := t.basis.x if large else t.basis.z; var L := 1.25 if large else 2.8; var o := t * Vector3(c[1].x, 0, c[1].y); var h := []; var pente := 0.0; var moy := 0.0; var creux := 0.0
+		for i in 7: var u := L * (i / 3.0 - 1.0); h.append(_ground(o.x + dir.x * u, o.z + dir.z * u)); moy += h[i] / 7.0; pente += h[i] * u
+		pente /= L * L * 28.0 / 9.0
+		for i in 7: creux = maxf(creux, absf(h[i] - moy - pente * L * (i / 3.0 - 1.0)))
+		if absf(pente) > 0.6 or creux > 0.45: continue
+		var b := t.basis; if large: b.x += Vector3.UP * pente
+		else: b.z += Vector3.UP * pente
+		var nm: String = c[0] + ("" if not large else "Bas" if bas else "Haut"); _gare([nm], nm + "_l", Transform3D(b, Vector3(o.x, moy - 0.25, o.z)), tint, 450.0, root)
+		var n := 2 if large else 4      # volume dur en morceaux, chacun à la hauteur de la neige
+		for i in n:
+			var u := L * ((2 * i + 1.0) / n - 1.0); var q := Transform3D(t.basis, Vector3(o.x, moy - 0.25 + pente * u, o.z)); var d := absf(pente) * L / n
+			solids.box(q, Vector2(u, 0) if large else Vector2(0, u), Vector2(L / n, 0.08) if large else Vector2(0.06, L / n), -0.3 - d, (1.15 if large else 1.0) + d * 0.5, "Portillon !" if large else "Barrière !", large)
+## sous un pied, un poste ou une cabane dont la neige s'éloigne : un socle de béton jusqu'au sol (dessin et volume)
+func _socle(t: Transform3D, c: Vector2, h: Vector2, msg: String, root: Node3D) -> void:
+	var g := INF
+	for i in 5: for j in 5: var q := t * Vector3(c.x + h.x * (i * 0.5 - 1.0), 0, c.y + h.y * (j * 0.5 - 1.0)); g = minf(g, _ground(q.x, q.z))
+	var y1 := t.origin.y - 0.3; if g > y1 - 0.05: return
+	solids.box(t, c, h, g - 0.4 - t.origin.y, -0.25, msg); var bm := BoxMesh.new(); bm.size = Vector3(h.x * 2.0 - 0.02, y1 + 0.12 - g + 0.4, h.y * 2.0 - 0.02)
+	var mi := MeshInstance3D.new(); mi.mesh = bm; mi.material_override = _beton(); mi.transform = t * Transform3D(Basis(), Vector3(c.x, (y1 + 0.12 + g - 0.4) * 0.5 - t.origin.y, c.y)); mi.visibility_range_end = 1500.0; root.add_child(mi)
+var _mat_beton: StandardMaterial3D
+func _beton() -> StandardMaterial3D:
+	if _mat_beton == null: _mat_beton = StandardMaterial3D.new(); _mat_beton.albedo_color = Color(0.40, 0.395, 0.38).linear_to_srgb(); _mat_beton.roughness = 0.95
+	return _mat_beton
 func _quai(k: Vector3, vers: Vector3, haut: bool, root: Node3D) -> void:
 	if not QUAIS or hf.reach(k.x, k.z) > hf.half - Skier.EDGE - 12.0: return                    # au bord du domaine, on ne peut pas s'y rendre
 	var f := Vector2(vers.x - k.x, vers.z - k.z).normalized(); var w := Vector2(f.y, -f.x); var o := Vector2(k.x, k.z) - w * 2.9; var H := k.y - 5.0 + (1.72 if haut else 1.70)
