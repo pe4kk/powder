@@ -30,6 +30,8 @@ func _essai(g: String, h) -> Callable:
 		var l := []; if m.rocks.get("_ombres_pres") != null: l = m.rocks._ombres_pres.filter(func(x): return x.visible); for k in m.rocks._groupes: for x in k: if int(x.get_meta("k", 0)) > 8 and x.visible: l.append(x)
 		for x in l: x.visible = false
 		return func(): for x in l: x.visible = true
+	if g.begins_with("v_"):      # v_terrain, v_building, v_objet, v_sky… : ce dessin tel qu'il est dans une autre version du jeu (--autre=/chemin/du/dossier/jeu), sans rien changer d'autre
+		return _autre(g.substr(2))
 	if g.begins_with("anneau"):      # anneau0, anneau1 : massifs à mi-distance, au loin
 		var l: Array = m.rocks._relais[int(g.right(1))].filter(func(x): return x.visible); for x in l: x.visible = false
 		return func(): for x in l: x.visible = true
@@ -153,3 +155,23 @@ func _initialize() -> void:
 		if m.args.has("lieu"): break
 	var rs := RenderingServer; print("COUT mémoire de la carte : %d Mo, dont images %d, modèles %d" % [rs.get_rendering_info(rs.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, rs.get_rendering_info(rs.RENDERING_INFO_BUFFER_MEM_USED) / 1048576])
 	quit()
+
+var _faits := {}      # dessin -> [[matière, le nôtre, l'autre]…], préparés une fois : seul l'échange est refait à chaque tour
+func _autre(nm: String) -> Callable:
+	if not _faits.has(nm):
+		var ici := FileAccess.get_file_as_string("res://shaders/%s.gdshader" % nm); var la := FileAccess.get_file_as_string("%s/shaders/%s.gdshader" % [m.args.autre, nm]); var genre := "shader_type sky;" if nm == "sky" else "shader_type spatial;"
+		for f in ["facade", "roche", "paroi", "cristal", "air"]:      # les morceaux partagés viennent aussi de l'autre version
+			if f != "air": la = la.replace('#include "res://shaders/%s.gdshaderinc"' % f, FileAccess.get_file_as_string("%s/shaders/%s.gdshaderinc" % [m.args.autre, f]))
+		var suite := ici.get_slice(genre, 1).strip_edges().left(24); var ms := {}; var l := []; if nm == "sky": ms[m.env.sky.sky_material] = true
+		for g: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
+			for t in [g.material_override] + ((range(g.get_surface_override_material_count()).map(func(i): return g.get_active_material(i))) if g is MeshInstance3D and g.mesh != null else []): if t is ShaderMaterial and t.shader != null: ms[t] = true
+		var neufs := {}
+		for t: ShaderMaterial in ms:
+			var c := t.shader.code; var i := c.find(genre); var j := c.find(suite); if i < 0 or j < 0 or not ici.right(60) == c.right(60): continue
+			if not neufs.has(t.shader):
+				var n := Shader.new(); n.code = la.replace(genre, genre + c.substr(i + genre.length(), j - i - genre.length())); if "shadows_disabled, " in c: n.code = n.code.replace("render_mode ", "render_mode shadows_disabled, ")
+				neufs[t.shader] = n
+			l.append([t, t.shader, neufs[t.shader]])
+		_faits[nm] = l; print("   dessin %s : %d matières, %d versions" % [nm, l.size(), neufs.size()])
+	for e in _faits[nm]: e[0].shader = e[2]
+	return func(): for e in _faits[nm]: e[0].shader = e[1]
