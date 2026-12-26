@@ -3,6 +3,18 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Matin, midi, nuit de pleine lune, heure affichée
+
+- **Lumières** : matin (9 h 30), midi et nuit (21 h, pleine lune, étoiles, village allumé) en plus des quatre d'avant, rangées dans l'ordre de la journée, avec leur heure. Ombres des montagnes recalculées pour le matin et midi. L'heure qui avance va maintenant du matin au crépuscule ; la nuit reste fixe.
+- **Heure affichée** : petite, au-dessus de la carte ; Réglages → « Afficher l'heure ».
+- Contrôles à 0 défaut : `jour`, `menu`, `arbres`, `feuillage`, `melange` (nuit comprise). Fluidité de la nuit pas mesurée sur une vraie carte.
+
+## 2026-12-26 · Rochers qui ne bougent plus en approchant ; moins de dessins inutiles
+
+- **Rochers** (session « neige des pistes ») : pitons refaits entre 36 et 200 m, fondu au lieu de glissement entre les finesses. Haute : 0 à + 7 % selon la vue, en rendu logiciel. Film avant/après.
+- **Moins de dessins inutiles** (sessions « tres-legere », « arbres », « village ») : groupes de sièges et de sapins vides, fond de forêt sans recherche d'ombre, relief fin des murs raides. Dessins en Très légère : forêt − 27 %.
+- Contrôles à 0 défaut : `roches`, `cailloux`, `tri_rochers`, `sol`, `masquage`, `etats`, `arbres`, `feuillage`, `melange`. `pose_roche` : 3 arrêts nets sans cause visible sur 304, comme avant.
+
 ## 2026-12-26 · Quelques traces sur les pistes, qui vont quelque part
 
 - Une à quatre descentes par piste (355 en tout, 519 km), chacune du haut en bas, avec le style d'un skieur : grands virages, moyens ou petits. Aux croisements, elles sortent des traces de l'autre piste ou les rejoignent (toutes les arrivées, 184 départs sur 195). Discrètes, le damage reste devant ; rien dans les bosses.
