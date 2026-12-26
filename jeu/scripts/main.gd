@@ -1096,14 +1096,24 @@ func _derriere(p: Vector3, back: Vector3, dist: float, height: float, dt: float,
 			if l > mieux + 0.1: mieux = l; but = a
 			if l >= 0.95: break
 	_cote = but if snap else move_toward(_cote, lerpf(_cote, but, 1.0 - exp(-2.6 * dt)), 1.9 * dt); back = back.rotated(Vector3.UP, _cote)
-	# un sapin derrière le skieur : la caméra se rapproche au lieu d'entrer dedans
-	var haut := height; var recul := 1.0                                # plus près, elle descend et vise plus court : le skieur n'est jamais coupé en bas de l'image
+	# un sapin derrière le skieur : la caméra se rapproche au lieu d'entrer dedans. En douceur, et moins s'il va vite : l'arbre est déjà passé (tests/camera_foret.gd) ; un rocher ou un mur l'arrête aussitôt
+	var haut := height; var recul := 1.0; var dur := 1.0; var dur_vu := false      # plus près, elle descend et vise plus court : le skieur n'est jamais coupé en bas de l'image
 	for q in [1.0, 0.72, 0.48, 0.3]:
 		target = p - back * dist * q; recul = q; height = haut * lerpf(0.62, 1.0, (q - 0.3) / 0.7)
-		var tr := forest.nearest(target.x, target.z, 3.0)
 		var rk := rocks.nearest(target.x, target.z, 6.0)
-		var free: bool = (tr.i < 0 or tr.d > 1.2 + forest.hs[tr.i] * 0.13) and (rk.i < 0 or rk.d > rk.rad * 1.5 + 0.6 or height > rocks.hs[rk.i] + 1.0)
-		if free and station.hit(Vector2(target.x, target.z), 0.6, p.y + height).is_empty() and rocks.probe(Vector3(target.x, p.y + height, target.z), 0.5) == Vector3.ZERO: break
+		if not ((rk.i < 0 or rk.d > rk.rad * 1.5 + 0.6 or height > rocks.hs[rk.i] + 1.0) and station.hit(Vector2(target.x, target.z), 0.6, p.y + height).is_empty() and rocks.probe(Vector3(target.x, p.y + height, target.z), 0.5) == Vector3.ZERO): continue
+		if not dur_vu: dur = q; dur_vu = true
+		var tr := forest.nearest(target.x, target.z, 3.0)
+		if tr.i < 0 or tr.d > 1.2 + forest.hs[tr.i] * 0.13: break
+	if not dur_vu: dur = 0.3
+	if snap: _serre = recul; _serre_t = 0.0
+	else:
+		_serre_t = 0.45 if recul < _serre - 0.02 else _serre_t - dt      # l'arbre passé, elle attend un peu avant de reculer : elle ne pompe pas d'un arbre à l'autre
+		var va := Vector2(p.x - _serre_p.x, p.z - _serre_p.z).length() / maxf(dt, 0.001)
+		if recul < _serre: _serre = lerpf(_serre, recul, 1.0 - exp(-lerpf(3.5, 1.1, smoothstep(3.0, 13.0, va)) * dt))
+		elif _serre_t <= 0.0: _serre = lerpf(_serre, recul, 1.0 - exp(-1.3 * dt))
+	_serre_p = p; recul = minf(_serre, dur)
+	target = p - back * dist * recul; height = haut * lerpf(0.62, 1.0, (recul - 0.3) / 0.7)
 	_pres = recul if snap else lerpf(_pres, recul, 1.0 - exp(-5.0 * dt))
 	# pente raide : la caméra prend de la hauteur et plonge vers le bas, on voit où l'on va tomber
 	var gr := (core.height(p.x - back.x * 5.0, p.z - back.z * 5.0) - core.height(p.x + back.x * 22.0, p.z + back.z * 22.0)) / 27.0
@@ -1118,6 +1128,9 @@ func _derriere(p: Vector3, back: Vector3, dist: float, height: float, dt: float,
 ## quelle part du recul voulu est libre de murs, 0 à 1
 var _cote := 0.0                       # de combien la caméra s'est écartée d'un mur (rad)
 var _pres := 1.0                       # à quel point elle s'est rapprochée, en douceur
+var _serre := 1.0                      # la même chose, pour les seuls arbres
+var _serre_t := 0.0
+var _serre_p := Vector3.ZERO
 var _sw_vu := false
 var _pose := true                      # à l'arrêt, sans avoir tourné sur place depuis
 func _recul(p: Vector3, back: Vector3, dist: float, height: float) -> float:
