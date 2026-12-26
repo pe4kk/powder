@@ -1,30 +1,45 @@
 #!/usr/bin/env python3
 """Relief et bords des parois : make_parois.py data   -> data/roche_relief.png et data/paroi_bord.png (paroi_bord à refaire dès que cliffs.bin change)
-roche_relief : un carré de 32 m qui se répète, la roche en bancs, cassée en blocs. Rouge : de combien elle avance (0 à 1) ; vert : un bruit doux ; bleu : creux et fissures, pour l'ombre.
+roche_relief : un carré de 32 m qui se répète, la roche en éclats de trois tailles, coupée de quelques bancs et fractures. Rouge : de combien elle avance (0 à 1) ; vert : un bruit doux ; bleu : creux et fissures, pour l'ombre.
 paroi_bord : tout le domaine, une mesure tous les 2 m : distance au bord libre le plus proche de la paroi, en mètres, (valeur * 10 - 2) ; négative dehors.
 Lus par la carte graphique (paroi.gdshaderinc) et par la physique (parois.gd) : ce qu'on voit est ce sur quoi on skie."""
-import sys, struct, numpy as np
+import sys, math, struct, numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
-D = sys.argv[1]; N, C = 256, 32.0; rng = np.random.default_rng(11)
+from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.interpolate import LinearNDInterpolator
+D = sys.argv[1]; N, C = 512, 32.0; rng = np.random.default_rng(11)
 def bruit(s, graine): a = gaussian_filter(np.random.default_rng(graine).standard_normal((N, N)), s, mode="wrap"); return a / a.std()
 u, v = np.meshgrid((np.arange(N) + .5) / N * C, (np.arange(N) + .5) / N * C)
-u = u + bruit(12, 1) * .30 + bruit(3, 2) * .05; v = v + bruit(20, 3) * .32 + bruit(3, 4) * .05
-def coupes(a, b):      # épaisseurs au hasard, qui font le tour du carré
-    l = []
-    while sum(l) < C: l.append(rng.uniform(a, b) * (0.55 if rng.random() < .3 else 1.0))
-    l = np.array(l) * C / sum(l); return np.concatenate([[0], np.cumsum(l)])
-r = np.zeros((N, N)); fente = np.zeros((N, N)); bancs = coupes(1.0, 3.6); kv = np.searchsorted(bancs, v % C, "right") - 1; kv = kv.clip(0, len(bancs) - 2); haut = np.diff(bancs); saut = rng.uniform(0, 1, len(haut)); saut = np.where(np.arange(len(haut)) % 2 == 0, .55 + .45 * saut, .5 * saut)
-for k in range(len(haut)):
-    m = kv == k; j = coupes(1.6, 6.5) if haut[k] > 1.2 else coupes(1.0, 3.5); ph = rng.uniform(0, C); w = (u + ph + (v - bancs[k]) * rng.uniform(-.35, .35)) % C; q = (np.searchsorted(j, w, "right") - 1).clip(0, len(j) - 2); nb = len(j) - 1
-    a, b = w - j[q], j[q + 1] - w; f = (v % C - bancs[k]) / haut[k]; large = j[q + 1] - j[q]
-    dec, pu, pv, casse = rng.uniform(-.30, .30, nb), rng.uniform(-.22, .22, nb), rng.uniform(-.30, .12, nb), rng.random(nb)
-    h = saut[k] + dec[q] + pu[q] * ((a - b) / large) + pv[q] * (f - .5)
-    coin = np.minimum(np.where(casse[q] < .5, a, b) / large, np.where(casse[q] % .5 < .25, f, 1 - f)); h -= np.clip(.22 - coin, 0, 1) * 1.6 * (casse[q] > .2)      # un angle parti
-    d = np.minimum(np.minimum(a, b), np.minimum(f, 1 - f) * haut[k] * 1.6); h -= .16 * np.clip(1 - d / .22, 0, 1); fente = np.where(m, np.clip(1 - d / .30, 0, 1), fente); r = np.where(m, h, r)
-r += bruit(5, 5) * .045 + bruit(1.5, 6) * .018; lo, hi = np.percentile(r, [.5, 99.5]); r = np.clip((r - lo) / (hi - lo), 0, 1)
-creux = np.clip(.5 + (r - gaussian_filter(r, 7, mode="wrap")) * 1.1 - fente * .35, 0, 1); doux = np.clip(.5 + bruit(9, 7) * .16 + bruit(24, 8) * .14 + bruit(3, 9) * .05, 0, 1)
-Image.fromarray((np.stack([r, doux, creux], 2) * 255 + .5).astype(np.uint8)).save(D + "/roche_relief.png"); print("relief : moyenne %.2f, écart type %.2f" % (r.mean(), r.std()))
+u = u + bruit(30, 1) * .25 + bruit(5, 2) * .05; v = v + bruit(40, 3) * .30 + bruit(5, 4) * .04
+def cailloux(nu, nv, biais, graine, p=3.0):
+    """éclats : le carré partagé en morceaux anguleux ; chacun est une petite face plane, avancée et inclinée à sa façon. Rend le numéro du morceau et la place dedans"""
+    g = np.random.default_rng(graine); U, V = u / C * nu, v / C * nv; i, j = np.floor(U).astype(int), np.floor(V).astype(int); a, b = g.uniform(.08, .92, (nv, nu)), g.uniform(.08, .92, (nv, nu)); m = np.full(U.shape, 1e9); k = np.zeros(U.shape, int); x, y = np.zeros(U.shape), np.zeros(U.shape)
+    for dj in (-2, -1, 0, 1, 2):
+        for di in (-2, -1, 0, 1, 2):
+            c, l = (i + di) % nu, (j + dj) % nv; du, dv = U - (i + di + a[l, c]), V - (j + dj + b[l, c]); d = np.abs(du + biais * dv) ** p + np.abs(dv - .25 * du) ** p; t = d < m; m[t] = d[t]; k[t] = (l * nu + c)[t]; x[t] = du[t]; y[t] = dv[t]
+    return k, x, y
+def eclats(nu, nv, biais, graine, saut, pente):
+    k, x, y = cailloux(nu, nv, biais, graine); g = np.random.default_rng(graine + 1); n = nu * nv; return (g.uniform(-1, 1, n) * saut)[k] + (g.uniform(-1, 1, n) * pente)[k] * x + (g.uniform(-1.3, .5, n) * pente)[k] * y
+def facettes(nu, nv, biais, graine):
+    """roche taillée : des points avancés au hasard, reliés par des faces planes ; de vraies arêtes, sans joints"""
+    g = np.random.default_rng(graine); x, y = np.meshgrid((np.arange(nu) + .5) / nu, (np.arange(nv) + .5) / nv); x = (x + g.uniform(-.42, .42, x.shape) / nu).ravel(); y = (y + g.uniform(-.42, .42, y.shape) / nv).ravel(); h = g.uniform(-1, 1, nu * nv)
+    P = np.concatenate([np.stack([x + a, y + b], 1) for a in (-1, 0, 1) for b in (-1, 0, 1)]); m = (np.abs(P - .5) < 1.0).all(1); e = np.array([1.0 * nu, 1.0 * nv]); q = (P[m] * e); q[:, 0] += biais * q[:, 1]
+    U, V = (u / C) % 1 * nu, (v / C) % 1 * nv; return LinearNDInterpolator(q, np.tile(h, 9)[m])(U + biais * V, V)
+# grands bancs, peu nombreux et inégaux : chacun avance vers le haut puis casse net ; v va vers le bas
+v0 = v + bruit(40, 21) * .40; haut = np.array([2.1, 6.4, 1.3, 4.7, 7.6, 2.6, 5.2, 2.1]); lim = np.concatenate([[0], np.cumsum(haut)]) * C / haut.sum(); kb = (np.searchsorted(lim, v0 % C, "right") - 1).clip(0, 7); f = (v0 % C - lim[kb]) / np.diff(lim)[kb]
+force = np.clip(.55 + bruit(22, 22) * .45, 0, 1)      # un banc s'efface par endroits
+r = np.array([.30, -.10, .36, .02, -.22, .28, -.04, .20])[kb] * force + (.5 - f) * .34 * force
+r += facettes(6, 9, .3, 31) * .40 + facettes(15, 24, -.4, 41) * .21 + facettes(44, 70, .3, 51) * .06
+r += eclats(5, 7, .4, 61, .15, .10)      # quelques morceaux partis d'un bloc
+r = gaussian_filter(r, 1.1, mode="wrap"); fente = np.zeros((N, N))      # (une marche d'un seul point ferait des pointillés) quelques longues fractures, presque droites, interrompues
+for a, b, ph, l in ((1, 2, 3., .035), (-1, 3, 11., .03), (3, -1, 7., .03)):
+    w = ((a * u + b * v + bruit(30, 60 + a + 5 * b) * .35 + ph) % C) / math.hypot(a, b); d = np.minimum(w, C / math.hypot(a, b) - w); fente = np.maximum(fente, np.clip(1 - d / (l * 2.2), 0, 1) * np.clip(bruit(34, 70 + a + 5 * b) * 1.2, 0, 1))
+r -= fente * .16; r += bruit(10, 5) * .035 + bruit(3, 6) * .012; lo, hi = np.percentile(r, [.05, 99.95]); r = np.clip((r - lo) / (hi - lo), 0, 1); r = .5 + (r - r.mean())
+r = r.clip(0, 1); creux = np.clip(.52 + (r - gaussian_filter(r, 14, mode="wrap")) * .9 + (r - gaussian_filter(r, 4, mode="wrap")) * .9 - fente * .3, 0, 1); doux = np.clip(.5 + bruit(18, 7) * .16 + bruit(48, 8) * .14 + bruit(6, 9) * .05, 0, 1)
+Image.fromarray((np.stack([r, doux, creux], 2) * 255 + .5).astype(np.uint8)).save(D + "/roche_relief.png")
+# les pentes de ce relief, calculées d'avance : une seule lecture par point de l'écran. Rouge et vert : pente en travers et vers le bas ; bleu : creux ; transparence : haut des grands bancs, où la neige tient
+pente = lambda a: np.clip((np.roll(r, -1, a) - np.roll(r, 1, a)) * N / C / 2 * 2.2, -1.5, 1.5) / 3 + .5
+q = gaussian_filter(r, 4, mode="wrap"); replat = np.clip((np.roll(q, -7, 0) - np.roll(q, 2, 0)) * 4, 0, 1); Image.fromarray((np.stack([pente(1), pente(0), creux, replat], 2) * 255 + .5).astype(np.uint8), "RGBA").save(D + "/roche_pente.png", optimize=True); print("relief : moyenne %.2f, écart type %.2f" % (r.mean(), r.std()))
 if "--relief" in sys.argv: sys.exit()
 b = open(D + "/cliffs.bin", "rb").read(); k, = struct.unpack_from("<I", b, 0); o = 4; P = []
 for i in range(k): n, = struct.unpack_from("<I", b, o); c = np.frombuffer(b, "<f4", 3, o + 4); P.append(np.frombuffer(b, "<f4", n * 3, o + 16).reshape(-1, 3) + c); o += 16 + n * 24

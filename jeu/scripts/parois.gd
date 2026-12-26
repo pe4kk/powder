@@ -3,8 +3,8 @@
 class_name Parois
 extends Node3D
 
-const FINS := [16, 8, 4]            # mailles par côté de triangle
-const PORTEE := [30.0, 80.0, 200.0]      # jusqu'où va chaque finesse (m) ; au-delà, les triangles nus
+const FINS := [12, 6, 3]            # mailles par côté de triangle
+const PORTEE := [24.0, 60.0, 140.0]      # jusqu'où va chaque finesse (m) ; au-delà, les triangles nus
 const CASES := [16.0, 16.0, 32.0]
 const PAS := 8.0
 const PARTS := 6                    # chaque finesse est coupée en parts autour de l'œil : la caméra laisse de côté celles qu'elle ne regarde pas
@@ -45,8 +45,8 @@ static func milieux(v: PackedVector3Array) -> PackedFloat32Array:
 ## finesses utiles selon la qualité ; 0 : aucune, les triangles nus
 func regle(k: float) -> void:
 	for i in 3: portee[i] = PORTEE[i] * (k if i > 0 else floorf(k))
-	for i in 3: mats[i].set_shader_parameter("plage", Vector2(portee[i - 1] if i > 0 else 0.0, portee[i])); mats[i].set_shader_parameter("nu", portee[2]); mats[i].set_shader_parameter("maillon", [0.0, 0.0, 1.0][i]); mats[i].set_shader_parameter("tuile_lod", [0.7, 1.7, 2.7][i])
-	_ou = Vector3(1e9, 0, 0); actif = k > 0.0; visible = actif
+	for i in 3: mats[i].set_shader_parameter("plage", Vector2(portee[i - 1] if i > 0 else 0.0, portee[i])); mats[i].set_shader_parameter("nu", portee[2]); mats[i].set_shader_parameter("maillon", [0.0, 0.0, 1.0][i]); mats[i].set_shader_parameter("tuile_lod", [1.7, 2.7, 3.7][i])
+	_ou = Vector2(1e9, 0); actif = k > 0.0; visible = actif
 
 ## triangle régulier de n mailles par côté ; UV : vers les deux voisins que la finesse suivante garde (0 : ce sommet y reste)
 func _carreau(n: int) -> ArrayMesh:
@@ -98,16 +98,21 @@ func _lit(u: float, v: float) -> Vector2:      # rouge et vert du relief, à cet
 func bord(x: float, z: float) -> float:
 	x = clampf((x + 2048.0) * 0.5 - 0.5, 0.0, 4094.9); z = clampf((z + 2048.0) * 0.5 - 0.5, 0.0, 4094.9); var i := int(x); var j := int(z); x -= i; z -= j; var o := j * 4096 + i
 	return lerpf(lerpf(_b[o], _b[o + 1], x), lerpf(_b[o + 4096], _b[o + 4097], x), z) / 25.5 - 2.0
-## de combien la roche dessinée dépasse son triangle à cet endroit (m, vers le haut) ; y : hauteur du triangle
+## de combien la roche dessinée dépasse son triangle à cet endroit (m, vers le haut) ; y : hauteur du triangle. La roche avance le long de la pente : on cherche le point du triangle qui arrive ici
 func relief(x: float, z: float, y: float) -> float:
-	var h := _hf.height(x, z); var n := Vector3(h - _hf.height(x + 6.0, z), 6.0, h - _hf.height(x, z + 6.0)).normalized()
+	var h := _hf.height(x, z); var n := Vector3(h - _hf.height(x + 6.0, z), 6.0, h - _hf.height(x, z + 6.0)).normalized(); var e := avance(x, y, z, n, h)
+	if n.y < 0.95: for k in 3: e = lerpf(e, avance(x - n.x * e, y + (1.0 - n.y * n.y) / n.y * e, z - n.z * e, n, h + (1.0 - n.y * n.y) / n.y * e), 0.7)
+	return e / maxf(n.y, 0.2)
+func avance(x: float, y: float, z: float, n: Vector3, h: float) -> float:      # pa_relief
 	var w := smoothstep(0.3, 0.7, n.x * n.x / (n.x * n.x + n.z * n.z + 1e-5)); var c := -y - x * 0.13 + z * 0.19
 	var g := Vector2.ZERO; var f := Vector2.ZERO
 	if w < 1.0: g += _lit(x / 113.0 + 0.3, c / 113.0 + 0.3) * (1.0 - w)
 	if w > 0.0: g += _lit((z + 11.0) / 113.0 + 0.3, c / 113.0 + 0.3) * w
-	c += (g.y - 0.5) * 6.0
+	c += (g.y - 0.5) * 2.5
 	if w < 1.0: f += _lit(x / 32.0, c / 32.0) * (1.0 - w)
 	if w > 0.0: f += _lit((z + 11.0) / 32.0, c / 32.0) * w
-	var raide := 1.0 - smoothstep(0.38, 0.62, n.y); var a := 0.4 + 7.0 * f.y * f.y
-	var v := ((f.x - 0.55) * lerpf(0.55, 1.10, raide) + (g.x - 0.5) * lerpf(0.60, 1.10, raide) + lerpf(-0.02, 0.10, raide) - 1.2 * (1.0 - smoothstep(-0.3, a, bord(x, z)))) / maxf(n.y, 0.34)
-	return v / (1.0 + maxf(v, 0.0) / 1.5)
+	var raide := 1.0 - smoothstep(0.45, 0.68, n.y); var a := 0.15 + 4.0 * f.y * f.y * n.y * n.y
+	var e := (f.x - 0.55) * lerpf(0.60, 1.55, raide) + (g.x - 0.5) * lerpf(0.60, 1.10, raide) + lerpf(0.06, 0.62, raide)
+	e = lerpf(e, 0.10 + maxf(e, 0.0), raide) + clampf((h - y) * n.y, 0.0, 0.6) * raide - 1.2 * (1.0 - smoothstep(-0.3 * n.y, a, bord(x, z)))
+	e += lerpf(-0.10, 0.05, smoothstep(-0.06, 0.06, e + (y - h) * n.y))
+	return e / (1.0 + e / (lerpf(1.5, 1.9, raide) * maxf(n.y, 0.34))) if e > 0.0 else e
