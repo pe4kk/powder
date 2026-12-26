@@ -1122,6 +1122,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 		eye += fwd * 0.12 * (1.0 - cos(_fp_off))                       # en arrière, penché par-dessus l'épaule : le pantalon sort du champ
 		var upv := bb.y.normalized()
 		var tilt := bb.x * (-v_lean * 0.3) * cos(_fp_off)
+		eye.y = maxf(eye.y, core.height(eye.x, eye.z) + 0.16)      # la tête dans la poudreuse, on voyait la montagne par en dessous
 		cam_pos = eye
 		camera.position = eye
 		var gz := fwd.rotated(Vector3.UP, look_off.x)

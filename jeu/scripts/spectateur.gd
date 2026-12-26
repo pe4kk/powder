@@ -55,7 +55,7 @@ func image(dt: float, snap := false) -> void:
 	nom.text = a.nom; nom.visible = not m.menu.visible and not m.map_view.visible; nom.reset_size(); nom.position = Vector2((m.ui.size.x - nom.size.x) * 0.5, m.ui.size.y - 64.0)
 	c.near = 0.04 if yeux else 0.3
 	if yeux:
-		var b := a.corps.global_transform.basis.orthonormalized(); var oeil := a.corps.eye_position() + b.z * 0.12; c.position = oeil
+		var b := a.corps.global_transform.basis.orthonormalized(); var oeil := a.corps.eye_position() + b.z * 0.12; oeil.y = maxf(oeil.y, m.core.height(oeil.x, oeil.z) + 0.16); c.position = oeil
 		var plat := Vector3(b.z.x, 0, b.z.z); var h := b.y.lerp(Vector3.UP, 0.6).normalized() if b.y.y > 0.3 else b.y
 		if plat.length() < 0.05: h = b.y
 		c.look_at(oeil + b.z.rotated(Vector3.UP, m.look_off.x) * 10.0 - b.y * (4.0 - m.look_off.y * 9.0), h); c.fov = 86.0 + minf(8.0, sp * 0.25)
