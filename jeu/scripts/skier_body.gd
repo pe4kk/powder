@@ -224,6 +224,10 @@ func _materiel() -> void:
 				r = simple[cle]
 			elif nm == "mat_v" and String(o.get_meta("piece")).get_slice("_", 0) in ["Chaussure", "Tige"]:      # coque noire et satinée : au soleil, la chaussure paraissait grise sous le pantalon
 				mt = mt.duplicate(); mt.albedo_color = Color(0.62, 0.62, 0.64); mt.roughness = 0.5; r = mt
+			if compact and (nm in ["metal_v", "ski_dessus"] or nm == "mat_v" and String(o.get_meta("piece")).begins_with("Ski")):      # le reflet du ciel n'est pas calculé (main.gd, _quality) : une part de sa clarté est rendue ici, sinon l'acier et le dessus des skis noircissent
+				mt = mt.duplicate(); r = mt
+				if nm == "metal_v": mt.metallic = 0.35
+				else: mt.emission_enabled = true; mt.emission = Color(0.165, 0.165, 0.17)
 			o.set_surface_override_material(f, r); o.set_meta("mat%d" % f, r)
 
 # ------------------------------------------------------------------ doigts : poing fermé
@@ -304,9 +308,11 @@ func set_first_person(on: bool) -> void:
 ## Très légère : à chaque mouvement, tous les points du corps sont déplacés un par un, même quand on n'en dessine qu'une version simple (20 000 triangles sur 200 000).
 ## Les mêmes versions simples, sans les points qui ne servent qu'à moins d'un mètre et demi de l'œil : même image, dix fois moins de points à déplacer.
 static var compact := false
+var _allege := false
 static var _reduits := {}
 func leger(on: bool) -> void:
-	compact = on
+	compact = on; _lens.set_shader_parameter("mat", 0.6 if on else 0.0)
+	if on != _allege: _allege = on; _materiel()
 	for mi in meshes:
 		if not mi.has_meta("plein"): mi.set_meta("plein", mi.mesh)
 		var m: Mesh = _reduit(mi.get_meta("plein")) if on else mi.get_meta("plein")

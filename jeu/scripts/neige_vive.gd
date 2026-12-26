@@ -62,9 +62,9 @@ func regle(par_metre: int, ombres: bool) -> void:
 	if par_metre == _maille: return
 	_maille = par_metre; var l := PackedFloat32Array()      # lignes de la grille, les mêmes dans les deux sens
 	if par_metre > 6: for i in COTE * par_metre + 1: l.append(i / float(par_metre) - COTE * 0.5)
-	else:      # Très légère : fine seulement au milieu, où passent les skis ; deux fois plus large au bord, où la trace s'en va : moitié moins de sommets
-		for i in 65: var x := i / 6.0 - 32 / 6.0; if absf(x) < 4.01: l.append(x)
-		for i in range(1, 10): l.append(4.0 + i / 3.0); l.insert(0, -4.0 - i / 3.0)
+	else:      # Très légère : fine seulement au milieu, où passent les skis ; deux fois plus large au bord, où la trace s'en va : presque moitié moins de triangles
+		for i in 65: var x := i / 6.0 - 32 / 6.0; if absf(x) < 5.01: l.append(x)
+		for i in range(1, 7): l.append(5.0 + i / 3.0); l.insert(0, -5.0 - i / 3.0)
 		l.append(COTE * 0.5); l.insert(0, -COTE * 0.5)
 	var n := l.size() - 1; var v := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array(); v.resize((n + 1) * (n + 1)); nn.resize(v.size()); nn.fill(Vector3.UP); ix.resize(n * n * 6); var q := 0
 	for j in n + 1: for i in n + 1: v[j * (n + 1) + i] = Vector3(l[i], 0, l[j])
