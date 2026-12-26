@@ -10,15 +10,19 @@ const PATINE := 0.95             # vitesse d'un pas glissé dans la file (m/s)
 const RECUL := 0.30              # en déchaussant, il finit 30 cm derrière sa place
 const PORTEE := 380.0            # au-delà, personne (raccourci avec le décor, voir _ech)
 const FONDU := 1.4               # secondes pour apparaître ou s'effacer, quand il le faut sous les yeux du joueur
+const SURF_RECUL := 0.36         # un snowboardeur finit 36 cm côté talons, un quart de tour plus loin (tools/bake_surf.gd)
 static var clips := {}           # nom -> [première ligne, images, durée]
-static var _mod: Array = []
-static var _mats: Array[ShaderMaterial] = []
-static var _fondus: Array[ShaderMaterial] = []
+static var clips_surf := {}      # ceux des snowboardeurs (data/surf_mouv.bin) : mêmes noms, et assis_neige
+static var _mod := [[], [], []]     # skieur, snowboardeur regular, goofy : trois maillages chacun
+static var _mats := [[], [], []]
+static var _fondus := [[], [], []]
 
 class Un:
 	var n: MeshInstance3D
 	var pieces: Array = []       # ses trois maillages
 	var i := 0                   # tenue
+	var surf := 0                # snowboardeur : 1 regular, 2 goofy
+	var assis := false           # il souffle assis dans la neige
 	var id := 0
 	var etat := "la"             # la, marche, arret, patine, attend, dechausse, siege, souffle, tombe
 	var t := 0.0
@@ -103,21 +107,21 @@ func _init(c: Crowd) -> void:
 	for i in gens.files.size(): var q: Array = gens.files[i].place[0]; _specs.append([Vector2(q[0], q[1]), "file", i, []]); _files[i] = []
 	for s in _specs: k += 1; s.append(k)
 	for q in 3:                                              # les matières jamais vues au départ prêtes d'avance : pas d'à-coup la première fois
-		var mi := MeshInstance3D.new(); mi.mesh = (Crowd._models if q == 0 else _mod)[2]; mi.material_override = [Crowd.fondus()[2], _fondus[2], null][q]; mi.position = Vector3(0, -500, 0); mi.scale = Vector3.ONE * 0.01; mi.ignore_occlusion_culling = true; mi.extra_cull_margin = 16000.0
+		var mi := MeshInstance3D.new(); mi.mesh = (Crowd.corps_de(0) if q == 0 else _mod[0])[2]; mi.material_override = [Crowd.fondus()[2], _fondus[0][2], null][q]; mi.position = Vector3(0, -500, 0); mi.scale = Vector3.ONE * 0.01; mi.ignore_occlusion_culling = true; mi.extra_cull_margin = 16000.0
 		if q < 2: mi.set_instance_shader_parameter("fondu", 0.5)
 		_prets.append(mi); add_child(mi)
 var _prets := []
 
 static func charge() -> void:
-	if not _mod.is_empty(): return
-	var f := FileAccess.open("res://data/passants.bin", FileAccess.READ); var skin := []
+	if _mod[0].is_empty(): _charge("res://data/passants.bin", clips, [0]); _charge("res://data/surf_mouv.bin", clips_surf, [1, 2])
+static func _charge(nom: String, l: Dictionary, sortes: Array) -> void:
+	var f := FileAccess.open(nom, FileAccess.READ); var skin := []
 	for q in f.get_32(): var n := f.get_32(); skin.append([f.get_buffer(n * 4), f.get_buffer(n * 4)])
 	var w := f.get_32(); var h := f.get_32(); var tex := ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RGBAH, f.get_buffer(w * h * 8))); var j: Dictionary = JSON.parse_string(f.get_buffer(f.get_32()).get_string_from_utf8())
-	for c in j.clips: clips[c.nom] = [float(c.ligne), float(c.images), float(c.duree)]
-	_mod = Crowd.load_models(skin)
-	for q in _mod.size():
-		var m: ShaderMaterial = _mod[q].surface_get_material(0); m.set_shader_parameter("mouv", tex); m.set_shader_parameter("cou", Vector3(j.cou[0], j.cou[1], j.cou[2])); m.set_shader_parameter("nos", 4 if q == 0 else 2)
-		var d: ShaderMaterial = m.duplicate(); d.shader = load("res://shaders/passants_fondu.gdshader"); _mats.append(m); _fondus.append(d)
+	for c in j.clips: l[c.nom] = [float(c.ligne), float(c.images), float(c.duree)]
+	for e in sortes: _mod[e] = Crowd.load_models(skin, e); for q in 3:
+		var m: ShaderMaterial = _mod[e][q].surface_get_material(0); m.set_shader_parameter("mouv", tex); m.set_shader_parameter("cou", Vector3(j.cou[0], j.cou[1], j.cou[2])); m.set_shader_parameter("nos", 4 if q == 0 else 2)
+		var d: ShaderMaterial = m.duplicate(); d.shader = load("res://shaders/passants_fondu.gdshader"); _mats[e].append(m); _fondus[e].append(d)
 
 ## data/gens.json ; rien du tout avant le premier passage de tools/place_gens.gd
 static func donnees() -> Dictionary:
@@ -133,12 +137,12 @@ static func _cumul(p: PackedVector2Array, tour: bool) -> PackedFloat32Array:
 func _ech() -> float: return crowd.who[0].n.visibility_range_end / Crowd.NEAR      # la qualité raccourcit les distances d'affichage (Aisance.reach)
 func portee() -> float: return PORTEE * _ech()
 
-func cree(i: int, pos: Vector3, yaw: float, clip: String, sec := false) -> Un:
+func cree(i: int, pos: Vector3, yaw: float, clip: String, sec := false, surf := 0) -> Un:
 	if i >= 24:                                              # pas deux fois la même tenue côte à côte
 		var pris := {}
 		for o in actifs: if o.pos.distance_squared_to(pos) < 400.0: pris[(o.i * 5 + o.i / 11) % Crowd.DRESS.size()] = 1
 		for k in 11: if not pris.has(((i + k) * 5 + (i + k) / 11) % Crowd.DRESS.size()): i += k; break
-	var u := Un.new(); u.i = i; _n += 1; u.id = crowd.nouveau(); u.n = Crowd.figure(i, 12.0, 40.0, PORTEE + 40.0, _mod); u.pieces = [u.n] + u.n.get_children(); var e := _ech()
+	var u := Un.new(); u.i = i; u.surf = surf; _n += 1; u.id = crowd.nouveau(); u.n = Crowd.figure(i, 12.0, 40.0, PORTEE + 40.0, _mod[surf], surf); u.pieces = [u.n] + u.n.get_children(); var e := _ech()
 	for q: MeshInstance3D in u.pieces: q.set_meta("fin", Vector2(q.visibility_range_begin, q.visibility_range_end)); q.visibility_range_begin *= e; q.visibility_range_end *= e
 	u.size = 0.70 if i % 9 == 4 else 0.94 + 0.03 * (i * 7 % 5); u.pos = pos; u.yaw = yaw; u.cap = yaw; u.chez = Vector2(pos.x, pos.z); u.curieux = i % 4 != 3; add_child(u.n); actifs.append(u); joue(u, clip, 0.0)
 	if not sec and crowd.vu(pos): u.f = 0.0; _voile(u)
@@ -150,6 +154,9 @@ func _ote(u: Un) -> void:
 	u.n.queue_free(); actifs.erase(u)
 	if u.spec != null: u.spec[3].erase(u)
 
+static func _clip(u: Un, nom: String) -> Array: return clips[nom] if u.surf == 0 else clips_surf[nom if clips_surf.has(nom) else ("marche_porte" if nom == "marche" else "debout_porte")]
+## comment il attend, skis ou planche aux pieds
+func _repos(u: Un) -> String: return "assis_neige" if u.assis and u.file < 0 and u.file_v < 0 else "debout_skis"
 func _met(u: Un, k: String, v) -> void: for q: MeshInstance3D in u.pieces: q.set_instance_shader_parameter(k, v)
 
 ## change de mouvement en douceur ; phase < 0 : au hasard ; tours : durée d'un tour (0 : celle du mouvement, négative : à l'envers)
@@ -157,7 +164,7 @@ func joue(u: Un, nom: String, fondu := 0.35, phase := -1.0, duree := 0.0) -> voi
 	u.calme = false
 	if u.clip == nom and duree == 0.0: return
 	if u.dmele != 0.0: u.a = u.b; u.dmele = 0.0      # le précédent n'était pas fini : on part de lui
-	var c: Array = clips[nom]; var d: float = duree if duree != 0.0 else c[2]; var v := Vector4(c[0], c[1], d, fposmod((_rng.randf() if phase < 0.0 else phase) - heure / d, 1.0))
+	var c := _clip(u, nom); var d: float = duree if duree != 0.0 else c[2]; var v := Vector4(c[0], c[1], d, fposmod((_rng.randf() if phase < 0.0 else phase) - heure / d, 1.0))
 	u.clip = nom
 	if fondu <= 0.0: u.a = v; u.mele = 0.0; _met(u, "clip_a", u.a)
 	else: _met(u, "clip_a", u.a); u.b = v; u.mele = 0.0; u.dmele = 1.0 / fondu; _met(u, "clip_b", v)
@@ -168,7 +175,7 @@ func _geste(u: Un) -> void: _met(u, "geste", Vector4(smoothstep(0.0, 1.0, u.mele
 ## matière à trame, seulement le temps d'apparaître ou de s'effacer
 func _voile(u: Un) -> void:
 	var on := u.f < 1.0
-	for q in 3: (u.pieces[q] as MeshInstance3D).material_override = _fondus[q] if on else null
+	for q in 3: (u.pieces[q] as MeshInstance3D).material_override = _fondus[u.surf][q] if on else null
 	if on: _met(u, "fondu", u.f)
 
 func _sol(u: Un, x: float, z: float) -> float: return _sol_quai(x, z) if u.file >= 0 and crowd.solids != null else hf.height(x, z)
@@ -223,7 +230,7 @@ func _installe(s: Array, coupe: bool) -> void:
 		"boucle":
 			var b: Dictionary = s[2]; var L: float = b.c[-1]
 			for i in int(b.n):
-				var u := cree(24 + s[4] * 3 + 4 * i, Vector3.ZERO, 0.0, "marche_porte" if b.porte == 1 and i == 0 else "marche", true); u.spec = s; u.porte = b.porte == 1 and i == 0; u.pts = b.p; u.cum = b.c; u.tour = true; u.etat = "marche"; u.allure = 0.98 + 0.05 * (s[4] % 4); u.v = u.allure; u.s = fposmod(heure * u.allure + s[4] * 17.0 + L * i / b.n, L); u.halte = _rng.randf_range(6.0, 40.0)
+				var u := cree(24 + s[4] * 3 + 4 * i, Vector3.ZERO, 0.0, "marche_porte" if b.porte == 1 and i == 0 else "marche", true, Crowd.surfeur(s[4]) if b.porte == 1 and i == 0 else 0); u.spec = s; u.porte = b.porte == 1 and i == 0; u.pts = b.p; u.cum = b.c; u.tour = true; u.etat = "marche"; u.allure = 0.98 + 0.05 * (s[4] % 4); u.v = u.allure; u.s = fposmod(heure * u.allure + s[4] * 17.0 + L * i / b.n, L); u.halte = _rng.randf_range(6.0, 40.0)
 				_suit(u, 0.0); joue(u, u.clip, 0.0, -1.0, clips[u.clip][2] * 0.0 + PAS * u.size / u.v); s[3].append(u); _pose(u)
 				if not coupe and crowd.vu(u.pos): u.f = 0.0; _voile(u)
 		"file":
@@ -231,9 +238,9 @@ func _installe(s: Array, coupe: bool) -> void:
 			for i in range(_files[s[2]].size(), mini(maxi(n, _files[s[2]].size() + 1), gens.files[s[2]].place.size())):
 				var q: Array = gens.files[s[2]].place[i]
 				if not coupe and occupe(_la(q), 1.2): break
-				var u := cree(24 + s[4] * 3 + 4 * (_n % 5), _la(q), q[2], "debout_skis", coupe); u.spec = s; u.skis = true; u.file = s[2]; u.rang = i; u.etat = "attend"; u.pos.y = _sol(u, u.pos.x, u.pos.z); _files[s[2]].append(u); s[3].append(u); _pose(u)
+				var u := cree(24 + s[4] * 3 + 4 * (_n % 5), _la(q), q[2], "debout_skis", coupe, Crowd.surfeur(s[4] * 5 + _n)); u.spec = s; u.skis = true; u.file = s[2]; u.rang = i; u.etat = "attend"; u.pos.y = _sol(u, u.pos.x, u.pos.z); _files[s[2]].append(u); s[3].append(u); _pose(u)
 		_:
-			var q: Array = s[2]; var assis: bool = s[1] == "assis"; var u := cree(24 + s[4] * 3, _la(q), q[2], (["assis", "assis_boit"][int(q[4])] if assis else s[1]), coupe); u.fixe = "assis" if assis else s[1]; u.spec = s; u.skis = not assis; s[3].append(u)
+			var q: Array = s[2]; var assis: bool = s[1] == "assis"; var u := cree(24 + s[4] * 3, _la(q), q[2], (["assis", "assis_boit"][int(q[4])] if assis else s[1]), coupe, Crowd.surfeur(s[4]) if s[1] == "debout_skis" else 0); u.fixe = "assis" if assis else s[1]; u.spec = s; u.skis = not assis; s[3].append(u)
 			if assis: u.pos.y = q[3] + 0.02; u.size = 1.0
 			_pose(u)
 func _la(q: Array) -> Vector3: return Vector3(q[0], hf.height(q[0], q[1]) - 0.01, q[1])
@@ -242,7 +249,7 @@ func _la(q: Array) -> Vector3: return Vector3(q[0], hf.height(q[0], q[1]) - 0.01
 func update(dt: float, me: Vector3, coupe: bool) -> void:
 	station.avance = dt                                      # les sièges seront dessinés à cet instant-là
 	heure += dt; _tour += 1; _elan = (me - _me) / dt if dt > 0.0 and me.distance_squared_to(_me) < 9.0 else Vector3.ZERO; _me = me
-	for q in 3: _mats[q].set_shader_parameter("heure", heure); _fondus[q].set_shader_parameter("heure", heure)
+	for e in 3: for q in 3: _mats[e][q].set_shader_parameter("heure", heure); _fondus[e][q].set_shader_parameter("heure", heure)
 	if not _prets.is_empty() and _tour > 30: for q in _prets: q.queue_free()
 	if _tour > 30: _prets = []
 	if coupe: for u: Un in actifs.duplicate(): if u.pos.distance_to(me) > portee() + 2.0 or u.spec == null: _ote(u)
@@ -289,12 +296,14 @@ func _vit(u: Un, dt: float, me: Vector3, d2: float) -> void:
 			if u.t > u.halte: _repart(u)
 		"patine": _patine(u, dt)
 		"dechausse":
-			if u.t >= clips.dechausse[2] - 0.03:
-				u.pos -= Vector3(sin(u.yaw), 0, cos(u.yaw)) * RECUL * u.size; u.pos.y = hf.height(u.pos.x, u.pos.z) - 0.01; u.skis = false; u.porte = true
+			if u.t >= _clip(u, "dechausse")[2] - 0.03:
+				if u.surf > 0: var st := 1.0 if u.surf == 1 else -1.0; u.pos += Vector3(cos(u.yaw), 0, -sin(u.yaw)) * st * SURF_RECUL * u.size; u.yaw -= st * PI / 2.0; u.cap = u.yaw
+				else: u.pos -= Vector3(sin(u.yaw), 0, cos(u.yaw)) * RECUL * u.size
+				u.pos.y = hf.height(u.pos.x, u.pos.z) - 0.01; u.skis = false; u.porte = true
 				u.dmele = 0.0; u.clip = ""; joue(u, "debout_porte", 0.0, 0.0); _pose(u); u.etat = "arret"; u.t = 0.0; u.halte = 1.2; u.tour = true
 		"siege": _monte(u, dt)
 		"souffle":
-			if u.skieur != null and u.t > u.halte and u.clip != "droit": joue(u, "droit", 0.5, 0.0)
+			if u.skieur != null and u.t > u.halte and u.clip != "droit": joue(u, "droit", 1.0 if u.assis else 0.5, 0.0)
 			if u.clip == "droit" and u.dmele == 0.0 and u.skieur != null: crowd.rends(u)
 		"tombe": _tombe(u, dt)
 
@@ -354,7 +363,7 @@ func _cause(u: Un) -> void:
 func _regarde(u: Un, dt: float, me: Vector3, d2: float) -> void:
 	var a := 0.0
 	if d2 < 110.0 and u.curieux and u.etat != "dechausse" and u.etat != "tombe" and u.clip != "chausse":
-		a = wrapf(atan2(me.x - u.pos.x, me.z - u.pos.z) - u.yaw, -PI, PI)
+		a = wrapf(atan2(me.x - u.pos.x, me.z - u.pos.z) - u.yaw + (0.0 if u.clip != "assis_neige" else PI / 2.0 if u.surf == 1 else -PI / 2.0), -PI, PI)
 		a = 0.0 if absf(a) > 2.1 else clampf(a, -1.05, 1.05) * smoothstep(110.0, 60.0, d2)
 	u.tete_v += ((a - u.tete) * 42.0 - u.tete_v * 12.0) * minf(dt, 0.05); var av := u.tete; u.tete += u.tete_v * minf(dt, 0.05)
 	if a == 0.0 and absf(u.tete) < 0.003: u.tete = 0.0; u.tete_v = 0.0
@@ -452,8 +461,8 @@ func _patine(u: Un, dt: float) -> void:
 		if station.abscisse(u.ligne, u.siege, s) >= s and u.t > 0.5:
 			if L - u.s < 0.5: u.etat = "siege"; u.t = 0.0; u.vel = Vector3.ZERO; joue(u, "siege", 0.3); u.ligne.get_or_add("pris", {})[u.siege] = u.px; u.set_meta("de", u.n.transform); return
 			u.siege = -1; _files[u.file].push_front(u)      # raté : il attend le suivant
-	if u.s >= L - 0.02 and absf(wrapf(u.cap - u.yaw, -PI, PI)) < 0.1 and u.siege < 0: u.etat = "attend" if u.file >= 0 else "souffle"; u.t = 0.0; u.vel = Vector3.ZERO; joue(u, "debout_skis", 0.5)
-	elif u.s >= L - 0.02 and u.clip == "patine": joue(u, "debout_skis", 0.4)
+	if u.s >= L - 0.02 and absf(wrapf(u.cap - u.yaw, -PI, PI)) < 0.1 and u.siege < 0: u.etat = "attend" if u.file >= 0 else "souffle"; u.t = 0.0; u.vel = Vector3.ZERO; joue(u, _repos(u), 0.5 if not u.assis else 0.9)
+	elif u.s >= L - 0.02 and u.clip == "patine": joue(u, _repos(u), 0.4)
 
 ## assis, il monte avec le siège ; loin d'ici, il n'est plus notre affaire
 func _monte(u: Un, _dt: float) -> void:
@@ -465,20 +474,20 @@ func _monte(u: Un, _dt: float) -> void:
 # ------------------------------------------------------------------ arrivée des skieurs
 ## un skieur est au bout de son chemin : il devient un des nôtres, à la même place, dans la même pose
 func accueille(w, but: String, id) -> Un:
-	var u := cree(w.i, w.pos, w.yaw, "droit", true); u.id = w.cle; u.size = w.size; u.skis = true; u.f = w.f; u.but = 1.0; if u.f < 1.0: _voile(u)
+	var u := cree(w.i, w.pos, w.yaw, "droit", true, w.surf); u.id = w.cle; u.size = w.size; u.skis = true; u.assis = w.surf > 0 and w.i % 2 == 0; u.f = w.f; u.but = 1.0; if u.f < 1.0: _voile(u)
 	match but:
 		"file":
 			var q: Array = _files[int(id)]; var f: Dictionary = gens.files[int(id)]
 			if (q.size() < f.place.size() and not _specs.filter(func(s): return s[1] == "file" and s[2] == int(id))[0][3].is_empty() or q.is_empty()) and _degage(u.pos, _la(f.place[-1])): u.file = int(id); u.rang = -1; q.append(u); u.etat = "attend"; u.t = 0.0; joue(u, "debout_skis", 0.5)
 			else: u.etat = "souffle"; u.halte = 1e9; u.file_v = int(id); joue(u, "debout_skis", 0.6)
 		"pied" when not occupe(w.pos, 1.0, u): var b: Dictionary = gens.boucles[int(id[0])]; u.pts = b.p; u.cum = b.c; u.s = b.c[int(id[1])]; u.tour = true; u.allure = 1.0; u.etat = "dechausse"; u.t = 0.0; joue(u, "dechausse", 0.4, 0.0)
-		_: u.etat = "souffle"; u.halte = 1e9; joue(u, "debout_skis", 0.6)
+		_: u.etat = "souffle"; u.halte = 1e9; joue(u, _repos(u), 1.0 if u.assis else 0.6)
 	if u.etat == "souffle": _pousse(u)
 	_pose(u); return u
 
 ## il s'arrête au bord de la piste, puis repartira
 func souffle(w, sec: float) -> void:
-	var u := cree(w.i, w.pos, w.yaw, "droit", true); u.id = w.cle; u.size = w.size; u.skis = true; u.skieur = w; w.arret = u; u.etat = "souffle"; u.halte = sec; joue(u, "debout_skis", 0.6); u.f = w.f; if u.f < 1.0: _voile(u)
+	var u := cree(w.i, w.pos, w.yaw, "droit", true, w.surf); u.id = w.cle; u.size = w.size; u.skis = true; u.assis = w.surf > 0; u.skieur = w; w.arret = u; u.etat = "souffle"; u.halte = sec * (1.6 if u.assis else 1.0); joue(u, _repos(u), 1.0 if u.assis else 0.6); u.f = w.f; if u.f < 1.0: _voile(u)
 	_pousse(u); _pose(u)
 
 ## quelqu'un (d'autre) à moins de r ?
@@ -535,5 +544,5 @@ func _tombe(u: Un, dt: float) -> void:
 	if out < 1.0: return
 	u.vel = Vector3.ZERO; u.t = 0.0; u.cap = u.yaw; u.chez = Vector2(u.pos.x, u.pos.z)
 	if not u.pts.is_empty() and not u.skis: u.etat = "arret"; u.halte = 1.5; joue(u, "debout_porte" if u.porte else "debout", 0.4)
-	elif u.skis: u.etat = "souffle"; u.halte = 1e9; joue(u, "debout_skis", 0.5)
+	elif u.skis: u.etat = "souffle"; u.halte = 1e9; joue(u, _repos(u), 0.5)
 	else: u.etat = "la"; u.fixe = "seul"; joue(u, "debout", 0.5)

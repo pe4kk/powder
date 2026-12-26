@@ -1270,6 +1270,8 @@ func _traces_foule() -> void:
 		var w := crowd.who[i]; var v := Vector3(w.vel.x, 0, w.vel.z)
 		if w.path < 0 or not w.n.visible or w.fall > 0.0 or v.length() < 0.8 or w.pos.distance_squared_to(skier.pos) > 90000.0: traces_foule.reset(i); continue
 		var x := w.n.global_basis.x; x = Vector3(x.x, 0, x.z).normalized(); var pts := []
+		if w.surf > 0:      # une planche : un seul sillon, large à plat, plus fin et décalé sur la carre
+			var q: Vector3 = w.pos - x * 0.10 * w.lean * w.size; q.y = core.height(q.x, q.z); traces_foule.add([q], x, (0.27 - 0.12 * absf(w.lean)) * w.size, _trait(mask.piste(w.pos.x, w.pos.z), 0.0, 0.0).y, i); continue
 		for k in 2: var q: Vector3 = w.pos + x * (0.11 - 0.22 * k) * w.size; q.y = core.height(q.x, q.z); pts.append(q)
 		var t := _trait(mask.piste(w.pos.x, w.pos.z), absf(w.lean) * 0.05, 0.0); traces_foule.add(pts, x, t.x * w.size, t.y, i)
 

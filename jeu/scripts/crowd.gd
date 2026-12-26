@@ -1,11 +1,13 @@
 ## Autres skieurs : descendent les vraies pistes autour du joueur en enchaînant des virages. Au bout d'une piste ils prennent la suivante, ou vont jusqu'à la file d'une remontée ou au pied des
 ## maisons (data/gens.json, tools/place_gens.gd) ; parfois ils soufflent au bord. Arrêtés, ils passent à passants.gd. Personne n'apparaît ni ne disparaît sous les yeux du joueur (vu) ; sinon, en fondu.
+## Un sur cinq est un snowboardeur (SURF, data/surf.bin) : même place dans la foule, autre corps, virages plus ronds et plus larges, une seule trace, et il s'assoit dans la neige pour souffler.
 class_name Crowd
 extends Node3D
 
 const COUNT := 24
 # skieurs en même temps autour du joueur, au plus, par couleur de piste : du monde sur les vertes et bleues, peu sur les rouges, presque personne sur les noires
 const MOST := {"novice": 24, "easy": 24, "intermediate": 8, "advanced": 2, "expert": 2, "freeride": 2}
+const SURF := {2: 1, 7: 2, 11: 1, 15: 1, 22: 2}      # numéro du skieur -> 1 regular (pied gauche devant), 2 goofy
 var few := 1.0              # part de ce monde-là (qualité)
 var hf: HeightField
 var paths: Array[Path] = []
@@ -27,6 +29,7 @@ class Path:
 ## un skieur
 class One:
 	var i := 0
+	var surf := 0                    # snowboardeur : 1 regular, 2 goofy
 	var cle := 0                     # change à chaque nouvelle personne
 	var f := 1.0                     # part visible, et ce qu'elle doit devenir
 	var but := 1.0
@@ -97,7 +100,7 @@ func _init(features: Dictionary, h: HeightField, mask: Mask, station: Station) -
 			t.lim.resize(int(t.len / 4.0) + 3); t.lim.fill(Vector2.INF); t.narrow = t.lim.duplicate()
 	_suites()
 	for i in COUNT:
-		var w := One.new(); w.i = i; w.cle = nouveau(); w.halte = _rng.randf_range(10.0, 90.0); w.size = 0.70 if i % 8 == 4 else 0.94 + 0.03 * (i * 7 % 5); w.n = figure(i); add_child(w.n); who.append(w)
+		var w := One.new(); w.i = i; w.surf = SURF.get(i, 0); w.cle = nouveau(); w.halte = _rng.randf_range(10.0, 90.0); w.size = 0.70 if i % 8 == 4 else 0.94 + 0.03 * (i * 7 % 5); w.n = figure(i, NEAR, MID, 900.0, [], w.surf); add_child(w.n); who.append(w)
 	passants = Passants.new(self); add_child(passants)
 
 func nouveau() -> int: _cles += 1; return _cles
@@ -121,12 +124,17 @@ const MID := 60.0
 # tenues choisies pour aller ensemble (veste, pantalon, liseré, casque) ; le rouge vif est réservé au joueur
 const DRESS := ["c4531a 23262d e9e4d8 e9e4d8", "1f4a86 c9a24b e8b63a 1b1d22", "e0a11f 2c3a52 24272e e9e4d8", "17786b 1d2026 e98a3a 17786b", "7a2f63 d9d4c8 e8a9c0 2a2230", "2d7ea3 262a33 f0ede4 e0a11f",
 	"e6dfcd 3b5a45 c4531a 3b5a45", "49505a 14161a 7fd0c8 7fd0c8", "8fb23c 2b3138 1d2026 e9e4d8", "24304f 7d2e2a dfb34a dfb34a", "d8765a 4a4f5a f3e9da 24304f"]
-static var _models: Array = []
+static var _corps := [[], [], []]      # skieur, snowboardeur regular, goofy : trois maillages chacun
+static func corps_de(surf: int) -> Array:
+	if _corps[surf].is_empty(): _corps[surf] = load_models([], surf)
+	return _corps[surf]
+## un snowboardeur sur cinq, un tiers en goofy : pour les gens de passants.gd, tiré de leur numéro
+static func surfeur(n: int) -> int: var h := absi(hash(n * 7919 + 13)); return 0 if h % 5 != 0 else (2 if h / 5 % 3 == 0 else 1)
 ## un skieur habillé : maillage fin de près, moyen, puis silhouette au loin (enfants du premier)
-static func figure(i: int, near := NEAR, mid := MID, far := 900.0, corps: Array = []) -> MeshInstance3D:
-	if _models.is_empty(): _models = load_models()
-	if corps.is_empty(): corps = _models
+static func figure(i: int, near := NEAR, mid := MID, far := 900.0, corps: Array = [], surf := 0) -> MeshInstance3D:
+	if corps.is_empty(): corps = corps_de(surf)
 	var col := Array(String(DRESS[(i * 5 + i / 11) % DRESS.size()]).split(" ")).map(func(h): return Color(h)); col[0].a = 1.0 if i % 4 == 1 or i % 7 == 3 else 0.0; col[1].a = 1.0 if i % 5 == 2 or i % 3 == 1 else 0.0
+	if surf > 0 and i % 2 == 1: col[3].a = 0.0      # bonnet
 	var out: MeshInstance3D = null
 	for k in 3:
 		var mi := MeshInstance3D.new(); mi.mesh = corps[k]
@@ -136,35 +144,34 @@ static func figure(i: int, near := NEAR, mid := MID, far := 900.0, corps: Array 
 		else: out.add_child(mi)
 	return out
 
-## penche un skieur, à tous ses niveaux de détail : -1 à droite, 1 à gauche
+## penche un skieur, à tous ses niveaux de détail : -1 à gauche, 1 à droite
 static func bend(n: MeshInstance3D, k: float) -> void:
 	n.set_instance_shader_parameter("lean", k)
 	for c in n.get_children(): (c as MeshInstance3D).set_instance_shader_parameter("lean", k)
 
-static func model() -> Mesh:
-	if _models.is_empty(): _models = load_models()
-	return _models[1]
+static func model() -> Mesh: return corps_de(0)[1]
 
 ## la même matière, à trame : seulement le temps d'apparaître ou de s'effacer
-static var _fondus: Array = []
-static func fondus() -> Array:
-	if _fondus.is_empty(): _fondus = _models.map(func(m): var d: ShaderMaterial = m.surface_get_material(0).duplicate(); d.shader = load("res://shaders/foule_fondu.gdshader"); return d)
-	return _fondus
+static var _fondus := [[], [], []]
+static func fondus(surf := 0) -> Array:
+	if _fondus[surf].is_empty(): _fondus[surf] = corps_de(surf).map(func(m): var d: ShaderMaterial = m.surface_get_material(0).duplicate(); d.shader = load("res://shaders/foule_fondu.gdshader"); return d)
+	return _fondus[surf]
 func _voile(w: One) -> void:
 	var l: Array = [w.n] + w.n.get_children()
-	for k in 3: var mi := l[k] as MeshInstance3D; mi.material_override = fondus()[k] if w.f < 1.0 else null; if w.f < 1.0: mi.set_instance_shader_parameter("fondu", w.f)
+	for k in 3: var mi := l[k] as MeshInstance3D; mi.material_override = fondus(w.surf)[k] if w.f < 1.0 else null; if w.f < 1.0: mi.set_instance_shader_parameter("fondu", w.f)
 
-## os : pour passants.gd, les os et les poids de chaque sommet à la place des poses penchées
-static func load_models(os: Array = []) -> Array:
-	var f := FileAccess.open("res://data/foule.bin", FileAccess.READ); var out := []
+## surf : 0 skieur, 1 snowboardeur, 2 le même dans un miroir (goofy). os : pour passants.gd, les os et les poids de chaque sommet à la place des poses penchées
+static func load_models(os: Array = [], surf := 0) -> Array:
+	var f := FileAccess.open("res://data/surf.bin" if surf > 0 else "res://data/foule.bin", FileAccess.READ); var out := []
 	for q in f.get_32():
-		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/foule.gdshader" if os.is_empty() else "res://shaders/passants.gdshader"); sm.set_shader_parameter("tissu", q < 2)
+		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/foule.gdshader" if os.is_empty() else "res://shaders/passants.gdshader"); sm.set_shader_parameter("tissu", q < 2); if surf == 2: sm.set_shader_parameter("miroir", -1.0)
 		for nm in ["veste", "pantalon"]:
 			for k in ["relief", "matiere"]: sm.set_shader_parameter(k + "_" + nm, load("res://models/tenue_%s_%s.png" % [nm, k]))
 		var n := f.get_32(); var m := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
 		for c in 3: a[[Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2][c]] = f.get_buffer(n * 8)
-		a[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array(); a[Mesh.ARRAY_CUSTOM3] = f.get_buffer(n * 4); a[Mesh.ARRAY_INDEX] = f.get_buffer(m * 4).to_int32_array()
+		a[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array(); a[Mesh.ARRAY_CUSTOM3] = f.get_buffer(n * 4); var ix := f.get_buffer(m * 4).to_int32_array(); if surf == 2: ix.reverse()
+		a[Mesh.ARRAY_INDEX] = ix
 		var h := Mesh.ARRAY_CUSTOM_RGBA_HALF; var am := ArrayMesh.new()
 		if not os.is_empty(): a[Mesh.ARRAY_CUSTOM0] = os[q][0]; a[Mesh.ARRAY_CUSTOM1] = os[q][1]; a[Mesh.ARRAY_CUSTOM2] = null; h = Mesh.ARRAY_CUSTOM_RGBA8_UNORM
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (h << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (h << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | ((h << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) if os.is_empty() else 0) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT))
@@ -284,16 +291,19 @@ func _respawn(w: One, me: Vector3) -> void:
 		if l.path >= 0 and l.arret == null and not paths[l.path].bout and _room(l.path):
 			var gs: float = l.s + _rng.randf_range(5.0, 11.0) * (1.0 if idx % 3 == 1 else -1.0)
 			if gs > 5.0 and gs < paths[l.path].len - 40.0 and bon.call(l.path, gs):
-				w.path = l.path; w.s = gs; w.v = l.v; w.amp = l.amp; w.wl = l.wl; w.off = l.off + _rng.randf_range(-3.0, 3.0); w.halte = l.halte; _put(w); return
+				w.path = l.path; w.s = gs; w.v = l.v; w.amp = l.amp * _rond(w).x / _rond(l).x; w.wl = l.wl * _rond(w).y / _rond(l).y; w.off = l.off + _rng.randf_range(-3.0, 3.0); w.halte = l.halte; _put(w); return
 	for tries in 6:
 		var k := _pres[_rng.randi() % _pres.size()] if not _pres.is_empty() else _rng.randi() % paths.size(); var s: float = _rng.randf() * (paths[k].len - 60.0)
 		if tries < 3 and not _mine.is_empty() and not paths[_mine[0]].bout and _rng.randf() < 0.6:                  # sur la même piste, plus bas (on les rattrape) ou plus haut
 			k = _mine[0]; s = _mine[1] + (_rng.randf_range(28.0 if _coupe else 70.0, 260.0) if _rng.randf() < 0.75 else -_rng.randf_range(60.0, 160.0))
 			if s < 5.0 or s > paths[k].len - 40.0: continue
 		if paths[k].bout or not _room(k) or not _coupe and _plein(k) or not bon.call(k, s): continue
-		w.path = k; w.s = s; w.v = _rng.randf_range(6.5, 13.5); w.amp = _rng.randf_range(2.0, 6.0); w.wl = _rng.randf_range(26.0, 46.0); w.off = _rng.randf_range(-4.0, 4.0); w.halte = _rng.randf_range(12.0, 110.0)
+		w.path = k; w.s = s; w.v = _rng.randf_range(6.5, 13.5); w.amp = _rng.randf_range(2.0, 6.0) * _rond(w).x; w.wl = _rng.randf_range(26.0, 46.0) * _rond(w).y; w.off = _rng.randf_range(-4.0, 4.0); w.halte = _rng.randf_range(12.0, 110.0)
 		_put(w); return
 	w.wait = _rng.randf_range(0.3, 0.6) if pas < 0.05 else _rng.randf_range(0.8, 1.6)      # aucune place cachée : il réessaiera
+
+## virages d'un snowboardeur : plus larges, et surtout plus longs
+static func _rond(w: One) -> Vector2: return Vector2(1.25, 1.4) if w.surf > 0 else Vector2.ONE
 
 ## déjà du monde au bout de cette piste : inutile d'y envoyer quelqu'un de plus
 func _plein(k: int) -> bool:
@@ -385,9 +395,13 @@ func _one(w: One, dt: float, me: Vector3) -> void:
 	w.vel = Vector3(fwd.x, 0, fwd.y) * w.v * w.slow * (1.0 - smoothstep(0.35, 1.0, w.frein)); w.pos = Vector3(q.x, hf.height(q.x, q.y), q.y)
 	var up := hf.normal(q.x, q.y, 1.5)
 	var f := Vector3(fwd.x, 0, fwd.y); f = (f - up * f.dot(up)).normalized()
-	var want := atan2(f.x, f.z) - w.cote * 1.25 * smoothstep(0.45, 0.95, w.frein)
+	var talon := 0.0; var want := atan2(f.x, f.z) - w.cote * 1.25 * smoothstep(0.45, 0.95, w.frein)
+	var sn := sin(ph)
+	if w.surf > 0:      # il passe vite d'une carre à l'autre et y reste ; pour s'arrêter, planche en travers sur les talons, face à la vallée
+		sn = signf(sn) * pow(absf(sn), 0.65) * 1.22; want = atan2(f.x, f.z) + sn * 0.10 * (1.0 - w.frein)
+		if w.frein > 0.3: var n4 := hf.normal(q.x, q.y, 4.0); var st := 1.0 if w.surf == 1 else -1.0; want = lerp_angle(want, atan2(n4.x, n4.z) + st * 1.5, smoothstep(0.35, 0.80, w.frein)); talon = st * 0.36 * smoothstep(0.40, 0.65, w.frein) * (1.0 - smoothstep(0.86, 0.99, w.frein))
 	w.yaw = lerp_angle(w.yaw, want, minf(1.0, dt * 5.0)) if dt > 0.0 else want
-	w.lean0 = sin(ph) * (1.0 - w.frein) * 0.32 * clampf(w.v / 10.0, 0.4, 1.0) * w.slow + sin(w.sway * 11.0) * 0.4 * w.sway
+	w.lean0 = talon + sn * (1.0 - w.frein) * 0.32 * clampf(w.v / 10.0, 0.4, 1.0) * w.slow + sin(w.sway * 11.0) * 0.4 * w.sway
 	_stand(w, up, w.lean0, 0.02)
 
 ## l'envie de souffler : seulement sur du doux, loin d'un croisement, et s'il y a de la place au bord
@@ -396,6 +410,13 @@ func _souffler(w: One, p: Path) -> void:
 	var l := _tight(p, int((w.s + 20.0) / 4.0)); w.cote = 1.0 if l.y > -l.x else -1.0
 	if maxf(l.y, -l.x) < 5.5: return
 	w.frein = 0.001; w.halte = _rng.randf_range(50.0, 160.0); w.bord = 8.5 - (w.i % 3) * 1.1
+	if w.surf > 0: w.bord = _lisiere(p, w.s + 26.0, w.cote, maxf(l.y, -l.x))
+
+## où s'asseoir : tout au bord de la piste damée, un pas à l'intérieur
+func _lisiere(p: Path, s: float, cote: float, libre: float) -> float:
+	var a := _at(p, s); var g := Vector2(-a[1].y, a[1].x) * cote; var d := 5.0
+	while d < 11.5 and d < libre and pistes.piste(a[0].x + g.x * (d + 1.2), a[0].y + g.y * (d + 1.2)) > 0.6: d += 0.5
+	return d
 
 ## reposé, il repart (passants.gd)
 func rends(u) -> void:
