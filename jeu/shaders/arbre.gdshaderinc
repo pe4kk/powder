@@ -6,7 +6,7 @@ const vec2 VENTE = vec2(-0.86, -0.50);      // d'où vient le vent (VENT dans ro
 // épaisseur de neige (arbres_neige.webp) à partir de laquelle elle se voit. sn : charge de la branche ; t : tirage de l'arbre ; cote : du tronc vers la branche
 float arbre_tirage(float t) {
 #ifdef CUISSON
-	return 0.0;
+	return 0.005;
 #else
 	return (fract(t * 7.13) - 0.5) * 0.23 + 0.005;
 #endif

@@ -126,7 +126,7 @@ def une(a): k,f,*p=a; return k,finir({'e':epicea,'c':cembro,'m':meleze,'t':touff
 def textures():
     L=[('s1','e',3,.84),('s2','e',8,.72),('s3','e',21,.94),('rid','e',5,.66,True),('c1','c',4,.80),('c2','t',9),('m1','m',2,.80),('m2','m',7,.62)]
     col=np.zeros((HH*2,W*4,4),np.float32); nor=np.zeros((HH*2,W*4,3),np.float32); nei=nor.copy(); seul=[a[5:].split(',') for a in sys.argv if a.startswith('seul=')]      # seul=c1,c2 : ne refait que ces branches
-    if seul: L=[l for l in L if l[0] in seul[0]]; col[:]=np.array(Image.open(J+'/models/arbres_col.webp'))/255.; nor[:]=np.array(Image.open(J+'/models/arbres_nor.webp').convert('RGB'))/255.
+    if seul: L=[l for l in L if l[0] in seul[0]]; col[:]=np.array(Image.open(J+'/models/arbres_col.webp'))/255.; nor[:]=np.array(Image.open(J+'/models/arbres_nor.webp').convert('RGB'))/255.; nei[:]=np.array(Image.open(J+'/models/arbres_neige.webp').convert('RGB')).repeat(2,0).repeat(2,1)/255.
     with Pool(2) as p:
         for k,(rgb,a,n,s,e) in p.imap_unordered(une,L): x,y=CEL[k]; z=(slice(y*HH,y*HH+HH),slice(x*W,x*W+W)); col[z]=np.dstack([rgb,a]); nor[z]=np.dstack([n[...,0]*.5+.5,n[...,1]*.5+.5,s]); nei[z]=e
     I=lambda a:Image.fromarray((a.clip(0,1)*255+.5).astype(np.uint8)); I(nei.reshape(HH,2,W*2,2,3).mean((1,3))).save(J+'/models/arbres_neige.webp',quality=95,method=4)
@@ -183,8 +183,8 @@ TAS=.13; SEUIL=lambda sn:.78-.62*sn      # épaisseur d'un coussin (arbre de 14 
 def neiges():
     a=gf(np.array(Image.open(J+'/models/arbres_neige.webp').convert('RGB'))[...,0].astype(np.float32)/255,(9,9)); return {k:a[y*512:y*512+512,x*512:x*512+512] for k,(x,y) in CEL.items()}
 def bombe(cel,u,t,sn):
-    """de combien la neige monte au-dessus des aiguilles, au point (u, t) de l'image, entre -0,25 (rien : le coussin plonge sous la branche) et 1"""
-    q=NEIGES[cel]; e=(q[min(511,max(0,int(t*512))),min(511,max(0,int(u*512)))]-SEUIL(sn)+.06)/.30; return math.sqrt(max(0,min(1,e)*(2-min(1,e)))) if e>0 else max(-.25,e)
+    """de combien la neige monte au-dessus des aiguilles, au point (u, t) de l'image, entre -0,1 (rien : le coussin plonge sous la branche) et 1"""
+    q=NEIGES[cel]; e=(q[min(511,max(0,int(t*512))),min(511,max(0,int(u*512)))]-SEUIL(sn)+.06)/.30; return math.sqrt(max(0,min(1,e)*(2-min(1,e)))) if e>0 else max(-.10,e)
 def coussin(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h,ss,cols=(-1,-.5,0,.5,1)):
     """neige épaisse posée sur une branche : une nappe bombée au-dessus des aiguilles, moins chargée vers ses bords et contre le tronc, pour finir avant le bord de la maille ; même image que la branche, donc mêmes doigts"""
     dh=np.array([math.cos(a),math.sin(a),0]); sd=np.array([-math.sin(a),math.cos(a),0]); G=[]; cx,cy=CEL[cel]; env=E[cel]; F=lambda s:o+dh*L*s*math.cos(e0)*(1-.12*s*d)+UP*L*(math.sin(e0)*s-d*s*s+.42*d*s**3.4); haut=0; T=TAS*min(1,.35+L*.35)
@@ -218,13 +218,13 @@ def sapin(E,niv,seed,large,par,etages,bas,tombe,neige):
 def dome(M,c,n,R,sn,ao,h,niv,neige=False):
     """touffe de pin : carré bombé tourné vers n"""
     n=n/np.linalg.norm(n); t=np.cross(n,[.3,.9,.1]); t/=np.linalg.norm(t); b=np.cross(n,t); cx,cy=CEL['c2']; k=2 if niv==PRES else 1; G=[]; haut=0
-    if neige: c=c+n*R*.02; k=3
+    if neige: k=4
     for i in range(k+1):
         row=[]
         for j in range(k+1):
             u,v=i/k*2-1,j/k*2-1; q=u*u+v*v; p=c+(t*u+b*v)*R+n*R*(.42-.42*q); nn=n*.7+(t*u+b*v)*.6
-            if neige: r9=.92*max(abs(u),abs(v))/max(math.sqrt(q),1e-6); u*=r9; v*=r9; q=u*u+v*v; sm=max(.01,sn-(.40 if i in (0,k) or j in (0,k) else 0)); z=bombe('c2',.5+.47*u,.5+.47*v,sm); haut=max(haut,z); p=c+(t*u+b*v)*R+n*R*(.42-.42*q)+(UP*.7+n*.3)*(R*.20*z+.004); nn=UP*.8+n*.5+(t*u+b*v)*.5
-            nn/=np.linalg.norm(nn); row.append((p,((cx+.5+.47*u)/4,(cy+.5+.47*v)/2),nn,(ao*(1-.12*q),sm if neige else sn,h,.8 if neige else 1)))
+            if neige: r9=.60*max(abs(u),abs(v))/max(math.sqrt(q),1e-6); u*=r9; v*=r9; q=u*u+v*v; z=bombe('c2',.5+.47*u,.5+.47*v,sn); haut=max(haut,z); p=c+(t*u+b*v)*R+n*R*(.42-.42*q)+(UP*.7+n*.3)*(R*.17*max(0,z)+.012); nn=UP*.8+n*.5+(t*u+b*v)*.5
+            nn/=np.linalg.norm(nn); row.append((p,((cx+.5+.47*u)/4,(cy+.5+.47*v)/2),nn,(ao*(1-.12*q),sn,h,.8 if neige else 1)))
         G.append(row)
     if not neige or haut>.15: M.grille(G)
 def pin(E,niv,seed,large,neige):
