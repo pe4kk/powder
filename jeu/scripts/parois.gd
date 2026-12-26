@@ -101,4 +101,5 @@ func relief(x: float, z: float, y: float) -> float:
 	if w < 1.0: f += _lit(x / 32.0, c / 32.0) * (1.0 - w)
 	if w > 0.0: f += _lit((z + 11.0) / 32.0, c / 32.0) * w
 	var raide := 1.0 - smoothstep(0.38, 0.62, n.y); var a := 0.4 + 7.0 * f.y * f.y
-	return ((f.x - 0.55) * lerpf(0.55, 1.10, raide) + (g.x - 0.5) * lerpf(0.60, 1.10, raide) + lerpf(-0.02, 0.10, raide) - 1.2 * (1.0 - smoothstep(-0.3, a, bord(x, z)))) / maxf(n.y, 0.34)
+	var v := ((f.x - 0.55) * lerpf(0.55, 1.10, raide) + (g.x - 0.5) * lerpf(0.60, 1.10, raide) + lerpf(-0.02, 0.10, raide) - 1.2 * (1.0 - smoothstep(-0.3, a, bord(x, z)))) / maxf(n.y, 0.34)
+	return v / (1.0 + maxf(v, 0.0) / 1.5)

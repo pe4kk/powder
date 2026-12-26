@@ -10,5 +10,6 @@ float pa_relief(vec3 q, vec3 n, float b, float lod, out vec3 c, out float w) {
 	w = smoothstep(0.3, 0.7, n.x * n.x / (n.x * n.x + n.z * n.z + 1e-5)); c = vec3(q.x, q.z + 11.0, -q.y - dot(q.xz, vec2(0.13, -0.19)));
 	vec3 g = pa_lit(c / PA_GRAND + 0.3, w, max(0.0, lod - 1.8)); c.z += (g.g - 0.5) * 6.0; c /= PA_FIN;
 	vec3 f = pa_lit(c, w, lod); float raide = 1.0 - smoothstep(0.38, 0.62, n.y), a = 0.4 + 7.0 * f.g * f.g;
-	return ((f.r - 0.55) * mix(0.55, 1.10, raide) + (g.r - 0.5) * mix(0.60, 1.10, raide) + mix(-0.02, 0.10, raide) - 1.2 * (1.0 - smoothstep(-0.3, a, b))) / max(n.y, 0.34);
+	float v = ((f.r - 0.55) * mix(0.55, 1.10, raide) + (g.r - 0.5) * mix(0.60, 1.10, raide) + mix(-0.02, 0.10, raide) - 1.2 * (1.0 - smoothstep(-0.3, a, b))) / max(n.y, 0.34);
+	return v / (1.0 + max(v, 0.0) / 1.5);      // jamais plus d'un mètre au-dessus du triangle : au-delà, les skis entreraient dedans au lieu de monter dessus
 }

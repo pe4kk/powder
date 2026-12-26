@@ -9,7 +9,7 @@ from scipy.ndimage import gaussian_filter, distance_transform_edt, map_coordinat
 from skimage.measure import marching_cubes
 STEP, LO, NN = 0.064, np.array([-1.76, -1.04, -1.76]), (56, 47, 56)      # repris dans scripts/rocks.gd
 STEP2, NN2 = 0.044, (81, 67, 81)      # les massifs : mailles de 45 cm pour un bloc de 10 m
-FINESSES, MANTEAU = (2200, 640, 170, 44), (520, 150, 36, 0)
+FINESSES, MANTEAU = (4200, 760, 170, 44), (520, 150, 36, 0)
 # blocs : [demi-largeurs, hauteur, penchant, pointe, éclats voisins…] ; taille : nombre de bancs, coins tombés, retrait ; neige : épaisseur
 BLOCS = [
     dict(seed=3, corps=[((0, 0), (.86, .72), 1.00, (.26, .06), .34), ((.72, .30), (.46, .44), .52, (.28, .10), .42)], banc=(58, 20)),
@@ -99,15 +99,17 @@ def massif(b, faces):
     pl, az = map(math.radians, b['banc']); nb = np.array([math.sin(pl) * math.cos(az), math.cos(pl), math.sin(pl) * math.sin(az)]); j1 = np.cross(nb, (math.sin(az + .4), .2, math.cos(az))); j1 /= np.linalg.norm(j1); j2 = np.cross(nb, j1); C = P @ nb; A = P @ j1; E = P @ j2; tout = np.full(C.shape, 9.0, 'f4')
     onde = lambda k: sum(np.sin(P @ r.normal(0, k, 3) + r.uniform(0, 6.28)) for _ in range(3)) / 3
     C += .02 * onde(2.2); A += .03 * onde(2.5); E += .03 * onde(2.5)
+    fins = np.cumsum(r.uniform(.5, 1.5, 256) * b['pas'] * .34) - 2.2; gf = r.uniform(-1, 1, 256)      # feuillets, dans chaque banc
     for (cx, cz), (wx, wz), h, (px, pz), n in b['corps']:
         d = np.full(C.shape, -9.0, 'f4'); y = P[..., 1]; X = P[..., 0] - cx - px * y; Z = P[..., 2] - cz - pz * y; rot = r.uniform(0, 6.28)
         for i in range(n):      # deux pentes par côté : un pied presque droit, puis un pan qui monte à la crête ; les pans ne se rejoignent pas en un seul point
             a = rot + 2 * math.pi * (i + r.uniform(-.28, .28)) / n; c, q = math.cos(a), math.sin(a); w = 1 / math.hypot(c / wx, q / wz) * r.uniform(.84, 1.04); v = X * c + Z * q
             t = math.radians(r.uniform(4, 12)); d = np.maximum(d, (v - w) * math.cos(t) + y * math.sin(t)); hh = h * r.uniform(.94, 1.22); t = math.atan2(w * r.uniform(.86, 1.0), hh * .92); d = np.maximum(d, v * math.cos(t) + (y - hh) * math.sin(t))
-        lim = np.concatenate([[-9], np.cumsum(r.uniform(.45, 1.75, 60) * b['pas']) - 1.9]); k = np.searchsorted(lim, C); g = r.uniform(-.050, .040, 64) * np.where(np.arange(64) % 2, 1, .4); f = np.minimum(C - lim[k - 1], np.append(lim, 9)[k] - C); rel = g[k]
+        lim = np.concatenate([[-9], np.cumsum(r.uniform(.45, 1.75, 60) * b['pas']) - 1.9]); k = np.searchsorted(lim, C); g = r.uniform(-.070, .050, 64) * np.where(np.arange(64) % 2, 1, .4); f = np.minimum(C - lim[k - 1], np.append(lim, 9)[k] - C); haut = np.clip((h * 1.02 - y) / (.66 * h), .16, 1) * min(1, (wx + wz) / 1.05); rel = g[k] * haut      # près de la pointe, un banc en retrait ferait un chapeau, un bloc tombé une tige : la pointe reste d'une pièce, feuilletée
+        q = np.searchsorted(fins, C); rel = rel + gf[q % 256] * .015 * (.5 + .5 * haut)
         for U, m in ((A, .34), (E, .30)):      # joints : chaque banc a les siens
-            u = U / (m * r.uniform(.7, 1.5, 64)[k]) + r.uniform(0, 1, 64)[k]; e = np.floor(u).astype(int); f = np.minimum(f, np.abs(u - np.round(u)) * m); H = r.uniform(-1, 1, (64, 64)); w = H[k, e & 63]; rel = rel + w * .024 - (w > .80) * .085
-        rel *= np.clip((h * 1.02 - y) / (.42 * h), .30, 1); d = d - rel + np.clip(1 - f / .022, 0, 1) * .016; tout = np.minimum(tout, d)
+            u = U / (m * r.uniform(.7, 1.5, 64)[k]) + r.uniform(0, 1, 64)[k]; e = np.floor(u).astype(int); f = np.minimum(f, np.abs(u - np.round(u)) * m); H = r.uniform(-1, 1, (64, 64)); w = H[k, e & 63]; rel = rel + w * .032 * haut - (w > .74) * .100 * np.clip((haut - .60) * 4, 0, 1)
+        d = d - rel + np.clip(1 - f / .022, 0, 1) * .020; tout = np.minimum(tout, d)
     out = []
     for q, u in zip(faces, (1, 1, 4, 4)):      # de loin, on repart d'un volume grossi : les mailles fines ne se simplifient pas assez
         W = tout if u == 1 else gaussian_filter(tout, 1.6)[::u, ::u, ::u] - .012; v, f, _, _ = marching_cubes(W, 0.0); v = v * s * u + np.array([a[0] for a in ax]); v = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1); bm = bmesh.new(); vs = [bm.verts.new(p) for p in v]; bm.verts.index_update()

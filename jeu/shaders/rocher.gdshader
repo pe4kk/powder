@@ -48,6 +48,9 @@ varying vec3 v_lisse;       // pente du relief, sans les triangles
 uniform float serre = 1.0;               // modèle rétréci, pour les ombres
 varying flat float v_plein; // 0 : bloc fondu dans la neige du fond
 varying flat float v_r;
+#if !defined(LEGER) && !defined(TALUS)
+uniform sampler2D roche_relief : filter_linear_mipmap, repeat_enable;      // bancs et fissures des grands blocs (tools/make_parois.py)
+#endif
 varying flat vec3 v_ta;     // talus du bloc : centre (x, z) et hauteur (0 : pas de talus)
 // hauteur du talus de neige au-dessus du sol, en rayons du bloc : même formule que Rocks._haut ; p : position autour du bloc, en rayons
 float ta_haut(vec2 p) {
@@ -178,6 +181,15 @@ void fragment() {
 		vec3 g = texture(bancs, p / 27.0 + 0.37).rgb, m = texture(dalle, p / 3.6, 0.7).rgb; float teinte = v_teinte;
 #endif
 		vec2 d = (g.xy - 0.5) * 1.5 + (m.xy - 0.5) * 1.9; float l = m.b * 2.0 * mix(1.0, g.b * 2.0, 0.65);
+#ifndef PAROI
+		// grand bloc : ses faces font un ou deux mètres ; les bancs et les fissures plus fins sont dans la lumière
+		float gr = smoothstep(2.6, 4.5, v_r) * (1.0 - smoothstep(110.0, 220.0, dist));
+		if (gr > 0.0) {
+			const float C = 15.0; vec2 k = p / C + v_teinte * 7.3; float u = max(fwidth(p.x) + fwidth(p.y), C / 200.0) * 0.6; vec3 r0 = texture(roche_relief, k).rgb;
+			vec2 pe = clamp((vec2(texture(roche_relief, k + vec2(u / C, 0.0)).r, texture(roche_relief, k + vec2(0.0, u / C)).r) - r0.r) * 0.42 / u, vec2(-1.3), vec2(1.3));
+			d += vec2(-pe.x, pe.y) * gr / TRAIT; ao *= mix(1.0, clamp(0.12 + 1.6 * r0.b, 0.0, 1.2), gr);
+		}
+#endif
 		if (dist < 45.0) {
 #ifdef PAROI
 			vec3 f = texture(dalle, p / 2.9).rgb;
