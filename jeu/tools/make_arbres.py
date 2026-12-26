@@ -206,7 +206,7 @@ def sapin(E,niv,seed,large,par,etages,bas,tombe,neige):
         for i in range(k):
             r=random.Random(seed*100000+w*100+i); a=rot+2*math.pi*(i+r.uniform(-.22,.22))/k; z=H*(bas+(.955-bas)*f**.92); R=large*(1-f)**.80*(1-.18*max(0,1-f/.10))+.30; L=R*r.uniform(.74,1.16); e=-.10+.75*f**1.3+r.uniform(-.09,.09); d=tombe*(1-f*.55)*r.uniform(.75,1.3); o=axe(z+r.uniform(-.24,.24)); la=L*(.56+.12*f)*r.uniform(.9,1.15); cel=r.choice(('s1','s2','s3','s3')); sn=max(0,min(1,neige+r.uniform(-.30,.30))); plie=.80+r.uniform(-.15,.20); h=r.random(); ha=min(1.1,.12+L*.42)*r.uniform(.8,1.1); ro=r.uniform(-.35,.35); g=1.28 if niv==TUILE else 1
             if niv==OMBRE and w%2 or niv==TUILE and (i+w)%2: continue      # de loin, une branche sur deux, plus large, à tous les étages : sinon le tronc se voit entre deux plateaux
-            if niv==PRES: coussin(M,E,cel,o,a,L,la,e,d,plie,.20,sn,h,(.03,.22,.42,.62,.82,1) if f<.7 else (.03,.35,.7,1))
+            if niv==PRES: coussin(M,E,cel,o,a,L,la,e,d,plie,.20,sn,h,(.03,.27,.52,.77,1) if f<.6 else (.03,.45,1))
             carte(M,E,niv,cel,o,a,L*(1.04 if niv==TUILE else 1),la*g,e,d,plie,.20,sn,h,1,(4,2,1,1)[niv])
             if f<.95 and (niv<TUILE or (i//2+w)%2==0): carte(M,E,niv,'rid',o-UP*.05,a+.03,L*.92,ha*g,e,d,0,.14,0,h,1,(3,1,1,1)[niv],True,ro)
             if niv==PRES and f<.95:
@@ -218,7 +218,7 @@ def sapin(E,niv,seed,large,par,etages,bas,tombe,neige):
 def dome(M,c,n,R,sn,ao,h,niv,neige=False):
     """touffe de pin : carré bombé tourné vers n"""
     n=n/np.linalg.norm(n); t=np.cross(n,[.3,.9,.1]); t/=np.linalg.norm(t); b=np.cross(n,t); cx,cy=CEL['c2']; k=2; G=[]; haut=0
-    if neige: k=4
+    if neige: k=3
     elif niv>PRES:      # pyramide de quatre triangles : même bombé, donc même place pour la neige qu'au modèle de près
         a=len(M.P)
         for u,v in ((0,0),(-1,-1),(1,-1),(1,1),(-1,1)): q=u*u+v*v; nn=n*.7+(t*u+b*v)*.6; M.P.append(c+(t*u+b*v)*R+n*R*(.42-.42*q)); M.N.append(nn/np.linalg.norm(nn)); M.U.append(((cx+.5+.47*u)/4,(cy+.5+.47*v)/2)); M.C.append((ao*(1-.12*q),sn,h,1))

@@ -73,15 +73,16 @@ void fragment() {
 	vec3 n = normalize(v_n), c, c0 = vec3(0.0); float s = 0.0, occ = COLOR.r, dessous = 0.0, creux = 1.0;
 	if (COLOR.a > 0.25) {
 		vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); float face = dot(g, VIEW); g *= sign(face); dessous = step(dot(g, (VIEW_MATRIX * vec4(n, 0.0)).xyz), -0.08) * step(0.001, COLOR.g);      // branche vue par-dessous : la neige est de l'autre côté
-		vec4 t = texture(t_col, UV); vec3 nei = texture(t_nei, UV).arg; vec2 ux = dFdx(UV) * vec2(4096.0, 2048.0), uy = dFdy(UV) * vec2(4096.0, 2048.0);
+		bool cou = abs(COLOR.a - 0.8) < 0.1; vec4 t = cou ? vec4(0.0, 0.0, 0.0, 1.0) : texture(t_col, UV); vec3 nei = COLOR.g > 0.001 ? texture(t_nei, UV).arg : vec3(0.0);      // chaque triangle ne lit que ce qui lui sert
+		 vec2 ux = dFdx(UV) * vec2(4096.0, 2048.0), uy = dFdy(UV) * vec2(4096.0, 2048.0);
 		float nu = step(COLOR.a, 0.6), a = t.a * (1.0 + (0.42 - 0.06 * v_pin) * max(0.0, 0.5 * log2(max(dot(ux, ux), dot(uy, uy)))));      // de loin, l'image réduite perd ses aiguilles fines : on les lui rend
 		float e = (nei.r - v_tas - 0.15 * nu) * step(0.001, COLOR.g) * step(0.08, nei.r); s = smoothstep(0.0, 0.10, e); e = clamp(e / 0.30, 0.0, 1.0);
 #ifdef PRES
 		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, dx = dFdx(w), dy = dFdy(w), T = normalize(dx * uy.y - dy * ux.y + 1e-6), B = normalize(dy * ux.x - dx * uy.x + 1e-6); float sens = sign(ux.x * uy.y - ux.y * uy.x);
 		vec2 pente = (nei.gb - 0.5) * (5.5 * (1.0 - e) / sqrt(e * (2.0 - e) + 0.04));      // coussin arrondi : la pente de son épaisseur
-		if (abs(COLOR.a - 0.8) < 0.1) {
+		if (cou) {
 			a = s * smoothstep(0.03, 0.16, abs(face)); s = 1.0; creux = mix(0.74, 1.0, smoothstep(0.0, 0.55, e)) * (1.0 - 0.45 * dessous); dessous = 0.0;
-			vec3 r1 = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 7.0), r2 = air_noise_d((w.xz * 1.3 + w.y * vec2(0.5, 0.7)) * 31.0); vec2 r = r1.yz * 0.20 + r2.yz * 0.10 * (1.0 - smoothstep(4.0, 12.0, -VERTEX.z));
+			vec2 r = vec2(0.0); if (a > 0.05 && VERTEX.z > -14.0) { r = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 7.0).yz * 0.20 * (1.0 - smoothstep(9.0, 14.0, -VERTEX.z)); if (VERTEX.z > -8.0) r += air_noise_d((w.xz * 1.3 + w.y * vec2(0.5, 0.7)) * 31.0).yz * 0.10 * (1.0 - smoothstep(4.0, 8.0, -VERTEX.z)); }
 			n = normalize(n - (T * pente.x + B * pente.y) * sens - vec3(r.x, 0.0, r.y));
 		} else {      // aiguilles : la neige est dans le coussin ; ici, il n'en reste que du givre, et de l'ombre sous elle
 			vec2 q = texture(t_nor, UV).rg * 2.0 - 1.0; n = normalize(n + (T * q.x - B * q.y) * sens * 0.75);
