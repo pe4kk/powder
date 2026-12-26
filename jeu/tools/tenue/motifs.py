@@ -1,21 +1,38 @@
 """dessin des vêtements : hauteur (m) -> relief, teinte, brillance ; en mètres dans le patron"""
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter,map_coordinates
 N=2048; sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 def seg(X,Y,p,q):
     d=np.array(q,float)-p; L=np.hypot(*d); d/=L; t=np.clip((X-p[0])*d[0]+(Y-p[1])*d[1],0,L); return np.hypot(X-p[0]-t*d[0],Y-p[1]-t*d[1]),t,L
 def poly(X,Y,pts): R=[seg(X,Y,a,b) for a,b in zip(pts,pts[1:])]; D=np.stack([r[0] for r in R]); k=D.argmin(0); s=np.cumsum([0]+[r[2] for r in R]); return np.take_along_axis(D,k[None],0)[0],np.take_along_axis(np.stack([r[1]+s[i] for i,r in enumerate(R)]),k[None],0)[0]
 def box(X,Y,c,h,r=.008,a=0.): x=(X-c[0])*np.cos(a)+(Y-c[1])*np.sin(a); y=-(X-c[0])*np.sin(a)+(Y-c[1])*np.cos(a); qx=np.abs(x)-h[0]+r; qy=np.abs(y)-h[1]+r; return np.hypot(np.maximum(qx,0),np.maximum(qy,0))+np.minimum(np.maximum(qx,qy),0)-r
+rg=np.random.default_rng(7)
+def bruit(px,py,lx,ly,shape):
+    """bruit doux d'écart type 1, taille des bosses (m) lx, ly ; sans couture d'un bord à l'autre en largeur"""
+    b=gaussian_filter(rg.normal(size=shape),(ly/py*.45,lx/px*.45),mode=('nearest','wrap')); return b/b.std()
+def ligne(l,pas,seed):
+    """bruit le long d'une couture : fronces inégales"""
+    k=l/pas; i=np.floor(k); f=k-i; f=f*f*(3-2*f); h=lambda q:np.modf(np.abs(np.sin(q*127.1+seed)*43758.5453))[0]; return (h(i)*(1-f)+h(i+1)*f)*2-1
 class Toile:
-    def __init__(s,X,Y): s.X,s.Y=X,Y; s.h=np.zeros_like(X); s.t=np.ones_like(X); s.r=np.full_like(X,.62); s.m=np.zeros_like(X)      # hauteur, teinte, rugosité, contraste (panneau)
+    def __init__(s,X,Y): s.X,s.Y=X,Y; s.h=np.zeros_like(X); s.t=np.ones_like(X); s.r=np.full_like(X,.62); s.m=np.zeros_like(X); s.F=1.; s.k=0      # hauteur, teinte, rugosité, contraste (panneau)
     def piqure(s,d,l,w=.0009): s.h-=.0009*np.exp(-(d/w)**2)*(np.mod(l,.0042)<.0029); s.t*=1+.45*np.exp(-(d/w)**2)*(np.mod(l,.0042)<.0029); s.h-=.0003*np.exp(-(d/.0022)**2)
     def couture(s,pts,dbl=.005):
-        d,l=poly(s.X,s.Y,pts); s.h-=.0022*np.exp(-(d/.0016)**2); s.h+=.0010*np.exp(-((d-.004)/.004)**2); s.piqure(d-dbl,l); s.t*=1-.35*np.exp(-(d/.0014)**2)
+        d,l=poly(s.X,s.Y,pts); s.h-=.0022*np.exp(-(d/.0016)**2); s.h+=.0010*np.exp(-((d-.004)/.004)**2); s.piqure(d-dbl,l); s.t*=1-.35*np.exp(-(d/.0014)**2); s.fronce(d,l)
+    def fronce(s,d,l,a=1.):
+        """le fil tire le tissu : petites fronces en travers de la couture, qui meurent à deux centimètres"""
+        s.k+=1.7; s.h+=a*s.F*(.00075*ligne(l+.35*d,.0085,s.k)*np.exp(-(d/.009)**2)+.00095*ligne(l-.25*d,.021,s.k+5)*np.exp(-(d/.019)**2))
+    def froisse(s,px,py,ou):
+        """tissu porté : longs plis cassés en biais, puis petits creux ; ou : où il se froisse (0..1)"""
+        q=4; H,W=s.h.shape; sh=(H//q,W//q); px,py=px*q,py*q; ox,oy=bruit(px,py,.10,.10,sh)*.022,bruit(px,py,.10,.10,sh)*.030; yy,xx=np.mgrid[0:sh[0],0:sh[1]].astype(float); yy+=oy/py; xx+=ox/px      # calculé au quart, bien assez fin pour des plis d'un centimètre
+        w=lambda b:map_coordinates(b,[np.clip(yy,0,sh[0]-1),np.mod(xx,sh[1])],order=1,mode='grid-wrap'); la=sm(-.5,1.3,bruit(px,py,.11,.08,sh)); lb=sm(-.3,1.4,bruit(px,py,.08,.10,sh))      # par endroits seulement : un tissu ne se froisse jamais partout pareil
+        r1=np.clip(1-np.abs(w(bruit(px,py,.085,.034,sh))),-1.,1.); r2=np.clip(1-np.abs(w(bruit(px,py,.030,.062,sh))),-1.,1.); r3=bruit(px,py,.022,.020,sh)
+        g=lambda b:np.asarray(Image.fromarray(gaussian_filter(b,.6,mode=('nearest','wrap')).astype(np.float32)).resize((W,H),Image.BICUBIC))
+        s.h+=ou*g(.0034*r1*la+.0021*r2*lb+.00035*r3); s.r=np.clip(s.r+g(.030*bruit(px,py,.05,.05,sh)),0,1); s.t*=1+g(.05*np.clip(bruit(px,py,.09,.06,sh),-2,2)+.07*la*np.clip(r1-.5,0,.5))
     def zip(s,pts,w=.0075,teeth=False):
         d,l=poly(s.X,s.Y,pts); L=l.max(); b=1-sm(w-.0008,w+.0008,d); s.h+=.0010*(1-sm(w,w+.004,d))-.0014*b*(d>.0011); s.r=s.r*(1-b)+.30*b; s.t=s.t*(1+.55*b); s.h-=.0018*np.exp(-(d/.0008)**2)
         if teeth: k=(d<.0035); s.h+=k*.0011*(np.mod(l,.0032)<.0018); s.r=np.where(k,.25,s.r)
-        s.piqure(d-w-.003,l); 
+        s.piqure(d-w-.003,l); s.fronce(np.maximum(d-w,0),l,.8)
         for e,sg in ((pts[0],1),(pts[-1],-1)): q=np.hypot(s.X-e[0],s.Y-e[1])-.0085; s.h+=.0012*(1-sm(-.001,.001,q))
         # tirette
         a,b_=np.array(pts[0],float),np.array(pts[1],float); u=(b_-a)/np.linalg.norm(b_-a); p=a+u*.012; d2,_,_=seg(s.X,s.Y,p,p+u*.030); k=1-sm(.0030,.0040,d2); s.h+=.0026*k; s.r=s.r*(1-k)+.35*k; s.t=s.t*(1-k)+3.2*k
@@ -55,6 +72,7 @@ def veste(nm):
     for y0 in (.27,.345): M.couture([(-.24,y0),(-.12,y0+(.02 if y0<.3 else -.02)),(-.02,y0)])
     M.zip([(.115,.40),(.115,.50)],.006); M.plaque(box(X2,Y2,(-.01,.590),(.062,.0165),.006),.0026,.75,.8); M.plaque(box(X2,Y2,(-.052,.590),(.014,.0135),.004),.0014,.45,1.3)
     M.piqure(np.abs(Y2-.612),X2); M.h+=.0008*sm(.606,.612,Y2); M.logo((.10,.17),.030,5.)
+    pxb,pyb,pxm=TOUR/N,(Z1-Z0)/h,MT/N; B.froisse(pxb,pyb,.45+.55*sm(1.10,.92,Y)+.25*np.exp(-((A-.34)/.07)**2)*sm(1.2,1.34,Y)); M.froisse(pxm,LONG/h,.40+.75*np.exp(-((Y2-.31)/.060)**2)+.45*sm(.50,.57,Y2)+.35*sm(.10,.03,Y2))      # taille, aisselles, coudes, poignets
     O=Toile(u,v); 
     for k in 'htrm': setattr(O,k,np.r_[getattr(M,k),getattr(B,k)])
     # relief : échelles différentes en haut et en bas
@@ -69,6 +87,6 @@ def pantalon(nm):
     T.couture([(-.115,.30),(-.115,.08)]); T.couture([(-.265,.30),(-.265,.08)]); T.couture([(-.115,.31),(-.265,.31)])
     d=box(X,Y,(.195,.755),(.072,.088),.012); T.plaque(d,.0032); d=box(X,Y,(.195,.826),(.077,.024),.008); T.plaque(d,.0026); T.logo((.150,.70),.028,5.)
     T.zip([(.07,1.0),(.135,.875)],.007); T.zip([(-.30,.86),(-.30,.62)],.006); T.zip([(.30,.98),(.33,.90)],.007)
-    T.piqure(np.abs(Y-.125),X); T.piqure(np.abs(Y-.119),X); T.zip([(.20,.115),(.20,.30)],.0065); T.ecrit(nm,PT/N,(P1Z-P0Z)/N)
+    T.piqure(np.abs(Y-.125),X); T.piqure(np.abs(Y-.119),X); T.zip([(.20,.115),(.20,.30)],.0065); T.froisse(PT/N,(P1Z-P0Z)/N,.40+.70*np.exp(-((Y-.555)/.055)**2)+.50*sm(.88,.98,Y)+.35*sm(.30,.16,Y)); T.ecrit(nm,PT/N,(P1Z-P0Z)/N)      # genoux, hanches, bas
 if __name__=='__main__':
     import sys; veste(sys.argv[1]+'/tenue_veste'); pantalon(sys.argv[1]+'/tenue_pantalon')

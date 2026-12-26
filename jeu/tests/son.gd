@@ -5,6 +5,9 @@ func _initialize() -> void:
 	var a := OS.get_cmdline_user_args(); var out := a[0]
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; await process_frame
 	m.set_process(false); s = m.skier; m.menu.close(); m.menu.page = ""; m.map_view.hide(); m.args["shot"] = "x"; m.frames = 1000
+	if OS.has_environment("LIEUX"):      # rien que les sons de lieux, pour les comparer à la glisse
+		for b in ["Glisse", "Chocs"]: AudioServer.set_bus_mute(AudioServer.get_bus_index(b), true)
+		for q in m.audio.loops.values() + [m.audio._other]: q.bus = "Glisse"
 	var rec := AudioEffectRecord.new(); AudioServer.add_bus_effect(0, rec)
 	for n in a.slice(1):
 		var c := {"vmax": 65, "sec": 9.0, "in": {}, "pilot": false}; _start(n, c); m._sync_view(1.0); m._update_camera(1.0, true)
@@ -15,6 +18,9 @@ func _initialize() -> void:
 			await process_frame
 			var now := Time.get_ticks_usec(); var dt := minf((now - last) / 1e6, 0.1); last = now; t += dt; acc += dt; fr += 1
 			if OS.has_environment("KMH") and int(t) != int(t - dt): print("KMH %s %d" % [n, s.speed() * 3.6])
+			if c.has("part") and t >= c.part and not c.has("parti"): c.parti = true; s.vel = Vector3(sin(s.yaw), 0, cos(s.yaw)) * 4.0; c.pilot = true
+			if c.has("evts") and not c.evts.is_empty() and t >= c.evts[0][0]: m.audio.lieux._dans[c.evts[0][1]] = 0.0; c.evts.pop_front()
+			while acc > 1.0 / 120.0 and c.has("part") and not c.has("parti"): acc -= 1.0 / 120.0      # à l'arrêt avant de partir
 			while acc > 1.0 / 120.0:
 				acc -= 1.0 / 120.0
 				var i: Dictionary = m._pilot() if c.pilot else {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false}
@@ -25,6 +31,7 @@ func _initialize() -> void:
 					if e in ["crash", "tree", "bump", "branch", "land", "jump", "thud"]: log += " %.1f:%s" % [t, s.crash_msg if e == "crash" else e]
 			m.crowd.update(dt, s.pos); m._process(dt)
 			if OS.has_environment("SUIVI") and int(t) != int(t - dt): print("SON   %d s %d km/h étape %d %s" % [int(t), s.speed() * 3.6, m._route_i, s.pos])
+			if c.has("part") and int(t) != int(t - dt): var li = m.audio.lieux; print("LIEU %s %d s, %d km/h : %s %.2f, monde %.2f, pylône %.0f m%s" % [n, int(t), s.speed() * 3.6, li.ici, li.part, li._foule, m.station.lift_near, "" if not li._evt.playing else ", bruit rare %.0f dB" % li._evt.volume_db])
 			var q := Time.get_ticks_usec(); m.audio.update(0.0, s, false, m.station.lift_near, m.crowd.who, m.camera.position); cost += Time.get_ticks_usec() - q
 		rec.set_recording_active(false); rec.get_recording().save_to_wav("%s/%s.wav" % [out, n])
 		print("SON %-10s fin %d km/h, piste %.1f, %d i/s, calcul du son %.3f ms/image, %s" % [n, s.speed() * 3.6, s.on_piste, fr / t, cost / 1000.0 / fr, log.left(160)])
@@ -63,8 +70,37 @@ func _find(what: String, xs, zs, k0: int) -> void:
 		if ok: return
 	print("SON aucun ", what)
 
+## au bord d'une piste, là où le lieu s'entend le mieux : arrêté, puis on part ; `evts` : bruits rares avancés, sinon il faudrait attendre des minutes
+func _lieu(n: String, c: Dictionary) -> void:
+	var best := -1.0; var li = m.audio.lieux; var ou := []
+	for p in m.features.pistes:
+		var l: Array = p.pts.duplicate()
+		if l.size() < 8: continue
+		if m.core.height(l[0][0], l[0][1]) < m.core.height(l[-1][0], l[-1][1]): l.reverse()
+		for i in range(0, l.size() - 5):
+			var x: float = l[i][0]; var z: float = l[i][1]; var v := 0.0; if not m.core.inside(x, z, 75.0): continue
+			match n:
+				"terrasse": for q in li._gens: v += q.z * (1.0 - smoothstep(12.0, 60.0, Vector2(q.x - x, q.y - z).length()))
+				"foret": v = minf(s.forest.around(Vector2(x, z), 14.0).size(), 22.0) * float(s.forest.around(Vector2(l[i + 4][0], l[i + 4][1]), 14.0).size() > 9) - (9.0 if _pyl(Vector2(x, z)) < 140.0 else 0.0)
+				"remontee": v = (60.0 - absf(_pyl(Vector2(x, z)) - 11.0) * 3.0) * float(s.forest.around(Vector2(x, z), 20.0).size() < 4 and m.core.height(x, z) < 2250.0); for q in li._gens: v -= 5.0 * float(Vector2(q.x - x, q.y - z).length() < 90.0)
+				"sommet": v = (m.core.height(x, z) - 2000.0) * float(_pyl(Vector2(x, z)) > 110.0)
+			var pente: float = m.core.height(x, z) - m.core.height(l[i + 4][0], l[i + 4][1])
+			if v > best and pente > 4.0: best = v; ou = [l, i, p.name]
+	print("LIEU %s : %s, note %.1f, %s" % [n, ou[2], best, ou[0][ou[1]]])
+	m._route.clear(); m._route_i = 0
+	for q in ou[0].slice(ou[1]): if m.core.inside(q[0], q[1], 75.0): m._route.append(Vector2(q[0], q[1]))
+	var a: Vector2 = m._route[0]; var b: Vector2 = m._route[1]; s.place(a.x, a.y, atan2(b.x - a.x, b.y - a.y)); c.vmax = 45; m.args["vmax"] = "45"; c.pilot = false; c.part = 11.0; c.sec = 19.0
+	for k in li._dans: li._dans[k] = 1e9
+	if AudioServer.get_bus_index("Muet") < 0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, "Muet"); AudioServer.set_bus_mute(AudioServer.bus_count - 1, true)
+	m.audio._other.bus = "Muet"      # un skieur qui passe tout près couvrirait le lieu
+func _pyl(p: Vector2) -> float: return m.station.lines.reduce(func(d, l): return l.knots.slice(1, -1).reduce(func(e, k): return minf(e, Vector2(k.x, k.z).distance_to(p)), d), INF)
+
 func _start(n: String, c: Dictionary) -> void:
 	match n:
+		"terrasse": _lieu(n, c)
+		"foret": _lieu(n, c); c.evts = [[4.0, "paquet"], [9.0, "mesange"], [14.5, "paquet"]]
+		"remontee": _lieu(n, c)
+		"sommet": _lieu(n, c); c.evts = [[2.5, "tir"], [12.5, "loin"]]
 		"lent": c.vmax = 25; _run(c, 100.0)
 		"crescendo": c.vmax = 110; m._route.clear(); m._route_i = 0; m._build_route(["Belvédère", "Cachette"]); _run(c, 68.0); s.vel = s.vel.normalized() * 6.0; c.sec = 16.0
 		"piste": c.vmax = 60; _run(c, 78.0)

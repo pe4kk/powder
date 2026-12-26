@@ -1,5 +1,5 @@
 """Rochers taillés dans des bancs de schiste. Usage : python make_roches.py data [style]   (pip install bpy scikit-image) ; style 3 : celui du jeu ; 1, réaliste, et 2, lisible, ont été essayés le 2026-12-24
-Écrit data/roches.bin (quatre blocs, quatre finesses : sommets, normales, ombre propre et neige) et data/roches_sdf.f16 (volume de collision), relus par rocks.gd.
+Écrit data/roches.bin (quatre blocs, quatre finesses : sommets, normales, ombre propre et neige) et data/roches_sdf.f16 (volume de collision), relus par rocks.gd ; à la suite, quatre grands massifs (rayon de plus de 3,2 m), et leur volume plus fin dans data/roches_grands.f16.
 Hauteur = Y, rayon du bloc 1, neige du sol vers y = 0,12. La neige posée dessus fait partie du bloc : on marche sur ce qu'on voit."""
 import bpy, bmesh, math, sys, os, struct
 import numpy as np
@@ -8,12 +8,21 @@ from mathutils.bvhtree import BVHTree
 from scipy.ndimage import gaussian_filter, distance_transform_edt, map_coordinates
 from skimage.measure import marching_cubes
 STEP, LO, NN = 0.064, np.array([-1.76, -1.04, -1.76]), (56, 47, 56)      # repris dans scripts/rocks.gd
+STEP2, NN2 = 0.044, (81, 67, 81)      # les massifs : mailles de 45 cm pour un bloc de 10 m
+FINESSES, MANTEAU = (4200, 700, 120, 36), (520, 130, 24, 0)
 # blocs : [demi-largeurs, hauteur, penchant, pointe, éclats voisins…] ; taille : nombre de bancs, coins tombés, retrait ; neige : épaisseur
 BLOCS = [
     dict(seed=3, corps=[((0, 0), (.86, .72), 1.00, (.26, .06), .34), ((.72, .30), (.46, .44), .52, (.28, .10), .42)], banc=(58, 20)),
     dict(seed=11, corps=[((0, 0), (.66, .58), 1.50, (.20, .02), .20), ((-.62, .12), (.50, .42), .84, (.16, .05), .30), ((.34, -.48), (.40, .34), .56, (.20, 0), .36)], banc=(62, 70)),
     dict(seed=23, corps=[((0, 0), (1.12, .66), .70, (.34, .10), .50), ((-.74, .36), (.48, .46), .58, (.22, 0), .42)], banc=(38, 200)),
     dict(seed=37, corps=[((0, 0), (.88, .62), 1.12, (.24, .05), .36), ((.22, -.62), (.46, .40), .50, (.28, 0), .40), ((-.70, -.10), (.36, .38), .62, (.18, .06), .34)], banc=(50, 310))]
+# grands blocs (rayon de plus de 3,2 m) : à cette taille, une seule pierre fait un pavé lisse. Ce sont des massifs : plusieurs aiguilles pointues, débitées en bancs et en joints, dont des morceaux manquent.
+# corps : [centre, demi-largeurs, hauteur, penchant, côtés] ; banc : inclinaison et direction des bancs (degrés) ; pas : épaisseur moyenne d'un banc
+GRANDS = [
+    dict(seed=103, banc=(28, 20), pas=.115, corps=[((0, 0), (.80, .62), 1.10, (.20, .04), 7), ((.62, .20), (.46, .46), .70, (.22, .10), 6), ((-.58, .22), (.48, .40), .62, (.14, -.06), 6), ((.12, -.52), (.54, .36), .48, (.16, -.04), 6)]),
+    dict(seed=112, banc=(38, 70), pas=.105, corps=[((0, .02), (.62, .56), 1.58, (.12, .02), 7), ((-.40, .20), (.48, .42), 1.05, (.08, .05), 6), ((.40, -.26), (.46, .40), .84, (.14, -.04), 6), ((-.14, -.52), (.52, .34), .56, (.10, -.06), 6), ((.56, .40), (.36, .36), .50, (.16, .08), 5)]),
+    dict(seed=123, banc=(20, 200), pas=.095, corps=[((-.10, 0), (1.05, .60), .76, (.22, .08), 8), ((.60, -.10), (.50, .46), .92, (.20, .04), 6), ((-.78, .22), (.44, .46), .56, (.14, 0), 6), ((.10, .48), (.62, .36), .44, (.20, .08), 6)]),
+    dict(seed=137, banc=(33, 310), pas=.110, corps=[((0, 0), (.74, .58), 1.26, (.16, .05), 7), ((.30, -.50), (.52, .42), .70, (.16, 0), 6), ((-.60, -.06), (.44, .46), .88, (.12, .06), 6), ((.56, .30), (.44, .42), .56, (.18, .06), 5)])]
 STYLES = {1: dict(taille=(7, 6, .34), neige=.055, pente=.72), 2: dict(taille=(3, 1, .22), neige=.15, pente=.60), 3: dict(taille=(6, 4, .30), neige=.105, pente=.64)}
 
 def vide(): bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -84,6 +93,45 @@ def roche(b, bancs, coupes, recul):
         T = np.array([[[v.co.x, v.co.z, -v.co.y] for v in f.verts] for f in bm.faces]); bas = np.array([f.normal.z < -.5 and f.calc_center_median().z < -.25 for f in bm.faces]); bm.free(); out.append(T[~bas])      # vers Y haut ; le dessous n'est jamais vu
         if q == 1: plein = T
     return out, plein
+def massif(b, faces):
+    """grand bloc : volume calculé point par point (repère du jeu, Y haut), puis mailles simplifiées. Rend les finesses et le volume plein"""
+    r = np.random.default_rng(b['seed']); s = .026; ax = [np.arange(-1.74, 1.74, s), np.arange(-.62, 1.90, s), np.arange(-1.74, 1.74, s)]; P = np.stack(np.meshgrid(*ax, indexing='ij'), -1).astype('f4')
+    pl, az = map(math.radians, b['banc']); nb = np.array([math.sin(pl) * math.cos(az), math.cos(pl), math.sin(pl) * math.sin(az)]); j1 = np.cross(nb, (math.sin(az + .4), .2, math.cos(az))); j1 /= np.linalg.norm(j1); j2 = np.cross(nb, j1); C = P @ nb; A = P @ j1; E = P @ j2; tout = np.full(C.shape, 9.0, 'f4')
+    onde = lambda k: sum(np.sin(P @ r.normal(0, k, 3) + r.uniform(0, 6.28)) for _ in range(3)) / 3
+    C += .02 * onde(2.2); A += .03 * onde(2.5); E += .03 * onde(2.5)
+    fins = np.cumsum(r.uniform(.5, 1.5, 256) * b['pas'] * .34) - 2.2; gf = r.uniform(-1, 1, 256)      # feuillets, dans chaque banc
+    for (cx, cz), (wx, wz), h, (px, pz), n in b['corps']:
+        d = np.full(C.shape, -9.0, 'f4'); y = P[..., 1]; X = P[..., 0] - cx - px * y; Z = P[..., 2] - cz - pz * y; rot = r.uniform(0, 6.28)
+        for i in range(n):      # deux pentes par côté : un pied presque droit, puis un pan qui monte à la crête ; les pans ne se rejoignent pas en un seul point
+            a = rot + 2 * math.pi * (i + r.uniform(-.28, .28)) / n; c, q = math.cos(a), math.sin(a); w = 1 / math.hypot(c / wx, q / wz) * r.uniform(.84, 1.04); v = X * c + Z * q
+            t = math.radians(r.uniform(4, 12)); d = np.maximum(d, (v - w) * math.cos(t) + y * math.sin(t)); hh = h * r.uniform(.94, 1.22); t = math.atan2(w * r.uniform(.86, 1.0), hh * .92); d = np.maximum(d, v * math.cos(t) + (y - hh) * math.sin(t))
+        lim = np.concatenate([[-9], np.cumsum(r.uniform(.45, 1.75, 60) * b['pas']) - 1.9]); k = np.searchsorted(lim, C); g = r.uniform(-.070, .050, 64) * np.where(np.arange(64) % 2, 1, .4); f = np.minimum(C - lim[k - 1], np.append(lim, 9)[k] - C); haut = np.clip((h * 1.02 - y) / (.66 * h), .16, 1) * min(1, (wx + wz) / 1.05); rel = g[k] * haut      # près de la pointe, un banc en retrait ferait un chapeau, un bloc tombé une tige : la pointe reste d'une pièce, feuilletée
+        q = np.searchsorted(fins, C); rel = rel + gf[q % 256] * .015 * (.5 + .5 * haut)
+        for U, m in ((A, .34), (E, .30)):      # joints : chaque banc a les siens
+            u = U / (m * r.uniform(.7, 1.5, 64)[k]) + r.uniform(0, 1, 64)[k]; e = np.floor(u).astype(int); f = np.minimum(f, np.abs(u - np.round(u)) * m); H = r.uniform(-1, 1, (64, 64)); w = H[k, e & 63]; rel = rel + w * .032 * haut - (w > .74) * .100 * np.clip((haut - .60) * 4, 0, 1)
+        d = d - rel + np.clip(1 - f / .022, 0, 1) * .020; tout = np.minimum(tout, d)
+    out = []
+    for q, u in zip(faces, (1, 1, 4, 4)):      # de loin, on repart d'un volume grossi : les mailles fines ne se simplifient pas assez
+        W = tout if u == 1 else gaussian_filter(tout, 1.6)[::u, ::u, ::u] - .012; v, f, _, _ = marching_cubes(W, 0.0); v = v * s * u + np.array([a[0] for a in ax]); v = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1); bm = bmesh.new(); vs = [bm.verts.new(p) for p in v]; bm.verts.index_update()
+        for t in f:
+            try: bm.faces.new([vs[i] for i in t])
+            except ValueError: pass
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.004 * u); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); vus = set(); iles = []
+        for t in bm.faces:
+            if t in vus: continue
+            pile = [t]; ile = []; vus.add(t)
+            while pile:
+                a = pile.pop(); ile.append(a)
+                for e in a.edges:
+                    for h in e.link_faces:
+                        if h not in vus: vus.add(h); pile.append(h)
+            iles.append(ile)
+        iles.sort(key=len)
+        for i in iles[:-1]: bmesh.ops.delete(bm, geom=i, context='FACES')
+        o = objet(bm, 'massif'); md = o.modifiers.new('d', 'DECIMATE'); md.ratio = q / len(o.data.polygons); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces); bm.normal_update()
+        T = np.array([[[v.co.x, v.co.z, -v.co.y] for v in f.verts] for f in bm.faces]); bas = np.array([f.calc_center_median().z < -.42 or f.normal.z < -.5 and f.calc_center_median().z < -.25 for f in bm.faces]); bm.free(); out.append(T[~bas])
+        if not len(out) > 1: plein = T
+    return out, plein, lambda Q: map_coordinates(tout, [(Q[:, i] - ax[i][0]) / s for i in range(3)], order=1, mode='nearest') < 0
 def arbre(T): return BVHTree.FromPolygons([tuple(p) for p in T.reshape(-1, 3)], [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(T))])
 def neige(T, ep, pente, faces):
     """manteau posé sur les replats : arrondi, aminci au bord, un peu débordant"""
@@ -137,10 +185,12 @@ def ecrit(f, P, N, ao, g, doux, fin):
 if __name__ == '__main__':
     D = sys.argv[1]
     for st in [int(sys.argv[2]) if len(sys.argv) > 2 else 3]:
-        S = STYLES[st]; f = open(os.path.join(D, 'roches.bin'), 'wb'); vol = []
-        for b in BLOCS:
-            vide(); Ts, plein = roche(b, *S['taille']); r = np.random.default_rng(1)
-            Ns = neige(Ts[0], S['neige'], S['pente'], (220, 70, 18, 0))
+        S = STYLES[st]; f = open(os.path.join(D, 'roches.bin'), 'wb'); vol, vol2 = [], []
+        for b in BLOCS + GRANDS:
+            vide(); gros = b in GRANDS; r = np.random.default_rng(1); dans = None
+            if gros: Ts, plein, dans = massif(b, FINESSES)
+            else: Ts, plein = roche(b, *S['taille'])
+            Ns = neige(Ts[0], .06 if gros else S['neige'], S['pente'], MANTEAU if gros else (220, 70, 18, 0))
             if isinstance(Ns, tuple): Ns = [Ns] * 4
             T = np.concatenate([Ts[0], Ns[0][0]]); B = arbre(T); BC = arbre(np.concatenate([plein, Ns[0][0]]))
             for T0, (Tn, Nn) in zip(Ts, Ns):
@@ -150,8 +200,8 @@ if __name__ == '__main__':
                     BN = arbre(Ns[0][0]); w = r.dirichlet(np.ones(3), 24); k = np.array([np.mean([BN.ray_cast(Vector(q - np.array([0, .12, 0])), Vector((0, 1, 0)), .45)[0] is not None for q in w @ t]) for t in T0]); g = np.repeat(((k > .45) & (normales(T0)[:, 1] > .1)) * 1.0, 3)
                 P = P.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3); N = N.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3); ao = ao.reshape(-1, 3)[:, ::-1].ravel()      # face avant de Godot : sens horaire
                 ecrit(f, P, N, ao, g, np.concatenate([np.zeros(len(T0) * 3), np.ones(len(Tn) * 3)]), T0 is Ts[0])
-            Q = np.stack(np.meshgrid(*[LO[i] + STEP * np.arange(NN[i]) for i in range(3)], indexing='ij'), -1).reshape(-1, 3); d = np.array([BC.find_nearest(Vector(q))[3] for q in Q])
-            w = np.abs(tours(Q, plein)) > .5
+            pas, nn = (STEP2, NN2) if gros else (STEP, NN); Q = np.stack(np.meshgrid(*[LO[i] + pas * np.arange(nn[i]) for i in range(3)], indexing='ij'), -1).reshape(-1, 3); d = np.array([BC.find_nearest(Vector(q))[3] for q in Q])
+            w = dans(Q) if gros else np.abs(tours(Q, plein)) > .5
             if len(Ns[0][0]): w |= np.abs(tours(Q, Ns[0][0])) > .5
-            d[w] *= -1; vol.append(d.astype('<f2')); print('style', st, 'bloc', b['seed'], [len(t) for t in Ts], [len(t[0]) for t in Ns], 'bornes', T.min((0, 1)).round(2), T.max((0, 1)).round(2), 'dedans %.1f %%' % (100 * w.mean()))
-        f.close(); np.concatenate(vol).tofile(os.path.join(D, 'roches_sdf.f16'))
+            d[w] *= -1; (vol2 if gros else vol).append(d.astype('<f2')); print('style', st, 'bloc', b['seed'], [len(t) for t in Ts], [len(t[0]) for t in Ns], 'bornes', T.min((0, 1)).round(2), T.max((0, 1)).round(2), 'dedans %.1f %%' % (100 * w.mean()))
+        f.close(); np.concatenate(vol).tofile(os.path.join(D, 'roches_sdf.f16')); np.concatenate(vol2).tofile(os.path.join(D, 'roches_grands.f16'))

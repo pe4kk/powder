@@ -2,7 +2,7 @@ extends SceneTree
 # bake_foule.gd -- dossier : fige le skieur du joueur dans quatre poses (droit, virage à gauche, virage à droite, assis), une pièce par fichier,
 # pour que make_foule.py en tire les autres skieurs et les passagers des télésièges.
 func _initialize() -> void:
-	var out: String = OS.get_cmdline_user_args()[0]; var b := SkierBody.new(); root.add_child(b); await process_frame
+	var out: String = OS.get_cmdline_user_args()[0]; SkierBody._fin = false; var b := SkierBody.new(); root.add_child(b); await process_frame
 	var parts := {}; var inv := b.m2s.affine_inverse()
 	for k in 4:
 		var lean: float = [0.0, 0.55, -0.55, 0.0][k]; b.pose([0.42, 0.40, 0.40, 0.0][k], lean, 0.0, 0.0, 0.0, 0.0, 0.0, 1, 0.0)

@@ -19,16 +19,24 @@ func visibles() -> Array: return m.reseau.amis.keys().filter(func(k): return not
 func entre(i := 0) -> bool:
 	var l := visibles(); if l.is_empty(): return false
 	if not l.has(i): i = l[0]
-	if id == 0: _elan = m.skier.vel; m.skier.vel = Vector3.ZERO; m.slalom.stop(); m._fig_t = 0.0; m._hint_t = 0.0
+	if id == 0:
+		if m.menu.visible and m.menu._from == "home" and float(m.run.get("time", 0.0)) <= 0.0: m._restart(true)      # l'affiche avait tourné le skieur : au retour, il est face à la pente
+		if m.slalom.state != "off": m.slalom.stop(); m.chrono.reset(); m.chrono.visible = true; m.crowd.quiet = false; m.hud_msg.text = ""      # slalom abandonné : chronos des pistes et skieurs du domaine reviennent
+		_elan = m.skier.vel; m.skier.vel = Vector3.ZERO; m._fig_t = 0.0; m._hint_t = 0.0
 	id = i; m.look_off = Vector2.ZERO; m.body.set_first_person(false); m.reseau.montrer(ami().pos); m.reseau.montrer(ami().pos); image(1.0, true)
 	m._tell("%sC : changer de vue   ·   Échap : revenir à ton skieur" % ("← → : un autre ami   ·   " if l.size() > 1 else ""), 5.0); return true
+
+## assis sur un siège quand on s'est mis à regarder : le siège l'emmène quand même ; déposé en haut, il attend là
+func porte() -> bool: return id != 0 and not m.skier.assis.is_empty()
+func depose() -> void: _elan = m.skier.vel; m.skier.vel = Vector3.ZERO
 
 func suivant(s: int) -> void:
 	var l := visibles(); if l.size() > 1: entre(l[posmod(l.find(id) + s, l.size())])
 
 func sort() -> void:
 	if id == 0: return
-	_tete(0); id = 0; m.skier.vel = _elan; m.skier._need_release = true; m.skier._jump_held = false; nom.visible = false; m.look_off = Vector2.ZERO; m._fig_t = 0.0; m._snap_view()
+	_tete(0); id = 0; if m.skier.speed() == 0.0: m.skier.vel = _elan
+	m.skier._need_release = true; m.skier._jump_held = false; nom.visible = false; m.look_off = Vector2.ZERO; m._fig_t = 0.0; m._snap_view()
 
 func _tete(i: int) -> void:            # sa tête et ses bâtons, cachés quand on est dans ses yeux
 	if i == _yeux: return
@@ -48,7 +56,7 @@ func image(dt: float, snap := false) -> void:
 	nom.text = a.nom; nom.visible = not m.menu.visible and not m.map_view.visible; nom.reset_size(); nom.position = Vector2((m.ui.size.x - nom.size.x) * 0.5, m.ui.size.y - 64.0)
 	c.near = 0.04 if yeux else 0.3
 	if yeux:
-		var b := a.corps.global_transform.basis.orthonormalized(); var oeil := a.corps.eye_position() + b.z * 0.12; c.position = oeil
+		var b := a.corps.global_transform.basis.orthonormalized(); var oeil := a.corps.eye_position() + b.z * 0.12; oeil.y = maxf(oeil.y, m.core.height(oeil.x, oeil.z) + 0.16); c.position = oeil
 		var plat := Vector3(b.z.x, 0, b.z.z); var h := b.y.lerp(Vector3.UP, 0.6).normalized() if b.y.y > 0.3 else b.y
 		if plat.length() < 0.05: h = b.y
 		c.look_at(oeil + b.z.rotated(Vector3.UP, m.look_off.x) * 10.0 - b.y * (4.0 - m.look_off.y * 9.0), h); c.fov = 86.0 + minf(8.0, sp * 0.25)

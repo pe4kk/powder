@@ -1,12 +1,12 @@
 """Casques au choix (Réglages → Casque), modélisés pour ce jeu dans Blender, autour de la même tête que tools/make_outfit.py.
-Usage : python3 (pip install bpy) make_casques.py models/casques.glb
+Usage : python3 (pip install bpy) make_casques.py models/casques.glb ; make_casques.py --origine models/casque_origine.glb pour le seul casque noir de départ (même silhouette que celui de human.glb, en détail)
 Repère Blender du corps : Z haut, le skieur regarde vers -Y, +X = sa gauche. Le jeu accroche chaque objet à l'os de la tête (skier_body.gd, casque()).
 Chaque sommet porte : COLOR.r = matière (0 coque, 1 pièce rapportée, 2 plastique, 3 mousse, 4 sangle, 5 maille ; sur 5), COLOR.g = ombre des creux ;
 UV = tour de tête (0,5 = devant) et hauteur ; UV2 = travers et avant-arrière, en décimètres : les motifs se dessinent dessus (casque.gdshader)."""
 import bpy, bmesh, sys, math, numpy as np
 from mathutils import Vector, noise
 from mathutils.bvhtree import BVHTree
-OUT = sys.argv[-1]; pi = math.pi
+OUT = sys.argv[-1]; SEUL = '--origine' in sys.argv; pi = math.pi
 bpy.ops.wm.read_factory_settings(use_empty=True)
 def smooth(a, b, x): t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 MATS = {}
@@ -177,6 +177,37 @@ for i in range(1100):
     d = rng.normal(size=3); d /= np.linalg.norm(d); L = .026 * (.82 + .30 * rng.random()); s = np.cross(d, rng.normal(size=3)); s /= np.linalg.norm(s); b_ = d + rng.normal(size=3) * .16; k = len(V)
     V += [c0 + d * .008 - s * .0011, c0 + d * .008 + s * .0011, c0 + b_ * L * .8 + s * .0016, c0 + b_ * L * .8 - s * .0016, c0 + b_ * L]; F += [(k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 4)]
 po = make("Pompon", V, F, "maille"); N = [Vector(np.array(v) - c0).normalized() for v in V]; [setattr(p, "use_smooth", True) for p in po.data.polygons]; po.data.normals_split_custom_set_from_vertices(N); out["Pompon"] = po
+
+# ------------------------------------------------------------------ 6. casque noir de départ : coque haute posée sur une coque basse, vraies aérations grillagées, molette de réglage à la nuque, boucle qui tient la sangle, rivets
+if SEUL:
+    marche = lambda a: 1.822 + .010 * smooth(.6, 1.6, az(a)) - .020 * smooth(1.9, 3.0, az(a))
+    def saillie(q): a = math.atan2(q[0], -(q[1] + .058)); d = q[2] - marche(a); return .0024 * smooth(-.0012, .0016, d) - .0010 * math.exp(-(d / .0016) ** 2) + .0016 * math.exp(-((abs(q[0]) - .043 - .014 * smooth(.05, -.12, q[1])) / .0045) ** 2) * smooth(1.86, 1.885, q[2])
+    f = Forme((.1185, .1405, .1295), lambda d: 1.803 - .108 * smooth(.98, 1.42, d) - .004 * smooth(1.9, 3.1, d), bosse=saillie)
+    TR = [(.021, -.112, .044, .0105, .03), (.021, -.040, .052, .0105, 0), (.021, .032, .044, .0100, -.02), (.064, -.082, .046, .0115, .26), (.070, -.018, .054, .0115, .05), (.062, .048, .040, .0105, -.24)]
+    h = f.coque(nu=116, nv=34, trous=[fente(sx * x, y, L, l, sx * a) for sx in (-1, 1) for x, y, L, l, a in TR])
+    def grille(sx, x, y, L, l, a):      # nid d'abeille simplifié : barrettes en travers, au fond de la fente
+        out = []
+        for k in range(4):
+            t = (k + .5) / 4 - .5; cx, cy = sx * x - math.sin(sx * a) * L * t, y + math.cos(a) * L * t; zz = 1.768 + .1295 * max(0, 1 - (abs(cx / .1185) ** 2.25 + abs((cy + .058) / .1405) ** 2.25) ** (2.15 / 2.25)) ** (1 / 2.15) - .0068 / math.sqrt(max(.12, 1 - (cx / .1185) ** 2 - ((cy + .058) / .1405) ** 2))
+            out.append(tube("g", [(cx - l * .62, cy, zz - .001), (cx, cy, zz), (cx + l * .62, cy, zz - .001)], (.0011, .0014), "plastique", 6, False))
+        return out
+    gr = [o for sx in (-1, 1) for q in TR for o in grille(sx, *q)]
+    zc = 1.7185; y0 = f.pt(pi, zc)[1]; MO = []      # molette : bouton cranté dans son berceau
+    MO.append(grid("Berceau", lambda u, w: np.array([(.030 - .004 * w) * math.copysign(abs(math.sin(2 * pi * u)) ** .7, math.sin(2 * pi * u)), y0 - .006 + .0095 * smooth(0, .7, w), zc + (.0135 - .003 * w) * math.copysign(abs(math.cos(2 * pi * u)) ** .8, math.cos(2 * pi * u))]) if w < 1 else np.array([0, y0 + .0035, zc]), 40, 6, "plastique", True, 40))
+    MO.append(grid("Bouton", lambda u, w: np.array([math.sin(2 * pi * u) * (r := (.0118 + .0007 * math.cos(2 * pi * u * 12)) * (1 if w < .75 else (1 - w) * 4 * .86)), y0 + .0030 + .0075 * min(1, w / .72), zc + math.cos(2 * pi * u) * r]), 72, 6, "piece", True, 34))
+    ri = [grid("Rivet", lambda u, w, sx=sx, a0=a0, z0=z0: f.pt(sx * a0 + math.sin(2 * pi * u) * .030 * (1 - w), z0 + math.cos(2 * pi * u) * .0040 * (1 - w), .0002 + .0020 * smooth(0, .5, w)), 16, 4, "piece", True) for sx in (-1, 1) for a0, z0 in ((1.42, 1.800), (2.52, 1.742))]
+    M = masque(f, .012); att = M.pop(); bpy.data.objects.remove(att)
+    def bande(a, z, e): q = f.pt(a, z, .0035 + e); return q + (q - np.array(f.C)) / np.linalg.norm(q - np.array(f.C)) * f.bosse(q)
+    zb = GZ + .012      # boucle de retenue au dos du casque : la sangle passe dessous, un bouton-pression la ferme
+    cl = grid("Attache", lambda u, w: bande(pi + (w - .5) * .19 * (1 - .25 * abs(2 * u - 1) ** 3), zb + (u - .5) * .058, .0030 + .0014 * math.sin(pi * u)), 16, 6, "piece"); mod(cl, 'SOLIDIFY', thickness=.0024, offset=1); mod(cl, 'BEVEL', width=.0010, segments=2, limit_method='ANGLE', angle_limit=.8); finish(cl, 40)
+    bp = grid("Pression", lambda u, w: bande(pi + math.sin(2 * pi * u) * .048 * (1 - w), zb - .021 + math.cos(2 * pi * u) * .0056 * (1 - w), .0060 + .0016 * smooth(0, .45, w) - .0008 * smooth(.6, .8, w)), 20, 6, "plastique", True)
+    reg = []      # réglage de la sangle : une boucle à deux passants de chaque côté
+    for sx in (-1, 1):
+        a0 = sx * 2.18; zr = GZ + .012 * smooth(1.05, 2.4, abs(a0)); c2 = [(-.052, -.021), (.052, -.021), (.052, .021), (-.052, .021)]
+        reg.append(tube("Reglage", [bande(a0 + a + da, zr + z + dz, .0030) for (a, z), (b, y) in zip(c2, c2[1:] + c2[:1]) for t in (0, .33, .66) for da, dz in [((b - a) * t, (y - z) * t)]], (.0021, .0016), "plastique", 6)); reg.append(tube("Barrette", [bande(a0, zr + z, .0030) for z in (-.021, -.007, .007, .021)], (.0020, .0014), "plastique", 6, False))
+    out = {"Origine": join("Origine", [h, nu(), f.doublure(), f.bord()] + gr + MO + ri + M + [cl, bp] + reg)}
+    for o in list(bpy.data.objects):
+        if o.name != "Origine": bpy.data.objects.remove(o)
 
 # ------------------------------------------------------------------ couleurs, coordonnées des motifs, ombre des creux, export
 D = rng.normal(size=(48, 3)); D /= np.linalg.norm(D, axis=1)[:, None]

@@ -18,6 +18,9 @@ var roule := 0.0                                               # déséquilibre 
 var tord := 0.0                                                # buste tordu par un choc de côté : l'épaule touchée reste en arrière
 var vol := 0.0                                                  # en l'air, sans figure : bras ouverts qui cherchent l'équilibre
 var souffle := 0.0                                             # respiration, à l'arrêt surtout
+var expire := 0.0                                              # il souffle : 0..1, pour la buée (buee.gd)
+var effort := 0.0                                              # essoufflement : monte avec la vitesse et les virages, retombe en une douzaine de secondes
+var _ps := 0.0
 var hanche := 0.0                                              # appui qui passe d'une jambe à l'autre
 
 var _v0 := Vector3.INF; var _vb := Vector2.ZERO; var _vm: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var _vj := 0.0; var _vt := 0.0; var _t := 0.0; var _d := 0.0; var _cap := 0.0; var _haut := false; var _gl := 0.0
@@ -66,7 +69,8 @@ func frame(dt: float, s: Skier, T: Transform3D, lean: float, forest: Forest, cor
 	var voir := clampf(clampf(om, -2.0, 2.0) * 0.26, -0.5, 0.5) * float(sol)
 	if v < 1.5: voir = 0.55 * signf(sin(_t * 0.45)) * smoothstep(0.25, 0.7, absf(sin(_t * 0.45)))      # à l'arrêt, il regarde autour de lui
 	regard = lerpf(regard, voir + 0.05 * onde(_t * 0.9, 1.0), 1.0 - exp(-dt * (4.5 if v > 1.5 else 3.0))); hoche = 0.05 * onde(_t * 0.7, 6.0) + 0.10 * charge
-	souffle = sin(_t * 1.9) * (1.0 - 0.75 * smoothstep(0.0, 8.0, v)); hanche = 0.022 * onde(_t * 0.6, 2.0) * (1.0 - smoothstep(1.0, 6.0, v))
+	var ef := clampf(smoothstep(6.0, 24.0, v) * (0.55 + 0.6 * absf(s.lean)) * float(s.assis.is_empty()), 0.0, 1.0); effort = lerpf(effort, ef, 1.0 - exp(-dt / (6.0 if ef > effort else 12.0)))
+	_ps += dt * (1.9 + 1.3 * effort); souffle = sin(_ps) * (1.0 - 0.75 * smoothstep(0.0, 8.0, v)) * (1.0 + 0.5 * effort); expire = smoothstep(0.15, 0.85, -cos(_ps)); hanche = 0.022 * onde(_t * 0.6, 2.0) * (1.0 - smoothstep(1.0, 6.0, v))
 	# ---- chaque ski suit sa propre neige
 	for i in 2:
 		var h := 0.0
