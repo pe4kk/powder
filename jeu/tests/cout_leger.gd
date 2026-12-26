@@ -7,6 +7,7 @@ const LIEUX := [["piste", 377.0, 807.0, -1.75, "schuss"], ["poudreuse", 690.0, 3
 var m: Node; var dt := 1.0 / 30.0; var scr := PackedFloat32Array()
 ## temps de calcul de tous les fils du programme (ms) ; schedstat est mille fois plus fin que /proc/self/stat, mais un fil qui finit en sort : ceux du rendu et du jeu durent toute la partie
 func _used() -> float:
+	if m != null and m.args.has("peinture"): return _fils().get("llvmpipe-", 0.0)      # la peinture seule : en Haute, le rendu logiciel refait sans cesse ses programmes (réserve pleine, vu au débogueur le 2026-12-26), ce qu'une vraie carte ne fait pas
 	var o := 0.0
 	for t in DirAccess.get_directories_at("/proc/self/task"): var f := FileAccess.open("/proc/self/task/%s/schedstat" % t, FileAccess.READ); if f != null: o += float(f.get_line().get_slice(" ", 0)) / 1e6
 	return o
@@ -82,12 +83,19 @@ func _initialize() -> void:
 		m.aisance.coupe(true); m._depart(Vector3(p[1], 0, p[2]), cap); s.vel = Vector3(sin(cap), 0, cos(cap)) * (0.0 if p[4] == "arret" else 13.0); m._snap_view(); scr.clear(); var t0 := 0.0; var r := []
 		im.clear()
 		for i in 45 + n:
+			if i == 45 - pre - 1:      # décor et façades des environs, construits en tâche de fond après une téléportation : finis avant de compter, sinon ils faussent la mesure ; leur durée est dite à part
+				var c0 := _used(); for q in ["reliefs", "decor"]: var o: Node3D = m.station.get(q); if o != null and o.has_method("maintenant"): o.maintenant(m.camera.global_position)
+				print("COUT fond %s : %.0f ms de calcul" % [p[0], _used() - c0])
 			if i == 45 - pre: m.aisance.coupe(false)
 			if i == 45: await RenderingServer.frame_post_draw; t0 = _used(); scr.clear()
 			var t := i / 30.0; var err := wrapf(s.yaw - cap, -PI, PI); var st := clampf((err - (0.6 * sin(t * TAU / 2.8) if p[4] == "virages" else 0.0)) * 1.8, -0.9, 0.9) if p[4] != "arret" else 0.0
 			_touche("right", st); _touche("left", -st); _touche("tuck", 1.0 if p[4] == "schuss" else 0.0); _touche("brake", 1.0 if p[4] == "arret" else 0.0); await _image()
 			if i >= 45: await RenderingServer.frame_post_draw; im.append(_used())
 		var c := (_used() - t0) / n; for i in range(n - 1, -1, -1): im[i] -= im[i - 1] if i > 0 else t0
+		if m.args.has("brut"):      # chaque image en mouvement, puis la vue figée : un coût qui revient toutes les deux ou trois images se voit ici
+			var fi := PackedFloat32Array(); for i in 3: await RenderingServer.frame_post_draw
+			for i in n: var a := _used(); await RenderingServer.frame_post_draw; fi.append(_used() - a)
+			print("COUT brut %s : %s | figée %s" % [p[0], " ".join(Array(im).map(func(x): return str(int(x)))), " ".join(Array(fi).map(func(x): return str(int(x))))])
 		im.sort(); var tri := scr.duplicate(); tri.sort()
 		var vp: RID = m.aisance.vue().get_viewport_rid(); for ty in 2: for k in 2: r.append(RenderingServer.viewport_get_render_info(vp, ty, k + 1))
 		for q in ["left", "right", "tuck", "brake"]: Input.action_release(q)
@@ -101,7 +109,18 @@ func _initialize() -> void:
 				b = minf(b, (_used() - a) / 4.0)
 			var f0 := _fils(); for i in 12: await RenderingServer.frame_post_draw
 			var f1 := _fils(); var de := ""; for k in f1: if f1[k] - f0.get(k, 0.0) > 6.0: de += "  %s %.1f" % [k, (f1[k] - f0.get(k, 0.0)) / 12.0]
-			print("COUT %-10s %6.1f ms  mini %.0f milieu %.0f  script 0.0 (pire 0.0) repos ; par fil :%s" % [p[0] + "=", b, de])
+			print("COUT %-10s %6.1f ms  mini %.0f milieu %.0f  script 0.0 (pire 0.0) repos ; par fil :%s" % [p[0] + "=", b, b, b, de])
+		if m.args.has("paires"):      # vue figée : la référence est reprise juste avant et juste après chaque coupe ; l'écart du milieu
+			var h2 = perf.new(); h2.m = m; var ec := {}; var une := func() -> float:
+				await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
+				var a := _used(); await RenderingServer.frame_post_draw; return _used() - a
+			for tour in int(m.args.get("tours", "3")):
+				var r0: float = await une.call()
+				for g in String(m.args.sans).split(","):
+					var back: Callable = (func(): pass) if g == "rien" else _essai(g, h2); var x: float = await une.call(); back.call(); var r1: float = await une.call(); ec.get_or_add(g, []).append(x - (r0 + r1) * 0.5); print("   anime %d %s : %.0f, réf %.0f %.0f" % [tour, g, x, r0, r1]); r0 = r1
+				print("   anime réf %.0f" % r0)
+			for g in ec: var ec_g: Array = ec[g]; ec_g.sort(); print("   anime paire sans %-12s %+.0f ms   (%s)" % [g, ec_g[ec_g.size() / 2], " ".join(ec_g.map(func(v): return "%+.0f" % v))])
+			h2.free()
 		if m.args.has("fige"):
 			var h = perf.new(); h.m = m; var mn := {}; var nb := {}
 			for tour in int(m.args.get("tours", "3")):
