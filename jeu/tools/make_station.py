@@ -189,27 +189,7 @@ for nm, g in (("Tete", 2.9), ("TetePerche", 1.1)):
         for k in range(5): m.rod((s * g - .06, (k - 2) * .52, -.32), (s * g + .06, (k - 2) * .52, -.32), .17, STEEL, 8)
         m.rod((s * g, -.3, .3), (s * g * .55, -.3, 1.05), .05, STEEL)
     m.rod((-g * .55, -.3, 1.05), (g * .55, -.3, 1.05), .05, STEEL); m.box((0, .5, -1.2), (.4, .05, 2.6), STEEL); m.done(nm)
-m = M(); m.rod((0, 0, -.3), (0, 0, 2.1), .78, KEY, 8); m.rod((0, 0, 2.1), (0, 0, 2.3), .78, SNOW, 8, .5); m.done("Matelas")
-# gare : toit galbé, vitrage, piliers ; le câble arrive par l'avant (-Y) à 5 m de haut
-m = M()
-prof = [(-4.3, 4.0), (-4.6, 4.7), (-4.1, 6.1), (-2.4, 7.1), (2.4, 7.1), (4.1, 6.1), (4.6, 4.7), (4.3, 4.0)]
-m.poly(prof, -7, 9, KEY); m.poly([(-4.68, 5.0), (-4.18, 6.25), (-2.45, 7.28), (2.45, 7.28), (4.18, 6.25), (4.68, 5.0), (4.35, 6.0), (2.4, 7.05), (-2.4, 7.05), (-4.35, 6.0)], -7.15, 9.15, SNOW)
-m.poly([(-3.2, 4.3), (-3.4, 5.0), (-2.2, 6.2), (2.2, 6.2), (3.4, 5.0), (3.2, 4.3)], -7.05, -6.0, DARK)
-for y in (-3.5, 5.5): m.box((0, y, 2), (1.1, 1.3, 4.4), STEEL, bev=.12)
-for sx in (-1, 1): m.box((sx * 4.62, 1, 4.75), (.12, 14.5, .30), WHITE)
-# grande roue visible dessous, train de pneus, vitrage latéral, quai et portillons, poste de conduite
-m.rod((0, -2.2, 3.60), (0, -2.2, 3.95), 2.9, DARK, 20); m.rod((0, -2.2, 3.45), (0, -2.2, 3.62), 2.45, STEEL, 20); m.rod((0, -2.2, 3.2), (0, -2.2, 3.5), .55, (.85, .42, .03), 10)
-for a in range(6): m.box((1.35 * math.cos(a * math.pi / 3), -2.2 + 1.35 * math.sin(a * math.pi / 3), 3.42), (1.9, .16, .08), WHITE, (0, 0, a * math.pi / 3))
-for sx in (-1, 1):
-    for k in range(9): m.rod((sx * 2.86, -5.8 + k * 1.35, 3.62), (sx * 3.10, -5.8 + k * 1.35, 3.62), .24, DARK, 8)
-    for k in range(5): m.box((sx * 4.46, -4.9 + k * 2.9, 5.35), (.10, 2.3, .62), GLASS, (0, sx * -.33, 0))
-    m.box((sx * 4.4, 1, 4.02), (.5, 15.6, .10), WHITE)
-for k in range(4):
-    x = -4.6 - k * .62; m.rod((x, -5.6, -.2), (x, -5.6, 1.15), .055, STEEL, 6); m.box((x - .28, -5.6, .85), (.46, .05, .10), (.85, .42, .03))
-for sx in (-1, 1): m.rod((sx * 7.0, -8.5, .95), (sx * 7.0, -3.0, .95), .04, STEEL, 5); [m.rod((sx * 7.0, y, -.3), (sx * 7.0, y, .95), .04, STEEL, 5) for y in (-8.5, -5.75, -3.0)]
-m.box((0, 2.2, 1.55), (2.5, 3.0, 2.9), WHITE, bev=.08); m.box((0, 2.2, 1.95), (2.54, 2.5, 1.0), GLASS); m.box((0, 2.2, 1.95), (2.0, 3.04, 1.0), GLASS); m.box((0, 2.2, .35), (2.56, 3.06, .5), KEY); m.done("Gare")
-m = M(); m.box((0, 0, 1.45), (3.0, 3.4, 3.1), WOOD, bev=.06); m.box((0, -1.72, 1.75), (2.4, .06, 1.1), GLASS); m.box((-1.52, 0, 1.75), (.06, 2.4, 1.1), GLASS); m.box((1.52, 0, 1.75), (.06, 2.4, 1.1), GLASS)
-m.box((0, -.2, 3.12), (3.8, 4.4, .22), WOOD, (.08, 0, 0)); m.box((0, -.2, 3.36), (3.9, 4.5, .30), SNOW, (.08, 0, 0), .10); m.done("Cabane")
+# gares, cabanes, matelas et bouts de téléski : tools/make_gares.py (models/gares.glb) ; ceux que station.glb contient encore ne servent plus
 # balisage : jalon de 2 m, bord droit avec haut orange ; disque de piste
 for nm, topc in (("JalonG", KEY), ("JalonD", (.98, .30, .01))): m = M(); m.rod((0, 0, -.4), (0, 0, 1.35), .055, KEY, 6); m.rod((0, 0, 1.35), (0, 0, 1.55), .058, WHITE, 6); m.rod((0, 0, 1.55), (0, 0, 2.15), .058, topc, 6); m.done(nm)
 m = M(); m.poly([(-.95, .55), (0, -.35), (0, .12), (-.95, 1.0)], -.10, .10, (1.0, .42, .02)); m.poly([(0, -.35), (.95, .55), (.95, 1.0), (0, .12)], -.10, .10, (1.0, .42, .02)); m.done("Chevron")

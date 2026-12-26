@@ -25,6 +25,7 @@ const LOW := [0.77, 0.77]                        # résolution dynamique (deux p
 const HIGH := [1.25, 1.0]
 const SECOURS := 2                               # Très légère, résolution au plancher et toujours trop lent : le décor s'allège en deux fois (voir main.gd, _secours)
 const GOAL := 42.0                               # images par seconde sous lesquelles la résolution baisse
+const GARE := [0.0, 45.0, 85.0, 95.0]             # portée des gares détaillées (station.gd, _gare) ; aucune en Très légère
 const NEAR := [0.55, 0.8, 1.0, 1.0]              # petits objets (affichés à moins de 1 500 m)
 const FAR := [0.7, 0.9, 1.0, 1.0]                # grands
 const VALLEY := [3500.0, 5000.0, 0.0, 0.0]        # immeubles de la vallée, un ou deux pixels à cette distance (0 : toujours)
@@ -144,6 +145,9 @@ func reach(roots: Array) -> void:
 			if g is Label3D: continue
 			if not g.has_meta("fin"): g.set_meta("fin", Vector2(g.visibility_range_begin, g.visibility_range_end))
 			var v: Vector2 = g.get_meta("fin"); g.visibility_range_begin = _cut(v.x); g.visibility_range_end = _cut(v.y)
+			if g.has_meta("gare"):      # gares : modèle détaillé de près seulement, le simple prend la suite
+				if g.get_meta("gare"): g.visible = GARE[loin] > 0.0; g.visibility_range_end = GARE[loin]
+				else: g.visibility_range_begin = GARE[loin]
 			if loin == 0 and g.has_meta("sobre"): g.visibility_range_end = minf(g.visibility_range_end, float(g.get_meta("sobre")))
 			if v.y == 0.0 and g is MeshInstance3D and r is Station and g.get_aabb().size.x > 300.0: g.visibility_range_end = VALLEY[loin]
 
