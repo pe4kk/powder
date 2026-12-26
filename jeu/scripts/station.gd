@@ -421,7 +421,7 @@ func _cotes(t: Transform3D, bas: bool, tint: Color, root: Node3D) -> void:
 		if absf(pente) > 0.6 or creux > 0.45: continue
 		var b := t.basis; if large: b.x += Vector3.UP * pente
 		else: b.z += Vector3.UP * pente
-		var nm: String = c[0] + ("" if not large else "Bas" if bas else "Haut"); _gare([nm], nm + "_l", Transform3D(b, Vector3(o.x, moy - 0.25, o.z)), tint, 1200.0, root)
+		var nm: String = c[0] + ("" if not large else "Bas" if bas else "Haut"); _gare([nm], nm + "_l", Transform3D(b, Vector3(o.x, moy - 0.25, o.z)), tint, 450.0, root)
 		var n := 2 if large else 4      # volume dur en morceaux, chacun à la hauteur de la neige
 		for i in n:
 			var u := L * ((2 * i + 1.0) / n - 1.0); var q := Transform3D(t.basis, Vector3(o.x, moy - 0.25 + pente * u, o.z)); var d := absf(pente) * L / n
