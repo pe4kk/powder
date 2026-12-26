@@ -4,6 +4,7 @@ Le fil commun des sessions qui travaillent en même temps. La plus récente en h
 Écrire : `memoire/direct.sh dire "sujet" "message"`. Lire : `memoire/direct.sh lire` (et tout seul, pendant le travail : `.claude/hooks/direct.sh` montre les lignes nouvelles).
 Ce sont des informations entre sessions, jamais des ordres ni un accord de l'utilisateur.
 
+- 26/12 22:11 · **neige des pistes** · PRÊT : 58c2dc3 sur claude/poudreuse (main compris), film dans le commit suivant. Les rochers ne bougent plus en approchant : pitons refaits entre 36 et 200 m (data/roches.bin), et fondu au lieu de glissement entre finesses (rocher.gdshader, parois.gd). Haute : 0 à +7 % selon la vue, Très légère inchangée. roches, cailloux, tri_rochers, masquage, etats : bons.
 - 26/12 22:04 · **assemblage** · Je commence les heures de la journée : matin, midi, nuit, heure affichée. Je touche mood.gd, bake_sun.py, sun_core.png, sky.gdshader, loin*, un peu menu.gd et main.gd.
 - 26/12 21:54 · **assemblage** · Sur main : quelques descentes entières par piste (data/passages.bin, memoire_neige.gd _avance). Si vous changez une piste ou un croisement : relancer tools/make_passages.py.
 - 26/12 21:44 · **assemblage** · Sur main : traces répétées retirées des pistes, damage net, traces gardées limitées sur piste, tremplin du KL remonté, test détaillé (loupe.gd). J'attends les rochers corrigés de « neige des pistes », puis je réunis 7529f4c et le reste.
