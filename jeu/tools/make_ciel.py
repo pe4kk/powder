@@ -92,7 +92,7 @@ def cumulus(pool):
     for y in range(H):
         a, b = g[y, L // 2 - 1], g[y, L // 2]
         if a and b and a != b: g[g == b] = a
-    n = np.bincount(g.ravel()); fin = np.bincount(g.ravel(), im[..., 3].ravel()) / np.maximum(n, 1); miette = ((n < 1500) | (fin < 0.55))[g] & (g > 0); im[miette] = 0; g[miette] = 0      # miettes et lambeaux transparents, qui feraient des taches isolées
+    n = np.bincount(g.ravel()); fin = np.bincount(g.ravel(), im[..., 3].ravel()) / np.maximum(n, 1); miette = ((n < 1500) | (fin < 0.55))[g] & (g > 0); im[miette] = 0; g[miette] = 0; im[nd.distance_transform_edt(g == 0) > 6] = 0      # miettes et lambeaux transparents, qui feraient des taches isolées
     ids = [i for i in np.unique(g) if i]; ta = {i: (g == i).sum() for i in ids}; o = sorted(ids, key=lambda i: 0.60 * np.log(ta[i]) + r.normal(0, 0.8)); rang = np.zeros(g.max() + 1); 
     for k, i in enumerate(o): rang[i] = (k + 0.5) / len(o)
     ii = nd.distance_transform_edt(g == 0, return_distances=False, return_indices=True); print("%d nuages, ciel couvert à %.1f %% ; %d amas : nues.x (Mood.M) doit être un multiple de 1/%d, sinon un amas reste à moitié dissous" % (len(liste), 100 * im[..., 3].mean(), len(ids), len(ids)))

@@ -53,8 +53,9 @@ vec4 air(vec3 w, vec3 cam) {
 				vec2 q = cam.xz + dir.xz * t; n = air_puff(q, L, l);
 				float n2 = air_puff(q + normalize(g_sun.xz) * L * 0.16, L, l), x = 0.5 + (n - n2) * 2.0 + (n - 0.5) * 0.9;
 				// bourgeons : deux tailles de petites boules éclairées de côté, qui se fondent au loin
-				vec2 sd = normalize(g_sun.xz); float far = smoothstep(3500.0, 9000.0, t);
-				float p1 = air_puff(q, 210.0, 75.0), p2 = air_puff(q + sd * 26.0, 210.0, 75.0); x += ((p1 - p2) * 0.9 + (p1 - 0.5) * 0.45) * (1.0 - far);
+				vec2 sd = normalize(g_sun.xz); float far = smoothstep(8000.0, 24000.0, t);
+				vec2 g = q + (vec2(air_noise(q / 330.0), air_noise(q / 330.0 + 19.0)) - 0.5) * 260.0;      // place brouillée : sans elle, les plis dessinent de longues lignes lisses
+				float p1 = air_puff(g, 440.0, 165.0), p2 = air_puff(g + sd * 55.0, 440.0, 165.0); x += ((p1 - p2) * 1.25 + (p1 - 0.5) * 0.65) * (1.0 - far);
 				float lit = smoothstep(-0.05, 0.95, x);
 				vec3 cc = mix(g_cloud_low.rgb, g_cloud.rgb * 1.7, lit); float ca = (1.0 - exp(-t * g_haze.w)) * 0.45;
 				float k = smoothstep(0.0, 90.0, d - t) * g_cloud_low.a * smoothstep(900.0, 2200.0, t);
