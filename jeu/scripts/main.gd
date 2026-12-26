@@ -905,6 +905,10 @@ func _sync_view(u: float) -> void:
 
 var _tour := 0.6                 # angle de la caméra autour du siège
 var _tele_hint := false          # « Espace : descendre », une fois par partie
+var _salto_reste := 0.0          # angle de salto affiché qui reste à effacer après la réception, dernier angle montré, et centre du pivot (1 : le corps, 0 : les skis)
+var _salto_vu := 0.0
+var _pivot := 1.0
+var _tenu_av := true
 func _update_body(dt: float) -> void:
 	var goal := skier.normal; var assis := not skier.assis.is_empty(); var tenu := skier.grounded or skier.riding or assis
 	if not tenu and skier.speed() > 3.0:                  # en l'air : skis dans le sens du vol
@@ -985,10 +989,14 @@ func _update_body(dt: float) -> void:
 	if poster: body.viv.k = 0.0
 	body.pose(crouch, 0.16 if poster else -vlean + (sin(skier.t * 9.0) * 0.30 * skier.wobble if body.viv.k < 0.5 else body.viv.roule * 0.16) + sin(skier.t * 21.0) * 0.012 * skier.tuck * smoothstep(26.0, 36.0, skier.speed()), skier.tuck, skier.t, skier.push, skier.brake, skier.plant, skier.plant_side, maxf(skier.wobble, 0.22 + 0.9 * smoothstep(0.1, 0.8, absf(skier.equi)) if skier.riding and not skier.rail.box else absf(skier.equi) * 0.8), _air)
 	# salto et rotation désaxée tournent autour du centre du corps, pas des skis
-	if skier.doll == null and (absf(v_flip) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
+	var salto := 0.0 if tenu else wrapf(-v_flip if skier._sw0 else v_flip, -PI, PI)
+	if not tenu or dt >= 0.99 or skier.doll != null: _salto_reste = 0.0; _pivot = 1.0
+	elif not _tenu_av: _salto_reste = _salto_vu      # posé avec un peu de tour en trop ou en moins : le corps finit de se redresser au lieu de se retrouver debout d'un coup (affichage seulement)
+	_salto_reste = _salto_reste * exp(-dt * 13.0) if absf(_salto_reste) > 0.01 else 0.0; _pivot *= exp(-dt * 13.0) if tenu else 1.0; _tenu_av = tenu; salto += _salto_reste; _salto_vu = salto
+	if skier.doll == null and (absf(salto) > 0.001 or absf(_cork) > 0.002 or _air > 0.01):
 		var hd3 := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 1.0 else Vector3(sin(yaw), 0, cos(yaw))
-		var turn := Basis(Vector3.UP.cross(hd3), -v_flip if skier._sw0 else v_flip) * Basis(hd3, _cork) * Basis(Vector3.UP.cross(hd3), -absf(_cork) * 0.55)
-		var c := body.global_transform.basis.y * body.com; var bt := body.global_transform
+		var turn := Basis(Vector3.UP.cross(hd3), salto) * Basis(hd3, _cork) * Basis(Vector3.UP.cross(hd3), -absf(_cork) * 0.55)
+		var c := body.global_transform.basis.y * body.com * (_pivot if _salto_reste != 0.0 else 1.0); var bt := body.global_transform
 		body.global_transform = Transform3D(turn * bt.basis, bt.origin + c - turn * c + bt.basis.y * maxf(0.0, 0.92 - body.com) * _air * 0.7)
 	if skier.doll != null:            # chute : le corps suit Ragdoll ; relevé : il revient en douceur à la pose debout
 		var w := smoothstep(0.0, 0.10, skier.doll.t) if not skier.doll.renverse else 1.0
