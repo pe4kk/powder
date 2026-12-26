@@ -9,9 +9,9 @@ const FUMEE := 29
 const CASE := [32.0, 64.0]
 const PORTEE := [[0.0, 0.0], [30.0, 80.0], [52.0, 140.0], [78.0, 210.0]]      # selon le réglage « Décor au loin » : petits, grands
 const OMBRE := 42.0
-const TEINTES := [Color(0.50, 0.05, 0.05), Color(0.05, 0.13, 0.33), Color(0.62, 0.62, 0.60), Color(0.05, 0.055, 0.06), Color(0.22, 0.24, 0.26), Color(0.05, 0.19, 0.13), Color(0.55, 0.28, 0.04), Color(0.30, 0.34, 0.38)]
+const TEINTES := [Color(0.40, 0.055, 0.05), Color(0.055, 0.11, 0.24), Color(0.50, 0.50, 0.48), Color(0.05, 0.055, 0.06), Color(0.22, 0.24, 0.26), Color(0.05, 0.19, 0.13), Color(0.55, 0.28, 0.04), Color(0.10, 0.12, 0.14)]
 ## enseignes inventées : des métiers, jamais une marque
-const MOTS := ["BOULANGERIE", "SKIS & SURFS", "ÉPICERIE", "CRÊPES", "FROMAGES", "SALON DE THÉ", "JOURNAUX", "CHOCOLAT CHAUD", "ATELIER SKI", "GAUFRES", "SOUVENIRS", "LAINES", "PHARMACIE", "LIBRAIRIE"]
+const MOTS := [["BOULANGERIE", "ÉPICERIE", "FROMAGES", "CHOCOLATS", "CONFITURES", "GAUFRES", "CRÊPES"], ["SKIS & SURFS", "ATELIER SKI", "LAINES", "CHAUSSURES", "VÊTEMENTS"], ["LIBRAIRIE", "JOURNAUX", "SOUVENIRS", "SALON DE THÉ", "POTERIE"]]      # selon l'étalage du modèle
 ## volumes durs : [centre x, z, demi-tailles x, z, bas, haut, message, mou]
 const DUR := {"SkisMur": [0.05, 0.12, 1.05, 0.30, -0.3, 1.5, "Skis !", true], "Banc": [0.0, 0.22, 0.9, 0.32, -0.3, 0.85, "Banc !", false], "Buches": [0.0, 0.17, 1.06, 0.33, -0.3, 1.45, "Bûches !", false], "Bac": [0.0, 0.18, 0.48, 0.34, -0.3, 1.1, "Bac !", false],
 	"Poubelles": [0.0, 0.32, 0.78, 0.47, -0.3, 1.45, "Poubelles !", false], "Luges": [0.1, 0.12, 0.60, 0.30, -0.3, 1.0, "Luges !", true], "Velo": [0.0, 0.16, 0.86, 0.34, -0.3, 0.9, "Vélo !", true], "BacSel": [0.0, 0.26, 0.48, 0.42, -0.3, 0.9, "Bac à sel !", false],
@@ -56,7 +56,7 @@ func _init(st: Station) -> void:
 		var tr := Transform3D(Basis(Vector3.UP, f[i + 4]), p); var q := int(s >= GRANDS); var k := Vector2i(floori(p.x / CASE[q]), floori(p.z / CASE[q])); var nm: String = NOMS[s]
 		if not _cases[q].has(k): _cases[q][k] = []
 		_cases[q][k].append([s, tr, te])
-		if nm.begins_with("Boutique"): _mot(MOTS[te % MOTS.size()], tr); nm = "Boutique0"
+		if nm.begins_with("Boutique"): var l: Array = MOTS[int(nm.right(1))]; _mot(l[te % l.size()], tr); nm = "Boutique0"
 		elif nm.begins_with("Voiture"): nm = "Voiture0"
 		if DUR.has(nm): var d: Array = DUR[nm]; st.solids.box(tr, Vector2(d[0], d[1]), Vector2(d[2], d[3]), d[4], d[5], d[6], d[7], self)
 	_fume(fu); visible = false

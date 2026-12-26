@@ -1,5 +1,5 @@
 // Vie des villages vue de près (scripts/decor.gd) : objets fondus par case. Mêmes matières que les gares (gare.gdshader), sans leurs panneaux ni leur repère : ici le fil du bois suit le mur.
-// UV.x : matière (1 tôle, 2 galvanisé, 3 caoutchouc, 4 béton, 5 bardage debout, 6 poutre, 7 vitre, 8 neige, 9 lumière, 11 toile, 12 peinture) ; UV.y : jour reçu, calculé d'avance ; CUSTOM0 : écart au pied de l'objet, dont il sort en grandissant.
+// UV.x : matière (1 tôle, 2 galvanisé, 3 caoutchouc, 4 béton, 5 bardage debout, 6 poutre, 7 vitre, 8 neige, 9 lumière, 11 toile, 12 peinture, 13 derrière une vitrine) ; UV.y : jour reçu, calculé d'avance ; CUSTOM0 : écart au pied de l'objet, dont il sort en grandissant.
 shader_type spatial;
 #include "res://shaders/air.gdshaderinc"
 global uniform vec3 g_mood;
@@ -29,18 +29,21 @@ void fragment() {
 		vec2 u = m == 5 ? q : q.yx, ux = m == 5 ? qx : qx.yx, uy = m == 5 ? qy : qy.yx; float e = m == 5 ? 0.75 : 0.62; vec3 t = textureGrad(planches, u * e, ux * e, uy * e).rgb;
 		a *= mix(1.0, t.b * 2.0, 0.9 * mi); vec2 s = (t.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.6 * mi; k = m == 5 ? s : s.yx; a = mix(a, vec3(dot(a, vec3(0.3, 0.55, 0.15))) * vec3(1.02, 1.0, 0.98), 0.20 + 0.25 * smoothstep(0.45, 0.8, air_noise(q * vec2(1.3, 0.6)))); ROUGHNESS = 0.9; SPECULAR = 0.15; v_mat = 0.12;
 	} else if (m == 8) {      // la même neige que dehors
-		vec3 w = air_noise_d(v_o.xz * 1.9 + v_o.y * 0.7), w2 = air_noise_d(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * v_o.xz * 8.0 + 3.0); vec2 s = (w.yz * 0.08 + w2.yz * 0.06 * mi) + (pr > 0.0 ? air_noise_d(v_o.xz * 27.0).yz * 0.05 * pr : vec2(0.0)); n = normalize(n - vec3(s.x, 0.0, s.y));
+		vec3 w = air_noise_d(v_o.xz * 1.9 + v_o.y * 0.7), w2 = air_noise_d(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * v_o.xz * 8.0 + 3.0); vec2 s = (w.yz * 0.08 + w2.yz * 0.04 * mi) * smoothstep(0.35, 0.85, n.y) + (pr > 0.0 ? air_noise_d(v_o.xz * 27.0).yz * 0.03 * pr : vec2(0.0)); n = normalize(n - vec3(s.x, 0.0, s.y));
 		a = cr_blanc(clamp(0.55 - w.x * 0.35 - w2.x * 0.18 + (1.0 - jour) * 0.5, 0.0, 1.0), 0.0); v_sol = g_soleil; ROUGHNESS = 0.8; SPECULAR = 0.0; givre = 0.0; jour = mix(1.0, jour, 0.6); v_mat = 1.0;
 	} else if (m == 7) {
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; r += (air_noise(q * 0.9) - 0.5) * 0.05; float fz = 0.12 + 0.88 * pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 4.0); a = mix(vec3(0.030, 0.036, 0.040) * (0.6 + 0.9 * air_noise(q * 1.3)), reflet(r, 0.06), fz); ROUGHNESS = 0.08; SPECULAR = 0.5; givre = 0.0; v_mat = 1.0;
 	} else if (m == 9) { EMISSION = a * vec3(1.0, 0.62, 0.30) * (0.35 + 0.9 * (1.0 - v_sunlit) + 4.0 * g_mood.z); a *= 0.7; givre = 0.0; }
+	else if (m == 13) {      // étalage : peu de jour, la lampe du dessus, et la vitre par devant qui prend le reflet de la rue
+		a *= 0.80 + 0.40 * air_noise(q * 23.0) * mi; float ha = 0.55 + 0.45 * jour; EMISSION = a * vec3(1.0, 0.72, 0.44) * ha * (0.22 + 0.34 * (1.0 - v_sunlit) + 2.2 * g_mood.z); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; r.y += (air_noise(q * 0.8) - 0.5) * 0.12;
+		float fz = (0.10 + 0.75 * pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 3.0)) * g_beau * step(plat, 0.5) * (1.0 - 0.6 * g_mood.z); a = mix(a * 0.42, reflet(r, 0.25), fz); EMISSION *= 1.0 - fz; ROUGHNESS = 0.5; SPECULAR = 0.2; givre = 0.0;
+	}
 	else if (m == 4) {
 		vec3 t = textureGrad(crepi, q / 1.9, qx / 1.9, qy / 1.9).rgb; k = (t.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.4 * mi; a *= mix(1.0, t.b * 2.0, 0.6) * (0.86 + 0.28 * air_noise(q * vec2(4.0, 0.7))); ROUGHNESS = 0.92; v_mat = 0.12;
 	} else if (m == 11) {      // toile, tissu, bûches : trame et taches ; une vitrine est éclairée de l'intérieur
-		a *= 0.82 + 0.36 * air_noise(q * 6.0); a *= 1.0 + (air_noise(q * 90.0) - 0.5) * 0.3 * pr; ROUGHNESS = 0.92; SPECULAR = 0.12; v_mat = 0.12;
+		a *= 0.82 + 0.36 * air_noise(q * 6.0); a *= 1.0 + (air_noise(q * 90.0) - 0.5) * 0.3 * pr; ROUGHNESS = 0.92; SPECULAR = 0.12; v_mat = 0.12; givre = 0.0;
 	} else {      // peinture et métaux : le ciel glisse dessus, un voile de sel en bas
 		float f = air_noise(q * (m == 2 ? 40.0 : 7.0)); a *= 1.0 + (f - 0.5) * (m == 2 ? 0.30 * pr : 0.10 * mi); lisse = m == 3 ? 0.0 : (m == 12 ? 0.6 : 0.4); ROUGHNESS = m == 3 ? 0.88 : 0.38; SPECULAR = 0.4;
-		if (a.r > 0.95 && a.b < 0.4 && m == 12) { a = vec3(0.62, 0.40, 0.18) * (0.75 + 0.5 * air_noise(q * vec2(1.7, 2.3))); EMISSION = vec3(1.0, 0.56, 0.22) * (0.10 + 0.22 * (1.0 - v_sunlit) + 1.1 * g_mood.z); lisse = 0.0; givre = 0.0; }      // fond de vitrine
 	}
 	if (m != 8) n = normalize(n - T * k.x - B * k.y);
 	if (lisse > 0.0 && g_beau > 0.5 && jour > 0.35) { vec3 v = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; a = mix(a, reflet(reflect(-v, n), 0.22), lisse * (0.07 + 0.75 * pow(1.0 - clamp(dot(v, n), 0.0, 1.0), 4.0)) * smoothstep(0.35, 0.55, jour)); }
