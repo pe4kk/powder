@@ -9,3 +9,4 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 | 2026-12-24 | Progression : premier secteur et première légende | à définir (`monde.gd`, `chrono.gd`, `crowd.gd`, `menu.gd`) | accepté, prochain grand chantier |
 | 2026-12-26 | Très légère encore plus fluide (PC de son ami, sans carte graphique) | `aisance.gd`, `station.gd`, `skier_body.gd`, `ski_wear.gdshader`, `main.gd` | petite carte livrée, suite en cours |
 | 2026-12-26 | Gares de télésiège plus réalistes | `station.gd`, `tools/make_station.py`, `models/` (binaire) | sous-agent, images à montrer avant livraison |
+| 2026-12-26 | Contact et neige vivante (bord de piste, gerbe, dameuse, ombre sous les skis) | `terrain.gdshader`, `jet.gdshader`, `nuage.gdshader`, `main.gd`, `skier_body.gd`, `parc.gdshader`, `facade.gdshaderinc`, `data/groom.f16` (binaire) | images avant/après à montrer avant livraison |
