@@ -172,10 +172,16 @@ void vertex() {
 	float o = max(s, 2.0); bool ici = core_reach(w.xz) < core_half - 4.0; const float fm = 38.0;
 #if defined(VIVE) && !defined(LEGER)
 	v_nrm = pente(k0, o) * po.x + pente(k1, o) * po.y + pente(k2, o) * po.z;
+#elif defined(LEGER)
+	v_nrm = cd < 800.0 ? pente(w.xz, o) : vec3(0.0, 1.0, 0.0);      // plus loin, la pente est lue au pixel : quatre lectures du relief pour rien
 #else
 	v_nrm = pente(w.xz, o);
 #endif
+#ifdef LEGER
+	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), cd < 1100.0 ? (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * 14.0 : vec2(0.0));      // facettes : rien au-delà de 1 000 m
+#else
 	v_big = vec4(vnoise(w.xz / 240.0), vnoise(w.xz / vec2(55.0, 140.0)), (vec2(vnoise(w.xz / fm), vnoise(w.xz / fm + 9.7)) - 0.5) * 14.0);
+#endif
 	float bois = ici ? smoothstep(0.6, 4.6, textureLod(woods, core_uv(w.xz), 0.0).r) : 0.0; v_bois = sous_bois * bois * smoothstep(260.0, 900.0, cd) * (0.72 + 0.4 * v_big.x);
 #ifndef LEGER
 	v_couvert = bois * (1.0 - smoothstep(260.0, 900.0, cd));
@@ -187,7 +193,12 @@ void vertex() {
 	}
 #endif
 	v_ondes = ici && cd < 2000.0 ? cr_ondes(w.xz, cd) : vec3(0.0);
-	v_air = air_objet(v_world, CAMERA_POSITION_WORLD); }
+#ifdef LEGER
+	{ vec3 va = v_world - CAMERA_POSITION_WORLD; float da = length(va); va /= max(da, 0.001); v_air = vec4(air_color(va, da), air_part(v_world, CAMERA_POSITION_WORLD, va, da)); }      // sans la mer de nuages, que le pixel calcule
+#else
+	v_air = air_objet(v_world, CAMERA_POSITION_WORLD);
+#endif
+	}
 }
 
 // Bord de piste : la dameuse a coupé la poudreuse. Le relief joué est une pente douce de 1,3 m ; l'œil, lui, voit une vraie marche : le rayon du regard est prolongé jusqu'à elle (replat, tranche
@@ -283,7 +294,7 @@ void fragment() {
 	if (kl > 0.0) { vec3 ml, al = loin_teinte(p, texture(loin_sol, loin_uv(p.xz)).rgb, dist * 0.00115 * CR_ECHELLE * 2.0, normalize(g_sun.xz), 1.0, 0.0, nw, ml); alb = mix(alb, al, kl); rock = mix(rock, max(ml.x, ml.y), kl); }
 	ALBEDO = alb; ROUGHNESS = 0.9; SPECULAR = 0.0; v_sheen = 0.0;
 	v_sunlit = smoothstep(0.31, 0.85, dot(vis, g_mood)) * (1.0 - 0.62 * bshade * mk) * (1.0 - 0.60 * bd.w); v_soft = 1.0 - rock;
-	FOG = g_cloud_low.a > 0.01 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief
+	FOG = g_cloud_low.a > 0.01 && p.y < g_cloud.w + 120.0 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief ; au-dessus d'elle, l'air suffit
 	if (g_mood.z > 0.5) {      // crépuscule : sommets embrasés, lueur des fenêtres
 		EMISSION = vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock);
 		if (in_core && dist < 1800.0) EMISSION += vec3(1.0, 0.36, 0.07) * alb * 3.2 * texture(glow_map, cu).r * (1.0 - 0.75 * v_sunlit);
@@ -377,7 +388,7 @@ void fragment() {
 		vec2 g = texture(groom, core_uv(p.xz)).rg;
 		vec2 fall = normalize(n.xz + vec2(1e-4)), sens = dot(v_sens, v_sens) > 0.01 ? normalize(v_sens) : fall, cote = vec2(sens.y, -sens.x);      // cote : vers où grandit la distance à l'axe
 		float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.25, g.g));
-		float fw = fwidth(across);
+		float ex = dFdx(across), ey = dFdy(across), fw = abs(ex) + abs(ey); if (dot(cote, dpx) * ex + dot(cote, dpy) * ey < 0.0) cote = -cote;      // axe dessiné vers l'amont sur quelques pistes : sans cela, bourrelet et velours y sont éclairés du mauvais côté
 		// ce que les skieurs ont fait de la neige : couv, le velours est effacé ; rac, neige raclée (-) ou repoussée (+)
 		float couv = 0.0, rac = 0.0, kt = 1.0 - smoothstep(mix(45.0, 90.0, g_beau), mix(120.0, 240.0, g_beau), dist); vec3 am = vec3(0.0);
 		if (kt > 0.0 && v_usage.y + v_usage.z > 0.01) {
@@ -425,7 +436,7 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - p);
 	if (g_beau > 0.5 && !tout_loin) {
 		vec3 nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
-		vec2 pe = cr_rase(cr_relief(p.xz, dist * (0.0004 + 0.0009 * CR_ECHELLE) / max(abs(dot(n0, v)), 0.12), piste, v_ondes, creux), dot(nb, g_sun), g_sun) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche) * (1.0 - 0.7 * glace) + pg;
+		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE) / max(abs(dot(n0, v)), 0.12); vec2 pe = cr_rase(cr_relief(p.xz, px, piste, v_ondes, creux), dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche) * (1.0 - 0.7 * glace); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
 		nw = normalize(nb - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
 		if (mog > 0.0) alb *= mix(vec3(1.0), vec3(0.80, 0.88, 0.98), bshade * mog);
 		// à l'ombre, la lumière du ciel est la même partout : c'est la teinte seule qui montre le relief, d'où un modelé plus appuyé ; la pente générale compte peu, sinon elle écrase le détail

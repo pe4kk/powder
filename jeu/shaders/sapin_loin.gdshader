@@ -26,7 +26,7 @@ void vertex() {
 	VERTEX = q0.xyz * vec3(wide, 1.0, wide) * grow; NORMAL = q1.xyz;
 	int c = int(q0.w + 0.5); COLOR = vec4(float(c & 255), float((c >> 8) & 255), float((c >> 16) & 255), 255.0) / 255.0;
 	float v = r - add * 2.0; v_tint = vec3(v, v * abs(INSTANCE_CUSTOM.a), v * 0.98);
-	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y));
+	if (VERTEX.y < 0.075) { vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y)); }      // seul le pied suit la pente
 	if (!IN_SHADOW_PASS) {
 	v_air = air_objet(o, CAMERA_POSITION_WORLD); v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)); } }
 void fragment() {

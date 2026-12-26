@@ -45,6 +45,12 @@ func setup(n: int, on: bool) -> void:
 	for r in rings: for b in r: b[0].queue_free()
 	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _rings(); _vive(); loin.regle(on, n); mats.append_array(loin.mats)
 
+## les anneaux entièrement au-delà des ombres portées (portee, en mètres) ne les cherchent plus : même image, moins de calcul par pixel
+func sans_ombre(portee: float) -> void:
+	if not _ordered(): return
+	var nu := Shader.new(); nu.code = (material.shader as Shader).code.replace("render_mode ", "render_mode shadows_disabled, ")
+	for l in range(1, LEVELS): mats[l].shader = nu if N * BASE * pow(2.0, l - 1) * 0.5 > portee + 20.0 else material.shader
+
 func _vive() -> void:
 	var s := Shader.new(); s.code = (material.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define VIVE"); vive.shader = s
 	for k in _tex: vive.set_shader_parameter(k, _tex[k])

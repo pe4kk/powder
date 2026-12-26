@@ -22,6 +22,8 @@ class Image_:
 	var air := Vector3.ZERO
 	var poudre := 0.0                  # neige accrochée à la tenue
 	var laboure := 0.0
+	var expire := 0.0                  # son souffle, pour la buée
+	var effort := 0.0
 	var vel := Vector3.ZERO
 	var e := PackedFloat32Array()      # état de la glisse, dans l'ordre d'ETAT
 	var sol := true
@@ -77,7 +79,7 @@ func note(dt: float) -> void:
 	_h += dt; var p: Vector3 = m.v_pos
 	if _vu != Vector3.INF and p.distance_to(_vu) > 3.0 + m.skier.speed() * dt * 2.0: var ev := _ev.duplicate(); coupe(); _ev = ev      # téléporté : ce qui précède n'a plus de suite
 	_vu = p
-	if _h - _dern >= PAS: _prends()
+	if _h - _dern >= (PAS if not SkierBody.compact else 1.0 / 34.0): _prends()      # Très légère : une trentaine par seconde suffisent, le rejeu passe en douceur de l'une à l'autre
 
 func _prends() -> void:
 	var b: SkierBody = m.body; var s: Skier = m.skier; var f: Image_
@@ -92,7 +94,7 @@ func _prends() -> void:
 	for i in _objs.size(): f.mat[i] = _objs[i].transform
 	if b._off: f.libres = [(b.skis[0].get_child(0) as Node3D).global_transform, (b.skis[1].get_child(0) as Node3D).global_transform]
 	elif not f.libres.is_empty(): f.libres = []
-	f.air = b.air; f.poudre = m._snowy; f.laboure = m._laboure; f.vel = s.vel; f.sol = s.grounded; f.chute = s.crash_t > 0.0
+	f.air = b.air; f.poudre = m._snowy; f.expire = b.viv.expire; f.effort = b.viv.effort; f.laboure = m._laboure; f.vel = s.vel; f.sol = s.grounded; f.chute = s.crash_t > 0.0
 	f.fort = s.assis.is_empty() and (not s.grounded or s.riding or f.chute); f.ev = _ev; _ev = []
 	var e := f.e; e[0] = s.lean; e[1] = s.skid; e[2] = s.carve; e[3] = s.compress; e[4] = s.mogul; e[5] = s.deep; e[6] = s.sink; e[7] = s.floaty; e[8] = s.brake; e[9] = s.on_piste; e[10] = s.rail_side; e[11] = s.tuck; e[12] = s.on_rock; e[13] = float(s.switch); e[14] = float(s.riding)
 
@@ -126,10 +128,10 @@ func entre() -> bool:
 ## tenue, skis, casque, masque et sac du moment
 func _habille() -> void:
 	var o: Dictionary = m.menu.opts; var b: SkierBody = m.body
-	acteur.wear(b.worn); acteur.set_bag(b.bag); acteur.casque(b.porte); Skis.poser(acteur.skis, int(m.args.get("skis", o.get("skis", 0)))); var ln := clampi(int(m.args.get("masque", o.get("lens", 0))), 0, SkierBody.LENS.size() - 1); acteur.lens(ln if m.args.has("masque") or m.menu.lens_ok(ln) else 0); acteur.set_first_person(false)
+	acteur.tissu(SkierBody._fin); acteur.leger(SkierBody.compact); acteur.wear(b.worn); acteur.set_bag(b.bag); acteur.casque(b.porte); Skis.poser(acteur.skis, int(m.args.get("skis", o.get("skis", 0)))); var ln := clampi(int(m.args.get("masque", o.get("lens", 0))), 0, SkierBody.LENS.size() - 1); acteur.lens(ln if m.args.has("masque") or m.menu.lens_ok(ln) else 0); acteur.set_first_person(false)
 
 func _neiges(vide: bool) -> void:
-	if vide: m.boules.efface()
+	if vide: m.boules.efface(); m.buee.efface()
 	for p: GPUParticles3D in [m.spray, m.plume, m.cloud, m.jet, m.burst]:
 		p.speed_scale = 1.0
 		if vide: p.emitting = false; p.restart(); p.emitting = false
@@ -166,7 +168,7 @@ func pose(q: float) -> void:
 		var ski: Node3D = a.skis[i].get_child(0)
 		if f.libres.is_empty(): ski.transform = Transform3D()
 		else: ski.global_transform = f.libres[i] if g.libres.is_empty() else f.libres[i].interpolate_with(g.libres[i], u)
-	a.air = f.air.lerp(g.air, u); a.weather(lerpf(f.poudre, g.poudre, u), smoothstep(5.0, 28.0, f.vel.length())); a._plis()
+	a.air = f.air.lerp(g.air, u); a.weather(lerpf(f.poudre, g.poudre, u), smoothstep(5.0, 28.0, f.vel.length())); a._plis(); a.viv.expire = lerpf(f.expire, g.expire, u); a.viv.effort = lerpf(f.effort, g.effort, u)
 	var o := ombre; o.vel = f.vel.lerp(g.vel, u); o.pos = f.pos.lerp(g.pos, u); o.grounded = f.sol; o.crash_t = 1.0 if f.chute else 0.0; o.doll = _tas if f.chute else null; o.t = q
 	for i in ETAT.size(): var v := lerpf(f.e[i], g.e[i], u); o.set(ETAT[i], v if i < 12 else roundi(f.e[i]) if i == 12 else f.e[i] > 0.5)
 	centre = a.global_transform * Vector3(0, 0.95, 0)
@@ -186,7 +188,7 @@ func image(vrai: float) -> void:
 	m.skier = ombre; m.body = acteur; m.v_pos = ombre.pos; m._laboure = _im(_i).laboure; var o := ombre; var b := acteur.global_transform; var au_sol := o.grounded and o.crash_t <= 0.0 and o.speed() > 0.5
 	if o.switch: b.basis = Basis(-b.basis.x, b.basis.y, -b.basis.z)
 	for p: GPUParticles3D in [m.spray, m.plume, m.cloud, m.jet, m.burst]: p.speed_scale = _vit
-	m.vive.suit(o.pos, o.vel, [acteur.skis[0].global_transform, acteur.skis[1].global_transform], o.deep, o.sink, 0.0, 0.0, false, maxf(dt, 0.004)); m._carre_vif(); m._gerbes(au_sol, b); m._shade(dt)
+	m.vive.suit(o.pos, o.vel, [acteur.skis[0].global_transform, acteur.skis[1].global_transform], o.deep, o.sink, 0.0, 0.0, false, maxf(dt, 0.004)); m._carre_vif(); m._gerbes(au_sol, b); m._shade(dt); m._souffle(dt * _vit, true)
 	m.forest.passe(o.pos, o.vel, dt * _vit); m.forest.frame(dt); m.masquage.suit(dt, o.vel); m.forest.see_through(c.position, centre)
 	for i in range(maxi(0, _i - 12), _i + 1): var f := _im(i); if f.t > av and f.t <= t: for e in f.ev: _bruit(e)
 	m.audio.slow = _vit; m.audio.update(dt, o, false, m.station.lift_near, m.crowd.who, c.position)

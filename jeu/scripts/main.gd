@@ -470,6 +470,7 @@ func _apply_options() -> void:
 	forest.perce = int(args.get("perce", menu.opts.get("perce", 1))) == 1
 	voie.regle(int(args.get("voie", menu.opts.get("voie", Voie.DEPART))), _q.neige)
 	body.tissu(_q.neige > 1)
+	body.leger(_q.decor == 0); for a in (reseau.amis.values() if reseau != null else []): a.corps.tissu(_q.neige > 1); a.corps.leger(_q.decor == 0); Skis.poser(a.corps.skis, a.fiche[1])
 	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
 	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
 	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln if args.has("masque") or menu.lens_ok(ln) else 0)
@@ -521,12 +522,16 @@ func _quality(q: Dictionary) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q.ombres])
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q.ombres]
 	sun.directional_shadow_max_distance = [50.0, 180.0, 320.0, 420.0][q.ombres]
+	if q.neige == 0: terrain.sans_ombre(sun.directional_shadow_max_distance)
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if q.effets == 0 else Environment.REFLECTION_SOURCE_SKY      # Très légère : le reflet du ciel était cherché pour chaque pixel de l'image, neige et sapins compris, qui n'en montrent rien (8 % de la vue de piste)
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
-	sun.directional_shadow_blend_splits = q.ombres > 2
+	var fond: bool = q.ombres > 2; sun.directional_shadow_blend_splits = fond
+	# Haute : deuxième zone jusque vers 70 m, sinon les ombres des parasols et des arbres se précisent d'un coup devant soi. En Moyenne, sans fondu, elles sont déjà nettes de loin : rien à changer.
+	sun.directional_shadow_split_1 = 0.04 if fond else 0.035; sun.directional_shadow_split_2 = 0.17 if fond else 0.12; sun.directional_shadow_split_3 = 0.42 if fond else 0.40
 	env.glow_enabled = q.effets > 1; _pose_rayons.call_deferred(q.effets > 1 and full)      # la caméra n'existe pas encore au premier appel
 	station.reliefs.regle(q.neige)
 	forest.simple = q.bords < 3; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
-	forest.reach(sa); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
+	forest.reach(sa); forest.sans_ombre(sun.directional_shadow_max_distance < sa[2] - 40.0); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
 	if masquage != null: masquage.portees()
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
@@ -1042,11 +1047,13 @@ func _update_body(dt: float) -> void:
 		var bas := 0.24 * w * (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - smoothstep(0.2, 0.9, v_pos.y - core.height(v_pos.x, v_pos.z))) if vive.actif else 0.0; body.global_position.y -= bas      # couché dans le creux qu'il fait (neige_vive.gd), pas posé dessus ; ni sur un toit ni en l'air
 		if body._off: for k in 2: (body.skis[k].get_child(0) as Node3D).global_position.y += bas * 0.95      # skis déchaussés : ils glissent presque en surface
 
-	# souffle visible dans le froid : à l'arrêt, sur le siège, après l'effort ; rien en Très légère
-	if _q.effets > 0:
-		var bo := body.bouche(); if _t_soleil <= 0.0 and _q.neige < 3: _t_soleil = 0.4; _eclaire = forest.sunlit(v_pos + Vector3(0, 0.9, 0), sun.global_basis.z.normalized())
-		_t_soleil -= dt; buee.image(dt, bo[0], bo[1], body.viv.expire if body.visible and cam_mode != 2 else 0.0, body.viv.effort, skier.vel, _eclaire * (1.0 - _shade_k))
-	elif buee.visible: buee.visible = false
+	if not rejeu.on(): _souffle(dt, body.visible and cam_mode != 2)
+
+## souffle visible dans le froid : à l'arrêt, sur le siège, après l'effort ; rien en Très légère. Sert aussi au rejeu, où « body » et « skier » sont ceux qu'on rejoue
+func _souffle(dt: float, vu: bool) -> void:
+	if _q.effets <= 0: buee.visible = false; return
+	var bo := body.bouche(); if _t_soleil <= 0.0 and _q.neige < 3: _t_soleil = 0.4; _eclaire = forest.sunlit(v_pos + Vector3(0, 0.9, 0), sun.global_basis.z.normalized())
+	_t_soleil -= dt; buee.image(dt, bo[0], bo[1], body.viv.expire if vu else 0.0, body.viv.effort, skier.vel, _eclaire * (1.0 - _shade_k))
 var buee: Buee
 var _t_soleil := 0.0
 

@@ -36,7 +36,8 @@ void vertex() {
 #ifdef SOL
 	s = normalize(mix(s, vec3(0.0, 1.0, 0.0), 0.75)); k *= smoothstep(2.0, 5.0, d);
 #else
-	k *= smoothstep(0.10, 0.45, sl) * smoothstep(10.0, 45.0, d) * (1.0 - smoothstep(4500.0, 7000.0, d));
+	k *= smoothstep(0.42, 0.85, sl) *      // vu dans l'axe du vent, un panache raccourci ressemblait à une pointe blanche plantée sur la crête
+		 smoothstep(10.0, 45.0, d) * (1.0 - smoothstep(4500.0, 7000.0, d));
 #endif
 	p += s * v * H * 0.5; k *= force;
 #ifndef SOL

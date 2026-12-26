@@ -14,7 +14,7 @@ varying vec3 v_n;
 varying vec3 wn;
 void vertex() { v_p = VERTEX; v_n = NORMAL; wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; }
 void fragment() {
-	vec3 c = COLOR.rgb * (genre == 0 ? 0.72 : 1.0), no = normalize(wn), a = abs(v_n); float rough = COLOR.a; vec2 p = a.y > max(a.x, a.z) ? v_p.xz : a.x > a.z ? v_p.zy : v_p.xy; float px = length(fwidth(v_p)) * 0.7;
+	vec3 c = COLOR.rgb * (genre == 0 ? 0.55 : 1.0), no = normalize(wn), a = abs(v_n); float rough = COLOR.a; vec2 p = a.y > max(a.x, a.z) ? v_p.xz : a.x > a.z ? v_p.zy : v_p.xy; float px = length(fwidth(v_p)) * 0.7;
 	if (genre == 2) { c = texture(dessin, UV).rgb; rough = 0.44; }
 	// usure : fines rayures le long de l'objet, plus mates et un peu plus claires ; elles s'effacent de loin
 	float pres = 1.0 - smoothstep(0.0012, 0.0050, px);
@@ -25,7 +25,7 @@ void fragment() {
 	else s = s * 0.8 + neige * colle * 0.18;
 	vec2 g = s > 0.01 ? givre(p * vec2(1.0, genre == 2 ? 0.55 : 1.0), clamp(s, 0.0, 1.0), px) : vec2(0.0);
 	c = mix(c, vec3(0.86, 0.90, 0.96), g.x); rough = mix(clamp(rough, 0.12, 1.0), 0.92, g.x);
-	ALBEDO = c; ROUGHNESS = rough; METALLIC = genre == 1 ? 0.9 * (1.0 - g.x) : 0.0; SPECULAR = 0.45;
+	ALBEDO = c; ROUGHNESS = rough; METALLIC = genre == 1 ? 0.9 * (1.0 - g.x) : 0.0; SPECULAR = genre == 1 ? 0.45 : mix(0.42, 0.14, smoothstep(0.30, 0.75, rough)) + 0.3 * g.x;      // gomme et plastique mat : sans cela, le soleil les rend beiges
 	if (genre == 2) { SPECULAR = 0.34; CLEARCOAT = 0.22 * (1.0 - g.x); CLEARCOAT_ROUGHNESS = 0.30; }
 	if (g_beau > 0.5 && genre != 1) EMISSION = (c * 0.7 + 0.006) * mix(vec3(0.55, 0.52, 0.50), g_haze.rgb, 0.5 + 0.5 * no.y) * (0.35 + 0.65 * no.y * no.y) * 0.5 * (1.0 - g.x) + lisere(NORMAL, VIEW, (VIEW_MATRIX * vec4(g_sun, 0.0)).xyz) * 0.35;
 }

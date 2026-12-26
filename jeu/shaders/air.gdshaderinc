@@ -14,6 +14,7 @@ vec3 air_noise_d(vec2 p) {
 }
 vec3 air_color(vec3 dir, float d) {
 	float s = max(dot(dir, g_sun), 0.0); s *= s; s *= s * s;
+	if (d < 2600.0) return mix(g_haze.rgb, g_glow, s * g_far.a);      // plus près, aucun palier n'a commencé
 	return mix(mix(g_haze.rgb, g_far.rgb, (smoothstep(2600.0, 3400.0, d) + smoothstep(6000.0, 8000.0, d) + smoothstep(12500.0, 15500.0, d) + smoothstep(23000.0, 29000.0, d)) * 0.25), g_glow, s * g_far.a);
 }
 // épaisseur de l'air jusqu'à w : plus dense dans la vallée que sur les crêtes, et chargé de lumière du côté du soleil (ce qui détache les plans à contre-jour)
@@ -70,6 +71,7 @@ vec4 air(vec3 w, vec3 cam) {
 vec4 air_objet(vec3 w, vec3 cam) {
 	vec3 v = w - cam; float d = length(v); vec3 dir = v / max(d, 0.001);
 	vec4 o = vec4(air_color(dir, d), air_part(w, cam, dir, d));
+	if (g_cloud_low.a < 0.002 || w.y > g_cloud.w + 50.0 || cam.y < g_cloud.w + 120.0) return o;      // pas de mer de nuages, ou au-dessus d'elle
 	float k = (1.0 - smoothstep(g_cloud.w - 60.0, g_cloud.w + 50.0, w.y)) * step(g_cloud.w + 120.0, cam.y) * g_cloud_low.a * smoothstep(900.0, 2200.0, d);
 	return vec4(mix(o.rgb, mix(g_cloud_low.rgb, g_cloud.rgb * 1.7, 0.6), k), mix(o.a, 1.0, k));
 }

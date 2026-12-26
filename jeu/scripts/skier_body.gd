@@ -48,6 +48,7 @@ static func _contact() -> ImageTexture:
 func tissu(fin: bool) -> void:
 	for d in _contacts: d.visible = fin
 	var change := _fin != fin; _fin = fin
+	for mi in meshes: if mi.name == "Pantalon": mi.lod_bias = 1.0 if fin else 0.6      # le nouveau modèle garde deux fois plus de triangles au même éloignement : pas en Légère ni en Très légère
 	for nm in _wear: if _wear[nm].shader != _tissu(): _wear[nm].shader = _tissu()
 	if change or _pieces[0].mesh != _maille("Ski"): _materiel()
 	casque(porte)
@@ -159,6 +160,7 @@ func _init() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for nm in mat_for:
 			if String(mi.name).begins_with(nm): mi.material_override = mat_for[nm]
+	if compact: leger(true)
 	_wear = mat_for; wear(0); _lens.shader = load("res://shaders/masque.gdshader"); lens(0); _show()
 	for mi in meshes:
 		if String(mi.name).begins_with("Masque"):
@@ -223,6 +225,10 @@ func _materiel() -> void:
 				r = simple[cle]
 			elif nm == "mat_v" and String(o.get_meta("piece")).get_slice("_", 0) in ["Chaussure", "Tige"]:      # coque noire et satinée : au soleil, la chaussure paraissait grise sous le pantalon
 				mt = mt.duplicate(); mt.albedo_color = Color(0.62, 0.62, 0.64); mt.roughness = 0.5; r = mt
+			if compact and (nm in ["metal_v", "ski_dessus"] or nm == "mat_v" and String(o.get_meta("piece")).begins_with("Ski")):      # le reflet du ciel n'est pas calculé (main.gd, _quality) : une part de sa clarté est rendue ici, sinon l'acier et le dessus des skis noircissent
+				mt = mt.duplicate(); r = mt
+				if nm == "metal_v": mt.metallic = 0.35
+				else: mt.emission_enabled = true; mt.emission = Color(0.165, 0.165, 0.17)
 			o.set_surface_override_material(f, r); o.set_meta("mat%d" % f, r)
 
 # ------------------------------------------------------------------ doigts : poing fermé
@@ -299,6 +305,41 @@ func set_first_person(on: bool) -> void:
 	if on == _fp: return
 	_fp = on; for p in poles: p.visible = not on
 	_show()
+
+## Très légère : à chaque mouvement, tous les points du corps sont déplacés un par un, même quand on n'en dessine qu'une version simple (20 000 triangles sur 200 000).
+## Les mêmes versions simples, sans les points qui ne servent qu'à moins d'un mètre et demi de l'œil : même image, dix fois moins de points à déplacer.
+static var compact := false
+var _allege := false
+static var _reduits := {}
+func leger(on: bool) -> void:
+	compact = on; _lens.set_shader_parameter("mat", 0.6 if on else 0.0)
+	if on != _allege: _allege = on; _materiel()
+	for mi in meshes:
+		if not mi.has_meta("plein"): mi.set_meta("plein", mi.mesh)
+		var m: Mesh = _reduit(mi.get_meta("plein")) if on else mi.get_meta("plein")
+		if mi.mesh != m: mi.mesh = m
+static func _reduit(m: ArrayMesh, finesse := 0.0165) -> ArrayMesh:
+	if _reduits.has(m): return _reduits[m]
+	var o := ArrayMesh.new(); var infos: Array = m.get("_surfaces"); _reduits[m] = o
+	for s in m.get_surface_count():
+		var arr := m.surface_get_arrays(s); var nv: int = arr[Mesh.ARRAY_VERTEX].size(); var l: Array = infos[s].get("lods", []); var base: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var suite := {}      # finesses : écart à la vraie forme (m), triangles
+		for i in range(0, l.size(), 2):
+			var b: PackedByteArray = l[i + 1]; var ix := PackedInt32Array()
+			if nv <= 65535: ix.resize(b.size() / 2); for q in ix.size(): ix[q] = b.decode_u16(q * 2)
+			else: ix = b.to_int32_array()
+			if l[i] <= finesse: base = ix
+			else: suite[l[i]] = ix
+		var place := PackedInt32Array(); place.resize(nv); place.fill(-1); var garde := PackedInt32Array()
+		for ix: PackedInt32Array in [base] + suite.values(): for v in ix: if place[v] < 0: place[v] = garde.size(); garde.append(v)
+		for k in Mesh.ARRAY_INDEX:
+			if arr[k] == null or arr[k].size() == 0: continue
+			var pas: int = arr[k].size() / nv; var c = arr[k].duplicate(); c.resize(garde.size() * pas)
+			for q in garde.size(): for u in pas: c[q * pas + u] = arr[k][garde[q] * pas + u]
+			arr[k] = c
+		for q in base.size(): base[q] = place[base[q]]
+		for e in suite: var ix: PackedInt32Array = suite[e]; for q in ix.size(): ix[q] = place[ix[q]]; suite[e] = ix
+		arr[Mesh.ARRAY_INDEX] = base; o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], suite); o.surface_set_material(s, m.surface_get_material(s)); o.surface_set_name(s, m.surface_get_name(s))
+	return o
 
 func _show() -> void:
 	for mi in meshes:
@@ -579,6 +620,7 @@ func pointe(s: int) -> Vector3: return global_transform * (poles[s].transform.or
 func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
 	var inv := m2s.affine_inverse(); var B := inv * _gpose("pelvis").origin; var N := inv * _gpose("neck_01").origin; var seg := [[B.lerp(N, 0.15), B.lerp(N, 0.75), 0.165]]
 	for e in ["_r", "_l"]: var K := inv * _gpose("calf" + e).origin; seg.append([inv * _gpose("thigh" + e).origin, K, 0.10]); seg.append([K, inv * _gpose("foot" + e).origin, 0.08])
+	var H := inv * _gpose("head") * Vector3(0, 0.08, 0); var tete := [[H, H + Vector3(0, 0.02, 0), 0.16]]
 	for s in 2:
 		var e := "_l" if s == 1 else "_r"; var sg := -1.0 if s == 0 else 1.0; var W := inv * _gpose("hand" + e).origin; var F := W + _dec[s]; var d := vise[s]
 		if _fixe[s] == null:
@@ -590,6 +632,13 @@ func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
 			if _axe[s] != Vector3.ZERO and pas < 0.5:
 				var g := _axe[s].angle_to(d); if g > 0.25: d = _hors_neige(F, _axe[s].slerp(d, 0.25 / g).normalized(), par)      # le chemin aussi évite la neige, pas seulement l'arrivée
 				d = _elan(s, d, 9.0 if vise[s].z > 0.2 else 13.0, _creux(F, _axe[s]), g)
+				var r := d      # en chemin, il bute contre la jambe au lieu de la traverser
+				for i in 6:
+					var bad := _gene(F, r, seg + tete, false)
+					if bad == Vector3.ZERO: break
+					r = (r + bad.normalized() * 0.04).normalized()
+				var h := d.angle_to(r)
+				if h > 0.001: d = d.slerp(r, minf(1.0, CONTOUR * pas / h)).normalized(); var ax := _axe[s].cross(d); _tourne[s] = ax.normalized() * minf(13.0, _axe[s].angle_to(d) / maxf(pas, 0.001)) if ax.length() > 1e-5 else Vector3.ZERO
 		var avant: Vector3 = _axe[s]; _axe[s] = d
 		var y := -d; var x := Vector3.RIGHT - y * y.x; x = x.normalized(); poles[s].transform = Transform3D(Basis(x, y, x.cross(y)), W)
 		_grip(s, 1.0 - 0.6 * gw if held.has(s) else 1.0); _dec[s] = poles[s].transform.origin - W
@@ -600,6 +649,7 @@ func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
 			_axe[s] = q; y = -q; x = (Vector3.RIGHT - y * y.x).normalized(); poles[s].transform.basis = Basis(x, y, x.cross(y))
 
 ## le bâton s va vers la direction d comme un objet qui a du poids : il accélère, tourne à vmax au plus (rad/s), et ralentit avant d'arriver, sans dépasser
+const CONTOUR := 6.0                 # vitesse avec laquelle un bâton glisse hors de la jambe qu'il touche (rad/s)
 const FOUET := 75.0                  # accélération angulaire la plus forte (rad/s²)
 func _creux(F: Vector3, d: Vector3) -> float: var p := global_transform * (F + d * LONG); return neige.height(p.x, p.z) - p.y if neige != null else 0.0
 func _elan(s: int, d: Vector3, vmax: float, sous: float, reste: float) -> Vector3:      # sous : de combien la pointe est entrée dans la neige, qui la repousse d'autant plus vite ; reste : l'angle qui sépare de l'arrivée
@@ -609,12 +659,12 @@ func _elan(s: int, d: Vector3, vmax: float, sous: float, reste: float) -> Vector
 	return a.rotated(w / l, l * dt).normalized() if l > 1e-4 else a
 
 ## de quel côté écarter un bâton qui traverse le corps ou un ski (nul : tout va bien)
-func _gene(F: Vector3, d: Vector3, seg: Array) -> Vector3:
+func _gene(F: Vector3, d: Vector3, seg: Array, aussi_skis := true) -> Vector3:
 	var a := F + d * 0.10; var b := F + d * LONG
 	for q in seg:
 		var c := Geometry3D.get_closest_points_between_segments(a, b, q[0], q[1]); var o := c[0] - c[1]
 		if o.length() < q[2]: return o if o.length() > 0.01 else Vector3(signf(F.x), 0, 0)
-	for k in skis:
+	if aussi_skis: for k in skis:
 		var i := k.transform.affine_inverse(); var u := i * (F - d * 0.12); var v := i * b
 		if minf(u.y, v.y) > 0.05 or maxf(u.y, v.y) < -0.05: continue
 		for t in [0.0, 0.5, 1.0]:                    # passe-t-il dans la largeur du ski, près de sa hauteur ?
