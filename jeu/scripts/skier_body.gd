@@ -620,6 +620,7 @@ func pointe(s: int) -> Vector3: return global_transform * (poles[s].transform.or
 func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
 	var inv := m2s.affine_inverse(); var B := inv * _gpose("pelvis").origin; var N := inv * _gpose("neck_01").origin; var seg := [[B.lerp(N, 0.15), B.lerp(N, 0.75), 0.165]]
 	for e in ["_r", "_l"]: var K := inv * _gpose("calf" + e).origin; seg.append([inv * _gpose("thigh" + e).origin, K, 0.10]); seg.append([K, inv * _gpose("foot" + e).origin, 0.08])
+	var H := inv * _gpose("head") * Vector3(0, 0.08, 0); var tete := [[H, H + Vector3(0, 0.02, 0), 0.16]]
 	for s in 2:
 		var e := "_l" if s == 1 else "_r"; var sg := -1.0 if s == 0 else 1.0; var W := inv * _gpose("hand" + e).origin; var F := W + _dec[s]; var d := vise[s]
 		if _fixe[s] == null:
@@ -631,6 +632,13 @@ func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
 			if _axe[s] != Vector3.ZERO and pas < 0.5:
 				var g := _axe[s].angle_to(d); if g > 0.25: d = _hors_neige(F, _axe[s].slerp(d, 0.25 / g).normalized(), par)      # le chemin aussi évite la neige, pas seulement l'arrivée
 				d = _elan(s, d, 9.0 if vise[s].z > 0.2 else 13.0, _creux(F, _axe[s]), g)
+				var r := d      # en chemin, il bute contre la jambe au lieu de la traverser
+				for i in 6:
+					var bad := _gene(F, r, seg + tete, false)
+					if bad == Vector3.ZERO: break
+					r = (r + bad.normalized() * 0.04).normalized()
+				var h := d.angle_to(r)
+				if h > 0.001: d = d.slerp(r, minf(1.0, CONTOUR * pas / h)).normalized(); var ax := _axe[s].cross(d); _tourne[s] = ax.normalized() * minf(13.0, _axe[s].angle_to(d) / maxf(pas, 0.001)) if ax.length() > 1e-5 else Vector3.ZERO
 		var avant: Vector3 = _axe[s]; _axe[s] = d
 		var y := -d; var x := Vector3.RIGHT - y * y.x; x = x.normalized(); poles[s].transform = Transform3D(Basis(x, y, x.cross(y)), W)
 		_grip(s, 1.0 - 0.6 * gw if held.has(s) else 1.0); _dec[s] = poles[s].transform.origin - W
@@ -641,6 +649,7 @@ func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
 			_axe[s] = q; y = -q; x = (Vector3.RIGHT - y * y.x).normalized(); poles[s].transform.basis = Basis(x, y, x.cross(y))
 
 ## le bâton s va vers la direction d comme un objet qui a du poids : il accélère, tourne à vmax au plus (rad/s), et ralentit avant d'arriver, sans dépasser
+const CONTOUR := 6.0                 # vitesse avec laquelle un bâton glisse hors de la jambe qu'il touche (rad/s)
 const FOUET := 75.0                  # accélération angulaire la plus forte (rad/s²)
 func _creux(F: Vector3, d: Vector3) -> float: var p := global_transform * (F + d * LONG); return neige.height(p.x, p.z) - p.y if neige != null else 0.0
 func _elan(s: int, d: Vector3, vmax: float, sous: float, reste: float) -> Vector3:      # sous : de combien la pointe est entrée dans la neige, qui la repousse d'autant plus vite ; reste : l'angle qui sépare de l'arrivée
@@ -650,12 +659,12 @@ func _elan(s: int, d: Vector3, vmax: float, sous: float, reste: float) -> Vector
 	return a.rotated(w / l, l * dt).normalized() if l > 1e-4 else a
 
 ## de quel côté écarter un bâton qui traverse le corps ou un ski (nul : tout va bien)
-func _gene(F: Vector3, d: Vector3, seg: Array) -> Vector3:
+func _gene(F: Vector3, d: Vector3, seg: Array, aussi_skis := true) -> Vector3:
 	var a := F + d * 0.10; var b := F + d * LONG
 	for q in seg:
 		var c := Geometry3D.get_closest_points_between_segments(a, b, q[0], q[1]); var o := c[0] - c[1]
 		if o.length() < q[2]: return o if o.length() > 0.01 else Vector3(signf(F.x), 0, 0)
-	for k in skis:
+	if aussi_skis: for k in skis:
 		var i := k.transform.affine_inverse(); var u := i * (F - d * 0.12); var v := i * b
 		if minf(u.y, v.y) > 0.05 or maxf(u.y, v.y) < -0.05: continue
 		for t in [0.0, 0.5, 1.0]:                    # passe-t-il dans la largeur du ski, près de sa hauteur ?
