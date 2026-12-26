@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Quelques traces sur les pistes, qui vont quelque part
+
+- Une à quatre descentes par piste (355 en tout, 519 km), chacune du haut en bas, avec le style d'un skieur : grands virages, moyens ou petits. Aux croisements, elles sortent des traces de l'autre piste ou les rejoignent (toutes les arrivées, 184 départs sur 195). Discrètes, le damage reste devant ; rien dans les bosses.
+- Fichier de 3,3 Mo, lu secteur par secteur : 0,3 ms au pire. Contrôles `memoire` et `traces` : 0 défaut. Coût à l'image pas mesuré ; rien vu en Très légère.
+
 ## 2026-12-26 · Pistes : le damage revient ; tremplin remonté dans la pente ; test détaillé
 
 - **Traces sur les pistes** (« pas cohérentes du tout, overwhelming ») : les passages dessinés d'avance, répétés tous les 20 m, sont retirés. Restent le damage, bien net, et les vraies traces. Celles des parties d'avant ne s'entassent plus sur les pistes : deux passages par allée, montrés en entier. La poudreuse garde tout. Vu en images avant/après à Belvédère. Un peu moins de travail pour la carte graphique.
