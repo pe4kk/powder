@@ -4,7 +4,7 @@ var m; var bad := 0
 func dit(ok: bool, t: String) -> void: bad += int(not ok); print("JOUR %s%s" % [t, "" if ok else "   DÉFAUT"])
 func etat() -> Array:
 	var e: Environment = m.env; var s: DirectionalLight3D = m.sun; var o := [s.basis.z, s.light_color, s.light_energy, e.tonemap_exposure, e.ambient_light_color, e.ambient_light_energy, e.adjustment_saturation, e.fog_light_color, e.fog_density * 1000.0]
-	for k in ["zenith", "middle", "streak", "sol"]: o.append(m.sky_mat.get_shader_parameter(k))
+	for k in ["zenith", "middle", "streak", "sol", "nues", "clair", "sombre"]: o.append(m.sky_mat.get_shader_parameter(k))
 	o.append(m.terrain.material.get_shader_parameter("snow_sun")); return o
 func ecart(a: Array, b: Array) -> float:
 	var d := 0.0

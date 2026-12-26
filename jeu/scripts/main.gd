@@ -82,7 +82,7 @@ var spawn_yaw := 0.0
 const STEP := 1.0 / 120.0
 var sun: DirectionalLight3D
 var env: Environment
-var sky_mat: ShaderMaterial
+var sky_mat: ShaderMaterial; var _vent_ciel := 0.0; var _vent_vu := 0.0
 var monde: Monde
 var figures: Figures
 var _high := -1.0
@@ -340,6 +340,7 @@ func _groom_texture() -> ImageTexture:
 
 func _environment() -> void:
 	sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader")
+	for k in ["cumulus", "voile", "rang"]: sky_mat.set_shader_parameter(k, load("res://data/ciel_%s.png" % k))
 	var sky := Sky.new(); sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL      # le ciel change de teinte tous les 44 m de dénivelé : ses reflets se refont en plusieurs images, sans à-coup
 	sky.sky_material = sky_mat
 	env = Environment.new()
@@ -505,7 +506,7 @@ func _quality(q: Dictionary) -> void:
 	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0); if masquage != null: masquage.terrain(terrain)
 	vive.regle([6, 8, 8, 8][q.neige], q.ombres > 1)
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
-	aisance.loin = q.decor; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
+	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q.bords]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q.bords < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
@@ -677,6 +678,9 @@ func _process(dt: float) -> void:
 	_vu_par = false
 	var hi := roundf(smoothstep(2100.0, 3150.0, v_pos.y) * 24.0) / 24.0      # par paliers : le ciel n'est repeint que lorsqu'il change
 	if hi != _high: _high = hi; sky_mat.set_shader_parameter("high", hi)
+	if _q.neige > 2:      # les nuages dérivent d'un degré par minute, par pas d'un pixel : bouger en continu ferait refaire les reflets du ciel à chaque image ; ils vont et viennent sur 15 degrés, leur lumière reste juste
+		_vent_ciel += dt
+		if _vent_ciel - _vent_vu > 2.0: _vent_vu = _vent_ciel; sky_mat.set_shader_parameter("derive", sin(_vent_ciel / 860.0) * 15.0 / 360.0)
 	terrain.update(camera.position); rocks.suit(camera.position); voie.update(dt, _foyer())
 	frames += 1
 	if args.has("profil"): _profile()
