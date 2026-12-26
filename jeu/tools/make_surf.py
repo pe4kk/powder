@@ -87,9 +87,9 @@ for s in (0, 1):
     k.grille(bouche(np.stack(L))[:, ::-1], mf.FIX, lambda i, j: .11 if 3 <= j <= 5 else .055, tour=True); k.pose('Tige%d_0' % s, 20 + s)
 # ------------------------------------------------------------------ réduction et écriture
 def plan(k, small=1.):
-    p = {'Veste_0': 4200, 'Col_0': 420, 'Capuche_0': 900, 'Capuchesac_0': 1000, 'Sac_0': 2200, 'Pantalon_0': 3600, 'Gants_0': 520, 'Gants_1': 520, 'Cagoule_0': 200, 'Casque_0': 900, 'Masque_0': 300, 'Masque_1': 160, 'Bonnet_0': 1500, 'Bonnet_1': 160, 'Planche_0': 2000, 'Chaussure0_0': 320, 'Chaussure1_0': 320, 'Tige0_0': 200, 'Tige1_0': 200}
-    return {a: max(12, int(w * k * (1 if a[:3] in ('Ves', 'Pan', 'Cap', 'Sac', 'Col') else small))) for a, w in p.items()}
-FAR = {'Casque_0': 60, 'Bonnet_0': 70, 'Gants_0': 14, 'Gants_1': 14, 'Capuche_0': 24, 'Sac_0': 60, 'Masque_0': 16, 'Pantalon_0': 130, 'Veste_0': 180, 'Planche_0': 70, 'Chaussure0_0': 20, 'Chaussure1_0': 20, 'Tige0_0': 16, 'Tige1_0': 16}
+    p = {'Veste_0': 3700, 'Col_0': 420, 'Capuche_0': 900, 'Capuchesac_0': 1000, 'Sac_0': 1900, 'Pantalon_0': 3000, 'Gants_0': 520, 'Gants_1': 520, 'Cagoule_0': 200, 'Casque_0': 800, 'Masque_0': 300, 'Masque_1': 160, 'Bonnet_0': 900, 'Bonnet_1': 160, 'Planche_0': 2200 if k == 1 else 1500, 'Chaussure0_0': 240, 'Chaussure1_0': 240, 'Tige0_0': 200, 'Tige1_0': 200}
+    return {a: max(12, int(w * k * (.93 if k < 1 else 1) * (1 if a[:3] in ('Ves', 'Pan', 'Cap', 'Sac', 'Col') else small))) for a, w in p.items()}
+FAR = {'Casque_0': 60, 'Bonnet_0': 70, 'Gants_0': 14, 'Gants_1': 14, 'Capuche_0': 24, 'Sac_0': 60, 'Masque_0': 16, 'Pantalon_0': 120, 'Veste_0': 170, 'Planche_0': 60, 'Chaussure0_0': 20, 'Chaussure1_0': 20, 'Tige0_0': 16, 'Tige1_0': 16}
 mf.ecrit(OUT, ((plan(1.), True), (plan(.26, .9), True), (FAR, False)))
 # ------------------------------------------------------------------ mouvements, par rapport à la pose « droit » de surf.bin ; make_passants.py retrouve les os de chaque sommet
 E = D + '/os'; os.makedirs(E, exist_ok=True); [os.remove(f) for f in glob.glob(E + '/*')]
