@@ -75,7 +75,7 @@ func _matieres() -> void:
 	for k in 16:      # 9 à 11 : les parois de près, par finesse (parois.gd)
 		var m := ShaderMaterial.new(); mats.append(m); m.set_shader_parameter("core_h", _hf.texture); m.set_shader_parameter("sun_core", load("res://data/sun_core.png")); m.set_shader_parameter("fin", 1e5)
 		if k < 8: m.set_shader_parameter("plage", PLAGES[k])
-		if k in [M_OMBRE, M_MASSIF + 2, M_OMBRE_PRES]: m.set_shader_parameter("serre", 0.94 if k != M_OMBRE_PRES else 0.96)
+		if k in [M_OMBRE, M_MASSIF + 2, M_OMBRE_PRES]: m.set_shader_parameter("serre", 0.96 if k == M_OMBRE_PRES else 0.90 if k == M_MASSIF + 2 else 0.94)
 		for n in ["bancs", "dalle"]: m.set_shader_parameter(n, load("res://data/roche_%s.webp" % n))
 		m.set_shader_parameter("roche_relief", load("res://data/roche_relief.png")); if k >= M_PAROIS and k < M_MASSIF: m.set_shader_parameter("paroi_bord", load("res://data/paroi_bord.png"))
 
@@ -104,7 +104,7 @@ func accorde(n: int, neige: int, leger: bool) -> void:
 	for e in _groupes[M_FOND]: e.visible = not leger; e.visibility_range_begin = LOIN * 0.85 - DEMI
 	var d := 1 if leger else 0
 	for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); g.multimesh.mesh = _modeles[d + (0 if k < 4 or (k > 8 and _simple) else 1 if k < 8 else d)][_modele(k)]      # les massifs ont quatre fois plus de faces : un cran de moins sur les petites machines
-	for e in [[M_MOYEN, 1 + d], [M_OMBRE, 2 + d], [M_LOIN, 2 + d]]: for g in _groupes[e[0]]: g.multimesh.mesh = _modeles[e[1]][_modele(g.get_meta("k"))]
+	for e in [[M_MOYEN, 1 + d], [M_OMBRE, 2 + d], [M_LOIN, 2 + d]]: for g in _groupes[e[0]]: g.multimesh.mesh = _modeles[3 if e[0] == M_OMBRE and int(g.get_meta("k")) > 8 else e[1]][_modele(g.get_meta("k"))]      # l'ombre d'un massif au-delà de 36 m : le modèle le plus simple, elle est redessinée à chaque passe
 	for k in 4: _ombres_pres[k].multimesh.mesh = _modeles[1 + d][4 + k]
 	_groupes[M_TALUS_PRES][0].multimesh.mesh = _talus[d]
 
