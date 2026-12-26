@@ -13,6 +13,8 @@ uniform float force = 1.0;
 #ifdef SOL
 uniform sampler2D core_h : filter_linear, repeat_disable;
 #endif
+#define LONG 1.9                 // panaches : longueur et densité
+#define DENSE 0.80
 const vec3 VENT = vec3(0.8645, 0.0, 0.5026);
 varying vec2 v_m;                 // mètres le long du ruban, et part de sa hauteur (-1 à 1)
 varying flat vec4 v_g;            // force, longueur, graine, jour
@@ -27,7 +29,7 @@ void vertex() {
 	vec3 p = o + VENT * u * L; p.y = textureLod(core_h, core_uv(p.xz), 0.0).r + 0.12;
 #else
 	float raf = smoothstep(0.18, 0.72, air_noise(vec2(TIME * 0.11 - dot(o.xz, VENT.xz) * 0.004, dot(o.xz, vec2(-VENT.z, VENT.x)) * 0.006)));      // rafales : la crête s'allume par morceaux
-	k *= mix(0.25, 1.0, raf); L *= mix(0.55, 1.0, raf); float H = 0.8 + 0.16 * L * pow(u, 0.75);
+	k *= mix(0.25, 1.0, raf); L *= LONG * mix(0.55, 1.0, raf); float H = 1.0 + 0.19 * L * pow(u, 0.75);
 	vec3 p = o + VENT * u * L; p.y += 0.3 + H * 0.55 - 0.10 * L * u * u + sin(u * 5.0 - TIME * 1.7 + seed * 40.0) * 0.03 * L * u;
 #endif
 	vec3 r = o + VENT * L * 0.4 - CAMERA_POSITION_WORLD; float d = length(r); r /= d;
@@ -50,8 +52,8 @@ void fragment() {
 #else
 	float x = v_m.x - TIME * 15.0, h = v * (0.6 + 1.3 * u);      // les filets s'écartent en s'éloignant de la crête
 	float n = air_noise(vec2(x / 13.0, h * 1.6 + v_g.z)) * 0.50 + air_noise(vec2(x / 5.0 + 3.0, h * 4.2 - v_g.z)) * 0.32 + air_noise(vec2(x / 1.7, h * 9.0 + v_g.z)) * 0.18;
-	float a = smoothstep(0.16 + 0.42 * u, 0.62 + 0.34 * u, n) * smoothstep(0.0, 0.55, e) * smoothstep(0.0, 0.03, u) * (1.0 - smoothstep(0.55, 1.0, u)) * 0.62;
+	n += 0.10 * (air_noise(vec2(x / 34.0 + v_g.z, h * 0.9)) - 0.5); float a = (smoothstep(0.12 + 0.42 * u, 0.62 + 0.36 * u, n) + 0.30 * n * (1.0 - u) * (1.0 - u)) * smoothstep(0.0, 0.55, e) * smoothstep(0.0, 0.03, u) * (1.0 - smoothstep(0.45, 1.0, u)) * DENSE;
 #endif
 	vec3 bl = mix(vec3(1.0), g_soleil, 0.3), c = mix(lit_low, lit_top, clamp(0.55 + 0.45 * v + 0.5 * v_c.x, 0.0, 1.0)) * bl * (0.92 + 0.9 * v_c.x);
-	ALBEDO = mix(vec3(0.33, 0.52, 1.02) * 0.8, c, v_g.w); ALPHA = a * v_g.x; FOG = v_air;
+	ALBEDO = mix(vec3(0.33, 0.52, 1.02) * 0.8, c, v_g.w); ALPHA = min(a, 0.92) * v_g.x; FOG = v_air;
 }
