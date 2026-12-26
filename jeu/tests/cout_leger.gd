@@ -23,8 +23,15 @@ func _essai(g: String, h) -> Callable:
 	if g in ["vive", "passants", "wake", "tracks", "monde", "parc", "voie", "chrono", "radar", "vent", "memoire", "traces_foule", "loin"]:
 		var n: Node3D = m.terrain.loin if g == "loin" else m.get(g); if n == null or not n.visible: return func(): pass
 		n.visible = false; return func(): n.visible = true
+	if g == "vides":      # modèles répétés sans aucun exemplaire à peindre : ils gardent un appel de dessin
+		var l := m.find_children("*", "MultiMeshInstance3D", true, false).filter(func(x): return x.visible and x.multimesh != null and (x.multimesh.visible_instance_count == 0 or x.multimesh.instance_count == 0))
+		for x in l: x.visible = false
+		print("sans vides : ", l.size(), " ", l.slice(0, 400).reduce(func(d, x): var k: String = str(x.get_parent().name) + "/" + (x.get_parent().get_script().resource_path.get_file() if x.get_parent().get_script() else ""); d[k] = d.get(k, 0) + 1; return d, {}))
+		return func(): for x in l: x.visible = true
+	if g.begins_with("vive") and g != "vive":      # vive4 : quatre mailles par mètre au lieu de six
+		var o: int = m.vive._maille; m.vive.regle(int(g.substr(4)), false); return func(): m.vive.regle(o, false)
 	if g == "sol_uni":      # sol sans calcul au pixel : ce que coûte sa couleur
-		var l := []; for q: ShaderMaterial in m.terrain.mats.filter(func(x): return x.shader.code.contains("LEGER")) + [m.terrain.vive]: l.append([q, q.shader])
+		var l := []; for q: ShaderMaterial in m.terrain.mats.filter(func(x): return x.shader.code.contains("v_sheen")) + [m.terrain.vive]: l.append([q, q.shader])
 		for x in l:
 			if not _uni.has(x[1]): var c: String = x[1].code; var i := c.find("void fragment() {"); var j := c.find("\n}\n", i); var n := Shader.new(); n.code = c.substr(0, i) + "void fragment() { ALBEDO = vec3(0.8); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air; v_sunlit = 1.0; v_sheen = 0.0; v_soft = 1.0; " + c.substr(j); _uni[x[1]] = n
 			x[0].shader = _uni[x[1]]
@@ -64,7 +71,7 @@ func _initialize() -> void:
 		for q in ["left", "right", "tuck", "brake"]: Input.action_release(q)
 		print("COUT %-10s %6.1f ms  script %.2f (pire %.1f)  image %d k tri %d appels, ombres %d k tri %d appels  pos %s v %.0f chute %s" % [p[0], c, tri[tri.size() / 2], tri[-1], r[0] / 1000, r[1], r[2] / 1000, r[3], Vector2(s.pos.x, s.pos.z).round(), s.speed() * 3.6, s.crash_t > 0.0])
 		if m.args.has("image"): root.get_texture().get_image().save_png("%s_%s.png" % [m.args.image, p[0]])
-		var pa := m.find_children("*", "GPUParticles3D", true, false); if ["repos", "fige", "anime"].any(func(k): return m.args.has(k)): for g in pa: g.speed_scale = 0.0      # la neige en l'air s'arrête aussi, sinon elle s'accumule d'une mesure à l'autre
+		var pa := m.find_children("*", "GPUParticles3D", true, false); if ["repos", "fige", "anime", "vivant"].any(func(k): return m.args.has(k)): for g in pa: g.speed_scale = 0.0      # la neige en l'air s'arrête aussi, sinon elle s'accumule d'une mesure à l'autre
 		if m.args.has("repos"):      # vue figée, dix fois quatre images, le minimum : la mesure la plus fine pour comparer deux versions
 			var b := INF; for i in 12: await process_frame
 			for k in 10:
@@ -93,6 +100,18 @@ func _initialize() -> void:
 					for i in 6: var b := Time.get_ticks_usec(); fn[g].call(); u += Time.get_ticks_usec() - b; await RenderingServer.frame_post_draw
 					mn[g] = minf(mn.get(g, INF), (_used() - a) / 6.0); ms[g] = minf(ms.get(g, INF), u / 6000.0)
 			for g in mn: print("   anime %-12s %6.1f ms  (%+.1f), dont script %.2f" % [g, mn[g], mn[g] - mn.rien, ms[g]])
+		if m.args.has("vivant"):      # ce que coûte le mouvement lui-même : corps déformé, neige en l'air, image des creux ; ordre tournant, le minimum
+			var mv := {"rien": func(): pass, "corps": func(): m.body.sk.set_bone_pose_rotation(0, m.body.sk.get_bone_pose_rotation(0) * Quaternion(Vector3.UP, 1e-4 * (1 if Engine.get_process_frames() % 2 == 0 else -1))), "creux": func(): m.vive._peint(), "neige": func(): pass, "tout": func(): m._process(dt)}
+			var mn := {}; var cl := mv.keys()
+			for tour in 5:
+				for u in cl.size():
+					var g: String = cl[(u + tour) % cl.size()]
+					if g == "neige" or g == "tout": for x in pa: x.speed_scale = 1.0
+					for i in 3: mv[g].call(); await RenderingServer.frame_post_draw
+					var a := _used()
+					for i in 5: mv[g].call(); await RenderingServer.frame_post_draw
+					mn[g] = minf(mn.get(g, INF), (_used() - a) / 5.0); for x in pa: x.speed_scale = 0.0
+			for g in mn: print("   anime vivant %-12s %6.1f ms  (%+.1f)" % [g, mn[g], mn[g] - mn.rien])
 		if m.args.has("detail"):      # triangles et appels de chaque sorte d'objet (même famille, même modèle), image et ombres
 			var gr := {}; var info := func(): return [0, 1].map(func(ty): return [1, 2].map(func(k): return RenderingServer.viewport_get_render_info(vp, ty, k)))
 			for g: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
