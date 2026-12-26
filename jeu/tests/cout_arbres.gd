@@ -28,7 +28,12 @@ func _initialize() -> void:
 				for i in 4:
 					for k in 5: f._near[i * 5 + k].mesh = g.m[4 * [4, 4, 4, 5, 4 if q == 2 else 3][k] + i]
 				await process_frame; await process_frame
-				for r in 2: var t := Time.get_ticks_usec(); await process_frame; await RenderingServer.frame_post_draw; best[q] = minf(best[q], (Time.get_ticks_usec() - t) / 1000.0)
+				var t := cpu(); for r in 3: await process_frame; await RenderingServer.frame_post_draw
+				best[q] = minf(best[q], (cpu() - t) / 3.0)
 				if tour == 2: root.get_texture().get_image().save_jpg("%s_%d_%d.jpg" % [a[0], int(p[0]), q], 0.95)
 		print("AB perf ", v, " avant %.0f ms, après %.0f ms, %+.1f %%, sans les modèles de près %.0f ms, arbres proches %d" % [best[0], best[1], 100.0 * (best[1] / best[0] - 1.0), best[2], range(4).reduce(func(s, i): return s + f._near[i * 5 + 4].visible_instance_count, 0)]); m.set_process(true); m.set_physics_process(true)
 	quit()
+
+## temps de calcul du programme sur tous les cœurs (ms) : les autres programmes de la machine ne le faussent pas
+func cpu() -> float:
+	var w := FileAccess.open("/proc/self/stat", FileAccess.READ).get_line().get_slice(") ", 1).split(" "); return (float(w[11]) + float(w[12])) * 10.0

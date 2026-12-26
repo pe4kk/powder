@@ -1,7 +1,7 @@
 extends SceneTree
 # bake_arbres_loin.gd dossier : quatre essences vues de quatre côtés (couleur, relief, neige et creux), pour les arbres lointains. À lancer avec image ; puis make_arbres.py SRC loin.
 func _initialize() -> void:
-	var out: String = OS.get_cmdline_user_args()[0]; DirAccess.make_dir_recursive_absolute(out); var ms := Arbres.modeles(); var s := Shader.new(); s.code = FileAccess.get_file_as_string("res://shaders/arbre.gdshader").replace("//DEFINIR", "#define CUISSON").replace("cull_disabled", "cull_disabled, unshaded")
+	var out: String = OS.get_cmdline_user_args()[0]; DirAccess.make_dir_recursive_absolute(out); var ms := Arbres.modeles(); var s := Shader.new(); s.code = FileAccess.get_file_as_string("res://shaders/arbre.gdshader").replace("//DEFINIR", "#define CUISSON\n#define PRES").replace("cull_disabled", "cull_disabled, unshaded")
 	var m := ShaderMaterial.new(); m.shader = s; Arbres.matiere(m); var w := Image.create(4, 4, false, Image.FORMAT_RGB8); w.fill(Color.WHITE); m.set_shader_parameter("sun_core", ImageTexture.create_from_image(w))
 	var vp := SubViewport.new(); vp.size = Vector2i(832, 1408); vp.transparent_bg = true; vp.own_world_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; root.add_child(vp); var c := Camera3D.new(); vp.add_child(c); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = 1.10; c.position = Vector3(0, 0.52, 3.0); c.far = 6.0
 	RenderingServer.global_shader_parameter_set("g_eye", Vector3(0, 0, 9)); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; vp.add_child(mi)
