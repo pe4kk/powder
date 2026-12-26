@@ -19,9 +19,16 @@ func visibles() -> Array: return m.reseau.amis.keys().filter(func(k): return not
 func entre(i := 0) -> bool:
 	var l := visibles(); if l.is_empty(): return false
 	if not l.has(i): i = l[0]
-	if id == 0: _elan = m.skier.vel; m.skier.vel = Vector3.ZERO; m.slalom.stop(); m._fig_t = 0.0; m._hint_t = 0.0
+	if id == 0:
+		if m.menu.visible and m.menu._from == "home": m._restart(true)      # l'affiche avait tourné le skieur : au retour, il est face à la pente
+		if m.slalom.state != "off": m.slalom.stop(); m.chrono.reset(); m.chrono.visible = true; m.crowd.quiet = false; m.hud_msg.text = ""      # slalom abandonné : chronos des pistes et skieurs du domaine reviennent
+		_elan = m.skier.vel; m.skier.vel = Vector3.ZERO; m._fig_t = 0.0; m._hint_t = 0.0
 	id = i; m.look_off = Vector2.ZERO; m.body.set_first_person(false); m.reseau.montrer(ami().pos); m.reseau.montrer(ami().pos); image(1.0, true)
 	m._tell("%sC : changer de vue   ·   Échap : revenir à ton skieur" % ("← → : un autre ami   ·   " if l.size() > 1 else ""), 5.0); return true
+
+## assis sur un siège quand on s'est mis à regarder : le siège l'emmène quand même ; déposé en haut, il attend là
+func porte() -> bool: return id != 0 and not m.skier.assis.is_empty()
+func depose() -> void: _elan = m.skier.vel; m.skier.vel = Vector3.ZERO
 
 func suivant(s: int) -> void:
 	var l := visibles(); if l.size() > 1: entre(l[posmod(l.find(id) + s, l.size())])
