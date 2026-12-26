@@ -1,5 +1,5 @@
 """Étape 2 : tenue et matériel de ski modélisés sur mesure autour du corps (Blender 4.2).
-Usage : python (avec bpy) make_outfit.py dossier_tissus corps.blend dossier_models/   -> human.glb (corps + tenue) et gear.glb (skis, chaussures, bâtons)
+Usage : python (avec bpy) make_outfit.py dossier_tissus corps.blend dossier_models/   -> human.glb (corps + tenue) et gear_leger.glb (skis, chaussures, bâtons simples de la Légère et de la Très légère ; ceux des autres qualités : make_materiel.py)
 Repère Blender : Z haut, le skieur regarde vers -Y ; +X = sa gauche."""
 import bpy, bmesh, sys, os, math
 import numpy as np
@@ -540,4 +540,4 @@ bpy.ops.object.select_all(action='DESELECT')
 for o in gear: bake_materials(o)
 bpy.ops.object.select_all(action='DESELECT')
 for o in gear: o.select_set(True); print("GEAR", o.name, len(o.data.vertices))
-bpy.ops.export_scene.gltf(filepath=os.path.join(outdir, "gear.glb"), export_skins=False, **GLB)
+bpy.ops.export_scene.gltf(filepath=os.path.join(outdir, "gear_leger.glb"), export_skins=False, **GLB)
