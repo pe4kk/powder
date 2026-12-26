@@ -180,7 +180,7 @@ func _ready() -> void:
 	for t in [traces_amis, traces_foule]: t.partage(tracks.material); add_child(t)
 	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
 	tracks.mien = true; tracks._cur.set_instance_shader_parameter("mien", 1.0)
-	wake = Wake.new(core, tex.sun_core); add_child(wake); vive = NeigeVive.new(terrain, core); vive.sillage = wake; add_child(vive)
+	wake = Wake.new(core, tex.sun_core); add_child(wake); vive = NeigeVive.new(terrain, core); vive.sillage = wake; add_child(vive); boules = Boulettes.new(core, vive); add_child(boules); _ombre_gerbe = _make_ombre(); add_child(_ombre_gerbe)
 	memoire = MemoireNeige.new(core, tracks.material, wake); memoire.actif = memoire.actif and monde.save and DisplayServer.get_name() != "headless"; wake.anciens = memoire; add_child(memoire)
 	bench = Bench.new(); bench.core = core; bench.depart = _depart; add_child(bench)
 	bench.finished.connect(func(t: String): _restart(true); menu.open("bench", {"text": t}))
@@ -1227,15 +1227,32 @@ func _make_cloud() -> GPUParticles3D:
 	p.visibility_aabb = AABB(Vector3(-40, -15, -40), Vector3(80, 35, 80)); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD
 	var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(0.3, 0.05, 0.5)
-	m.spread = 22.0; m.gravity = Vector3(0, -0.5, 0); m.damping_min = 2.0; m.damping_max = 4.0; m.scale_min = 0.7; m.scale_max = 1.3
+	m.spread = 22.0; m.gravity = Vector3(0, -1.2, 0); m.damping_min = 2.0; m.damping_max = 4.0; m.scale_min = 0.7; m.scale_max = 1.3
 	var c := Curve.new(); c.max_value = 4.0; c.add_point(Vector2(0, 0.6)); c.add_point(Vector2(0.35, 2.1)); c.add_point(Vector2(1, 3.4)); var ct := CurveTexture.new(); ct.curve = c; m.scale_curve = ct
 	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.0)); g.set_color(1, Color(1, 1, 1, 0.0)); g.add_point(0.10, Color(1, 1, 1, 0.55)); g.add_point(0.45, Color(1, 1, 1, 0.30)); var gt := GradientTexture1D.new(); gt.gradient = g; m.color_ramp = gt
 	p.process_material = m; var arr := []; arr.resize(Mesh.ARRAY_MAX); var v := PackedVector3Array(); var u := PackedVector2Array()      # octogone : un cinquième de surface en moins que le carré, le dessin est rond
 	for i in 8:
 		for k in [-1, i + 1, i]: var c8 := Vector2.ZERO if k < 0 else Vector2.from_angle((k + 0.5) * TAU / 8.0) * 0.5412; v.append(Vector3(c8.x, c8.y, 0)); u.append(Vector2(0.5 + c8.x, 0.5 - c8.y))
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("volute", load("res://data/volute.png")); sm.set_shader_parameter("core_h", core.texture); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	return p
+
+## ombre légère du panache sur la neige : c'est elle qui le pose dans la pente. Une traînée en travées inégales, jamais un rond
+var boules: Boulettes
+var _ombre_gerbe: Decal
+var _ombre_f := 0.0
+func _make_ombre() -> Decal:
+	var d := Decal.new(); var im := Image.create(32, 64, false, Image.FORMAT_RGBA8); var b := FastNoiseLite.new(); b.frequency = 0.07; b.seed = 4
+	for j in 64:
+		for i in 32:
+			var x := absf(i - 15.5) / 15.5; var z := j / 63.0; var l := 0.45 + 0.5 * z + 0.45 * b.get_noise_2d(i * 0.6, j); im.set_pixel(i, j, Color(1, 1, 1, smoothstep(1.0, 0.0, x / maxf(l, 0.1)) * smoothstep(0.0, 0.18, z) * smoothstep(1.0, 0.45, z)))
+	im.generate_mipmaps(); d.texture_albedo = ImageTexture.create_from_image(im); d.cull_mask = Terrain.SOL; d.size = Vector3(2.4, 3.0, 5.5); d.upper_fade = 0.2; d.lower_fade = 0.2; d.visible = false; return d
+func _ombre_fx(f: float, ob: Basis, out: float, dt: float) -> void:
+	_ombre_f = lerpf(_ombre_f, f * _clear * (1.0 - _shade_k) if _q.effets > 1 else 0.0, minf(1.0, dt * 5.0)); _ombre_gerbe.visible = _ombre_f > 0.03
+	if not _ombre_gerbe.visible: return
+	var v := Vector3(skier.vel.x, 0, skier.vel.z); if v.length() < 1.0: return
+	v = v.normalized(); var y := ob.y; var z := (v - y * v.dot(y)).normalized(); var s := sun.global_basis.z; var o := v_pos - z * 2.9 - ob.x * out * 0.75 - Vector3(s.x, 0, s.z) / maxf(s.y, 0.25) * 0.5
+	_ombre_gerbe.global_transform = Transform3D(Basis(y.cross(-z), y, -z), o); _ombre_gerbe.modulate = Color(0.52, 0.64, 0.80, 0.40 * _ombre_f)
 
 ## jet de poudreuse : paquets denses, étirés dans le sens du vol, qui s'effilochent en retombant
 var _mat_jet: ShaderMaterial
@@ -1250,7 +1267,7 @@ func _make_jet() -> GPUParticles3D:
 	for i in 8:
 		for k in [-1, i + 1, i]: var c8 := Vector2.ZERO if k < 0 else Vector2.from_angle((k + 0.5) * TAU / 8.0) * 0.5412; v.append(Vector3(c8.x * 0.30, c8.y * 0.44, 0)); u.append(Vector2(0.5 + c8.x, 0.5 - c8.y))
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	_mat_jet = ShaderMaterial.new(); _mat_jet.shader = load("res://shaders/jet.gdshader"); _mat_jet.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, _mat_jet); p.draw_pass_1 = q
+	_mat_jet = ShaderMaterial.new(); _mat_jet.shader = load("res://shaders/jet.gdshader"); _mat_jet.set_shader_parameter("volute", load("res://data/volute.png")); _mat_jet.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, _mat_jet); p.draw_pass_1 = q
 	return p
 
 func _jet_fx(on: bool, ob: Basis, out: float, turn: float) -> void:
@@ -1261,8 +1278,8 @@ func _jet_fx(on: bool, ob: Basis, out: float, turn: float) -> void:
 	_mat_jet.set_shader_parameter("clear_sky", _clear); _mat_jet.set_shader_parameter("dame", pi); jet.amount_ratio = clampf(e * (0.34 + 0.66 * turn), 0.05, 1.0) * _fournies
 	var ext := (body.skis[0].global_position + body.skis[1].global_position) * 0.5 - ob.x * out * (0.16 * turn); var pm := jet.process_material as ParticleProcessMaterial      # tout droit, aux deux tibias ; en virage, sous le ski extérieur
 	jet.global_transform = Transform3D(ob, ext + ob.z * lerpf(0.22, -0.05, turn) + Vector3(0, skier.sink * 0.8, 0)); pm.emission_box_extents = Vector3(0.20 - 0.08 * turn, 0.03, 0.10 + 0.45 * turn)
-	pm.direction = (ob.inverse() * ((-ob.x * out * (0.15 + 1.0 * turn) + Vector3(0, 0.75 + 0.25 * turn, 0)).normalized() + skier.vel * 0.035)).normalized(); pm.spread = 34.0 - 16.0 * turn + (30.0 * turn if out == 0.0 else 0.0)
-	pm.initial_velocity_min = 0.5 + sp * (0.05 + 0.08 * turn); pm.initial_velocity_max = 1.1 + sp * (0.09 + 0.23 * turn); pm.scale_min = 0.45 + 0.25 * turn; pm.scale_max = 0.85 + 0.65 * turn
+	pm.direction = (ob.inverse() * ((-ob.x * out * (0.15 + 1.0 * turn) + Vector3(0, 0.75 + 0.25 * turn, 0)).normalized() + skier.vel * (0.035 + 0.03 * turn))).normalized(); pm.spread = 34.0 - 16.0 * turn + (30.0 * turn if out == 0.0 else 0.0)
+	pm.initial_velocity_min = 0.5 + sp * (0.05 + 0.08 * turn); pm.initial_velocity_max = 1.1 + sp * (0.09 + 0.30 * turn); pm.scale_min = 0.45 + 0.25 * turn; pm.scale_max = 0.85 + 0.65 * turn
 	if pi > 0.0: pm.direction = (ob.inverse() * (-ob.x * out + Vector3(0, 0.34, 0) + skier.vel * 0.02).normalized()).normalized(); pm.spread = lerpf(pm.spread, 13.0, pi); pm.initial_velocity_max *= lerpf(1.0, 0.72, pi); pm.scale_min *= lerpf(1.0, 0.65, pi); pm.scale_max *= lerpf(1.0, 0.85, pi)
 
 ## poudreuse : la neige jaillit du virage par-dessus l'épaule, une étrave s'ouvre devant les tibias, un nuage reste dans l'air
@@ -1277,20 +1294,23 @@ func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0) if skier.doll == null else 0.8
 	if on: _clear = lerpf(_clear, forest.sunlit(v_pos + Vector3(0, 0.8, 0), sun.global_basis.z), 0.12)      # sur la piste aussi, sinon la gerbe y garde l'ombre de la dernière forêt
 	plume.emitting = e > 0.05; cloud.emitting = e > 0.05; _jet_fx(on, ob, out, turn)
+	var dt := clampf(get_process_delta_time(), 0.004, 0.05); _ombre_fx(e * turn, ob, out, dt)
+	if _q.effets > 1: boules.suit(v_pos - ob.x * out * 0.35, -ob.x * out, skier.vel, e * turn if out != 0.0 else 0.0, dt)
 	if e <= 0.05: return
 	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0) * _fournies; cloud.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.1, 1.0) * _fournies
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("rider", v_pos + Vector3(0, 0.95, 0))
-	_thick = lerpf(_thick, lerpf(0.4, 1.0, smoothstep(0.1, 0.6, turn)), 0.08); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("thick", _thick)
+	_thick = lerpf(_thick, lerpf(0.4, 1.45, smoothstep(0.1, 0.7, turn)), 0.08); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("thick", _thick)
+	var haut := turn * smoothstep(8.0, 20.0, sp) * float(_q.effets > 0)      # un grand virage lancé lève un mur de neige qui accompagne le skieur, un petit virage une simple volute
 	var o := v_pos - ob.x * out * 0.30 + Vector3(0, 0.10, 0)
-	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * (0.7 + 1.6 * (1.0 - turn)) + Vector3(0, 0.25, 0))
+	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * (0.7 - 0.45 * haut + 1.6 * (1.0 - turn)) + Vector3(0, 0.25, 0))
 	var side := -ob.x * out * (0.5 + 1.1 * turn)
 	var pm := plume.process_material as ParticleProcessMaterial
 	var loc := ob.inverse()      # le lanceur attend une direction dans son propre repère : donnée dans celui du monde, elle tournait deux fois et la neige partait de travers
 	pm.direction = (loc * (side + Vector3(0, 0.95, 0) + skier.vel * 0.035)).normalized(); pm.spread = 20.0 + 14.0 * (1.0 - turn)
 	pm.initial_velocity_min = 1.0 + sp * 0.10; pm.initial_velocity_max = 3.0 + sp * (0.20 + 0.26 * turn); pm.emission_box_extents = Vector3(0.25, 0.04, 0.55)
 	var cm := cloud.process_material as ParticleProcessMaterial
-	cm.direction = (loc * (side * 0.8 + Vector3(0, 0.55, 0) + skier.vel * 0.05)).normalized(); cm.initial_velocity_min = 1.0 + sp * 0.12; cm.initial_velocity_max = 2.0 + sp * 0.28
+	cm.direction = (loc * (side * 0.8 + Vector3(0, 0.62 + 0.42 * haut, 0) + skier.vel * (0.05 + 0.05 * haut))).normalized(); cm.initial_velocity_min = 1.0 + sp * 0.12; cm.initial_velocity_max = 2.0 + sp * (0.26 + 0.22 * haut); cm.scale_min = 0.7 + 0.15 * haut; cm.scale_max = 1.3 + 0.45 * haut
 
 ## largeur et force d'une trace, selon la neige et l'appui
 static func _trait(piste: float, appui: float, deep: float) -> Vector2: return Vector2((0.09 + appui) * (1.7 - piste * 0.7) + 0.13 * deep, 1.0 - piste * 0.15 + 0.45 * deep)
