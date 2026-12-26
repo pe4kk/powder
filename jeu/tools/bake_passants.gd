@@ -253,7 +253,7 @@ func debout_fin(recul: float, bt: bool) -> P:
 	return q
 
 func _initialize() -> void:
-	var out: String = OS.get_cmdline_user_args()[0]; DirAccess.make_dir_recursive_absolute(out); b = SkierBody.new(); root.add_child(b); await process_frame; inv = b.m2s.affine_inverse()
+	var out: String = OS.get_cmdline_user_args()[0]; DirAccess.make_dir_recursive_absolute(out); SkierBody._fin = false; b = SkierBody.new(); root.add_child(b); await process_frame; inv = b.m2s.affine_inverse()
 	b.pose(0.42, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1, 0.0); var ici := releve(null); var zero: Array[Transform3D] = []      # la pose « droit » telle qu'elle était quand foule.bin a été fait (tools/bake_foule.gd)
 	for e in JSON.parse_string(FileAccess.get_file_as_string("res://tools/foule_pose.json")): zero.append(Transform3D(Basis(Vector3(e[0], e[4], e[8]), Vector3(e[1], e[5], e[9]), Vector3(e[2], e[6], e[10])), Vector3(e[3], e[7], e[11])))
 	for i in 26: passe.append(zero[i] * ici[i].affine_inverse())

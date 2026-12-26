@@ -37,7 +37,7 @@ vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
 }
 // pente p, vue du soleil : le relief fin ne creuse pas d'ombre franche dans une neige que le soleil frôle déjà (sinon, des taches bleues sans volume). nl : éclairement sans ce relief
 vec2 cr_rase(vec2 p, float nl, vec3 soleil) {
-	float c = length(soleil.xz), e = dot(p, soleil.xz) / c, l = max(nl, 0.06) * 0.48 / c; return e > l ? p - soleil.xz / c * (e - l) * (1.0 - 1.0 / (1.0 + (e - l) / l)) : p;
+	float c = length(soleil.xz), e = dot(p, soleil.xz) / c, l = max(nl, 0.06) * mix(0.24, 0.48, smoothstep(0.10, 0.42, nl)) * (e > 0.0 ? 1.0 : 1.6) / c, d = max(abs(e) - l, 0.0); return p - soleil.xz / c * sign(e) * d * d / (l + d);      // des deux côtés : ni ombre franche, ni pastille claire
 }
 // couleur propre de la neige : presque neutre, froide au creux ; le chaud ne vient que du soleil
 vec3 cr_blanc(float creux, float piste) { return vec3(0.61, 0.665, 0.73) * mix(vec3(1.0), vec3(0.80, 0.90, 1.0), creux) * mix(vec3(0.985, 0.99, 1.0), vec3(1.075, 1.07, 1.06), piste); }

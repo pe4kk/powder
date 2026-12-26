@@ -47,7 +47,10 @@ static func _contact() -> ImageTexture:
 	return _tache
 func tissu(fin: bool) -> void:
 	for d in _contacts: d.visible = fin
-	_fin = fin; for nm in _wear: if _wear[nm].shader != _tissu(): _wear[nm].shader = _tissu()
+	var change := _fin != fin; _fin = fin
+	for nm in _wear: if _wear[nm].shader != _tissu(): _wear[nm].shader = _tissu()
+	if change or _pieces[0].mesh != _maille("Ski"): _materiel()
+	casque(porte)
 var worn := 0
 func wear(i: int) -> void:
 	worn = i
@@ -68,17 +71,19 @@ func lens(i: int) -> void: _lens.set_shader_parameter("face", LENS[i][1]); _lens
 
 ## casque choisi (casques.gd) : accroché à l'os de la tête, il la suit dans toutes les poses et les chutes ; chaque modèle porte son masque ou sa visière, avec le verre choisi
 var porte := 0
+var _detail := false
+var _casque_fin := false
 var _tete: BoneAttachment3D
 func casque(i: int) -> void:
 	i = clampi(i, 0, Casques.LISTE.size() - 1)
-	if i == porte: return
-	porte = i
+	if i == porte and _casque_fin == _fin: return
+	porte = i; _casque_fin = _fin; _detail = _fin and i == 0; _poudre = -1.0      # casque noir : la version détaillée remplace celle de human.glb
 	if _tete == null:
 		_tete = BoneAttachment3D.new(); _tete.bone_name = "head"; sk.add_child(_tete)
 	for c: MeshInstance3D in _tete.get_children():
 		for k in c.mesh.get_surface_count(): c.set_surface_override_material(k, null)
 		_tete.remove_child(c); c.queue_free()
-	for mi: MeshInstance3D in Casques.pieces(i, _lens): mi.transform = _pose_tete; _tete.add_child(mi)
+	for mi: MeshInstance3D in Casques.pieces(i, _lens, _fin): mi.transform = _pose_tete; _tete.add_child(mi); if _detail: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_lueur.x = -1.0
 	_show()
 ## soleil reçu par le skieur, pour son liseré à contre-jour (lisere.gdshaderinc)
@@ -86,12 +91,18 @@ var _lueur := Vector3(-1, 0, 0)
 func lueur(c: Vector3) -> void:
 	if c.distance_squared_to(_lueur) < 1e-4: return
 	_lueur = c; for nm in _wear: _wear[nm].set_shader_parameter("lueur", c)
+	for mi in _pieces: for f in mi.mesh.get_surface_count(): var g := mi.get_surface_override_material(f) as ShaderMaterial; if g != null: g.set_shader_parameter("lueur", c)
 	if _tete != null: for mi: MeshInstance3D in _tete.get_children(): var m := mi.get_surface_override_material(0) as ShaderMaterial; if m != null: m.set_shader_parameter("lueur", c)
 var _pose_tete := Transform3D()         # du repère des vêtements à celui de l'os
 
 ## poudre accrochée au tissu (0..1) et vent (0..1), réglés à chaque image par main.gd
 func weather(snow: float, wind: float) -> void:
 	for nm in _wear: _wear[nm].set_shader_parameter("neige", snow); _wear[nm].set_shader_parameter("vent", wind)
+	if not _fin or absf(snow - _poudre) < 0.004: return
+	_poudre = snow; if _tete != null: for mi: MeshInstance3D in _tete.get_children(): var c := mi.get_surface_override_material(0) as ShaderMaterial; if c != null: c.set_shader_parameter("neige", snow)
+	var s := clampf(0.20 + snow * 1.1, 0.0, 1.0)      # skis et chaussures : toujours un peu de neige dessus
+	for mi in _pieces: for f in mi.mesh.get_surface_count(): var m := mi.get_surface_override_material(f) as ShaderMaterial; if m != null: m.set_shader_parameter("neige", s)
+var _poudre := -1.0
 
 ## le tissu suit les articulations : place, sens du membre et creux de chaque genou, coude et hanche, pour les plis du shader
 const PLIS := [["thigh_r", "calf_r", "foot_r"], ["thigh_l", "calf_l", "foot_l"], ["upperarm_r", "lowerarm_r", "hand_r"], ["upperarm_l", "lowerarm_l", "hand_l"], ["spine_03", "thigh_r", "calf_r"], ["spine_03", "thigh_l", "calf_l"]]
@@ -169,11 +180,7 @@ func _init() -> void:
 
 # ------------------------------------------------------------------ équipement (modélisé par tools/make_outfit.py)
 func _gear() -> void:
-	var g: Node3D = load("res://models/gear.glb").instantiate()
-	var part := func(nm: String) -> MeshInstance3D:
-		var o: MeshInstance3D = (g.find_child(nm, true, false) as MeshInstance3D).duplicate()
-		o.transform = Transform3D()
-		return o
+	var part := func(nm: String) -> MeshInstance3D: var o := MeshInstance3D.new(); o.set_meta("piece", nm); _pieces.append(o); return o
 	for s in 2:
 		var side := "_r" if s == 0 else "_l"
 		var ski := Node3D.new()
@@ -182,15 +189,41 @@ func _gear() -> void:
 		var cuff: Node3D = part.call("Tige" + side)
 		cuff.position = ANKLE
 		ski.add_child(cuff); cuffs.append(cuff)
-		for o: MeshInstance3D in [ski.get_child(1), cuff]:      # coque noire et satinée : au soleil, la chaussure paraissait grise sous le pantalon
-			for f in o.mesh.get_surface_count():
-				var mt := o.mesh.surface_get_material(f) as StandardMaterial3D
-				if mt != null and mt.resource_name == "mat_v": mt = mt.duplicate(); mt.albedo_color = Color(0.62, 0.62, 0.64); mt.roughness = 0.5; o.set_surface_override_material(f, mt)
 		var d := Decal.new(); d.texture_albedo = _contact(); d.cull_mask = Terrain.SOL; d.size = Vector3(0.28, 0.30, 1.90); d.position = Vector3(0, -0.05, 0.06); d.upper_fade = 0.001; d.lower_fade = 0.6; d.modulate = Color(0.50, 0.56, 0.64, 0.62); d.visible = _fin; ski.get_child(0).add_child(d); _contacts.append(d)
 		add_child(ski); skis.append(ski)
 		var pole: Node3D = part.call("Baton")
 		add_child(pole); poles.append(pole)
-	g.free()
+	_materiel(); casque(0)
+
+## matériel détaillé (tools/make_materiel.py, materiel.gdshader) en Moyenne et Haute ; en dessous, le modèle simple d'origine (gear_leger.glb). Skis.poser remet ensuite la couleur choisie
+var _pieces: Array[MeshInstance3D] = []
+static var _mailles := {}
+static func _maille(nm: String) -> Mesh:
+	var k := "gear" if _fin else "gear_leger"
+	if not _mailles.has(k):
+		var g: Node3D = load("res://models/%s.glb" % k).instantiate(); var d := {}
+		for o: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): d[String(o.name)] = o.mesh
+		g.free(); _mailles[k] = d
+	return _mailles[k][nm]
+static func _matiere(genre: int, dessin: Texture2D) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/materiel.gdshader"); m.set_shader_parameter("genre", genre)
+	if dessin != null: m.set_shader_parameter("dessin", dessin)
+	return m
+func _materiel() -> void:
+	var simple := {}; _poudre = -1.0; _lueur.x = -1.0
+	for o in _pieces:
+		for f in o.get_surface_override_material_count(): o.set_surface_override_material(f, null)
+		o.mesh = _maille(o.get_meta("piece"))
+		for f in o.mesh.get_surface_count():
+			var mt := o.mesh.surface_get_material(f) as StandardMaterial3D; var nm := mt.resource_name; var r: Material = null
+			if _fin:
+				var cle := nm + ("b" if o.get_meta("piece") == "Baton" else "")
+				if not simple.has(cle): simple[cle] = _matiere(["mat_v", "metal_v", "ski_dessus"].find(nm), mt.albedo_texture if nm == "ski_dessus" else null)
+				if cle.ends_with("b"): simple[cle].set_shader_parameter("colle", 0.35)
+				r = simple[cle]
+			elif nm == "mat_v" and String(o.get_meta("piece")).get_slice("_", 0) in ["Chaussure", "Tige"]:      # coque noire et satinée : au soleil, la chaussure paraissait grise sous le pantalon
+				mt = mt.duplicate(); mt.albedo_color = Color(0.62, 0.62, 0.64); mt.roughness = 0.5; r = mt
+			o.set_surface_override_material(f, r); o.set_meta("mat%d" % f, r)
 
 # ------------------------------------------------------------------ doigts : poing fermé
 func _find_curls() -> void:
@@ -272,7 +305,9 @@ func _show() -> void:
 		var nm := String(mi.name); mi.visible = nm.begins_with("Pantalon") or not _fp
 		if nm == "Sac" or nm == "Capuchesac": mi.visible = mi.visible and bag
 		if nm == "Capuche": mi.visible = mi.visible and not bag
-		if nm == "Casque" or nm == "Masque": mi.visible = mi.visible and porte == 0
+		if nm == "Casque" or nm == "Masque": mi.visible = mi.visible and porte == 0 and not _detail
+		if nm == "Casque" and _detail: mi.visible = not _fp; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY      # le modèle simple ne sert plus qu'à l'ombre, le détaillé (34 000 triangles) n'est dessiné qu'une fois
+		elif nm == "Casque": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if _tete != null: _tete.visible = not _fp
 
 ## position des yeux (repère monde)
@@ -280,6 +315,11 @@ func eye_position() -> Vector3:
 	# articulation de la tête (espace squelette -> repère du skieur), puis yeux un peu au-dessus et devant
 	var h := m2s.affine_inverse() * sk.get_bone_global_pose(bi["head"]).origin
 	return global_transform * (h + Vector3(0, 0.08, 0.06))
+
+## bouche et sens du visage, dans le monde : pour la buée
+func bouche() -> Array:
+	var h := _gpose("head"); var M := m2s.affine_inverse(); var r := (rest["head"] as Transform3D).basis; var q := global_transform * M * Transform3D(h.basis * r.inverse(), h.origin); var p := M.basis.inverse()
+	return [q * (p * Vector3(0, 0.015, 0.125)), (q.basis * (p * Vector3(0, -0.25, 1.0))).normalized()]
 
 # figures en l'air, réglées par main.gd avant pose()
 var tr_spin := 0.0                  # rotation en cours, -1..1 (+ vers la gauche)
@@ -313,7 +353,7 @@ func _elbow(sh: Vector3, wr: Vector3, away: Vector3) -> Vector3:
 
 var ski_pitch := 0.0                # skis inclinés par rapport au corps (bosses)
 func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake: float, plant: float, plant_side: int, wobble: float, air := 0.0) -> void:
-	if _tips_on: _tips_on = false
+	_tips_avant = _tips_on; _tips_on = false
 	var gk: Dictionary = GRAB[tr_kind]; var gw := smoothstep(0.0, 1.0, tr_grab)
 	var pousse := push * (1.0 - smoothstep(5.5, 9.0, vite)) * (1.0 - air) * (1.0 - tr_back)      # il pousse sur ses bâtons : debout, pas encore en schuss
 	var V := viv; var vk := viv.k * (1.0 - tr_sit) * (1.0 - tr_back); var calme := 1.0 - clampf(absf(tr_spin) * 1.5, 0.0, 1.0)      # en rotation, bras et jambes restent à la figure
@@ -490,6 +530,7 @@ var au_sol := true
 const LONG := 1.2                    # de la main à la pointe
 var _poing: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]    # poignet à l'image d'avant (repère du skieur)
 var _axe: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # sens main -> pointe (repère du skieur)
+var _tourne: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   # vitesse de rotation de chaque bâton (rad/s) : il a du poids, il part et s'arrête en douceur
 var _fixe := [null, null]            # pointe plantée (monde)
 var _tenu := [0.0, 0.0]              # la main suit le manche (0..1)
 var _dec: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # creux du poing par rapport au poignet
@@ -545,19 +586,27 @@ func _batons(vise: Array[Vector3], held: Dictionary, gw: float) -> void:
 				var bad := _gene(F, d, seg)
 				if bad == Vector3.ZERO: break
 				d = (d + bad.normalized() * 0.10 + Vector3(sg * 0.05, 0, 0)).normalized()
+			var par := Vector3(sg * 0.06, 0.07, 0.06) if vise[s].z > d.z + 0.1 else Vector3(0, 0.07, -0.02); d = _hors_neige(F, d, par)      # il passe devant en contournant par le côté
 			if _axe[s] != Vector3.ZERO and pas < 0.5:
-				var g := _axe[s].angle_to(d); var most := (9.0 if vise[s].z > 0.2 else 13.0) * pas
-				if g > most: d = _axe[s].slerp(d, most / g).normalized()
-			d = _hors_neige(F, d, Vector3(sg * 0.06, 0.07, 0.06) if vise[s].z > d.z + 0.1 else Vector3(0, 0.07, -0.02))      # il passe devant en contournant par le côté
-			if _axe[s] != Vector3.ZERO and pas < 0.5:      # même pour sortir de la neige : une pointe qui s'enfonce un instant ne se voit pas, un bâton qui saute, si
-				var g := _axe[s].angle_to(d); if g > 15.0 * pas: d = _axe[s].slerp(d, 15.0 * pas / g).normalized()
+				var g := _axe[s].angle_to(d); if g > 0.25: d = _hors_neige(F, _axe[s].slerp(d, 0.25 / g).normalized(), par)      # le chemin aussi évite la neige, pas seulement l'arrivée
+				d = _elan(s, d, 9.0 if vise[s].z > 0.2 else 13.0, _creux(F, _axe[s]), g)
 		var avant: Vector3 = _axe[s]; _axe[s] = d
 		var y := -d; var x := Vector3.RIGHT - y * y.x; x = x.normalized(); poles[s].transform = Transform3D(Basis(x, y, x.cross(y)), W)
 		_grip(s, 1.0 - 0.6 * gw if held.has(s) else 1.0); _dec[s] = poles[s].transform.origin - W
 		if _fixe[s] != null:
 			var q := (global_transform.affine_inverse() * (_fixe[s] as Vector3) - poles[s].transform.origin).normalized(); var g: float = avant.angle_to(q); var most := (13.0 + vite) * pas
 			if g > most and avant != Vector3.ZERO and pas < 0.5: q = avant.slerp(q, most / g).normalized()
+			if avant != Vector3.ZERO and pas < 0.5: var ax := avant.cross(q); _tourne[s] = ax.normalized() * avant.angle_to(q) / maxf(pas, 0.001) if ax.length() > 1e-5 else Vector3.ZERO
 			_axe[s] = q; y = -q; x = (Vector3.RIGHT - y * y.x).normalized(); poles[s].transform.basis = Basis(x, y, x.cross(y))
+
+## le bâton s va vers la direction d comme un objet qui a du poids : il accélère, tourne à vmax au plus (rad/s), et ralentit avant d'arriver, sans dépasser
+const FOUET := 75.0                  # accélération angulaire la plus forte (rad/s²)
+func _creux(F: Vector3, d: Vector3) -> float: var p := global_transform * (F + d * LONG); return neige.height(p.x, p.z) - p.y if neige != null else 0.0
+func _elan(s: int, d: Vector3, vmax: float, sous: float, reste: float) -> Vector3:      # sous : de combien la pointe est entrée dans la neige, qui la repousse d'autant plus vite ; reste : l'angle qui sépare de l'arrivée
+	var fort := FOUET * (1.0 + 4.0 * smoothstep(0.03, 0.22, sous)); vmax += 5.0 * smoothstep(0.03, 0.22, sous); var dt := minf(pas, 0.05); var a := _axe[s]; var g := maxf(a.angle_to(d), reste); var ax := a.cross(d); ax = ax.normalized() if ax.length() > 1e-5 else Vector3.ZERO
+	var veut := ax * minf(vmax, minf(g * (16.0 + 14.0 * smoothstep(0.03, 0.22, sous)), sqrt(1.3 * fort * g))); var w := _tourne[s] - a * _tourne[s].dot(a)
+	w = w.move_toward(veut, fort * dt); _tourne[s] = w; var l := w.length()
+	return a.rotated(w / l, l * dt).normalized() if l > 1e-4 else a
 
 ## de quel côté écarter un bâton qui traverse le corps ou un ski (nul : tout va bien)
 func _gene(F: Vector3, d: Vector3, seg: Array) -> Vector3:
@@ -611,8 +660,10 @@ func _leg(s: int, st: Transform3D, kp: Vector3) -> void:
 
 # ------------------------------------------------------------------ chute
 var _off := false
+var _tdir: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
 var _tips: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # pointes des bâtons (monde) : ils traînent au bout des dragonnes
 var _tips_on := false
+var _tips_avant := false               # déjà en train de traîner à l'image d'avant : on repart de là, le corps peut tourner d'un coup en se relevant, pas les bâtons
 
 func _released(on: bool, doll: Ragdoll) -> void:
 	if on:
@@ -677,12 +728,14 @@ func _grip(s: int, k: float) -> void:
 
 func _drag_pole(s: int, hand: Vector3, w: float, doll: Ragdoll, dt: float) -> void:
 	var h := global_transform * hand; var held := poles[s].transform
-	if not _tips_on or _tips[s].distance_to(h) > 4.0: _tips[s] = global_transform * (held * Vector3(0, -1.2, 0))
+	if not _tips_avant or _tips[s].distance_to(h) > 4.0: _tips[s] = global_transform * (held * Vector3(0, -1.2, 0)); _tdir[s] = (_tips[s] - h).normalized()
 	var tip := _tips[s] + Vector3(0, -3.0 * dt, 0); tip = h + (tip - h).normalized() * 1.2
 	var g := doll.hf.height(tip.x, tip.z) + 0.03
 	for i in 3:
 		if tip.y < g: tip.y = g; tip = h + (tip - h).normalized() * 1.2
-	_tips[s] = tip
+	var dw := (tip - h).normalized(); var tour := _tdir[s].angle_to(dw)
+	if tour > 10.0 * dt and dt < 0.5: dw = _tdir[s].slerp(dw, 10.0 * dt / tour).normalized(); tip = h + dw * 1.2
+	_tdir[s] = dw; _tips[s] = tip
 	var d := (global_transform.basis.inverse() * (tip - h)).normalized()
 	var z := held.basis.z - d * held.basis.z.dot(d)
 	if z.length() < 0.05: z = held.basis.x
