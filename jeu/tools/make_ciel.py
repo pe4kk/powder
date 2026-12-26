@@ -2,14 +2,14 @@
 """Nuages du ciel, calculés une fois pour toutes : python3 tools/make_ciel.py data   (environ 4 min, numpy scipy pillow), puis import.
 ciel_cumulus.png : petits cumulus en vrai volume, vus de la station sur 360°. R : lumière du soleil de grand bleu, G : du crépuscule (les autres heures sont entre
 les deux), B : lumière du ciel et de la neige, A : opacité ; R, G, B déjà multipliés par A (R et G divisés par 2, les liserés dépassent 1).
-ciel_voile.png : R fibres de cirrus, G petits moutons d'altitude, B rien.
-ciel_rang.png : rang de chaque amas (le shader ne montre que ceux sous nues.x) ; petite et sans compression, sinon les nuages se grêlent.
-Colonne = atan(x, z), ligne = d.y de 0 (bas) à HAUT. Rien n'est téléchargé : tout vient de ce tirage au sort."""
+ciel_voile.png : gris = fibres de cirrus, A = petits moutons d'altitude.
+ciel_rang.png : rang de chaque amas (le shader ne montre que ceux sous nues.x) ; petite.
+Colonne = atan(x, z), ligne = d.y de 0 (bas) à HAUT (la moitié pour les cumulus et les rangs). Images sans compression : le rendu sans carte graphique lit les autres cinq fois plus lentement. Rien n'est téléchargé : tout vient de ce tirage au sort."""
 import sys, numpy as np
 from multiprocessing import Pool
 from PIL import Image
 from scipy import ndimage as nd
-L, H, HAUT = 4096, 1024, 0.80
+L, H, HAUT = 4096, 1024, 0.80      # aucun cumulus dans la moitié du haut : elle n'est pas enregistrée
 BASE = 1150.0      # dessous des nuages, au-dessus du regard
 def sun(az, el): a, e = np.radians([az, el]); return np.array([np.sin(a) * np.cos(e), np.sin(e), -np.cos(a) * np.cos(e)])
 SOLEILS = [sun(230, 28), sun(262, 9)]      # Mood.M : grand bleu, crépuscule (un degré plus haut, les bases restent lisibles)
@@ -126,6 +126,6 @@ if __name__ == "__main__":
     with Pool(4) as pool:
         vo = pool.apply_async(voile) if quoi != "cumulus" else None
         if quoi != "voile":
-            im, rang = cumulus(pool); Image.fromarray(e(rang)[2::4, 2::4], "L").save(o + "/ciel_rang.png", optimize=True)
-            Image.fromarray(np.dstack([e(im[..., 0] / 2), e(im[..., 1] / 2), e(im[..., 2]), e(im[..., 3])]), "RGBA").save(o + "/ciel_cumulus.png", optimize=True)
-        if vo: ci, mo = vo.get(); Image.fromarray(np.dstack([e(ci), e(mo), 0 * e(ci)]), "RGB").save(o + "/ciel_voile.png", optimize=True)
+            im, rang = cumulus(pool); Image.fromarray(e(rang)[H // 2 + 2::4, 2::4], "L").save(o + "/ciel_rang.png", optimize=True)
+            Image.fromarray(np.dstack([e(im[..., 0] / 2), e(im[..., 1] / 2), e(im[..., 2]), e(im[..., 3])])[H // 2:], "RGBA").save(o + "/ciel_cumulus.png", optimize=True)
+        if vo: ci, mo = vo.get(); Image.fromarray(np.dstack([e(ci), e(mo)]), "LA").save(o + "/ciel_voile.png", optimize=True)

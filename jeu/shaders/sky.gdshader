@@ -6,6 +6,7 @@ uniform vec3 zenith; uniform vec3 middle; uniform vec3 streak; uniform float hig
 uniform sampler2D cumulus : filter_linear, repeat_enable; uniform sampler2D voile : filter_linear, repeat_enable; uniform sampler2D rang : filter_linear, repeat_enable;
 uniform vec4 nues = vec4(0.3, 0.4, 0.0, 0.0);      // part des cumulus montrés, force des cirrus, des moutons, heure de leur lumière (0 grand bleu, 1 crépuscule) : Mood.M
 uniform vec3 clair = vec3(2.0); uniform vec3 sombre = vec3(0.6);      // sur les nuages : lumière du soleil, lumière du ciel et de la neige
+uniform bool voiles = true;      // Très légère : cumulus seulement
 uniform float derive = 0.0;      // dérive du vent, en tours
 void sky() {
 	vec3 d = EYEDIR; float h = max(d.y, 0.0);
@@ -20,11 +21,13 @@ void sky() {
 	else c += g_glow * (pow(s, 40.0) * 0.35 + pow(s, 400.0) * 0.8);
 	c = g_beau > 0.5 ? mix(c, vec3(5.0, 4.9, 4.6) * g_glow, smoothstep(0.99962, 0.99992, s)) : mix(c, vec3(6.0, 5.4, 4.4) * g_glow, smoothstep(0.99955, 0.9997, s));
 	if (h > 0.0 && h < 0.79) {      // lod 0 : sinon une ligne se voit au raccord du tour
-		vec2 q = vec2(atan(d.x, d.z) / TAU + derive, 1.0 - h / 0.80); vec4 v = textureLod(voile, q, 0.0), n = textureLod(cumulus, q, 0.0);
+		vec2 q = vec2(atan(d.x, d.z) / TAU + derive, 1.0 - h / 0.80);
 		vec3 dore = mix(clair, g_glow * 2.6, s * s * s * 0.6);      // vers le soleil, les voiles s'allument
-		c = mix(c, mix(streak, dore, 0.75), v.r * nues.y); c = mix(c, mix(sombre, dore, 0.45 + 0.35 * v.g), v.g * nues.z);
-		n *= smoothstep(-0.012, 0.012, nues.x - textureLod(rang, q, 0.0).r);      // un nuage naît ou se dissout en entier, jamais coupé
-		vec3 nuage = clair * 2.0 * mix(n.r, n.g, nues.w) + sombre * n.b; c = c * (1.0 - n.a) + mix(nuage, low * n.a, exp(-h * 24.0) * 0.75);      // au loin, l'air les voile
+		if (voiles) { vec4 v = textureLod(voile, q, 0.0); c = mix(c, mix(streak, dore, 0.75), v.r * nues.y); c = mix(c, mix(sombre, dore, 0.45 + 0.35 * v.a), v.a * nues.z); }
+		if (h < 0.395) {      // l'image des cumulus s'arrête là
+			q.y = 1.0 - h / 0.40; vec4 n = textureLod(cumulus, q, 0.0); if (n.a > 0.0) {
+			n *= smoothstep(-0.012, 0.012, nues.x - textureLod(rang, q, 0.0).r);      // un nuage naît ou se dissout en entier, jamais coupé
+			vec3 nuage = clair * 2.0 * mix(n.r, n.g, nues.w) + sombre * n.b; c = c * (1.0 - n.a) + mix(nuage, low * n.a, bas * bas * 0.85); } }      // au loin, l'air les voile
 	} }
 	COLOR = mix(c, low, step(d.y, 0.0));
 }
