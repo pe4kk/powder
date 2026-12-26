@@ -1,6 +1,6 @@
 """Arbres réalistes de la qualité Haute : branches entières composées à partir de rameaux scannés (Poly Haven, CC0), posées sur des cartes pliées.
 Usage : python make_arbres.py SRC [textures] [modeles]   (SRC : dossier avec fir_tree_01_* et pine_tree_01_*, twig_diff, twig_alpha, twig_nor_gl et bark_diff en 2k)
-  textures -> models/arbres_col.webp (couleur, alpha), models/arbres_nor.webp (relief x, y), models/arbres_neige.webp (neige : épaisseur, pente x, y), models/arbres_ecorce.webp ; environ 40 s ; « neige » ne refait que la neige
+  textures -> models/arbres_col.webp (couleur, alpha), models/arbres_nor.webp (relief x, y), models/arbres_neige.webp (neige : pente x, y, et l'épaisseur dans la transparence), models/arbres_ecorce.webp ; environ 40 s ; « neige » ne refait que la neige
   modeles  -> data/arbres.bin : par essence (épicéa, épicéa chargé, pin cembro, mélèze), quatre finesses : près, moyen, tuile, ombre ; quelques secondes
 Puis les images des arbres lointains : tools/bake_arbres_loin.gd (avec image) écrit SRC/loin/, et « loin » ici les assemble dans models/arbres_loin_*.webp.
 Conventions de Forest : hauteur 1, largeur en unités de 0,58 h. Couleur de sommet : r creux du feuillage, g neige, b tirage de la branche, a matière (0 écorce, 0,5 mélèze, 0,8 coussin de neige, 1 aiguilles)."""
@@ -126,10 +126,10 @@ def une(a): k,f,*p=a; return k,finir({'e':epicea,'c':cembro,'m':meleze,'t':touff
 def textures():
     L=[('s1','e',3,.84),('s2','e',8,.72),('s3','e',21,.94),('rid','e',5,.66,True),('c1','c',4,.80),('c2','t',9),('m1','m',2,.80),('m2','m',7,.62)]
     col=np.zeros((HH*2,W*4,4),np.float32); nor=np.zeros((HH*2,W*4,3),np.float32); nei=nor.copy(); seul=[a[5:].split(',') for a in sys.argv if a.startswith('seul=')]      # seul=c1,c2 : ne refait que ces branches
-    if seul: L=[l for l in L if l[0] in seul[0]]; col[:]=np.array(Image.open(J+'/models/arbres_col.webp'))/255.; nor[:]=np.array(Image.open(J+'/models/arbres_nor.webp').convert('RGB'))/255.; nei[:]=np.array(Image.open(J+'/models/arbres_neige.webp').convert('RGB')).repeat(2,0).repeat(2,1)/255.
+    if seul: L=[l for l in L if l[0] in seul[0]]; col[:]=np.array(Image.open(J+'/models/arbres_col.webp'))/255.; nor[:]=np.array(Image.open(J+'/models/arbres_nor.webp').convert('RGB'))/255.; nei[:]=np.array(Image.open(J+'/models/arbres_neige.webp'))[...,[3,0,1]].repeat(2,0).repeat(2,1)/255.
     with Pool(2) as p:
         for k,(rgb,a,n,s,e) in p.imap_unordered(une,L): x,y=CEL[k]; z=(slice(y*HH,y*HH+HH),slice(x*W,x*W+W)); col[z]=np.dstack([rgb,a]); nor[z]=np.dstack([n[...,0]*.5+.5,n[...,1]*.5+.5,s]); nei[z]=e
-    I=lambda a:Image.fromarray((a.clip(0,1)*255+.5).astype(np.uint8)); I(nei.reshape(HH,2,W*2,2,3).mean((1,3))).save(J+'/models/arbres_neige.webp',quality=95,method=4)
+    I=lambda a:Image.fromarray((a.clip(0,1)*255+.5).astype(np.uint8)); q=nei.reshape(HH,2,W*2,2,3).mean((1,3)); I(np.dstack((q[...,1],q[...,2],q[...,0]*0+.5,q[...,0]))).save(J+'/models/arbres_neige.webp',quality=95,method=4,exact=True)
     if 'neige' in sys.argv: return
     I(col).save(J+'/models/arbres_col.webp',quality=90,method=4,exact=True); I(nor).save(J+'/models/arbres_nor.webp',quality=90,method=4)
     Image.open(f'{SRC}/fir_tree_01_bark_diff_2k.png').convert('RGB').resize((512,512),Image.LANCZOS).save(J+'/models/arbres_ecorce.webp',quality=88)
@@ -181,7 +181,7 @@ def carte(M,E,niv,cel,o,a,L,w,e0,d,plie,ao0,sn,h,mat,n,vert=False,roll=0.):
     M.grille(G)
 TAS=.13; SEUIL=lambda sn:.78-.62*sn      # épaisseur d'un coussin (arbre de 14 m) ; en dessous de ce seuil, pas de neige (arbre.gdshader : même formule, plus le tirage de l'arbre et le vent)
 def neiges():
-    a=gf(np.array(Image.open(J+'/models/arbres_neige.webp').convert('RGB'))[...,0].astype(np.float32)/255,(9,9)); return {k:a[y*512:y*512+512,x*512:x*512+512] for k,(x,y) in CEL.items()}
+    a=gf(np.array(Image.open(J+'/models/arbres_neige.webp'))[...,3].astype(np.float32)/255,(9,9)); return {k:a[y*512:y*512+512,x*512:x*512+512] for k,(x,y) in CEL.items()}
 def bombe(cel,u,t,sn):
     """de combien la neige monte au-dessus des aiguilles, au point (u, t) de l'image, entre -0,1 (rien : le coussin plonge sous la branche) et 1"""
     q=NEIGES[cel]; e=(q[min(511,max(0,int(t*512))),min(511,max(0,int(u*512)))]-SEUIL(sn)+.06)/.30; return math.sqrt(max(0,min(1,e)*(2-min(1,e)))) if e>0 else max(-.10,e)

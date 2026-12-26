@@ -13,7 +13,7 @@ global uniform vec3 g_eye;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform sampler2D t_col : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D t_nor : filter_linear_mipmap, repeat_disable;
-uniform sampler2D t_nei : filter_linear_mipmap, repeat_disable;      // neige : épaisseur, pente x, y
+uniform sampler2D t_nei : filter_linear_mipmap, repeat_disable;      // neige : pente x, y, épaisseur dans alpha
 uniform sampler2D t_eco : source_color, filter_linear_mipmap, repeat_enable;
 uniform float r_in = 0.0;
 uniform float r_out = 0.0;
@@ -73,7 +73,7 @@ void fragment() {
 	vec3 n = normalize(v_n), c, c0 = vec3(0.0); float s = 0.0, occ = COLOR.r, dessous = 0.0, creux = 1.0;
 	if (COLOR.a > 0.25) {
 		vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); float face = dot(g, VIEW); g *= sign(face); dessous = step(dot(g, (VIEW_MATRIX * vec4(n, 0.0)).xyz), -0.08) * step(0.001, COLOR.g);      // branche vue par-dessous : la neige est de l'autre côté
-		vec4 t = texture(t_col, UV); vec3 nei = texture(t_nei, UV).rgb; vec2 ux = dFdx(UV) * vec2(4096.0, 2048.0), uy = dFdy(UV) * vec2(4096.0, 2048.0);
+		vec4 t = texture(t_col, UV); vec3 nei = texture(t_nei, UV).arg; vec2 ux = dFdx(UV) * vec2(4096.0, 2048.0), uy = dFdy(UV) * vec2(4096.0, 2048.0);
 		float nu = step(COLOR.a, 0.6), a = t.a * (1.0 + (0.42 - 0.06 * v_pin) * max(0.0, 0.5 * log2(max(dot(ux, ux), dot(uy, uy)))));      // de loin, l'image réduite perd ses aiguilles fines : on les lui rend
 		float e = (nei.r - v_tas - 0.15 * nu) * step(0.001, COLOR.g) * step(0.08, nei.r); s = smoothstep(0.0, 0.10, e); e = clamp(e / 0.30, 0.0, 1.0);
 #ifdef PRES
