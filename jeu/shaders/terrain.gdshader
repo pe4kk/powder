@@ -388,7 +388,7 @@ void fragment() {
 		vec2 g = texture(groom, core_uv(p.xz)).rg;
 		vec2 fall = normalize(n.xz + vec2(1e-4)), sens = dot(v_sens, v_sens) > 0.01 ? normalize(v_sens) : fall, cote = vec2(sens.y, -sens.x);      // cote : vers où grandit la distance à l'axe
 		float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.25, g.g));
-		float fw = fwidth(across);
+		float ex = dFdx(across), ey = dFdy(across), fw = abs(ex) + abs(ey); if (dot(cote, dpx) * ex + dot(cote, dpy) * ey < 0.0) cote = -cote;      // axe dessiné vers l'amont sur quelques pistes : sans cela, bourrelet et velours y sont éclairés du mauvais côté
 		// ce que les skieurs ont fait de la neige : couv, le velours est effacé ; rac, neige raclée (-) ou repoussée (+)
 		float couv = 0.0, rac = 0.0, kt = 1.0 - smoothstep(mix(45.0, 90.0, g_beau), mix(120.0, 240.0, g_beau), dist); vec3 am = vec3(0.0);
 		if (kt > 0.0 && v_usage.y + v_usage.z > 0.01) {
