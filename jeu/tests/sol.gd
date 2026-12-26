@@ -1,5 +1,5 @@
 extends SceneTree
-# sol.gd [pas=3] : tient-on sur ce qu'on voit ? Tout le domaine : sous chaque triangle de paroi, la neige dessinée doit être juste dessous (vu de dos, le triangle ne se dessine pas : on flotterait),
+# sol.gd [pas=3] : tient-on sur ce qu'on voit ? Tout le domaine : sur une paroi, les skis doivent être sur la roche telle qu'elle est dessinée, relief compris (parois.gd), ou sur la neige,
 # et la neige à mailles d'un mètre doit suivre la hauteur jouée. Compte aussi les lames et les trous de neige d'un seul point.
 const MAX := 0.25
 func _initialize() -> void:
@@ -16,7 +16,7 @@ func _initialize() -> void:
 				while z < k.y * 4.0 + 4.0:
 					var c := S.cliff(x, z)
 					if c > -INF:
-						var e := c - _vu(hf, x, z); n += 1; som += maxf(e, 0.0)
+						var e := c - maxf(_vu(hf, x, z), S.paroi(x, z) if S.parois != null and S.parois.actif else -INF); n += 1; som += maxf(e, 0.0)
 						if e > MAX: mal += 1
 						if e > 0.5: fort += 1; if l.size() < 4000: l.append([e, Vector2(x, z)])
 						if S.paroi(x, z) - c > 0.35: cache += 1
@@ -27,7 +27,7 @@ func _initialize() -> void:
 	var n := 0; var mal := 0; var fort := 0; var som := 0.0; var cache := 0; var l := []
 	for r in res: n += r[0]; mal += r[1]; fort += r[2]; som += r[3]; cache += r[4]; l.append_array(r[5])
 	l.sort_custom(func(p, q): return p[0] > q[0])
-	print("SOL parois : %d points, on se tient %.2f m au-dessus de la neige en moyenne ; plus de 25 cm : %d (%.2f %%), plus de 50 cm : %d ; skis enfoncés de plus de 35 cm dans la roche dessinée : %.2f %%" % [n, som / n, mal, 100.0 * mal / n, fort, 100.0 * cache / n])
+	print("SOL parois : %d points, on se tient %.2f m au-dessus de ce qu'on voit en moyenne ; plus de 25 cm : %d (%.2f %%), plus de 50 cm : %d ; skis enfoncés de plus de 35 cm dans la roche dessinée : %.2f %%" % [n, som / n, mal, 100.0 * mal / n, fort, 100.0 * cache / n])
 	for r in l.slice(0, 5): print("SOL    pire %.2f m en %.0f, %.0f" % [r[0], r[1].x, r[1].y])
 	var rng := RandomNumberGenerator.new(); rng.seed = 7; var pn := 0.0; var np := 0; var lames := 0; var nl := 0
 	for i in 400000:
