@@ -201,7 +201,7 @@ def coussin(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h,ss,cols=(-1,-.5,0,.5,1),mini=.38)
     for i,s in enumerate(ss):
         ev=max(env[int((ss[max(0,i-1)]+s)*16):int((ss[min(len(ss)-1,i+1)]+s)*16)+1]); row=[]
         for v in cols:
-            u=.5+.5*v*ev; sm=max(.01,sn-.42*max(0,abs(v)-.5)*2-(.35 if i==0 else .18 if i==len(ss)-1 else 0)); b=bombe(cel,u,.994-.985*s,sm); haut=max(haut,b); p=F(s)+sd*w*v*ev*math.cos(plie)*.98-UP*w*ev*abs(v)**1.45*math.sin(plie)*(.55+.45*s)+UP*(T*max(b,0)+.028); nn=UP+dh*.22+sd*v*.40; row.append((p,((cx+u)/4,(cy+.994-.985*s)/2),nn/np.linalg.norm(nn),(min(1,ao0+(1-ao0)*s**.6),sm,h,.8 if 0<i<len(ss)-1 and abs(v)<1 else BORD)))
+            u=.5+.5*v*ev; sm=max(.01,sn-.26*max(0,abs(v)-.5)*2-(.20 if i==0 else .12 if i==len(ss)-1 else 0)); b=bombe(cel,u,.994-.985*s,sm); haut=max(haut,b); p=F(s)+sd*w*v*ev*math.cos(plie)*.98-UP*w*ev*abs(v)**1.45*math.sin(plie)*(.55+.45*s)+UP*(T*max(b,0)+.028); nn=UP+dh*.22+sd*v*.40; row.append((p,((cx+u)/4,(cy+.994-.985*s)/2),nn/np.linalg.norm(nn),(min(1,ao0+(1-ao0)*s**.6),sm,h,.8 if 0<i<len(ss)-1 and abs(v)<1 else BORD)))
         G.append(row)
     if haut>mini: M.grille(G,cel)      # presque pas de neige : pas de nappe
 def morts(M,E,axe,seed,niv,z0,z1,n,l):
@@ -225,24 +225,15 @@ def sapin(E,niv,seed,large,par,etages,bas,tombe,neige):
     for i in range((4,3,2,2)[niv]): carte(M,E,niv,'s2',axe(H*.93),i*6.2832/(4,3,2,2)[niv]+.4,.60,.26,.85,.10,.5,.7,neige*.8,.5,1,1)
     for i in range((2,2,1,1)[niv]): carte(M,E,niv,'rid',axe(H*.945),.3+1.6*i,.75,.17,1.50,0,.2,.8,0,.5,1,1)
     return M
-def dome(M,c,n,R,sn,ao,h,niv,neige=False):
+def dome(M,c,n,R,sn,ao,h,niv):
     """touffe de pin : carré bombé tourné vers n"""
-    n=n/np.linalg.norm(n); t=np.array([c[0],c[1],0])/max(.3,math.hypot(c[0],c[1]))-UP*.45; t=t-n*np.dot(n,t); t/=np.linalg.norm(t); b=np.cross(n,t); rt=random.Random(int(abs(c[0]*917+c[1]*3571+c[2]*7919))); t=t*rt.uniform(1.0,1.42); b=b*rt.uniform(.60,.86); pend=rt.uniform(.15,.50); cx,cy=CEL['c2']; k=2; G=[]; haut=0
-    # touffe étirée vers le dehors et le bas, jamais deux pareilles : ronde, l'arbre paraît fait de boules ; le tirage ne dépend que de la place, donc le même à tous les niveaux
-    if neige: k=3
-    elif niv>PRES:      # pyramide de quatre triangles : même bombé, donc même place pour la neige qu'au modèle de près
-        a=len(M.P)
-        for u,v in ((0,0),(-1,-1),(1,-1),(1,1),(-1,1)): q=u*u+v*v; nn=n*.7+(t*u+b*v)*.6; M.P.append(c+(t*u+b*v)*R+n*R*(.42-.42*q)-UP*R*pend*max(0,u)**2); M.N.append(nn/np.linalg.norm(nn)); M.U.append(((cx+.5+.47*u)/4,(cy+.5+.47*v)/2)); M.C.append((ao*(1-.30*q),sn,h,1))
-        for i in range(4): M.I+=[a,a+1+i,a+1+(i+1)%4]
-        return
+    n=n/np.linalg.norm(n); t=np.cross(n,[.3,.9,.1]); t/=np.linalg.norm(t); b=np.cross(n,t); cx,cy=CEL['c2']; k=2 if niv==PRES else 1; G=[]
     for i in range(k+1):
         row=[]
         for j in range(k+1):
-            u,v=i/k*2-1,j/k*2-1; q=u*u+v*v; p=c+(t*u+b*v)*R+n*R*(.42-.42*q)-UP*R*pend*max(0,u)**2; nn=n*.7+(t*u+b*v)*.6
-            if neige: r9=.95*max(abs(u),abs(v))/max(math.sqrt(q),1e-6); u*=r9; v*=r9; q=u*u+v*v; z=bombe('c2',.5+.47*u,.5+.47*v,sn); haut=max(haut,z); p=c+(t*u+b*v)*R+n*R*(.42-.42*q)-UP*R*pend*max(0,u)**2+(UP*.7+n*.3)*(R*.17*max(0,z)+.028); nn=UP*.8+n*.5+(t*u+b*v)*.5
-            nn/=np.linalg.norm(nn); row.append((p,((cx+.5+.47*u)/4,(cy+.5+.47*v)/2),nn,(ao*(1-.30*q),sn,h,1 if not neige else .8 if 0<i<k and 0<j<k else BORD)))
+            u,v=i/k*2-1,j/k*2-1; q=u*u+v*v; p=c+(t*u+b*v)*R+n*R*(.42-.42*q); nn=n*.7+(t*u+b*v)*.6; nn/=np.linalg.norm(nn); row.append((p,((cx+.5+.47*u)/4,(cy+.5+.47*v)/2),nn,(ao*(1-.12*q),sn,h,1)))
         G.append(row)
-    if not neige or haut>.38: M.grille(G,'c2' if neige else None)
+    M.grille(G)
 def pin(E,niv,seed,large,neige):
     """pin cembro : fût, branches relevées, touffes serrées au bout ; silhouette ovale et trouée"""
     R0=random.Random(seed); M=Maille(); axe=lambda z:np.array([.25*math.sin(z*.45),.2*math.sin(z*.6+1)-.17,z]); tronc(M,axe,.30,(10,5,3,3)[niv],([-.3,.05,.35,.9,1.8,3,4.5,6,8,10,12,H*.97],[-.3,.25,3,6,9,H*.95],[-.3,6,H*.95],[-.3,H*.95])[niv],.5); N=15
@@ -250,27 +241,18 @@ def pin(E,niv,seed,large,neige):
         r1=random.Random(seed*1000+w); f=w/(N-1); rot=w*2.1+r1.uniform(0,1); k=6 if f<.8 else 5
         for i in range(k):
             r=random.Random(seed*100000+w*100+i); a=rot+2*math.pi*(i+r.uniform(-.28,.28))/k; z=H*(.13+.80*f)+r.uniform(-.35,.35); R=large*(math.sin(math.pi*(.24+.70*f))**.8)*(1-.25*f)+.12; L=R*r.uniform(.66,1.18); e=.05+.60*f+r.uniform(-.14,.14); sn=max(0,min(1,neige+r.uniform(-.3,.3))); h=r.random(); o=axe(z); dh=np.array([math.cos(a),math.sin(a),0]); sd=np.array([-math.sin(a),math.cos(a),0]); F=lambda s:o+dh*L*s*math.cos(e)+UP*L*(math.sin(e)*s+.22*s*s)
-            g=(1,1,1,1.35)[niv]
+            g=(1,1.05,1.45,1.35)[niv]
             if niv>=TUILE:
-                if niv==OMBRE and (w+i)%2 and f<.9: continue
-                if niv==OMBRE: [losange(M,F(q)+sd*L*.18*(1 if q>.6 else -1),dh,sd,(L*.36*g+.34)*1.22) for q in (.78,.48)]
-                if niv==OMBRE: continue
+                if (w+i)%2 and f<.9: continue
+                dome(M,F(.72),dh*.55+UP*.9,L*.34*g+.30,sn,.8,h,niv) if niv==TUILE else [losange(M,F(q)+sd*L*.18*(1 if q>.6 else -1),dh,sd,(L*.36*g+.34)*1.22) for q in (.78,.48)]
+                if niv==TUILE: dome(M,F(.40)-UP*.1,dh+UP*.15,L*.26*g+.26,sn*.6,.45,h,niv)
+                continue
             if niv==PRES: G=[[(F(s)+q*(.045*(1-.6*s)),(j,s*L/2),np.array([0,0,1.]),(.30+.3*s,0,0,0)) for j,q in enumerate((sd,UP,-sd))] for s in (0,.5,.92)]; M.grille(G)
-            T=[(.98,0,.0,.27),(.80,.42,.25,.27),(.76,-.42,.25,.27),(.52,.20,.55,.25),(.46,-.35,-.1,.25)]       # au moyen, les trois premières seulement ; de plus loin, une seule : les mêmes, aux mêmes places, sinon la neige saute au changement
-            for j,(s,q,up,rr) in enumerate(T):
-                sj=max(0,sn+random.Random(seed*7919+w*1000+i*10+j).uniform(-.68,.30))      # charge inégale d'une touffe à l'autre, la même à tous les niveaux : sinon l'arbre paraît à pois
-                s*=r.uniform(.92,1.06); c=F(s)+sd*q*L*.55*r.uniform(.7,1.3); R1=(rr*L*.62+.17)*r.uniform(.85,1.2)*g; aa=.42+.58*s*s; nd=dh*(.35+.5*s)+sd*q*.9+UP*(.75+up)+np.array([r.uniform(-.2,.2),r.uniform(-.2,.2),0])
-                if niv==TUILE:
-                    if j==0: dome(M,c-dh*R1*.25,nd,R1*1.75,max(0,sj-.10),aa*.9,h,niv)
-                    elif j==3 and (w+i)%2: dome(M,c,nd,R1*2.0,0,aa*.7,h,niv)
-                    continue
-                if niv==MOYEN and j>2:
-                    continue
-                dome(M,c,nd,R1,sj,aa,h,niv)
-                if niv==PRES and s>.72: dome(M,c,nd,R1,sj,aa,h,niv,True)
-                if s>(.6 if niv==PRES else .96): dome(M,c-UP*R1*.45,dh*(.9)+sd*q*1.1-UP*.05,R1*.85,sn*.35,aa*.62,h,MOYEN)
-    morts(M,E,axe,seed,niv,.9,2.6,9,1.5)
-    for i in range((5,3,2,2)[niv]): a=i*2.1; c=axe(H*(.90+.022*i)); n=np.array([math.cos(a)*.7,math.sin(a)*.7,.8]); (dome(M,c+n*[.12,.12,.05],n,.42*(1,1,1.2,1)[niv],neige,.95,.5,niv) if niv else [dome(M,c+n*[.12,.12,.05],n,.42,neige,.95,.5,niv,z) for z in (False,True)] if niv<OMBRE else losange(M,c,n*[1,1,0],np.cross(n,UP),.40))
+            T=[(.98,0,.0,.27),(.80,.42,.25,.27),(.76,-.42,.25,.27),(.52,.20,.55,.25),(.46,-.35,-.1,.25)] if niv==PRES else [(.92,.12,.1,.31),(.68,-.30,.3,.31),(.45,.2,.2,.28)]
+            for s,q,up,rr in T:
+                s*=r.uniform(.92,1.06); c=F(s)+sd*q*L*.55*r.uniform(.7,1.3); R1=(rr*L*.62+.17)*r.uniform(.85,1.2)*g; aa=.42+.58*s*s; dome(M,c,dh*(.35+.5*s)+sd*q*.9+UP*(.75+up)+np.array([r.uniform(-.2,.2),r.uniform(-.2,.2),0]),R1,sn,aa,h,niv)
+                if niv==PRES or s>.8: dome(M,c-UP*R1*.45,dh*(.9)+sd*q*1.1-UP*.05,R1*.85,sn*.35,aa*.62,h,MOYEN)
+    for i in range((5,3,2,2)[niv]): a=i*2.1; c=axe(H*(.90+.022*i)); n=np.array([math.cos(a)*.7,math.sin(a)*.7,.8]); (dome(M,c+n*[.12,.12,.05],n,.42*(1,1,1.2,1)[niv],neige,.95,.5,niv) if niv<OMBRE else losange(M,c,n*[1,1,0],np.cross(n,UP),.40))
     return M
 def losange(M,c,d,s,R):
     """ombre d'une touffe : trois aiguilles croisées"""
@@ -291,7 +273,7 @@ def nu(E,niv,seed,large,neige):
     morts(M,E,axe,seed,niv,.8,1.9,4,1.0); return M
 def modeles():
     global NEIGES; NEIGES=neiges(); E=contours(); out=open(J+'/data/arbres.bin','wb')
-    for nom,f in (('épicéa',lambda n:sapin(E,n,3,2.75,6,27,.045,.50,.44)),('épicéa chargé',lambda n:sapin(E,n,11,2.45,6,28,.03,.62,.72)),('pin cembro',lambda n:pin(E,n,7,2.75,.86)),('mélèze',lambda n:nu(E,n,9,2.9,.72))):
+    for nom,f in (('épicéa',lambda n:sapin(E,n,3,2.75,6,27,.045,.50,.60)),('épicéa chargé',lambda n:sapin(E,n,11,2.45,6,28,.03,.62,.86)),('pin cembro',lambda n:pin(E,n,7,2.75,.55)),('mélèze',lambda n:nu(E,n,9,2.9,.72))):
         t=[]
         for n in range(4):
             M=f(n); P,N,U,C=(np.array(q,np.float32) for q in (M.P,M.N,M.U,M.C)); s=1/(H*.58); P=np.stack([P[:,0]*s,P[:,2]/H,-P[:,1]*s],1); N=np.stack([N[:,0],N[:,2],-N[:,1]],1); I=np.array(M.I,np.int32); t.append(f'{NOMS[n]} {len(I)//3}'); assert P[:,1].max()<1.08 and np.abs(P[:,[0,2]]).max()<.56,(nom,n,P.max(0),np.abs(P).max(0))
