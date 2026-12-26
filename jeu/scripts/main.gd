@@ -1042,11 +1042,13 @@ func _update_body(dt: float) -> void:
 		var bas := 0.24 * w * (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - smoothstep(0.2, 0.9, v_pos.y - core.height(v_pos.x, v_pos.z))) if vive.actif else 0.0; body.global_position.y -= bas      # couché dans le creux qu'il fait (neige_vive.gd), pas posé dessus ; ni sur un toit ni en l'air
 		if body._off: for k in 2: (body.skis[k].get_child(0) as Node3D).global_position.y += bas * 0.95      # skis déchaussés : ils glissent presque en surface
 
-	# souffle visible dans le froid : à l'arrêt, sur le siège, après l'effort ; rien en Très légère
-	if _q.effets > 0:
-		var bo := body.bouche(); if _t_soleil <= 0.0 and _q.neige < 3: _t_soleil = 0.4; _eclaire = forest.sunlit(v_pos + Vector3(0, 0.9, 0), sun.global_basis.z.normalized())
-		_t_soleil -= dt; buee.image(dt, bo[0], bo[1], body.viv.expire if body.visible and cam_mode != 2 else 0.0, body.viv.effort, skier.vel, _eclaire * (1.0 - _shade_k))
-	elif buee.visible: buee.visible = false
+	if not rejeu.on(): _souffle(dt, body.visible and cam_mode != 2)
+
+## souffle visible dans le froid : à l'arrêt, sur le siège, après l'effort ; rien en Très légère. Sert aussi au rejeu, où « body » et « skier » sont ceux qu'on rejoue
+func _souffle(dt: float, vu: bool) -> void:
+	if _q.effets <= 0: buee.visible = false; return
+	var bo := body.bouche(); if _t_soleil <= 0.0 and _q.neige < 3: _t_soleil = 0.4; _eclaire = forest.sunlit(v_pos + Vector3(0, 0.9, 0), sun.global_basis.z.normalized())
+	_t_soleil -= dt; buee.image(dt, bo[0], bo[1], body.viv.expire if vu else 0.0, body.viv.effort, skier.vel, _eclaire * (1.0 - _shade_k))
 var buee: Buee
 var _t_soleil := 0.0
 
