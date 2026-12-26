@@ -129,6 +129,7 @@ func _habille() -> void:
 	acteur.wear(b.worn); acteur.set_bag(b.bag); acteur.casque(b.porte); Skis.poser(acteur.skis, int(m.args.get("skis", o.get("skis", 0)))); var ln := clampi(int(m.args.get("masque", o.get("lens", 0))), 0, SkierBody.LENS.size() - 1); acteur.lens(ln if m.args.has("masque") or m.menu.lens_ok(ln) else 0); acteur.set_first_person(false)
 
 func _neiges(vide: bool) -> void:
+	if vide: m.boules.efface()
 	for p: GPUParticles3D in [m.spray, m.plume, m.cloud, m.jet, m.burst]:
 		p.speed_scale = 1.0
 		if vide: p.emitting = false; p.restart(); p.emitting = false
