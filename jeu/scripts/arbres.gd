@@ -34,7 +34,7 @@ uniform float r_loin = 120.0;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz);
 	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.02, 0.10, VERTEX.y));
-	if (COLOR.b * 0.96 + 0.02 >= smoothstep(r_pres - 4.0, r_pres + 4.0, d) || arbre_relais(d, r_loin, fract(o.x * 0.37 + o.z * 0.61)) >= 0.5) VERTEX = vec3(0.0);
+	if (d < r_pres || arbre_relais(d, r_loin, fract(o.x * 0.37 + o.z * 0.61)) >= 0.5) VERTEX = vec3(0.0);
 }"""
 
 ## image de loin : un carré, de -1 à 1 en largeur et de 0 à 1 en hauteur (arbre_loin.gdshader)
@@ -43,7 +43,7 @@ static func carre(out: ArrayMesh) -> void:
 	out.clear_surfaces(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.custom_aabb = AABB(Vector3(-0.8, -0.05, -0.8), Vector3(1.6, 1.15, 1.6))
 
 static func matiere(m: ShaderMaterial) -> void:
-	m.set_shader_parameter("t_col", load("res://models/arbres_col.webp")); m.set_shader_parameter("t_nor", load("res://models/arbres_nor.webp")); m.set_shader_parameter("t_nei", load("res://models/arbres_neige.webp")); m.set_shader_parameter("t_eco", load("res://models/arbres_ecorce.webp"))
+	m.set_shader_parameter("t_col", load("res://models/arbres_col.webp")); m.set_shader_parameter("t_nor", load("res://models/arbres_nor.webp")); m.set_shader_parameter("t_eco", load("res://models/arbres_ecorce.webp"))
 
 static func matiere_loin(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("l_col", load("res://models/arbres_loin_col.webp")); m.set_shader_parameter("l_nor", load("res://models/arbres_loin_nor.webp"))
