@@ -5,6 +5,7 @@ global uniform vec3 g_mood;
 #define TISSU
 varying float v_lustre;      // force du reflet : presque rien sur le tissu
 #include "res://shaders/ombre.gdshaderinc"
+uniform float miroir = 1.0;      // -1 : snowboardeur goofy, le reflet du regular (crowd.gd retourne aussi ses faces)
 uniform bool tissu = true;      // coutures, zips et panneaux : seulement de près
 uniform sampler2D relief_veste : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D matiere_veste : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -17,7 +18,7 @@ instance uniform vec4 clip_a = vec4(0.0, 1.0, 1.0, 0.0);      // première ligne
 instance uniform vec4 clip_b = vec4(0.0, 1.0, 1.0, 0.0);
 instance uniform vec4 geste = vec4(0.0);     // part de clip_b, tête tournée (rad), tête baissée
 #else
-instance uniform float lean = 0.0;           // -1 à droite, 1 à gauche
+instance uniform float lean = 0.0;           // -1 à gauche, 1 à droite
 #endif
 #ifdef FONDU
 instance uniform float fondu = 1.0;          // 0 : disparu, 1 : entier
@@ -26,7 +27,7 @@ float trame(vec2 p) { return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711
 instance uniform vec4 jacket : source_color = vec4(0.4, 0.09, 0.03, 1.0);       // a : 1 = sac à dos
 instance uniform vec4 pants : source_color = vec4(0.05, 0.05, 0.06, 1.0);       // a : 1 = natte
 instance uniform vec4 trim : source_color = vec4(0.8, 0.8, 0.8, 1.0);
-instance uniform vec4 helmet : source_color = vec4(0.8, 0.8, 0.8, 1.0);
+instance uniform vec4 helmet : source_color = vec4(0.8, 0.8, 0.8, 1.0);     // a : 0 = bonnet à la place du casque (snowboardeurs)
 varying vec3 v_col; varying vec4 v_air; varying flat int v_s; varying vec3 v_pos; varying float v_y;
 vec3 oct(vec2 e) { vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); float t = max(-n.z, 0.0); n.xy += vec2(n.x >= 0.0 ? -t : t, n.y >= 0.0 ? -t : t); return normalize(n); }
 #ifdef MOUV
@@ -37,7 +38,7 @@ void os(vec4 c, vec4 b, vec4 w, out vec4 x, out vec4 y, out vec4 z) {
 }
 #endif
 void vertex() {
-	int s = int(CUSTOM3.a * 255.0 + 0.5); vec3 c = pow(CUSTOM3.rgb, vec3(2.2));
+	int s = int(CUSTOM3.a * 255.0 + 0.5); bool cache = (s >= 64 && helmet.a > 0.5) || (s >= 32 && s < 64 && helmet.a < 0.5); s &= 31; vec3 c = pow(CUSTOM3.rgb, vec3(2.2));
 #ifdef MOUV
 	vec4 b = floor(CUSTOM0 * 255.0 + 0.5), w = CUSTOM1; if (nos < 4) { w.zw = vec2(0.0); w.xy /= w.x + w.y; }
 	vec4 x, y, z; os(clip_a, b, w, x, y, z);
@@ -45,16 +46,17 @@ void vertex() {
 	vec4 p = vec4(VERTEX, 1.0); vec3 n0 = NORMAL; VERTEX = vec3(dot(x, p), dot(y, p), dot(z, p)); NORMAL = vec3(dot(x.xyz, n0), dot(y.xyz, n0), dot(z.xyz, n0)); NORMAL /= max(length(NORMAL), 0.001);
 	float t = dot(w, step(abs(b - 5.0), vec4(0.1))) + 0.5 * dot(w, step(abs(b - 4.0), vec4(0.1)));      // la tête, et le cou pour moitié
 	if (t > 0.0 && geste.y != 0.0) {
-		vec4 q = vec4(cou, 1.0); vec3 o = vec3(dot(x, q), dot(y, q), dot(z, q)); float a = geste.y * t; mat2 m = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a)));
+		vec4 q = vec4(cou, 1.0); vec3 o = vec3(dot(x, q), dot(y, q), dot(z, q)); float a = geste.y * t * miroir; mat2 m = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a)));
 		VERTEX.xz = m * (VERTEX.xz - o.xz) + o.xz; NORMAL.xz = m * NORMAL.xz;
 	}
 #else
-	float l = max(lean, 0.0), r = max(-lean, 0.0);
+	float le = lean * miroir, l = max(le, 0.0), r = max(-le, 0.0);
 	VERTEX += CUSTOM0.xyz * l + CUSTOM1.xyz * r;
 	NORMAL = normalize(NORMAL * max(1.0 - l - r, 0.0) + oct(CUSTOM2.xy) * l + oct(CUSTOM2.zw) * r);
 #endif
+	VERTEX.x *= miroir; NORMAL.x *= miroir;
 	bool sac = jacket.a > 0.5;
-	if (((s == 7 || s == 10) && !sac) || (s == 9 && sac) || (s == 8 && pants.a < 0.5)) VERTEX = vec3(0.0, 1.1, 0.1);
+	if (cache || ((s == 7 || s == 10) && !sac) || (s == 9 && sac) || (s == 8 && pants.a < 0.5)) VERTEX = vec3(0.0, 1.1, 0.1);
 	v_col = c; v_s = s; v_y = VERTEX.y; v_pos = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (!IN_SHADOW_PASS) { vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_air = air_objet(w, CAMERA_POSITION_WORLD); v_sunlit = au_soleil(MODEL_MATRIX[3].xyz); }
 }
@@ -75,7 +77,7 @@ void fragment() {
 		if (s == 3 && tissu) { float g = fract(sin(dot(floor(UV * vec2(170.0, 240.0)), vec2(12.99, 78.23))) * 43758.5); c = mix(c, vec3(0.86, 0.90, 0.96), step(0.93, g * (1.0 - smoothstep(0.12, 0.42, v_y)))); }      // poudre au bas des jambes
 	} else {
 		c = v_col; spec = 0.08; if (s == 5) { c *= helmet.rgb; rough = 0.38; spec = 0.5; } else if (s == 2) { c *= trim.rgb; rough = 0.45; spec = 0.45; } else if (s == 6) { c = trim.rgb * 0.8; rough = 0.3; spec = 0.5; }
-		else if (s == 8) c *= vec3(0.20, 0.105, 0.05); else if (s == 11) { c = mix(vec3(1.0, 0.45, 0.10), vec3(0.25, 0.65, 0.95), step(0.5, fract(jacket.r * 37.0))); rough = 0.10; metal = 0.95; }
+		else if (s == 13) { c *= helmet.rgb; rough = 0.95; } else if (s == 8) c *= vec3(0.20, 0.105, 0.05); else if (s == 11) { c = mix(vec3(1.0, 0.45, 0.10), vec3(0.25, 0.65, 0.95), step(0.5, fract(jacket.r * 37.0))); rough = 0.10; metal = 0.95; }
 	}
 	v_lustre = spec * 2.0;
 	ALBEDO = c * (toile && !FRONT_FACING ? 0.4 : 1.0); NORMAL = n; ROUGHNESS = rough; SPECULAR = spec; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.5; FOG = v_air;

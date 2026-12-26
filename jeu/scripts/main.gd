@@ -195,7 +195,7 @@ func _ready() -> void:
 	plume = _make_spray(); plume.amount = 5200; plume.lifetime = 1.3; plume.visibility_aabb = AABB(Vector3(-40, -15, -40), Vector3(80, 35, 80)); add_child(plume)
 	var pp := plume.process_material as ParticleProcessMaterial
 	pp.gravity = Vector3(0, -6.0, 0); pp.damping_min = 1.5; pp.damping_max = 4.0; pp.spread = 24.0; pp.scale_min = 0.4; pp.scale_max = 1.5
-	cloud = _make_cloud(); add_child(cloud); jet = _make_jet(); add_child(jet)
+	cloud = _make_cloud(); add_child(cloud); crowd.gerbe = _make_jet(); _mat_gerbe = _mat_jet; _mat_gerbe.set_shader_parameter("dame", 1.0); crowd.regle_gerbe(); jet = _make_jet(); add_child(jet)
 	_index_pistes()
 	audio = SkiAudio.new()
 	add_child(audio)
@@ -447,7 +447,7 @@ func _avance_heure(montee: float, coupe := false) -> void:
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
 func _lumiere() -> void:
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
-	for k in ["lit_top", "lit_low"]: _mat_jet.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
+	for k in ["lit_top", "lit_low"]: for mj: ShaderMaterial in [_mat_jet, _mat_gerbe]: mj.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
 	vent.lumiere(_mat_jet.get_shader_parameter("lit_low"), _mat_jet.get_shader_parameter("lit_top"))
 
 func _apply_options() -> void:
@@ -1221,6 +1221,7 @@ func _make_cloud() -> GPUParticles3D:
 
 ## jet de poudreuse : paquets denses, étirés dans le sens du vol, qui s'effilochent en retombant
 var _mat_jet: ShaderMaterial
+var _mat_gerbe: ShaderMaterial          # celle des snowboardeurs (crowd.gd)
 func _make_jet() -> GPUParticles3D:
 	var p := GPUParticles3D.new(); p.amount = 300; p.lifetime = 0.8; p.local_coords = false; p.emitting = false; p.randomness = 0.3
 	p.visibility_aabb = AABB(Vector3(-25, -10, -25), Vector3(50, 25, 50)); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Y_TO_VELOCITY
@@ -1294,6 +1295,8 @@ func _traces_foule() -> void:
 		var w := crowd.who[i]; var v := Vector3(w.vel.x, 0, w.vel.z)
 		if w.path < 0 or not w.n.visible or w.fall > 0.0 or v.length() < 0.8 or w.pos.distance_squared_to(skier.pos) > 90000.0: traces_foule.reset(i); continue
 		var x := w.n.global_basis.x; x = Vector3(x.x, 0, x.z).normalized(); var pts := []
+		if w.surf > 0:      # une planche : un seul sillon, large à plat, plus fin et décalé sur la carre
+			var q: Vector3 = w.pos - x * 0.10 * w.lean * w.size; q.y = core.height(q.x, q.z); traces_foule.add([q], x, (0.27 - 0.12 * absf(w.lean)) * w.size, _trait(mask.piste(w.pos.x, w.pos.z), 0.0, 0.0).y, i); continue
 		for k in 2: var q: Vector3 = w.pos + x * (0.11 - 0.22 * k) * w.size; q.y = core.height(q.x, q.z); pts.append(q)
 		var t := _trait(mask.piste(w.pos.x, w.pos.z), absf(w.lean) * 0.05, 0.0); traces_foule.add(pts, x, t.x * w.size, t.y, i)
 
