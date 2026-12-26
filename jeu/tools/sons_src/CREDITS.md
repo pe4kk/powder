@@ -4,4 +4,9 @@
 - Oiseaux : « Crows_01 » — Q.K. (56233) ; « ANML_M_Ext_Crows_Flock_Angry2 » — conleec (173865) ; « crow 1 » — pepv (188287) ; « crow » — UncleSigmund (138344)
 - Cloches : « Church bells » — Ohrwurm (87936)
 - Chocs, pas dans la neige : « Impact Sounds » — Kenney (kenney.nl)
-Les extraits Freesound viennent de la collection ESC-50 (K. J. Piczak), qui indique la licence de chaque prise.
+- Terrasses : « setting restaurant terrace » — bruno.auzet (529796) ; « Brasserie terrace » — ANARKYA (875145)
+- Galets de télésiège : « Chairlift_1 » (Alpes) — nome_diva (585385)
+- Neige qui tombe des arbres : « Snow falling from the trees 2-12-2010 » — Barbamiz (116136)
+- Mésange : « Forest snow falling and birds » (forêt suisse, l'hiver) — xkeril (673266)
+- Tir d'avalanche : « S20-12 Distant cannon fire » — craigsmith (675613)
+Les cinq dernières lignes ont été prises directement sur freesound.org (écoute en haute qualité), licence CC0 vérifiée sur la page de chaque son le 2026-12-26. Les autres extraits Freesound viennent de la collection ESC-50 (K. J. Piczak), qui indique la licence de chaque prise.

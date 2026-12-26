@@ -1,10 +1,10 @@
 ## Son de la montagne, à partir de vraies prises (tools/sons_src, tools/make_sounds.py).
 ## Boucles dosées selon la neige, la vitesse, la carre et le lieu ; chocs en plusieurs versions, jamais deux fois la même de suite ;
-## oiseaux, cloches et autres skieurs placés dans l'espace. N : couper / remettre le son.
+## autres skieurs placés dans l'espace ; ce qu'on entend selon l'endroit : ambiances.gd. N : couper / remettre le son.
 class_name SkiAudio
 extends Node
 
-const LOOPS := ["glide", "carve", "scrape", "powder", "rockslide", "wind", "wind_air", "ambience", "trees_wind", "lift", "rail"]
+const LOOPS := ["glide", "carve", "scrape", "powder", "rockslide", "wind", "wind_air", "ambience", "trees_wind", "rail"]
 const SHOTS := {"land": 6, "crash": 5, "tree": 4, "branch": 5, "rock": 4, "wood": 4, "metal": 4, "flex": 4, "net": 3, "pole": 6, "jump": 3, "whoosh": 3}      # nombre de versions
 const PLAIN := ["beep", "go", "gate", "miss", "medal", "star", "find", "bravo_1", "bravo_2", "bravo_3", "bravo_4", "bravo_5"]
 var loops := {}
@@ -16,15 +16,12 @@ var _sl := 1.0
 var _last := {}
 var _when := {}                   # dernier instant joué, pour ne pas doubler un même choc
 var _pool: Array[AudioStreamPlayer] = []
-var _far: AudioStreamPlayer3D          # oiseau ou cloches, au loin
+var lieux: Ambiances                   # terrasses, forêt, remontées, oiseaux
 var _other: AudioStreamPlayer3D        # skis du skieur le plus proche
-var _wild := 6.0
 var _t := 0.0
 var _trees := 0.0
 var _trees_goal := 0.0
 var _scan := 0.0
-var _far_bird := []
-var _bells: AudioStream
 var _low: AudioEffectLowPassFilter
 var _open: AudioEffectLowPassFilter      # la glisse et le vent s'éclaircissent avec la vitesse
 
@@ -42,7 +39,7 @@ func _ready() -> void:
 	_low = AudioServer.get_bus_effect(AudioServer.get_bus_index("Montagne"), 0)
 	_open = AudioServer.get_bus_effect(AudioServer.get_bus_index("Glisse"), 0)
 	for n in LOOPS:
-		var p := AudioStreamPlayer.new(); p.stream = _loop(n); p.volume_db = -80.0; p.bus = "Montagne" if n in ["ambience", "trees_wind", "lift"] else "Glisse"; add_child(p)
+		var p := AudioStreamPlayer.new(); p.stream = _loop(n); p.volume_db = -80.0; p.bus = "Montagne" if n in ["ambience", "trees_wind"] else "Glisse"; add_child(p)
 		p.play(randf() * p.stream.get_length() * 0.9); loops[n] = p; gains[n] = 0.0
 	for n in SHOTS:
 		var v := []
@@ -51,9 +48,7 @@ func _ready() -> void:
 	for n in PLAIN: shots[n] = [load("res://sounds/%s.wav" % n)]; _last[n] = -1
 	for i in 10:
 		var p := AudioStreamPlayer.new(); add_child(p); _pool.append(p)
-	for i in 4: _far_bird.append(load("res://sounds/bird_%d.wav" % i))
-	_bells = load("res://sounds/bells_0.wav")
-	_far = AudioStreamPlayer3D.new(); _far.bus = "Montagne"; _far.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; _far.panning_strength = 0.8; add_child(_far)
+	lieux = Ambiances.new(); add_child(lieux)
 	_other = AudioStreamPlayer3D.new(); _other.bus = "Montagne"; _other.stream = _loop("carve"); _other.unit_size = 5.0; _other.max_distance = 45.0; _other.volume_db = -80.0; _other.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP; add_child(_other); _other.play()
 
 func _loop(n: String) -> AudioStreamWAV:
@@ -90,7 +85,7 @@ func toggle_mute() -> void:
 	muted = not muted
 	if muted:
 		for p in _pool: p.stop()
-		_far.stop()
+		lieux.coupe()
 
 ## appelé à chaque image
 func update(dt: float, s: Skier, frozen: bool, lift: float, crowd: Array, cam: Vector3) -> void:
@@ -107,6 +102,7 @@ func update(dt: float, s: Skier, frozen: bool, lift: float, crowd: Array, cam: V
 	_trees = move_toward(_trees, _trees_goal, dt * 0.8)
 	var bump := clampf(absf(s.compress), 0.0, 1.0) * 0.5 + s.mogul * 0.35 * smoothstep(0.1, 0.6, s.hf.bump(s.pos.x, s.pos.z))      # la semelle appuie : la neige répond
 	var edge := clampf(s.carve * 1.4, 0.0, 1.0); var skid := clampf(maxf(s.skid, s.brake), 0.0, 1.0)
+	lieux.update(dt, s, frozen, muted, lift, _trees, cam); var fond := 1.0 - (0.70 if lieux.ici == "foret" else 0.55) * lieux.part      # le vent de fond laisse la place au lieu
 	var target := {
 		"glide": (v8 * cres * 0.9 * on * (1.0 - 0.6 * maxf(edge, skid)) * (1.0 + bump)) if g and not rock else 0.0,
 		"carve": (edge * v8 * (0.45 + 0.55 * on) * cres * (0.95 + bump)) if g and not rock else 0.0,
@@ -116,12 +112,11 @@ func update(dt: float, s: Skier, frozen: bool, lift: float, crowd: Array, cam: V
 		"rockslide": (0.3 + 0.5 * fast) * v8 if g and rock else 0.0,
 		"wind": 0.0 if frozen else pow(clampf(speed / 31.0, 0.0, 1.0), 1.9) * (0.75 if s.grounded else 0.9) * (1.0 - 0.25 * _trees) + 0.13 * smoothstep(2550.0, 3150.0, s.pos.y) * (0.75 + 0.25 * sin(_t * 0.7) * sin(_t * 0.31)),      # là-haut, il souffle même à l'arrêt
 		"wind_air": 0.0 if frozen else pow(clampf((speed - 9.0) / 24.0, 0.0, 1.0), 1.8) * 0.4,
-		"lift": 0.0 if frozen else 0.5 * pow(1.0 - smoothstep(6.0, 80.0, lift), 1.6),
-		"ambience": (0.4 if frozen else 0.42) * (1.0 - 0.5 * fast),
-		"trees_wind": _trees * 0.6 * (1.0 - 0.4 * fast),
+		"ambience": (0.4 if frozen else 0.42) * (1.0 - 0.5 * fast) * fond,
+		"trees_wind": _trees * 0.15 * (1.0 - 0.4 * fast) * (lieux.part if lieux.ici == "foret" else 0.0),      # silence feutré, plus sourd que dehors
 	}
 	for n in LOOPS:
-		var slow: bool = n in ["ambience", "lift", "trees_wind"]
+		var slow: bool = n in ["ambience", "trees_wind"]
 		var tg: float = target[n]
 		gains[n] += (tg - gains[n]) * minf(1.0, dt * (1.5 if slow else (8.0 if tg > gains[n] else 7.0)))      # tout entre et sort en fondu
 		var p: AudioStreamPlayer = loops[n]; var silent: bool = muted or gains[n] < 0.002
@@ -144,11 +139,3 @@ func update(dt: float, s: Skier, frozen: bool, lift: float, crowd: Array, cam: V
 	if w != null: _other.global_position = _other.global_position.lerp(w.pos, minf(1.0, dt * 12.0)) if _other.global_position.distance_to(w.pos) < 6.0 else w.pos
 	var ov: float = 0.0 if w == null or frozen or muted else clampf((w.vel as Vector3).length() / 10.0, 0.0, 1.0) * 0.8
 	_other.volume_db = linear_to_db(maxf(ov, 0.0001)); _other.stream_paused = ov < 0.01
-	# de loin en loin, une corneille ; les cloches du village quand on est bas
-	_wild -= dt
-	if _wild <= 0.0 and not frozen:
-		_wild = randf_range(14.0, 38.0)
-		if not muted and not _far.playing:
-			var bell := s.pos.y < 1850.0 and randf() < 0.3; var a := randf() * TAU
-			_far.stream = _bells if bell else _far_bird.pick_random(); _far.position = cam + Vector3(cos(a) * 40.0, 15.0, sin(a) * 40.0)
-			_far.volume_db = linear_to_db(randf_range(0.10, 0.22) * (0.7 if bell else 1.0)); _far.pitch_scale = 1.0 if bell else randf_range(0.93, 1.08); _far.play()
