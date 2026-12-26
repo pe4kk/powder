@@ -5,16 +5,17 @@ extends Node3D
 
 const FINS := [12, 6, 3]            # mailles par côté de triangle
 const PORTEE := [24.0, 60.0, 140.0]      # jusqu'où va chaque finesse (m) ; au-delà, les triangles nus
-const CASES := [16.0, 16.0, 64.0]
+const CASES := [16.0, 16.0, 32.0]
 const PAS := 8.0
+const PARTS := 6                    # chaque finesse est coupée en parts autour de l'œil : la caméra laisse de côté celles qu'elle ne regarde pas
 var mats: Array[ShaderMaterial] = []
 var portee := [0.0, 0.0, 0.0]
 var actif := false                  # faux en Très légère : triangles nus, à l'image comme pour les skis
 var _hf: HeightField
 var _mi: Array[MultiMeshInstance3D] = []
-var _cases := {}                    # case de 16 m -> carreaux ; _gros : de 64 m
+var _cases := {}                    # case de 16 m -> [carreaux, boîte de leurs milieux, boîte de leurs sommets] ; _gros : de 32 m
 var _gros := {}
-var _ou := Vector2(1e9, 0)
+var _ou := Vector3(1e9, 0, 0)
 var _job := -1
 var _r: PackedByteArray             # relief à 50 cm, lissé : la glisse
 var _b: PackedByteArray             # distance au bord libre
@@ -25,8 +26,10 @@ func _init(hf: HeightField, m: Array[ShaderMaterial], tri: Array) -> void:
 	im.clear_mipmaps(); im.convert(Image.FORMAT_RGB8); im.resize(NR, NR, Image.INTERPOLATE_LANCZOS); _r = im.get_data()
 	im = (load("res://data/paroi_bord.png") as Texture2D).get_image(); im.clear_mipmaps(); im.convert(Image.FORMAT_L8); _b = im.get_data()
 	for k in 3:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _carreau(FINS[k])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[k]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false; add_child(mi); _mi.append(mi)
+		var me := _carreau(FINS[k])
+		for i in PARTS:
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = me
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[k]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false; add_child(mi); _mi.append(mi)
 	_job = WorkerThreadPool.add_task(_range.bind(tri), true)
 
 func finish() -> void:
@@ -43,7 +46,7 @@ static func milieux(v: PackedVector3Array) -> PackedFloat32Array:
 func regle(k: float) -> void:
 	for i in 3: portee[i] = PORTEE[i] * (k if i > 0 else floorf(k))
 	for i in 3: mats[i].set_shader_parameter("plage", Vector2(portee[i - 1] if i > 0 else 0.0, portee[i])); mats[i].set_shader_parameter("nu", portee[2]); mats[i].set_shader_parameter("maillon", [0.0, 0.0, 1.0][i]); mats[i].set_shader_parameter("tuile_lod", [1.7, 2.7, 3.7][i])
-	_ou = Vector2(1e9, 0); actif = k > 0.0; visible = actif
+	_ou = Vector3(1e9, 0, 0); actif = k > 0.0; visible = actif
 
 ## triangle régulier de n mailles par côté ; UV : vers les deux voisins que la finesse suivante garde (0 : ce sommet y reste)
 func _carreau(n: int) -> ArrayMesh:
@@ -65,21 +68,26 @@ func _range(tri: Array) -> void:
 			var q := PackedFloat32Array([a.x - g.x, b.x - g.x, c.x - g.x, g.x, a.y - g.y, b.y - g.y, c.y - g.y, g.y, a.z - g.z, b.z - g.z, c.z - g.z, g.z])
 			for l in 2:
 				var d: Dictionary = _cases if l == 0 else _gros; var k := Vector2i(floori(g.x / CASES[l * 2]), floori(g.z / CASES[l * 2]))
-				if not d.has(k): d[k] = PackedFloat32Array()
-				d[k].append_array(q)
+				if not d.has(k): d[k] = [PackedFloat32Array(), AABB(g, Vector3.ZERO), AABB(a, Vector3.ZERO)]
+				var l0: Array = d[k]; l0[0].append_array(q); l0[1] = l0[1].expand(g); l0[2] = l0[2].expand(a).expand(b).expand(c)
 
 func suit(oeil: Vector3) -> void:
-	var p := Vector2(oeil.x, oeil.z); if portee[2] <= 0.0 or _job >= 0 or p.distance_squared_to(_ou) < PAS * PAS: return
-	_ou = p
+	if portee[2] <= 0.0 or _job >= 0 or oeil.distance_squared_to(_ou) < PAS * PAS: return
+	_ou = oeil; var p := Vector2(oeil.x, oeil.z)
 	for i in 3:
-		var mi := _mi[i]; var l := PackedFloat32Array(); var s: float = CASES[i]; var d: Dictionary = _cases if i < 2 else _gros; var r: float = portee[i] + PAS + s * 0.71; var r0: float = (portee[i - 1] if i > 0 else 0.0) - PAS - s * 0.71; if portee[i] <= 0.0: mi.visible = false; continue
-		var c := Vector2i(floori(p.x / s), floori(p.y / s)); var n := ceili(r / s)
-		for x in range(-n, n + 1): for z in range(-n, n + 1):
-			var k := c + Vector2i(x, z); if not d.has(k): continue
-			var e := p.distance_to((Vector2(k) + Vector2(0.5, 0.5)) * s); if e < r: l.append_array(d[k])      # pas de borne au milieu : la distance compte aussi la hauteur
-		var mm := mi.multimesh; var nb := l.size() / 12; mi.visible = nb > 0; if nb == 0: continue
-		if mm.instance_count < nb: mm.instance_count = nb + 200
-		l.resize(mm.instance_count * 12); mm.buffer = l; mm.visible_instance_count = nb; var t: float = r + 20.0; mm.custom_aabb = AABB(oeil - Vector3(t, 600.0, t), Vector3(t * 2.0, 1200.0, t * 2.0))
+		var s: float = CASES[i]; var d: Dictionary = _cases if i < 2 else _gros; var r: float = portee[i] + PAS; var r0: float = (portee[i - 1] if i > 0 else 0.0) - PAS
+		var parts := []; var boites := []; for j in PARTS: parts.append(PackedFloat32Array()); boites.append(AABB())
+		if portee[i] > 0.0:
+			var c := Vector2i(floori(p.x / s), floori(p.y / s)); var n := ceili(r / s)
+			for x in range(-n, n + 1): for z in range(-n, n + 1):
+				var e: Array = d.get(c + Vector2i(x, z), []); if e.is_empty(): continue
+				var b: AABB = e[1]; if oeil.distance_squared_to(oeil.clamp(b.position, b.end)) > r * r: continue      # tous trop loin d'ici au prochain passage
+				var u := (oeil - b.position).abs().max((oeil - b.end).abs()); if r0 > 0.0 and u.length_squared() < r0 * r0: continue      # tous dans la finesse d'avant
+				var j := clampi(int((atan2(x, z) + PI) / TAU * PARTS), 0, PARTS - 1); parts[j].append_array(e[0]); boites[j] = e[2] if boites[j].size == Vector3.ZERO else boites[j].merge(e[2])
+		for j in PARTS:
+			var mi := _mi[i * PARTS + j]; var l: PackedFloat32Array = parts[j]; var nb := l.size() / 12; mi.visible = nb > 0; if nb == 0: continue
+			var mm := mi.multimesh; if mm.instance_count < nb: mm.instance_count = nb + 60
+			l.resize(mm.instance_count * 12); mm.buffer = l; mm.visible_instance_count = nb; mm.custom_aabb = boites[j].grow(12.0)      # grow : le relief, et la neige affichée de loin qui porte la roche
 
 # --- la même formule que paroi.gdshaderinc ; le relief fin y est lissé à 50 cm : les skis passent sur les fissures
 const NR := 64
