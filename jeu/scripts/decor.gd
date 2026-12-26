@@ -80,7 +80,7 @@ func _fume(fu: Dictionary) -> void:
 
 func regle(q: int) -> void:
 	portee = PORTEE[q]; visible = q > 0
-	for i in _mats.size(): _mats[i].set_shader_parameter("portee", portee[i])
+	for i in _mats.size(): _mats[i].set_shader_parameter("loin_max", portee[i])
 	for m in _fumees: m.visible = q > 1
 	for l in _mots: l.visibility_range_end = minf(110.0, portee[1] * 0.7)
 	if q == 0: vide()

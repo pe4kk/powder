@@ -5,7 +5,7 @@ shader_type spatial;
 global uniform vec3 g_mood;
 global uniform float g_beau;          // 1 en qualité Haute
 global uniform vec3 g_eye;
-uniform float portee = 80.0;
+uniform float loin_max = 80.0;
 uniform sampler2D planches : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D crepi : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec4 v_air;
@@ -16,7 +16,7 @@ varying float v_mat;     // part de l'éclat du soleil
 #include "res://shaders/ombre.gdshaderinc"
 #include "res://shaders/cristal.gdshaderinc"
 void vertex() {
-	vec3 pied = (MODEL_MATRIX * vec4(VERTEX - CUSTOM0.xyz, 1.0)).xyz; VERTEX -= CUSTOM0.xyz * smoothstep(portee * 0.72, portee * 0.98, distance(pied.xz, g_eye.xz)); v_o = VERTEX;
+	vec3 pied = (MODEL_MATRIX * vec4(VERTEX - CUSTOM0.xyz, 1.0)).xyz; VERTEX -= CUSTOM0.xyz * smoothstep(loin_max * 0.72, loin_max * 0.98, distance(pied.xz, g_eye.xz)); v_o = VERTEX;
 	if (!IN_SHADOW_PASS) { vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_air = air_objet(w, CAMERA_POSITION_WORLD); v_sunlit = au_soleil(w); }
 }
 vec3 reflet(vec3 r, float flou) { return mix(g_haze.rgb * 0.24, mix(g_far.rgb, g_haze.rgb * 0.78, smoothstep(0.0, 0.5, r.y)), smoothstep(-flou, flou, r.y)); }
