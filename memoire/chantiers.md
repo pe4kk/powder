@@ -7,7 +7,7 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 |---|---|---|---|
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
 | 2026-12-24 | Progression : premier secteur et première légende | à définir (`monde.gd`, `chrono.gd`, `crowd.gd`, `menu.gd`) | accepté, prochain grand chantier |
-| 2026-12-26 | Très légère encore plus fluide (PC de son ami, sans carte graphique) | `aisance.gd`, `station.gd`, `skier_body.gd`, `ski_wear.gdshader`, `main.gd` | petite carte livrée ; suite en session séparée, branche `claude/tres-legere` (part de l'assemblage) |
+| 2026-12-26 | Très légère encore plus fluide (PC de son ami, sans carte graphique) | `aisance.gd`, `station.gd`, `skier_body.gd`, `ski_wear.gdshader`, `main.gd` | prête, réunie sur la branche de travail (5 à 18 % plus rapide que main) ; la session `claude/tres-legere` mesure et allège maintenant Haute et Moyenne |
 | 2026-12-26 | Skieur encore plus réaliste et détaillé | `skier_body.gd`, `ski_wear.gdshader`, `vivant.gd`, `models/` du skieur (binaire) | code réuni sur la branche de travail ; images, film et coût en session séparée, branche `claude/snowboardeurs` |
 | 2026-12-26 | Neige des pistes plus détaillée | `terrain.gdshader`, `cristal.gdshaderinc`, `tracks.gd` | code réuni sur la branche de travail ; taches bleues, images et coût en session séparée, branche `claude/poudreuse` |
 | 2026-12-26 | Rochers et parois sans « papier découpé » | `rocks.gd`, `roche*.gdshader*`, `tools/make_roches.py`, `data/cliffs*.bin` et `models/` des roches (binaires) | code réuni sur la branche de travail ; images et coût en session séparée, branche `claude/village` |
