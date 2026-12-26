@@ -31,7 +31,7 @@ func _initialize() -> void:
 		R[1].rejoindre_adresse("127.0.0.1", R[0]._port); R[2].rejoindre_adresse("127.0.0.1", R[0]._port); tours(R, 120)
 	ok(R.all(func(r): return r.amis.size() == 2), "chacun voit les deux autres : %s" % [R.map(func(r): return r.amis.values().map(func(a): return a.nom))])
 	ok(R[1].amis[1].fiche == [0, 1, 0, 0, 3] and R[1].amis.values().any(func(a): return a.nom == "Tom" and a.fiche == [2, 3, 2, 0, 5]), "noms et tenues transmis")
-	ok(heure[1] == 100.0, "horloge des remontées suivie")
+	ok(absf(heure[1] - 100.0) < 0.3, "horloge des remontées suivie")
 	# le joueur descend, saute, tombe : la pose reçue doit être la sienne
 	var s: Skier = m.skier; var pire := 0.0; var pire_o := 0.0; var octets := []; var envols := 0; var chutes := 0
 	for cas in [[[377.0, 807.0, -1.75], 14.0], [[m._kicks[0].x - sin(m._kicks[0].yaw) * 22.0, m._kicks[0].z - cos(m._kicks[0].yaw) * 22.0, m._kicks[0].yaw], 16.0], [[m.forest.xs[20000] - 8.0, m.forest.zs[20000], PI / 2], 15.0]]:

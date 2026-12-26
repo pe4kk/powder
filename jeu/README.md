@@ -41,6 +41,7 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Revenir sur la piste | T | LB |
 | Caméra (proche, large, première personne) | C | Y |
 | Regarder autour | bouger la souris, sans clic (Réglages → Souris) ; la caméra revient seule derrière | stick droit |
+| Revoir son dernier saut | B (Espace ralenti, C autre vue, B ou Échap revenir) | croix haut |
 | Regarder un ami skier | F (← → un autre ami, C la vue, Échap revenir) | |
 | Zoom | molette | |
 | Plan des pistes (clic n'importe où : partir de là) | M | Select |
@@ -54,6 +55,8 @@ En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace ou 
 un 360 demande environ 30 km/h et un saut préparé ; un salto demande un tremplin, une bosse, une rupture de pente, ou une vraie pente à bonne vitesse.
 
 **Se poser** : sur la neige, aucune hauteur n'est perdue d'avance. Plus la chute est haute et le sol plat, plus il faut être droit (salto fini) et dans l'axe (skis dans le sens où l'on va) : environ 48° d'écart permis pour 11 m, 32° pour 20 m, 22° pour 32 m (`DROIT` et `AXE`, `skier.gd`), et l'on y laisse jusqu'à la moitié de son élan. Le message de chute dit ce qui manquait. La roche ne pardonne que 5 m. Touches lâchées en l'air, il finit seul sa rotation, mais plus doucement sur un vrai saut que sur un petit (`_aide`) : lâcher n'importe quand ne suffit pas. Contrôles : `tests/banc.sh plat`, `tests/banc.sh brouillon` (joueur soigné, joueur qui appuie au hasard).
+
+**Revoir son saut** (`rejeu.gd`) : les vingt dernières secondes sont gardées en permanence, B les rejoue avec un second corps ; le nôtre ne bouge pas. Contrôle : `DUREE=400 tests/banc.sh rejeu [corps|camera]`.
 
 **En arrière**, l'allure plafonne 15 % plus bas qu'à l'endroit (`ARRIERE`).
 
@@ -125,6 +128,7 @@ Deux plongeons raides donnent l'élan, avant les premiers sauts et après les ra
 - **Télésièges** : on s'assoit sur un siège qui monte. Le plus simple : grimper sur le **quai de neige** de la gare du bas, s'arrêter sur la ligne rouge face à la montée, le siège suivant cueille le skieur (un toutes les 5 s).
   On peut aussi sauter dessus en route. Il faut être à peu près en face d'une place libre et ne pas arriver trop vite ; sinon le siège passe, sans chute. **Espace** pour descendre quand on veut ; en haut, le skieur se lève et repart tout seul.
   Réglages : `PRISE` et `_assoir` (`skier.gd`), quais : `_quai` (`station.gd`, `QUAIS := false` les retire). Contrôle : `DUREE=900 tests/banc.sh telesiege [quai|prise|montee|saut]` ; images : `tests/telesiege_img.gd`.
+  **À plusieurs**, on peut monter côte à côte sur le même siège : les sièges de tous marchent à l'heure de celui qui invite (`TOP`/`TOC` dans `reseau.gd`, rattrapage de 10 % au plus dans `Station._accorde`), un siège sur deux part vide, une place prise ne l'est qu'une fois. L'ami assis est posé sur notre siège, pas là où le réseau le dit. Contrôle : `DUREE=500 tests/banc.sh siege_deux`.
 - Les points de tout le passage s'additionnent, avec un record.
 - **Ralenti** léger sur les grosses figures (salto, plus d'un tour, ou presque un tour avec un grab), seulement au snowpark. Réglages → « Ralenti au snowpark ».
 
@@ -143,6 +147,7 @@ chronométrées, ton record et le temps à battre. Médailles : `tools/make_meda
 (l'or demande de faire mieux que deux robots, qui ne font pas de figures ; marche à suivre en tête du fichier ; compter 3 à 5 min par quart pour le robot rapide,
 environ 10 min par quart pour l'« humain », estimé sur dix pistes) ; défauts à ne pas revoir : `tests/defauts.gd`.
 Snowpark : `tests/banc.sh parc_fou [i/3] [--quoi=relief,hasard]` (relief affiché contre relief touché, puis skieurs lancés de tous les côtés sur chaque module) ; `apres_chute` (rien ne reste d'un saut interrompu).
+Au pire moment : `amis_etats` (regarder un ami depuis l'accueil, un slalom, une chute, un siège, un câble) ; `brutal graine [images] [--ou=gares,village,parc,bosses,bord,cables,sieges,rochers,foret] [--libre]` (touches et interruptions au hasard ; surveille à chaque image le skieur et la caméra) ; `yeux` (première personne pendant les chutes, jamais sous la neige) ; `gares` (`DUREE=500` : pieds, socles et barrières touchent la neige, sièges qui passent sans rien toucher, skieurs lancés de partout).
 Collisions : `DUREE=200 tests/banc.sh envol [i/n] [--pres=x,z,rayon] [--graine=1] [--duree=60]` (skieurs lancés contre les bâtiments et les gares ; signale vitesses, hauteurs et positions impossibles).
 Traces : `tests/banc.sh memoire` (traces gardées d'une partie à l'autre, relues, triées ; avec `-- --relais=ws://127.0.0.1:8787`, partagées par un relais d'essai) ; figures sur câble, siège ou rail : `figures_cables` ; corps qui tombe : `articulations`.
 Chutes et corps : `tests/banc.sh chutes [i/n] [--sorte=blocs,murs,…] [--espace]` (chutes contre chaque sorte d'obstacle, relevé compris), `cailloux` (Espace martelé dans les rochers), `DUREE=400 tests/banc.sh corps [--filtre=grab] [--planche=/tmp/p.var]` (toutes les poses et leurs passages : membres trop pliés, bâtons dans la neige, à-coups), puis `. tests/env.sh; ecran -s $T/planche.gd -- /tmp/p.var /tmp/p.png "grab Mute 1.2|schuss 1.2"` (les mêmes poses en images, de trois côtés).
@@ -159,7 +164,8 @@ et en route, calculées sur un autre cœur. Avec « Traces partagées » (régla
 Le terrain est cousu à partir de quatre zones de 4 km (`zones/A` à `D`). Pour une zone : `tools/fetch_zone.sh`, `build_zone.py`, `steepen`, `make_lowpoly_terrain`, `make_moguls`,
 `place_rocks`, `make_glades`, `make_jumps`, `make_village` ; puis pour l'ensemble `stitch.py zones data`, `make_itineraires.py data` (une seule fois après `stitch.py`), `place_monde.gd` (lieux et étoiles), `make_asperites.py data` (après `make_parc.py` s'il est refait, voir plus bas), `bake_sun.py data`, `bake_glow.py data`, `make_map.py` et les médailles.
 
-Les petites formes des pistes viennent de `make_asperites.py data` : toutes les bosses, jusqu'au bord des pistes (`--seule=nom` ou `--seule=bosses` : ces pistes seulement), aspérités (petits envols dès 50 km/h environ), bords de piste (la poudreuse dépasse la piste de 27 à 57 cm). Il lit le relief fini et complète
+Les petites formes des pistes viennent de `make_asperites.py data` : toutes les bosses, jusqu'au bord des pistes (`--seule=nom` ou `--seule=bosses` : ces pistes seulement), aspérités (petits envols dès 50 km/h environ), bords de piste (la poudreuse dépasse la piste de 27 à 57 cm).
+La neige des pistes vue de près (passages de skieurs, bourrelets, neige brassée ou raclée) : `make_groom.py data` puis `make_piste.py data`. `make_piste.py data etat` est à refaire après un changement de relief, de pistes ou de remontées ; `make_piste.py data images` ne refait que les deux images qui se répètent. Il lit le relief fini et complète
 `data/moguls.bin` ; relançable sans empiler (les bosses d'origine sont gardées dans `tools/bosses_base.bin`). À relancer si les pistes, les tremplins, les lignes de chrono ou le relief changent. Contrôles : `tests/banc.sh asperites`, `tests/banc.sh bords` (se poser pile dessus). Aussi : `batons` (bâtons qui sautent), `cables_chute` (quitter un câble debout).
 
 Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart toujours du terrain sans parc gardé dans `tools/parc_base.npz`, refait tout seul si `data/` sort de `stitch.py` ; `--plan` montre les vols sans rien écrire), puis `make_map.py`. Les formes des sauts sont dans `data/parc.json`, lues par `scripts/parc.gd` pour l'image et pour la glisse. Contrôles : `tests/banc.sh parc`, et `tests/banc.sh parc_vols --part=0/3` (puis 1/3 et 2/3) : chaque saut trop lent, juste et trop vite, droit, avec 360 et avec salto, puis 18 descentes complètes.
@@ -173,12 +179,14 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 - Textures de roche `data/roche_bancs.webp` et `data/roche_dalle.webp` : tirées de « Cliff Side » (James Ray Cock, Jenelle van Heerden, Dario Barresi) et « Dark Rock 02 » (Amal Kumar), Poly Haven, CC0. Rouge et vert : la pente ; bleu : la clarté.
 - Matières des murs `data/mur_*.webp` (`tools/make_murs.py`) : tirées de « Weathered Plank Siding » (Dimitrios Savva), « Old Planks 02 » et « Yellow Plaster » (Rob Tuytel), « Old Stone Wall » (Charlotte Baglioni), Poly Haven, CC0. Rouge et vert : la pente ; bleu : la clarté.
 - Police : Barlow Condensed (OFL, `fonts/OFL.txt`).
-- Sons : synthétisés par `tools/make_sounds.py` (aucun enregistrement tiers).
+- Sons : fabriqués par `tools/make_sounds.py` à partir de vraies prises du domaine public (CC0), rangées dans `tools/sons_src/` ; auteurs et licences dans `tools/sons_src/CREDITS.md`. Seuls les bips du chronomètre (`make_sounds_synth.py`) et les accords des figures (`make_bravo.py`) sont synthétisés.
+- **La montagne selon l'endroit** (`scripts/ambiances.gd`) : murmure et couverts près des gens (`data/gens.json`), neige qui tombe d'un vrai sapin et mésange en forêt, roulement des galets quand un vrai siège passe le pylône le plus proche, corneille ou cloches ailleurs, tir préventif très loin au-dessus de 1 900 m (deux ou trois par heure au plus). Un seul lieu à la fois : l'ancien s'éteint, puis le suivant entre ; tout baisse quand on va vite. Volumes dans `FORCE`. Refaire ces sons seuls : `make_sounds.py lieux`. Contrôle : `tests/banc.sh ambiances 0/3` ; à l'oreille : `tests/son.gd -- dossier terrasse foret remontee sommet` (avec `LIEUX=1`, les sons de lieux seuls).
 - Personnage : MakeHuman / MPFB2 (assets système CC0), généré par `tools/make_human.py`, habillé par `tools/tenue/` (tissus simulés dans Blender) puis `tools/make_outfit.py` ; tout est relancé par `tools/tenue/fabrique.sh`.
 - Casques et bonnets au choix : modélisés pour ce jeu par `tools/make_casques.py` (`python3 tools/make_casques.py models/casques.glb`, avec `pip install bpy`), aucun modèle tiers, aucune marque.
 - Autres skieurs : même corps et mêmes vêtements que le joueur, allégés en 3 niveaux par `tools/bake_foule.gd` puis `tools/make_foule.py` (écrit `data/foule.bin` et les passagers assis `tools/assis.json`, repris par `tools/make_station.py`).
 - Au bout d'une piste, un skieur prend la suivante, va à la file d'un télésiège, déchausse près des maisons ou s'arrête au bord (`data/gens.json`, écrit par `tools/place_gens.gd`, environ 6 min, à relancer si le relief, les pistes, les remontées ou `data/village.json` changent). Personne n'apparaît ni ne disparaît sous les yeux du joueur ; quand c'est inévitable, en fondu (`foule_fondu.gdshader`, posé seulement le temps du fondu).
 - Gens à pied, à table, en file ou qui discutent : `scripts/passants.gd`. Même corps que les skieurs ; les mouvements sont composés par `tools/bake_passants.gd -- DOSSIER` puis rangés par `tools/make_passants.py DOSSIER data/foule.bin data/passants.bin` (à relancer après tout nouveau `foule.bin`, avec `tools/foule_pose.json`, que `bake_foule.gd` réécrit) et joués par la carte graphique (`foule.gdshaderinc`).
+- Snowboardeurs (cinq des vingt-quatre skieurs, `Crowd.SURF`, et un sur cinq dans les files) : même corps, tenue plus ample, planche et fixations modélisées pour ce jeu, aucune marque. Dans un même DOSSIER : `bake_foule.gd` dans `DOSSIER/foule` (puis `git checkout tools/foule_pose.json`), `tools/bake_surf.gd` dans `DOSSIER/surf`, puis `python3 tools/make_surf.py DOSSIER data/surf.bin data/surf_mouv.bin` (demande `bpy`). À refaire après tout nouveau `foule.bin`. Planche des poses : `tests/surf_img.gd` ; en jeu : caméras `surf`, `surfface`, `surfcote`, `surfpied`, `surfassis` de `tests/vues.sh`.
 - Contrôles : `tests/banc.sh foule --duree=150` compte les apparitions et disparitions visibles, les gens figés ou dans un mur ; `tests/foule_img.gd` fait des images.
 
 ## Paysage lointain
@@ -199,6 +207,7 @@ Tout refaire (environ 15 min et 5 Go de mémoire) : `tools/fetch_loin.sh DOSSIER
   Tout nouveau shader se vérifie avec une vraie image : sans écran, Godot n'annonce ni un nom d'uniform repris en paramètre, ni un `POSITION` écrit dans une seule branche.
 - `tools/prepare.py` régénère `data/` ; `tools/make_lowpoly_terrain.py` taille le relief en facettes ; `tools/place_rocks.py` pose les rochers et les bosquets d'altitude (les vrais sapins sont dans `data/trees.f32`, les ajoutés dans `data/groves.f32`).
 - `tools/bake_sun.py` calcule les ombres des montagnes et des nuages de la zone skiable pour chaque ambiance (à relancer si le relief change, puis `make_loin.py DOSSIER data soleil`) ; `tools/bake_mains.gd` tire du skieur les mains de la vue « dans ses yeux ».
+- Nuages : `python3 tools/make_ciel.py data` (4 min ; ajouter `cumulus` ou `voile` pour n'en refaire qu'un), puis import. Tirés au sort par le programme, aucun téléchargement. L'outil affiche le nombre d'amas : la première valeur de `nues` (`Mood.M`) doit en être une fraction entière, et si le soleil d'une ambiance change, reporter sa position dans `SOLEILS`.
 - Capture : `godot --path . -- --shot=out.png --sim=25 --route=Belvédère,Cachette --vmax=70` (`--mood=0|1|2` : ambiance ; `--profil=1 --frames=999` : triangles par famille d'objets ; `--mesure=1 --frames=999` : temps de rendu, `--sans=rochers` pour masquer une famille).
 - Essai du slalom par le pilote automatique : `godot --headless --path . -- --sim=300 --log=1 --slalom=1 --vmax=65`.
 

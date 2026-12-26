@@ -11,6 +11,11 @@ uniform sampler2D pierre : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D crepi : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform vec3 g_mood;
 #define MUR
+#define SOL
+varying vec3 v_sol;      // correction du soleil : la neige posée est du même blanc que le sol (cristal.gdshaderinc)
+varying float v_mat;
+global uniform vec3 g_soleil;
+const vec3 BLANC = vec3(0.61, 0.665, 0.73);
 #include "res://shaders/ombre.gdshaderinc"
 global uniform float g_beau;          // 1 en qualité Haute
 global uniform vec3 g_eye;
@@ -29,19 +34,20 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_w = w.xz; if (!IN_SHADOW_PASS) { v_air = air_objet(w, CAMERA_POSITION_WORLD); v_sunlit = au_soleil(w); }
 }
 float hachi(int x, int y, int z, int k) { uint h = uint(x) * 73856093u ^ uint(y) * 19349663u ^ uint(z) * 83492791u ^ uint(k) * 2654435761u; h ^= h >> 13u; h *= 1274126177u; h ^= h >> 16u; return float(h & 65535u) / 65535.0; }
+float h2_(float x) { return fract(x * 17.31); }
 float toit(float x) { return v_f.z - v_f.w * abs(x - v_f.y); }      // hauteur du toit au-dessus de cette façade
 // 1 dans le rectangle |x| < hx, y0 < y < y1 ; a : un pixel, en mètres
 float cadre(vec2 p, float hx, float y0, float y1, vec2 a) { return smoothstep(hx + a.x, hx - a.x, abs(p.x)) * smoothstep(y0 - a.y, y0 + a.y, p.y) * smoothstep(y1 + a.y, y1 - a.y, p.y); }
 void fragment() {
 	vec3 c = COLOR.rgb; vec2 dx = dFdx(UV), dy = dFdy(UV), a = max(fwidth(UV), vec2(0.001)) * 0.7; float px = max(a.x, a.y), near = (1.0 - smoothstep(0.02, 0.10, px)) * g_beau;
-	vec3 up = vec3(0.0, 1.0, 0.0), tw = vec3(-v_n.z, 0.0, v_n.x), alb; vec2 k = vec2(0.0); float lisse = 0.0;
+	vec3 up = vec3(0.0, 1.0, 0.0), tw = vec3(-v_n.z, 0.0, v_n.x), alb; vec2 k = vec2(0.0); float lisse = 0.0, blanc = 0.0;
 #ifdef BALCON
 	if (v_b.x > 0.5 && g_beau > 0.5 && px < 0.05 && !IN_SHADOW_PASS && UV.y > 0.24 && UV.y < 0.96 && fract(UV.x / 0.16) > 0.52) discard;      // barreaux
 #endif
-	if (v_genre > 0.8 && v_genre < 0.97) { alb = c * (v_genre > 0.93 ? vec3(0.95, 0.97, 1.0) : vec3(1.0)); lisse = v_genre < 0.87 ? 0.9 : 0.0; }      // neige de toit, uni, glace
+	if (v_genre > 0.8 && v_genre < 0.97) { alb = c; blanc = step(0.93, v_genre); lisse = v_genre < 0.87 ? 0.9 : 0.0; }      // neige de toit, uni, glace
 	else if (v_genre > 0.9) {      // boiseries : planches debout, neige
-		float blanc = step(0.6, c.b); alb = c;
-		if (blanc > 0.5) alb = vec3(0.61, 0.665, 0.77);
+		blanc = step(0.6, c.b); alb = c;
+		if (blanc > 0.5) alb = BLANC;
 		else if (g_beau > 0.5) { vec3 t = textureGrad(planches, UV / 1.4, dx / 1.4, dy / 1.4).rgb; alb *= t.b * 2.0; k = (t.rg * 2.0 - 1.0) * vec2(1.0, -1.0) * 0.8 * near * step(abs(v_n.y), 0.5); }
 		else alb *= 0.90 + 0.10 * step(0.5, fract(UV.x * 4.0));
 	} else {
@@ -77,7 +83,15 @@ void fragment() {
 		vec3 verre = mix(vec3(0.035, 0.05, 0.07), vec3(0.10, 0.13, 0.16), h * h); float on = step(mix(0.985, 0.62, g_mood.z), h), hb2 = hachi(ix, iy, fac, 6), rid = step(0.45, hb2) * smoothstep(hx * 0.52 - a.x, hx * 0.52 + a.x, abs(q.x + (hb2 - 0.7) * 0.3 * hx));
 		verre = mix(verre, vec3(0.30, 0.28, 0.25) * (0.75 + 0.25 * sin(q.x * 55.0) * near), rid * 0.55);
 		vec3 lampe = mix(vec3(1.0, 0.27, 0.05), vec3(1.0, 0.50, 0.17), hb2) * mix(0.6, 2.4, hb2 * hb2) * (1.0 - 0.55 * step(p.y, 0.9 + fract(hb2 * 7.3)) * step(0.6, fract(hb2 * 13.1))) * (1.0 - 0.35 * rid);      // lampes chaudes ou claires, rideaux, meubles
-		verre = mix(verre, vec3(0.5, 0.275, 0.10), on * mix(0.30, 0.8, g_mood.z)); EMISSION = lampe * on * vitre * fade * (0.12 + 0.30 * (1.0 - v_sunlit) + 0.9 * g_mood.z);
+		vec3 piece = vec3(1.0);
+		if (g_beau > 0.5 && near > 0.0 && vitre > 0.01) {      // une vraie pièce derrière la vitre : murs, plafond, sol, un meuble, un cadre, une lampe ; elle se décale quand on passe
+			vec3 rd = vec3(-vt.xy / vt.z, -1.0); rd.xy += step(abs(rd.xy), vec2(1e-3)) * 1e-3; float hp2 = 2.62, tx = (sign(rd.x) * larg * 0.5 - q.x) / rd.x, ty = ((rd.y > 0.0 ? hp2 : 0.02) - q.y) / rd.y, tz = 3.4, t = min(min(tx, ty), tz); vec3 s = vec3(q, 0.0) + rd * t, teinte = mix(vec3(0.78, 0.66, 0.50), mix(vec3(0.62, 0.40, 0.24), vec3(0.72, 0.70, 0.64), hb2), step(0.4, hb));
+			vec3 pc = t == tz ? teinte : (t == tx ? teinte * 0.82 : (rd.y > 0.0 ? vec3(0.86, 0.82, 0.74) : vec3(0.36, 0.22, 0.12)));
+			if (t == tz) { float x = s.x - (hb2 - 0.5) * larg * 0.5; pc = mix(pc, vec3(0.20, 0.11, 0.06), step(abs(x), 0.62) * step(s.y, 0.5 + 1.4 * step(0.6, h2_(hb2)))); pc = mix(pc, vec3(0.16, 0.22, 0.26), step(abs(x + 0.2), 0.30) * step(abs(s.y - 1.62), 0.20) * step(h2_(hb2), 0.6)); }
+			vec3 lp = vec3((hb - 0.5) * larg * 0.6, 1.75, -1.9) - s; piece = mix(vec3(1.0), pc * mix(1.1 * exp(-0.42 * t), 0.45 + 2.3 / (1.0 + dot(lp, lp) * 0.9), on), near);
+			verre = mix(verre, pc * 0.16 * exp(-0.55 * t), 0.75 * near * (1.0 - on)); lampe *= piece;
+		}
+		verre = mix(verre, vec3(0.5, 0.275, 0.10) * piece, on * mix(mix(0.30, 0.75, near), 0.8, g_mood.z)); EMISSION = lampe * on * vitre * fade * (0.12 + 0.30 * (1.0 - v_sunlit) + 0.9 * g_mood.z);
 		if (g_beau > 0.5) {      // reflet : la montagne d'en face, puis le ciel ; chaque vitre un rien de travers
 			vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; r.y += (hb - 0.5) * 0.10; float fz = 0.10 + 0.90 * pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 4.0);
 			vec3 ciel = mix(g_far.rgb, g_haze.rgb * 0.75, smoothstep(0.0, 0.45, r.y + (air_noise(UV * 0.45) - 0.5) * 0.10)); ciel = mix(g_haze.rgb * 0.28, ciel, smoothstep(-0.04, 0.03, r.y + (air_noise(vec2(UV.x * 0.7, h * 9.0)) - 0.5) * 0.16));
@@ -88,13 +102,18 @@ void fragment() {
 		if (g_beau > 0.5) {
 			alb *= 1.0 - 0.45 * trou * smoothstep(y1 - 0.45, y1, p.y) * near; alb *= 1.0 - 0.35 * (1.0 - trou) * smoothstep(0.10, 0.0, abs(p.x) - hx - 0.11 - hx * (1.0 - mod_)) * smoothstep(0.10, 0.0, y0 - 0.12 - p.y) * smoothstep(y0, y0 - 0.12, p.y) * ok * near;      // ombre du linteau, dessous de l'appui
 			float bord = 0.03 + 0.06 * air_noise(vec2(UV.x * 2.3, id.y * 5.0 + graine * 60.0)), ns = cadre(p, hx + 0.08, y0 - 0.02, y0 + bord, a) * ok * (1.0 - porte), pied = 0.10 + 0.55 * air_noise(vec2(UV.x * 0.42 + graine * 40.0, 3.0)) + 0.10 * air_noise(vec2(UV.x * 2.7, 9.0));
-			ns = max(ns, smoothstep(pied + 0.05, pied - 0.05, UV.y) * step(0.0, UV.y)); alb = mix(alb, vec3(0.61, 0.665, 0.77), ns); lisse *= 1.0 - ns; EMISSION *= 1.0 - ns; k *= 1.0 - ns;      // neige sur les appuis et au pied du mur
+			ns = max(ns, smoothstep(pied + 0.05, pied - 0.05, UV.y) * step(0.0, UV.y)); alb = mix(alb, BLANC, ns); blanc = ns; lisse *= 1.0 - ns; EMISSION *= 1.0 - ns; k *= 1.0 - ns;      // neige sur les appuis et au pied du mur
 			alb *= mix(0.74, 1.0, smoothstep(-0.2, 2.2, UV.y) + ns * 0.5);                                               // le sol masque une part du ciel
 		}
 		vec3 moy = mix(mix(mix(c, bois, bois_haut), pie, socle), vec3(0.08, 0.095, 0.115), (0.16 + 0.38 * mod_) * step(UV.y, toit(UV.x) - 1.2)); alb = mix(moy, alb, fade); lisse *= fade;
 		alb *= 1.0 - 0.45 * smoothstep(-2.6, -0.8, UV.y - toit(UV.x));                         // ombre sous l'avant-toit
 	}
-	if (near > 0.0) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_n - (tw * k.x + up * k.y) * (1.0 - lisse)), 0.0)).xyz);
+	v_sol = mix(vec3(1.0), g_soleil, blanc); v_mat = 1.0;
+	if (blanc > 0.5 && (v_genre > 0.8)) {      // neige en relief : modelé rond, creux bleutés, grain ; jamais un aplat à facettes
+		alb = BLANC; if (g_beau > 0.5) { vec2 u = v_w; vec3 o = air_noise_d(u * 1.6), p = air_noise_d(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * u * 7.0 + 3.0); float w = clamp(px * 14.0, 0.0, 1.0);
+			alb *= mix(vec3(1.0), vec3(0.84, 0.92, 1.0), clamp(0.75 - o.x * 0.7 - p.x * 0.3 * (1.0 - w), 0.0, 1.0)); vec2 s = o.yz * 0.10 + p.yz * 0.08 * (1.0 - w) + (near > 0.0 ? air_noise_d(u * 24.0).yz * 0.05 * near : vec2(0.0));
+			NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(s.x, 0.0, s.y, 0.0)).xyz); }
+	} else if (near > 0.0) NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_n - (tw * k.x + up * k.y) * (1.0 - lisse)), 0.0)).xyz);
 	ALBEDO = alb; ROUGHNESS = mix(0.92, 0.12, lisse); SPECULAR = mix(0.12, 0.5, lisse);      // bois et crépi mats : à contre-soleil, ils ne blanchissent pas
 	FOG = v_air;
 }

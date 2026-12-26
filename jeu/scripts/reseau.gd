@@ -14,7 +14,7 @@ const CADENCE := 0.05                  # une pose toutes les 50 ms
 const RETARD := 0.13                   # on montre les autres avec ce petit retard, pour toujours avoir deux poses entre lesquelles glisser
 const RETARD_RELAIS := 0.2            # par le relais, les poses arrivent deux par deux
 const LETTRES := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"      # ni 0, O, 1, I : 32 signes, 5 bits
-enum {SALUT, ACCUEIL, FICHE, POSE, PARTI, NOUVELLE, HEURE, REFUS}
+enum {SALUT, ACCUEIL, FICHE, POSE, PARTI, NOUVELLE, HEURE, REFUS, SIEGE, TOP, TOC}      # les trois derniers (2026-12-26) sont ignorés sans mal par une version plus ancienne : inutile de changer VERSION
 
 class Ami:
 	var id := 0
@@ -28,6 +28,9 @@ class Ami:
 	var cap := 0.0
 	var vel := Vector3.ZERO
 	var vu := -1.0                     # dernière pose reçue
+	var siege := {}                    # assis sur un télésiège : {v : sa place chez nous (Station.voisin), t, fin : de quand à quand, à son heure}
+	var tenu := 0.0                    # 0 : là où il dit être .. 1 : là où est son siège chez nous
+	var _tv := 0.0
 
 var etat := "seul"                     # seul, ouvre, invite, rejoint, ami
 var nom := "Skieur"
@@ -39,6 +42,10 @@ var amis := {}                         # id -> Ami
 var moi := 1
 var horloge: Callable                  # () -> heure des remontées
 var regle: Callable                    # (heure) : suivre celle de l'hôte
+var gare: Station                      # sièges, pour asseoir les amis
+var _siege := []                       # le nôtre : [ligne, siège, place], vide debout
+var _tops: Array = []                  # [aller-retour, heure des remontées moins la nôtre] : les plus courts trajets donnent l'heure la plus juste
+var _top_t := 0.0
 var police: Font
 var _pair                              # ENetMultiplayerPeer (direct) ou Relais (Internet)
 var _fil: Thread
@@ -164,7 +171,7 @@ func quitter(pourquoi := "") -> void:
 		_pair = null
 	for id in amis.keys(): _oublier(id)
 	if _fil == null: _refermer()
-	etat = "seul"; code = ""; code_maison = ""; souci = pourquoi; _port = 0; _sales.clear()
+	etat = "seul"; code = ""; code_maison = ""; souci = pourquoi; _port = 0; _sales.clear(); _tops.clear(); _top_t = 0.0; _siege = []
 	if avant != "seul": change.emit()
 
 func _exit_tree() -> void:
@@ -218,6 +225,9 @@ func update(dt: float) -> void:
 		if b.size() >= 5 and b.size() <= 2000: _lire(de, b)
 	if _pair == null: return
 	if etat == "ami" and relaye() and _t - _hote_vu > 20.0: quitter("La partie est coupée : celui qui invitait ne répond plus."); annonce.emit("La partie est coupée"); return      # son PC s'est éteint d'un coup
+	if etat == "ami":
+		_top_t -= dt
+		if _top_t <= 0.0: _top_t = 0.4 if _tops.size() < 5 else 5.0; var b := _paquet(TOP, moi); b.resize(13); b.encode_double(5, _t); _dire(b, 1, 0, false)
 	if moi == 1 and ensemble():
 		_h -= dt
 		if _h <= 0.0 and horloge.is_valid(): _h = 1.0; var b := _paquet(HEURE, 1); b.resize(13); b.encode_double(5, horloge.call()); _dire(b, 0, 0, false)
@@ -261,7 +271,44 @@ func _lire(de: int, b: PackedByteArray) -> void:
 			annonce.emit("%s : %s" % [amis[id].nom, b.slice(5).get_string_from_utf8().left(60)])
 			if hote: b.encode_u32(1, id); _dire(b, 0, id)
 		HEURE:
-			if not hote and b.size() == 13 and is_finite(b.decode_double(5)) and regle.is_valid(): regle.call(b.decode_double(5))
+			if not hote and b.size() == 13 and is_finite(b.decode_double(5)) and regle.is_valid() and _tops.is_empty(): regle.call(b.decode_double(5))      # approchée, le temps d'avoir mieux (ou si l'hôte a une version plus ancienne)
+		TOP: if hote and b.size() == 13 and horloge.is_valid(): var c := _paquet(TOC, de); c.append_array(b.slice(5)); c.resize(21); c.encode_double(13, horloge.call()); _dire(c, de, 0, false)
+		TOC:
+			if hote or b.size() != 21: return
+			var ar: float = _t - b.decode_double(5); var h := b.decode_double(13)
+			if not (ar >= 0.0 and ar < 3.0) or not is_finite(h) or absf(h) > 1e9: return
+			if not _tops.is_empty() and absf(h + ar * 0.5 - _t - _tops[-1][1]) > (ar + _tops[-1][0]) * 0.5 + 0.1: _tops.clear()      # son jeu s'est figé un moment : les anciennes mesures ne valent plus rien
+			_tops.append([ar, h + ar * 0.5 - _t, _t]); if _tops.size() > 8: _tops.pop_front()
+			var mieux: Array = _tops[-1]; for q in _tops: if q[0] - q[2] * 0.004 < mieux[0] - mieux[2] * 0.004: mieux = q      # à trajet égal, la plus récente
+			if regle.is_valid(): regle.call(_t + mieux[1])
+		SIEGE:
+			if not amis.has(id) or b.size() != 13: return
+			_assoit(amis[id], b.decode_float(5), b[9], b.decode_u16(10), b[12])
+			if hote: b.encode_u32(1, id); _dire(b, 0, id)
+
+## notre siège, à chaque image ; dit aux autres dès qu'il change : [ligne, numéro du siège, numéro de la place], ou [] debout.
+## Deux joueurs sur la même place au même instant : celui qui a le plus petit numéro la garde
+func siege(s: Skier) -> void:
+	gare.ensemble(ensemble()); if not ensemble(): return
+	var n := s.assis
+	if not n.is_empty() and gare.voisins.any(func(v): return v.id < moi and not v.part and v.c.i == n.i and is_same(v.c.l, n.l) and absf(v.x - n.x) < 0.3): s.pousse_toi(); n = s.assis
+	var q := [] if n.is_empty() else [n.l.no, n.i, roundi(n.x / 0.52 + (n.l.places - 1) * 0.5)]
+	if q == _siege: return
+	_siege = q; var b := _paquet(SIEGE, moi); b.resize(13); b.encode_float(5, _t); b[9] = q[0] if q.size() == 3 else 255; b.encode_u16(10, q[1] if q.size() == 3 else 0); b[12] = q[2] if q.size() == 3 else 0; _dire(b, 0)
+
+## un ami vient de s'asseoir (ligne no, siège i, place n) ou de se lever (no : 255). Sa place est prise tout de suite ; à l'image, il s'y assoit quand sa pose, un peu en retard, y arrive
+func _assoit(a: Ami, t: float, no: int, i: int, n: int) -> void:
+	if gare == null or not is_finite(t): return
+	if no == 255:
+		if not a.siege.is_empty(): a.siege.v.part = true; a.siege.fin = t
+		return
+	if no >= gare.lines.size(): return
+	var l: Dictionary = gare.lines[no]
+	if not l.has("places") or not Station.LIBRES.has(l.places) or i >= l.n or n >= l.places: return
+	a.siege = {"v": gare.voisin(a.id, l, i, n), "t": t, "fin": INF}
+
+func _leve(a: Ami) -> void:
+	if not a.siege.is_empty(): gare.voisin_part(a.id); a.siege = {}
 
 ## une figure posée, une médaille : les autres le lisent
 func nouvelle(t: String) -> void:
@@ -273,7 +320,7 @@ func se_presenter(n: String, f: Array) -> void:
 
 # ---------------------------------------------------------------- les autres skieurs
 func _nouveau(id: int, f: PackedByteArray) -> Ami:
-	var a := Ami.new(); a.id = id; a.corps = SkierBody.new(); a.corps.visible = false; add_child(a.corps); amis[id] = a
+	var a := Ami.new(); a.id = id; a.corps = SkierBody.new(); a.corps.visible = false; add_child(a.corps); amis[id] = a; _siege = [-1]      # le nouveau venu doit savoir où l'on est assis
 	a.badge = Label3D.new(); a.badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED; a.badge.fixed_size = true; a.badge.pixel_size = 0.0011; a.badge.font_size = 34; a.badge.outline_size = 8; a.badge.modulate = Color(1, 1, 1, 0.92); a.badge.outline_modulate = Color(0.04, 0.08, 0.14, 0.75)
 	if police != null: a.badge.font = police
 	a.badge.visible = false; add_child(a.badge); _habiller(a, f); change.emit(); return a
@@ -287,7 +334,7 @@ func _depart(id: int) -> void:
 	if amis.has(id): annonce.emit(amis[id].nom + " est parti"); _oublier(id); change.emit()
 
 func _oublier(id: int) -> void:
-	if amis.has(id): amis[id].corps.queue_free(); amis[id].badge.queue_free(); amis.erase(id)
+	if amis.has(id): _leve(amis[id]); amis[id].corps.queue_free(); amis[id].badge.queue_free(); amis.erase(id)
 
 func _recevoir(a: Ami, p: Dictionary) -> void:
 	var e: float = _t - p.t
@@ -310,7 +357,12 @@ func montrer(cam: Vector3) -> void:
 		var u := 1.0 if q.t <= p.t else clampf((t - p.t) / (q.t - p.t), 0.0, 1.0)
 		var plus := clampf(t - q.t, 0.0, 0.25)                      # paquet en retard : il continue sur sa lancée, un quart de seconde
 		var o: Vector3 = (p.pos as Vector3).cubic_interpolate(q.pos, p.pos - p.vel * (q.t - p.t), q.pos + q.vel * (q.t - p.t), u) + q.vel * plus
-		var r: Quaternion = (p.rot as Quaternion).slerp(q.rot, u); a.pos = o; a.vel = (p.vel as Vector3).lerp(q.vel, u); var f := Basis(r).z; a.cap = atan2(f.x, f.z)
+		var r: Quaternion = (p.rot as Quaternion).slerp(q.rot, u); a.vel = (p.vel as Vector3).lerp(q.vel, u)
+		if not a.siege.is_empty():      # assis : collé à son siège tel qu'il est chez nous, le retard du réseau ne se voit plus
+			var c: Dictionary = a.siege.v.c; var S := (c.T as Transform3D) * Transform3D(Basis(), Station.PIEDS + Vector3(a.siege.v.x, 0, 0)); var la: bool = t >= a.siege.t and t < a.siege.fin and S.origin.distance_to(o) < 9.0 and c.s < c.l.half
+			a.tenu = move_toward(a.tenu, 1.0 if la else 0.0, clampf(_t - a._tv, 0.0, 0.1) / 0.45); var w := smoothstep(0.0, 1.0, a.tenu); o = o.lerp(S.origin, w); r = r.slerp(S.basis.get_rotation_quaternion(), w)
+			if a.tenu <= 0.0 and t > a.siege.fin: _leve(a)
+		a._tv = _t; a.pos = o; var f := Basis(r).z; a.cap = atan2(f.x, f.z)
 		a.corps.global_transform = Transform3D(Basis(r), o); var d := cam.distance_to(o)
 		a.badge.visible = d > 3.5 and d < 1500.0; a.badge.global_position = o + Vector3(0, 2.05 + d * 0.012, 0)
 		a.corps.visible = d < 1200.0

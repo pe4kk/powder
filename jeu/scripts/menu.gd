@@ -39,7 +39,7 @@ func _init(font: Font, font_bold: Font) -> void:
 	_box = VBoxContainer.new(); _box.set_anchors_preset(Control.PRESET_FULL_RECT); _box.offset_left = 114; _box.offset_right = -114; _box.offset_top = 70; _box.offset_bottom = -64
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box.add_theme_constant_override("separation", 0); add_child(_box)
 	_aide = Label.new(); _aide.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); _aide.grow_horizontal = Control.GROW_DIRECTION_BEGIN; _aide.grow_vertical = Control.GROW_DIRECTION_BEGIN; _aide.offset_right = -110; _aide.offset_bottom = -76; _aide.add_theme_font_size_override("font_size", 28); _aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _aide.add_theme_constant_override("line_spacing", 4)
-	_aide.text = "Tourner  ← →\nSchuss  ↑     Freiner  ↓\nSauter  Espace\nEn l'air : tourner  ← →     saltos  ↑ ↓     grab  Espace ou V\nRevenir sur la piste  T     Repartir d'en haut  R\nPlan  M     Caméra  C     Regarder un ami  F\nSon  N     Plein écran  F11"; add_child(_aide)
+	_aide.text = "Tourner  ← →\nSchuss  ↑     Freiner  ↓\nSauter  Espace\nEn l'air : tourner  ← →     saltos  ↑ ↓     grab  Espace ou V\nRevoir son saut  B     puis  ralenti  Espace     autre vue  C\nRevenir sur la piste  T     Repartir d'en haut  R\nPlan  M     Caméra  C     Regarder un ami  F\nSon  N     Plein écran  F11"; add_child(_aide)
 	# qualité : -1 très légère, 0 légère, 1 moyenne, 2 haute (les réglages déjà enregistrés gardent leur sens)
 	var weak := RenderingServer.get_current_rendering_method() in ["mobile", "gl_compatibility"]; var chip := RenderingServer.get_video_adapter_type()      # version PC léger (tools/exporter.sh), ou puce intégrée au processeur
 	if weak or chip == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or (chip == RenderingDevice.DEVICE_TYPE_CPU and OS.get_cmdline_user_args().is_empty()): opts.quality = -1
@@ -130,7 +130,7 @@ func open(p: String, data := {}) -> void:
 			for cote in 2:
 				_box = VBoxContainer.new(); _box.add_theme_constant_override("separation", 0); _box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(_box)
 				if cote == 0:
-					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
+					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.NAMES, "mood"); _cycle("Heure", ["Fixe", "Avance en montant"], "jour"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
 					_gap(26); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Souris", ["Tourne la caméra", "Tourne doucement", "Avec le clic droit", "Ne fait rien"], "souris"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow"); _cycle("Limite d'élan", ["Non", "Oui"], "elan")
 				else:
 					_titre("Skieur"); _pseudo(); _cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Casque", Casques.LISTE.map(func(l): return l[0]), "casque"); _cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis")
@@ -259,6 +259,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"cam": return clampi(int(opts.get("cam", 0)), 0, 2)
 			"souris": return clampi(int(opts.get("souris", 0)), 0, 3)
 			"mood": return int(opts.mood)
+			"jour": return clampi(int(opts.get("jour", 1)), 0, 1)
 			"wear": return clampi(int(opts.get("wear", 0)), 0, Monde.WEAR.size() - 1)
 			"trees": return clampi(int(opts.trees), 0, 5)
 			"volume": return roundi(opts.volume * 5.0)
@@ -293,6 +294,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"cam": opts.cam = i
 			"souris": opts.souris = i
 			"mood": opts.mood = i
+			"jour": opts.jour = i
 			"trees": opts.trees = i
 			"wear": opts.wear = i
 			"volume": opts.volume = i / 5.0

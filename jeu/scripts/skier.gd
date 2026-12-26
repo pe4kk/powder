@@ -769,6 +769,13 @@ func _telesiege(dt: float, inp: Dictionary) -> void:
 	if n.s >= n.l.half - 1.0: _descend(false)
 	elif _jump_held and not inp.jump: _descend(true)
 
+## deux joueurs ont pris la même place au même instant : l'un des deux glisse à côté ; plus de place, il redescend
+func pousse_toi() -> void:
+	var n := assis; var x := INF
+	for p in Station.LIBRES[n.l.places][station.occupe(n.i, n.l, n.s)]: var e := station.place_x(n.l, p); if absf(e - n.x) < absf(x - n.x) and not station.prise(n.l, n.i, e): x = e
+	if x == INF: _descend(false); return
+	var o: Vector3 = (n.T as Transform3D).basis.x * (n.x - x); n.d += o; n.d0 += o; n.x = x
+
 ## repère du corps et position des skis sur le siège ; u : entre deux pas de physique
 func pose_assise(u: float) -> Array:
 	var n := assis; var T := station.suspendu(n.l, lerpf(n.s0, n.s, u), lerp_angle(n.yaw0, n.yaw, u), lerpf(n.a0, n.a, u))

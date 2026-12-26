@@ -33,7 +33,7 @@ void fragment() {
 	ALBEDO = alb; ROUGHNESS = 0.95; SPECULAR = 0.0; AO = clamp(0.30 + 0.86 * s.b, 0.0, 1.0);
 	v_doux = vec2(clair, (1.0 - m.x) * (1.0 - m.y) * (1.0 - m.z));
 	FOG = g_cloud_low.a > 0.01 ? air(p, CAMERA_POSITION_WORLD) : v_air;
-	EMISSION = g_mood.z > 0.5 ? vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * m.x) : vec3(0.0);      // crépuscule : les plus hauts sommets restent embrasés
+	EMISSION = g_mood.z > 0.02 ? vec3(1.0, 0.30, 0.17) * 0.55 * g_mood.z * g_mood.z * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * m.x) : vec3(0.0);      // crépuscule : les plus hauts sommets restent embrasés
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
 // même lumière que terrain.gdshader

@@ -358,7 +358,7 @@ def poste(m, bas):
     m.box((0, -.15, 0), (2.52, 1.2, 3.02), CIMENT, BETON, bev=.02); fen = "vitre" if bas else "volet"; y0, y1 = .45, 2.72
     mur(m, (-hx, 0, hz), (1, 0, 0), 2 * hx, y0, y1, [(.20, 2.30, 1.28, 2.36, "vitre")], c, ma, .28); mur(m, (hx, 0, -hz), (-1, 0, 0), 2 * hx, y0, y1, [(.55, 1.95, 1.40, 2.30, fen)], c, ma, .28)
     mur(m, (hx, 0, hz), (0, 0, -1), 2 * hz, y0, y1, [(.20, 1.55, 1.28, 2.36, "vitre"), (1.92, 2.78, .47, 2.42, "porte")], c, ma, .28); mur(m, (-hx, 0, -hz), (0, 0, 1), 2 * hz, y0, y1, [(1.25, 2.80, 1.28, 2.36, "vitre")], c, ma, .28)
-    coins(m, hx, hz, y0, y1, ANTH, TOLE); m.box((0, 2.80, 0), (2.62, .16, 3.12), ANTH, TOLE); m.box((0, 2.92, 0), (2.70, .10, 3.20), ZINC, GALVA, bev=.02)
+    coins(m, hx, hz, y0, y1, ANTH, TOLE); m.box((0, 2.80, 0), (2.49, .16, 3.12), ANTH, TOLE); m.box((0, 2.92, 0), (2.49, .10, 3.20), ZINC, GALVA, bev=.02)      # pas de débord sur les côtés : les sièges à six passent à 1,255 m de l'axe
     m.box((hx + .02, .36, -.85), (.10, .06, .95), ZINC, GRILLE); m.box((hx + .06, 2.60, -.85), (.07, .10, .16), (1, .9, .7), LUMIERE); m.box((-.75, 2.58, hz + .05), (.24, .14, .09), SOMBRE, NOIR)      # seuil, lampe, haut-parleur
     m.pose(None); panneau(m, (-.95, .92, -.665), .42, .56, Matrix.Identity(3), "texte"); congere(m, 1.27, 1.52, (0, .22, z), .22, .55, 2 if bas else 7)
 def barriere(m, x, a, b, h, ouvert, g):
@@ -369,19 +369,43 @@ def barriere(m, x, a, b, h, ouvert, g):
     for k in range(6): z = a + (b - a) * (k + .5) / 6; m.box((x, h + .032, z), (.05, .022 + .01 * bruit(z, g), (b - a) / 6 * (.80 + .15 * bruit(z * 3, 1))), BLANC, NEIGE, bev=.008)
 def sol(bas):
     m = G(); poste(m, bas); matelas(m, 3.5)
-    for x in (-7.0, 7.0): barriere(m, x, 3.0, 8.5, .97, bas, x)
     for z in (3.5, -5.5): congere(m, .58, .68, (0, .22, z), .16, .45, z)
+    if bas:
+        panneau(m, (0, 2.62, 4.02), .60, .62, Matrix.Identity(3), "siege"); feu(m, (.55, 2.62, 3.98)); m.box((.42, 2.62, 3.92), (.3, .05, .05), ZINC, GALVA)
+    else: panneau(m, (0, 2.62, 4.02), .56, .60, Matrix.Identity(3), "siege")      # rappel de lever le garde-corps
+    return m
+
+# barrières et portillons à part, chacun autour de sa propre origine : Station._cotes les pose sur la neige et les incline avec elle (dans la gare d'un seul bloc, une sur deux flottait)
+def a_part(m, o):
+    m.p = [(a - V(o), b - V(o), c - V(o), col, ma) for a, b, c, col, ma in m.p]; return m
+def cote():
+    m = G(); barriere(m, 7.0, 3.0, 8.5, .97, True, 7.0); return a_part(m, (7.0, 0, 5.75))
+def seuil(bas):
+    m = G()
     if bas:      # portillons à main libre : bornes, lecteurs, bras
         for k in range(5):
             x = -4.56 - k * .60; m.box((x, .60, 5.6), (.13, 1.06, .20), CLAIR, TOLE, bev=.03); m.box((x, .10, 5.6), (.20, .10, .24), ANTH, TOLE); m.box((x, 1.09, 5.6), (.14, .10, .21), SOMBRE, NOIR, bev=.02); m.cyl((x, 1.00, 5.70), (x, 1.00, 5.712), .020, (.06, .85, .22), LUMIERE, 10); m.box((x, .82, 5.702), (.09, .13, .010), SOMBRE, VITRE)
             if k < 4:
                 for y in (.72, .92): m.cyl((x - .07, y, 5.6), (x - .50, y, 5.6), .018, ZINC, GALVA, 6)
                 m.cyl((x - .50, .72, 5.6), (x - .50, .92, 5.6), .018, ZINC, GALVA, 6)
-        panneau(m, (0, 2.62, 4.02), .60, .62, Matrix.Identity(3), "siege"); feu(m, (.55, 2.62, 3.98)); m.box((.42, 2.62, 3.92), (.3, .05, .05), ZINC, GALVA)
     else:      # en haut : barrière qui ferme le côté, rappel de lever le garde-corps
         for x in (-4.55, -5.75, -6.95): m.cyl((x, -.4, 5.6), (x, 1.10, 5.6), .030, ZINC, GALVA, 7)
         for y in (1.10, .62): m.cyl((-4.5, y, 5.6), (-7.0, y, 5.6), .026, ZINC, GALVA, 7)
-        filet(m, (-7.0, .15, 5.6), (-4.5, .15, 5.6), .95); panneau(m, (-5.75, .85, 5.64), .56, .42, Matrix.Identity(3), "texte"); panneau(m, (0, 2.62, 4.02), .56, .60, Matrix.Identity(3), "siege")
+        filet(m, (-7.0, .15, 5.6), (-4.5, .15, 5.6), .95); panneau(m, (-5.75, .85, 5.64), .56, .42, Matrix.Identity(3), "texte")
+    return a_part(m, (-5.75, 0, 5.6))
+def cote_l():
+    m = G(); m.cyl((0, .97, -2.8), (0, .97, 2.8), .035, ZINC, 0, 4); [m.cyl((0, -.3, z), (0, .97, z), .035, ZINC, 0, 4) for z in (-2.75, 0, 2.75)]; return m
+def cote_o():
+    m = G(); [m.box((0, y, 0), (.045, .045, 5.6), GRIS, 0) for y in (.53, .97)]; [m.box((0, .3, z), (.045, 1.3, .045), GRIS, 0) for z in (-2.75, -.92, .92, 2.75)]; return m
+def seuil_l(bas):
+    m = G()
+    if bas: [m.box((1.19 - k * .60, .56, 0), (.14, 1.16, .20), CLAIR, 0) for k in range(5)]
+    else: m.cyl((1.25, 1.1, 0), (-1.25, 1.1, 0), .035, ZINC, 0, 4); [m.cyl((x, -.3, 0), (x, 1.1, 0), .035, ZINC, 0, 4) for x in (1.2, -1.2)]
+    return m
+def seuil_o(bas):
+    m = G()
+    if bas: [m.box((1.19 - k * .60, .56, 0), (.10, 1.10, .16), GRIS, 0) for k in range(5)]
+    else: [m.box((0, y, 0), (2.5, .045, .045), GRIS, 0) for y in (.62, 1.10)]; [m.box((x, .3, 0), (.045, 1.5, .045), GRIS, 0) for x in (1.2, 0, -1.2)]
     return m
 
 # ------------------------------------------------------------------ cabane du personnel (volume dur : 3,1 x 3,5 m, toit à 3,51 m)
@@ -461,11 +485,7 @@ def loin(auv, bas):
     for sx in (-1, 1):
         m.box((sx * 2.9, 5.62, 3.4), (.16, .42, 6.6), GOMME, 0)
         if auv: m.box((sx * 3.98, 4.74, -1), (.10, .34, 15.6), SAPIN2_L, 0)
-    c = SAPIN_L if bas else SAPIN2_L; m.box((0, 1.1, -2.2), (2.5, 3.24, 3.0), c, 0); m.box((0, 2.85, -2.2), (2.66, .26, 3.16), ANTH, 0); m.box((0, 1.82, -2.2), (2.53, 1.05, 2.4), VERRE_L, 0); m.box((0, 1.82, -2.2), (2.0, 1.05, 3.03), VERRE_L, 0); m.box((0, 1.2, 3.5), (1.14, 1.8, 1.34), BLEU, 0)
-    for x in (-7.0, 7.0): m.cyl((x, .97, 2.95), (x, .97, 8.55), .035, ZINC, 0, 4); [m.cyl((x, -.3, z), (x, .97, z), .035, ZINC, 0, 4) for z in (3.0, 5.75, 8.5)]
-    if bas:
-        for k in range(5): m.box((-4.56 - k * .60, .56, 5.6), (.14, 1.16, .20), CLAIR, 0)
-    else: m.cyl((-4.5, 1.1, 5.6), (-7.0, 1.1, 5.6), .035, ZINC, 0, 4); m.cyl((-4.55, -.3, 5.6), (-4.55, 1.1, 5.6), .035, ZINC, 0, 4)
+    c = SAPIN_L if bas else SAPIN2_L; m.box((0, 1.1, -2.2), (2.5, 3.24, 3.0), c, 0); m.box((0, 2.85, -2.2), (2.49, .26, 3.16), ANTH, 0); m.box((0, 1.82, -2.2), (2.53, 1.05, 2.4), VERRE_L, 0); m.box((0, 1.82, -2.2), (2.0, 1.05, 3.03), VERRE_L, 0); m.box((0, 1.2, 3.5), (1.14, 1.8, 1.34), BLEU, 0)
     return m
 def ombre(auv):
     """ce qui projette l'ombre du grand modèle : la même enveloppe, 12 cm en retrait (sinon elle se ferait de l'ombre à elle-même), et les pieds"""
@@ -479,12 +499,7 @@ def ombre(auv):
     if auv: [m.box((sx * 3.98, 4.74, -1), (.06, .28, 15.5), GRIS, 0) for sx in (-1, 1)]
     return m
 def ombre_sol(bas):
-    m = G(); m.box((0, 1.2, -2.2), (2.38, 3.3, 2.88), GRIS, 0); m.box((0, 2.88, -2.2), (2.58, .14, 3.08), GRIS, 0); m.box((0, 1.0, 3.5), (1.06, 2.0, 1.26), GRIS, 0)
-    for x in (-7.0, 7.0):
-        for y in (.53, .97): m.box((x, y, 5.75), (.045, .045, 5.6), GRIS, 0)
-        for z in (3.0, 4.83, 6.67, 8.5): m.box((x, .3, z), (.045, 1.3, .045), GRIS, 0)
-    if bas: [m.box((-4.56 - k * .60, .56, 5.6), (.10, 1.10, .16), GRIS, 0) for k in range(5)]
-    else: [m.box((-5.75, y, 5.6), (2.5, .045, .045), GRIS, 0) for y in (.62, 1.10)]; [m.box((x, .3, 5.6), (.045, 1.5, .045), GRIS, 0) for x in (-4.55, -5.75, -6.95)]
+    m = G(); m.box((0, 1.2, -2.2), (2.38, 3.3, 2.88), GRIS, 0); m.box((0, 2.88, -2.2), (2.43, .14, 3.08), GRIS, 0); m.box((0, 1.0, 3.5), (1.06, 2.0, 1.26), GRIS, 0)
     return m
 def cabane_l(module):
     m = G(); m.box((0, 1.35, 0), (3.02, 3.4, 3.42), SAPIN_L if not module else CLAIR_L, 0); m.box((0, -.1, 0), (3.08, 1.1, 3.48), CIMENT, 0)
@@ -504,6 +519,9 @@ def teleski_l(moteur):
     return m
 capot_ = capot(); auvent_ = auvent(); ref = [t for t in capot_.p if t[4] in (TEINTE, TOLE)]
 capot_.fini("Capot"); auvent_.fini("Auvent"); sol(True).fini("SolBas", occ=ref); sol(False).fini("SolHaut", occ=ref)
+cote().fini("Barriere"); seuil(True).fini("SeuilBas"); seuil(False).fini("SeuilHaut")
+cote_l().fini("Barriere_l", True); cote_o().fini("Barriere_o", True)
+for b in (False, True): n = "SeuilBas" if b else "SeuilHaut"; seuil_l(b).fini(n + "_l", True); seuil_o(b).fini(n + "_o", True)
 cabane(False).fini("Cabane0"); cabane(True).fini("Cabane1"); teleski(True).fini("TKBas"); teleski(False).fini("TKHaut")
 for a in (0, 1):
     for b in (0, 1): loin(a, b).fini("Gare%d%d_l" % (a, b), True)

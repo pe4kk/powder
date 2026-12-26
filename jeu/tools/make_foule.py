@@ -10,10 +10,11 @@ FIX, JACKET, TRIM, PANTS, PTRIM, HELMET, SKI, BAG, HAIR, HOOD, HOODBAG, LENS, CO
 def load(f):
     b = open(f, 'rb').read(); n, m = np.frombuffer(b, '<u4', 2); o = 8 + 4 * m
     return np.frombuffer(b, '<f4', n * 24, o).reshape(4, 2, n, 3).astype(float), np.frombuffer(b, '<i4', m, 8).reshape(-1, 3), np.frombuffer(b, '<f4', n * 6, o + n * 96).reshape(n, 6).astype(float)
-PART = {os.path.basename(f)[:-4]: load(f) for f in sorted(glob.glob(D + '/*.bin'))}
+PART = {os.path.basename(f)[:-4]: load(f) for f in sorted(glob.glob(D + '/*.bin'))} if __name__ == '__main__' else {}      # make_surf.py y met les pièces des snowboardeurs
 SLOT = {'Veste': JACKET, 'Col': COLLAR, 'Capuche': HOOD, 'Capuchesac': HOODBAG, 'Pantalon': PANTS, 'Sac': BAG}
 def tinte(nm, C):
     """case de teinte et couleur de chaque sommet"""
+    if C[0, 3] >= 100: return (C[:, 3] - 100).astype(int), C[:, :3].copy()      # case déjà choisie (make_surf.py)
     k = nm.split('_')[0]; rgb = C[:, :3].copy(); near = lambda c, e=.004: np.abs(rgb - c).max(1) < e
     if k in SLOT: return np.full(len(C), SLOT[k]), np.clip(rgb, 0, 1)
     s = np.zeros(len(C), int); coque, bande = near((.009, .0095, .012)), near((.030, .031, .036))
@@ -66,9 +67,10 @@ def plan(k, small=1.):
 FAR = {'Casque_0': 60, 'Gants_0': 14, 'Gants_1': 14, 'Capuche_0': 24, 'Sac_0': 60, 'Masque_0': 16, 'Pantalon_0': 120, 'Veste_0': 180, **two('Ski#_2', 24), 'Tige_r0_0': 24, 'Tige_l1_0': 24, **two('Baton#_0', 16)}
 SEAT = {'Cagoule_0': 40, 'Casque_0': 130, 'Gants_0': 30, 'Gants_1': 30, 'Capuche_0': 60, 'Masque_0': 40, 'Pantalon_0': 260, 'Veste_0': 320, **two('Ski#_1', 50), **two('Ski#_2', 20), 'Chaussure_r0_0': 40, 'Chaussure_l1_0': 40, 'Tige_r0_0': 40, 'Tige_l1_0': 40}
 def octa(N): N = N / np.abs(N).sum(1, keepdims=True); s = np.where(N[:, :2] >= 0, 1, -1); return np.where(N[:, 2:] < 0, (1 - np.abs(N[:, 1::-1])) * s, N[:, :2])
-with open(OUT, 'wb') as f:
+def ecrit(out, plans):
+  with open(out, 'wb') as f:
     f.write(np.uint32(3).tobytes())
-    for pl, hair in ((plan(1.), True), (plan(.26, .8), True), (FAR, False)):
+    for pl, hair in plans:
         Y, uv, c, s = build(pl, hair); n0 = Y.shape[2]
         key = np.concatenate([np.round(Y[0, 0], 5), np.round(Y[0, 1] * 14) / 14, np.round(uv, 4), s[:, None]], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); Y, uv, c, s = Y[:, :, first], uv[first], c[first], s[first]; n = len(first)
         f2 = lambda *a: np.concatenate(a, 1).astype('<f2').tobytes(); z = np.zeros((n, 1)); print("foule", n0 // 3, "triangles", n, "sommets", "écart penché", np.abs(Y[1:3, 0] - Y[0, 0]).max().round(2))
@@ -79,7 +81,9 @@ def soude(Q, d=.006):
     from scipy.spatial import cKDTree; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     e = cKDTree(Q).query_pairs(d, output_type='ndarray'); k, g = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(Q), len(Q))), directed=False)
     return np.stack([np.bincount(g, Q[:, i]) / np.bincount(g) for i in range(3)], 1)[g]
-Y, uv, c, s = build(SEAT, False); P = Y[3, 0]; pz = PART['Pantalon_0'][0][3, 0]; hip = pz[pz[:, 2] < pz[:, 2].min() + .22]; drop = hip[:, 1].min(); rear = pz[:, 2].min(); shade = {JACKET, HOOD, PANTS}
-c = np.where(np.isin(s, list(shade))[:, None], .45 + .75 * np.sqrt(c[:, :1]), c); c = c.reshape(-1, 3, 3).mean(1); s = s[::3]; s = np.where(s == HOOD, JACKET, s); c[s == LENS] = (.55, .22, .05); s = np.where(s == LENS, FIX, s)
-Q = soude(np.stack([P[:, 0], -(P[:, 2] - rear) + .20, P[:, 1] - drop - 2.325], 1)); print("assis", len(P) // 3)
-json.dump({"p": np.round(Q, 4).ravel().tolist(), "c": np.round(c, 3).tolist(), "s": s.tolist()}, open(SIT, 'w'), separators=(',', ':'))
+if __name__ == '__main__':
+  ecrit(OUT, ((plan(1.), True), (plan(.26, .8), True), (FAR, False)))
+  Y, uv, c, s = build(SEAT, False); P = Y[3, 0]; pz = PART['Pantalon_0'][0][3, 0]; hip = pz[pz[:, 2] < pz[:, 2].min() + .22]; drop = hip[:, 1].min(); rear = pz[:, 2].min(); shade = {JACKET, HOOD, PANTS}
+  c = np.where(np.isin(s, list(shade))[:, None], .45 + .75 * np.sqrt(c[:, :1]), c); c = c.reshape(-1, 3, 3).mean(1); s = s[::3]; s = np.where(s == HOOD, JACKET, s); c[s == LENS] = (.55, .22, .05); s = np.where(s == LENS, FIX, s)
+  Q = soude(np.stack([P[:, 0], -(P[:, 2] - rear) + .20, P[:, 1] - drop - 2.325], 1)); print("assis", len(P) // 3)
+  json.dump({"p": np.round(Q, 4).ravel().tolist(), "c": np.round(c, 3).tolist(), "s": s.tolist()}, open(SIT, 'w'), separators=(',', ':'))
