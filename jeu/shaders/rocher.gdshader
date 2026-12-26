@@ -16,7 +16,7 @@ varying flat vec4 v_air;
 varying vec3 v_w;
 varying float v_ecart;     // de combien le bloc a suivi le sol affiché : la photo, elle, ne glisse pas
 #if !defined(PAROI) || defined(CARREAU)
-varying float v_corr;       // hauteur de la neige affichée ici = ro_h(point) + v_corr
+varying float v_corr;       // hauteur de la neige affichée ici = ro_h(point) + v_corr ; CARREAU : hauteur de la roche au-dessus de la neige
 #endif
 uniform float fin = 700.0;               // distance où l'objet a fini de s'effacer
 uniform vec2 plage = vec2(0.0, 1e6);     // distances entre lesquelles ce modèle est dessiné (plusieurs finesses, choisies bloc par bloc)
@@ -49,7 +49,7 @@ uniform float serre = 1.0;               // modèle rétréci, pour les ombres
 varying flat float v_plein; // 0 : bloc fondu dans la neige du fond
 varying flat float v_r;
 #if !defined(LEGER) && !defined(TALUS)
-uniform sampler2D roche_relief : filter_linear_mipmap, repeat_enable;      // bancs et fissures des grands blocs (tools/make_parois.py)
+uniform sampler2D roche_pente : filter_linear_mipmap, repeat_enable;      // bancs et fissures des grands blocs (tools/make_parois.py)
 #endif
 varying flat vec3 v_ta;     // talus du bloc : centre (x, z) et hauteur (0 : pas de talus)
 // hauteur du talus de neige au-dessus du sol, en rayons du bloc : même formule que Rocks._haut ; p : position autour du bloc, en rayons
@@ -65,32 +65,34 @@ void vertex() {
 	vec3 g = o + (MODEL_MATRIX[0].xyz + MODEL_MATRIX[1].xyz + MODEL_MATRIX[2].xyz) / 3.0; float dg = distance(g, g_eye); mat3 f = mat3(MODEL_MATRIX);
 	if (dg < plage.x || dg >= plage.y || dot(g - CAMERA_POSITION_WORLD, -INV_VIEW_MATRIX[2].xyz) < -40.0) { VERTEX = vec3(0.0); POSITION = vec4(2.0, 2.0, 2.0, 1.0); }
 	else {
-		v_w = o + f * VERTEX; float h = ro_h(v_w.xz), ecart = ro_affiche(v_w.xz, h) - h; const float e = 6.0; v_ecart = ecart; v_corr = ecart; v_teinte = 0.5; v_bord = vec3(1.0);
+		v_w = o + f * VERTEX; float h = ro_h(v_w.xz), ecart = ro_affiche(v_w.xz, h) - h; const float e = 6.0; v_ecart = ecart; v_teinte = 0.5; v_bord = vec3(1.0);
 		v_lisse = normalize(vec3(h - ro_h(v_w.xz + vec2(e, 0.0)), e, h - ro_h(v_w.xz + vec2(0.0, e))));
 		// d'une finesse à l'autre, chaque point glisse vers le milieu de ses deux voisins que la suivante garde : ni saut, ni jour entre deux carreaux
 		vec3 ou; float w; float d = distance(v_w, g_eye), t = smoothstep(mix(plage.y, plage.x, 0.55), plage.y - 11.0, d), y = pa_relief(v_w, v_lisse, pa_bord(v_w.xz), h, tuile_lod, ou, w); v_lit = ou; v_sur.x = w;
 		if (maillon > 0.5) { y = mix(y, pa_loin(v_lisse), t); v_sur.y = 1.0 - t; }
 		else { v_sur.y = 1.0; if (t > 0.0 && UV != vec2(0.0)) { vec3 k, u = f * vec3(UV, -UV.x - UV.y); float l; y = mix(y, 0.5 * (pa_relief(v_w + u, v_lisse, pa_bord(v_w.xz + u.xz), h, tuile_lod, k, l) + pa_relief(v_w - u, v_lisse, pa_bord(v_w.xz - u.xz), h, tuile_lod, k, l)), t); } }
-		v_w += v_lisse * y; v_w.y += ecart; vec3 q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; float l = length(q); VERTEX = q; NORMAL = mat3(VIEW_MATRIX) * v_lisse;
+		v_w += v_lisse * y; v_corr = v_w.y - ro_h(v_w.xz); v_w.y += ecart; vec3 q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; float l = length(q); VERTEX = q; NORMAL = mat3(VIEW_MATRIX) * v_lisse;
 		vec4 a = PROJECTION_MATRIX * vec4(q, 1.0), b = PROJECTION_MATRIX * vec4(q * (1.0 - clamp((l - 50.0) * 0.008, 0.0, 1.6) / l), 1.0); POSITION = vec4(a.xy, b.z / b.w * a.w, a.w); o = v_w;
 	}
 #elif defined(PAROI)
-	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 v_brut = v_w; float h = ro_h(v_w.xz), ecart = ro_affiche(v_w.xz, h) - h; v_ecart = ecart; v_w.y += ecart; VERTEX.y += ecart; o = v_w;
-	v_bord = CUSTOM0.a > 0.5 ? CUSTOM0.rgb : vec3(1.0); v_teinte = fract(dot(NORMAL, vec3(37.1, 91.7, 53.3)));
-	const float e = 6.0;
-#ifdef LEGER
-	v_lisse = NORMAL;
-#else
-	v_lisse = normalize(vec3(h - ro_h(v_w.xz + vec2(e, 0.0)), e, h - ro_h(v_w.xz + vec2(0.0, e))));
-#endif
-	// une paroi suit le sol à quelques décimètres : loin, on la rapproche un peu de l'œil (sans la déplacer à l'écran), sinon la neige du sol la traverse par taches qui bougent
-	vec3 q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; float l = length(q); vec4 a = PROJECTION_MATRIX * vec4(q, 1.0), b = PROJECTION_MATRIX * vec4(q * (1.0 - clamp((l - 50.0) * 0.008, 0.0, 1.6) / l), 1.0);
-	POSITION = IN_SHADOW_PASS ? a : vec4(a.xy, b.z / b.w * a.w, a.w);
+	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #ifdef BANCS
-	vec3 ou; float w; pa_relief(v_w - vec3(0.0, ecart, 0.0), v_lisse, 9.0, -1e4, 4.0, ou, w); v_lit = ou; v_sur = vec2(w, 0.0);
-	{ vec3 av = v_lisse * pa_loin(v_lisse); v_w += av; VERTEX += av; o = v_w; q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; l = length(q); a = PROJECTION_MATRIX * vec4(q, 1.0); b = PROJECTION_MATRIX * vec4(q * (1.0 - clamp((l - 50.0) * 0.008, 0.0, 1.6) / l), 1.0); POSITION = IN_SHADOW_PASS ? a : vec4(a.xy, b.z / b.w * a.w, a.w); }
-	if (nu > 0.0 && distance(v_brut + CUSTOM1.xyz, g_eye) < nu) POSITION = vec4(2.0, 2.0, 2.0, 1.0);      // un carreau le dessine
+	if (nu > 0.0 && distance(v_w + CUSTOM1.xyz, g_eye) < nu) { VERTEX = vec3(0.0); POSITION = vec4(2.0, 2.0, 2.0, 1.0); }      // un carreau le dessine : rien d'autre à calculer
+	else {
+#else
+	{
 #endif
+		float h = ro_h(v_w.xz), ecart = ro_affiche(v_w.xz, h) - h; v_ecart = ecart; v_bord = CUSTOM0.a > 0.5 ? CUSTOM0.rgb : vec3(1.0); v_teinte = fract(dot(NORMAL, vec3(37.1, 91.7, 53.3)));
+#ifdef LEGER
+		v_lisse = NORMAL; vec3 av = vec3(0.0, ecart, 0.0);
+#else
+		const float e = 6.0; v_lisse = normalize(vec3(h - ro_h(v_w.xz + vec2(e, 0.0)), e, h - ro_h(v_w.xz + vec2(0.0, e)))); float w; v_lit = pa_lieu(v_w, v_lisse, w); v_sur = vec2(w, 0.0);
+		vec3 av = v_lisse * pa_loin(v_lisse) + vec3(0.0, ecart, 0.0);
+#endif
+		// une paroi suit le sol à quelques décimètres : loin, on la rapproche un peu de l'œil (sans la déplacer à l'écran), sinon la neige du sol la traverse par taches qui bougent
+		v_w += av; VERTEX += av; o = v_w; vec3 q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; float l = length(q); vec4 a = PROJECTION_MATRIX * vec4(q, 1.0), b = PROJECTION_MATRIX * vec4(q * (1.0 - clamp((l - 50.0) * 0.008, 0.0, 1.6) / l), 1.0);
+		POSITION = IN_SHADOW_PASS ? a : vec4(a.xy, b.z / b.w * a.w, a.w);
+	}
 #else
 	float r = length(MODEL_MATRIX[1].xyz), d = distance(o, g_eye); bool vu = d >= plage.x * 0.85 && d < plage.y * 1.15;
 #ifndef TALUS
@@ -160,13 +162,17 @@ void fragment() {
 	c *= mix(vec3(1.0), vec3(1.22, 1.08, 0.94), 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot(n, g_sun)));
 #else
 	// raccord : la neige du sol remonte un peu sur la pierre, d'un bord irrégulier, avec sa couleur et sa pente ; plus de coupure nette à l'intersection
+#ifdef CARREAU
+	float t2 = v_corr < 0.6 && dist < 60.0 ? air_noise(q0.xz * 6.5 + q0.y * 3.0) : 0.5;
+#else
 	float t2 = dist < 60.0 ? air_noise(q0.xz * 6.5 + q0.y * 3.0) : 0.5;
+#endif
 #ifdef PAROI
 	// la neige mord sur les bords libres, inégalement ; on ne voit plus les triangles
-	vec3 lit = pa_lit(v_lit, v_sur.x, max(0.0, log2(max(fwidth(v_lit.z), 0.5 * fwidth(v_lit.x + v_lit.y)) * 512.0 + 1e-6) - 0.7));
-	float b1 = pa_bord(v_w.xz), f1 = max(0.10, fwidth(b1)), pied = 0.0; if (b1 < 7.5) { float a = -0.25 + (7.0 * lit.g * lit.g + 0.4 * t2) * nm.y * nm.y; pied = (1.0 - smoothstep(a - f1, a + f1, b1)) * (1.0 - v_sur.y); }
+	vec4 lit = pa_pente(v_lit, v_sur.x);
+	float b1 = v_sur.y > 0.99 ? 9.0 : pa_bord(v_w.xz), f1 = max(0.10, fwidth(b1)), pied = 0.0; if (b1 < 7.5) { float dx = pa_lit(v_lit, v_sur.x, 1.0).g, a = -0.25 + (7.0 * dx * dx + 0.4 * t2) * nm.y * nm.y; pied = (1.0 - smoothstep(a - f1, a + f1, b1)) * (1.0 - v_sur.y); }
 #ifdef CARREAU
-	float haut = v_w.y - ro_h(v_w.xz) - v_corr, flou = max(0.04, fwidth(haut)), large = 0.05 + 0.30 * t2 * lit.g; pied = max(pied, 1.0 - smoothstep(large - flou, large + flou, haut));
+	float haut = v_corr, flou = max(0.04, fwidth(haut)), large = 0.05 + 0.15 * t2; pied = max(pied, 1.0 - smoothstep(large - flou, large + flou, haut));
 #endif
 	ao = clamp(0.15 + 1.5 * lit.b, 0.0, 1.25);
 #else
@@ -177,7 +183,7 @@ void fragment() {
 		vec3 b = normalize(vec3(0.0, 1.0, 0.0) - n * n.y + vec3(0.0, 1e-4, 0.0)); if (n.y > 0.78) b = vec3(0.0, 0.0, -1.0);
 		t = normalize(t - n * dot(t, n)); vec3 t1 = t * 0.966 + b * 0.259; b = b * 0.966 - t * 0.259; t = t1;
 #ifdef PAROI
-		vec3 g = texture(bancs, p / 41.0 + 0.37, 2.2).rgb, m = texture(bancs, p / 11.0, 1.4).rgb; float teinte = 0.6 + 0.8 * lit.g;
+		vec3 m = texture(bancs, p / 11.0, 0.8).rgb, g = vec3(0.5, 0.5, 0.25 + 0.5 * lit.b); float teinte = 0.6 + 0.8 * g.b;
 #else
 		vec3 g = texture(bancs, p / 27.0 + 0.37).rgb, m = texture(dalle, p / 3.6, 0.7).rgb; float teinte = v_teinte;
 #endif
@@ -186,24 +192,20 @@ void fragment() {
 		// grand bloc : ses faces font un ou deux mètres ; les bancs et les fissures plus fins sont dans la lumière
 		float gr = smoothstep(2.6, 4.5, v_r) * (1.0 - smoothstep(110.0, 220.0, dist));
 		if (gr > 0.0) {
-			const float C = 15.0; vec2 k = p / C + v_teinte * 7.3; float u = max(fwidth(p.x) + fwidth(p.y), C / 200.0) * 0.6; vec3 r0 = texture(roche_relief, k).rgb;
-			vec2 pe = clamp((vec2(texture(roche_relief, k + vec2(u / C, 0.0)).r, texture(roche_relief, k + vec2(0.0, u / C)).r) - r0.r) * 0.42 / u, vec2(-1.3), vec2(1.3));
-			d += vec2(-pe.x, pe.y) * gr / TRAIT; ao *= mix(1.0, clamp(0.12 + 1.6 * r0.b, 0.0, 1.2), gr);
+			vec4 r0 = texture(roche_pente, p / 15.0 + v_teinte * 7.3); vec2 pe = (r0.xy - 0.5) * 1.8; d += vec2(-pe.x, pe.y) * gr / TRAIT; ao *= mix(1.0, clamp(0.12 + 1.6 * r0.b, 0.0, 1.2), gr);
 		}
 #endif
 #ifdef PAROI
 		// bancs et cassures plus fins que les mailles : dans la lumière, à toute distance ; plus de grands triangles unis
-		vec2 pu = max(vec2(fwidth(v_lit.x + v_lit.y) * 0.5, fwidth(v_lit.z)), vec2(1.0 / 512.0)) * 0.7; float pl = max(0.0, log2(max(pu.x, pu.y) * 512.0));
-		vec2 pg = (vec2(pa_lit(v_lit + vec3(pu.x, pu.x, 0.0), v_sur.x, pl).r, pa_lit(v_lit + vec3(0.0, 0.0, pu.y), v_sur.x, pl).r) - lit.r) / (pu * PA_FIN) * 2.2; pg = clamp(pg, vec2(-1.5), vec2(1.5));
-		float replat = max(0.0, (pa_lit(v_lit + vec3(0.0, 0.0, 0.014), v_sur.x, max(pl, 3.0)).r - pa_lit(v_lit - vec3(0.0, 0.0, 0.004), v_sur.x, max(pl, 3.0)).r) * 4.0);      // haut des grands bancs, vu à 50 cm près
+		vec2 pg = (lit.xy - 0.5) * 3.0;
 #endif
-		if (dist < 45.0) {
+		if (dist < 28.0) {
 #ifdef PAROI
 			vec3 f = texture(dalle, p / 2.9).rgb;
 #else
 			vec3 f = texture(bancs, p.yx / 1.7).rgb;
 #endif
-			float k = 1.0 - smoothstep(15.0, 45.0, dist); d += (f.xy - 0.5) * 1.2 * k; l *= mix(1.0, f.b * 2.0, 0.7 * k);
+			float k = 1.0 - smoothstep(10.0, 28.0, dist); d += (f.xy - 0.5) * 1.2 * k; l *= mix(1.0, f.b * 2.0, 0.7 * k);
 		}
 		nr = n + (t * d.x + b * d.y) * TRAIT; l = mix(1.0, l, 0.35 + 0.65 * TRAIT);
 #ifdef PAROI
@@ -214,10 +216,10 @@ void fragment() {
 		c *= mix(vec3(1.0), vec3(1.22, 1.08, 0.94), 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot(n, g_sun)));      // à l'ombre, un gris moins bleu
 		// neige sur les replats, vrais et photographiés : elle suit les bancs ; loin, le bord s'adoucit au lieu de scintiller
 #ifdef PAROI
-		d = (g.xy - 0.5) * 1.5 + (texture(bancs, p / 11.0, 3.2).xy - 0.5) * 2.4;      // la neige suit les bancs, jamais le grain : une tache à peine plus grande qu'un point de l'écran clignoterait
+		d = (texture(bancs, p / 23.0, 2.6).xy - 0.5) * 3.2;      // la neige suit les bancs, jamais le grain : une tache à peine plus grande qu'un point de l'écran clignoterait
 #endif
 #ifdef PAROI
-		vec3 nb = n + (t * d.x + b * d.y) * TRAIT + vec3(0.0, replat, 0.0);
+		vec3 nb = n + (t * d.x + b * d.y) * TRAIT + vec3(0.0, lit.a, 0.0);
 #else
 		vec3 nb = n + (t * d.x + b * d.y) * TRAIT;
 #endif

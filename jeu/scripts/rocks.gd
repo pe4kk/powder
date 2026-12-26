@@ -77,7 +77,8 @@ func _matieres() -> void:
 		if k < 8: m.set_shader_parameter("plage", PLAGES[k])
 		if k in [M_OMBRE, M_MASSIF + 2, M_OMBRE_PRES]: m.set_shader_parameter("serre", 0.94 if k != M_OMBRE_PRES else 0.96)
 		for n in ["bancs", "dalle"]: m.set_shader_parameter(n, load("res://data/roche_%s.webp" % n))
-		m.set_shader_parameter("roche_relief", load("res://data/roche_relief.png")); if k >= M_PAROIS and k < M_MASSIF: m.set_shader_parameter("paroi_bord", load("res://data/paroi_bord.png"))
+		for n in ["relief", "pente"]: m.set_shader_parameter("roche_" + n, load("res://data/roche_%s.png" % n))
+		if k >= M_PAROIS and k < M_MASSIF: m.set_shader_parameter("paroi_bord", load("res://data/paroi_bord.png"))
 
 ## après chaque changement de qualité. n : finesse du sol (Terrain.N) ; neige : son niveau, 0 dessin allégé (LEGER), 3 complet (FIN) ; leger : modèles d'un cran plus simples. Un carré apparaît d'un bloc : ses rochers doivent tous être effacés avant.
 var parois: Parois

@@ -2,11 +2,18 @@
 // À inclure après roche.gdshaderinc.
 uniform sampler2D paroi_bord : filter_linear, repeat_disable;
 uniform sampler2D roche_relief : filter_linear_mipmap, repeat_enable;
+uniform sampler2D roche_pente : filter_linear_mipmap, repeat_enable;      // ses pentes, ses creux et ses replats
 const float PA_FIN = 32.0, PA_GRAND = 113.0;
 float pa_bord(vec2 p) { return textureLod(paroi_bord, core_uv(p), 0.0).r * 10.0 - 2.0; }
 vec3 pa_lit(vec3 c, float w, float lod) { return w <= 0.0 ? textureLod(roche_relief, c.xz, lod).rgb : w >= 1.0 ? textureLod(roche_relief, c.yz, lod).rgb : mix(textureLod(roche_relief, c.xz, lod).rgb, textureLod(roche_relief, c.yz, lod).rgb, w); }
 const float PA_LOIN = 0.35;      // de loin, plus de relief : un mur reste seulement un peu en avant de sa neige
 float pa_loin(vec3 n) { return PA_LOIN * (1.0 - smoothstep(0.45, 0.68, n.y)); }
+vec4 pa_pente(vec3 c, float w) { return w < 0.5 ? texture(roche_pente, c.xz) : texture(roche_pente, c.yz); }
+// où lire le relief fin, seulement
+vec3 pa_lieu(vec3 q, vec3 n, out float w) {
+	w = smoothstep(0.3, 0.7, n.x * n.x / (n.x * n.x + n.z * n.z + 1e-5)); vec3 c = vec3(q.x, q.z + 11.0, -q.y - dot(q.xz, vec2(0.13, -0.19)));
+	c.z += ((w < 0.5 ? textureLod(roche_relief, c.xz / PA_GRAND + 0.3, 2.0).g : textureLod(roche_relief, c.yz / PA_GRAND + 0.3, 2.0).g) - 0.5) * 2.5; return c / PA_FIN;
+}
 // q : point du triangle ; n : pente du relief sans les triangles ; b : distance au bord libre ; h : hauteur de la neige ici. Rend de combien la roche avance (m), le long de n (pa_pousse) ; c, w : où lire le relief fin
 // Raide, la roche ne rentre jamais : la neige n'est qu'à quelques centimètres derrière, elle ressortait en coulures.
 float pa_relief(vec3 q, vec3 n, float b, float h, float lod, out vec3 c, out float w) {

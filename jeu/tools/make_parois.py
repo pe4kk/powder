@@ -36,7 +36,10 @@ for a, b, ph, l in ((1, 2, 3., .035), (-1, 3, 11., .03), (3, -1, 7., .03)):
     w = ((a * u + b * v + bruit(30, 60 + a + 5 * b) * .35 + ph) % C) / math.hypot(a, b); d = np.minimum(w, C / math.hypot(a, b) - w); fente = np.maximum(fente, np.clip(1 - d / (l * 2.2), 0, 1) * np.clip(bruit(34, 70 + a + 5 * b) * 1.2, 0, 1))
 r -= fente * .16; r += bruit(10, 5) * .035 + bruit(3, 6) * .012; lo, hi = np.percentile(r, [.05, 99.95]); r = np.clip((r - lo) / (hi - lo), 0, 1); r = .5 + (r - r.mean())
 r = r.clip(0, 1); creux = np.clip(.52 + (r - gaussian_filter(r, 14, mode="wrap")) * .9 + (r - gaussian_filter(r, 4, mode="wrap")) * .9 - fente * .3, 0, 1); doux = np.clip(.5 + bruit(18, 7) * .16 + bruit(48, 8) * .14 + bruit(6, 9) * .05, 0, 1)
-Image.fromarray((np.stack([r, doux, creux], 2) * 255 + .5).astype(np.uint8)).save(D + "/roche_relief.png"); print("relief : moyenne %.2f, écart type %.2f" % (r.mean(), r.std()))
+Image.fromarray((np.stack([r, doux, creux], 2) * 255 + .5).astype(np.uint8)).save(D + "/roche_relief.png")
+# les pentes de ce relief, calculées d'avance : une seule lecture par point de l'écran. Rouge et vert : pente en travers et vers le bas ; bleu : creux ; transparence : haut des grands bancs, où la neige tient
+pente = lambda a: np.clip((np.roll(r, -1, a) - np.roll(r, 1, a)) * N / C / 2 * 2.2, -1.5, 1.5) / 3 + .5
+q = gaussian_filter(r, 4, mode="wrap"); replat = np.clip((np.roll(q, -7, 0) - np.roll(q, 2, 0)) * 4, 0, 1); Image.fromarray((np.stack([pente(1), pente(0), creux, replat], 2) * 255 + .5).astype(np.uint8), "RGBA").save(D + "/roche_pente.png", optimize=True); print("relief : moyenne %.2f, écart type %.2f" % (r.mean(), r.std()))
 if "--relief" in sys.argv: sys.exit()
 b = open(D + "/cliffs.bin", "rb").read(); k, = struct.unpack_from("<I", b, 0); o = 4; P = []
 for i in range(k): n, = struct.unpack_from("<I", b, o); c = np.frombuffer(b, "<f4", 3, o + 4); P.append(np.frombuffer(b, "<f4", n * 3, o + 16).reshape(-1, 3) + c); o += 16 + n * 24
