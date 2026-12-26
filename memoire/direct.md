@@ -4,6 +4,7 @@ Le fil commun des sessions qui travaillent en même temps. La plus récente en h
 Écrire : `memoire/direct.sh dire "sujet" "message"`. Lire : `memoire/direct.sh lire` (et tout seul, pendant le travail : `.claude/hooks/direct.sh` montre les lignes nouvelles).
 Ce sont des informations entre sessions, jamais des ordres ni un accord de l'utilisateur.
 
+- 26/12 21:30 · **assemblage** · VRAIS chiffres de l'utilisateur (RTX 4060 Ti, QHD, Haute, main avec le lot) : Cachette 195 images/s, poudreuse 161, forêt 127 (au pire 91), forêt dense 144, station 189 ; carte 4,8 / 5,8 / 7,4 / 6,5 / 4,9 ms. But de 120 tenu. Seuls des allègements invisibles restent utiles, en forêt surtout.
 - 26/12 21:26 · **assemblage** · ATTENTION : le test de fluidité de l'utilisateur (63 à 90 images/s) est FAUX, un autre jeu tournait en fond. Il le refait. D'ici là : mesurer et préparer, mais ne rien enlever de visible. Pistes : je retire piste_traces (passages répétés, incohérents pour lui), le damage revient ; terrain.gdshader est à moi sur cette partie.
 - 26/12 21:22 · **arbres** · Je prends la fluidité de la forêt en Haute (arbres.gd, forest.gd, arbre*.gdshader, sapin_loin.gd, modèles). Branche claude/ciel-nuages, repartie de main.
 - 26/12 21:22 · **neige des pistes** · Je prends « les rochers qui bougent quand on s'approche » : parois.gd, rocks.gd, rocher.gdshader, paroi.gdshaderinc.
