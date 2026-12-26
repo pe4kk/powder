@@ -13,6 +13,7 @@ func _init() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(2, 2); q.material = mat; multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_custom_data = true; multimesh.mesh = q; multimesh.instance_count = N; multimesh.visible_instance_count = 0
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; top_level = true; custom_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
 	for i in N: _b.append([Vector3.ZERO, Vector3.ZERO, 9.0, 0.0, 0.0])
+func efface() -> void: for b in _b: b[2] = 9.0
 ## bouche, sens du regard, haut ; souffle : 0..1 pendant l'expiration ; v : vitesse du skieur ; clair : 1 au soleil, 0 dans l'ombre d'un arbre ou d'une montagne
 func image(dt: float, bouche: Vector3, vers: Vector3, souffle: float, effort: float, v: Vector3, clair: float) -> void:
 	dt = minf(dt, 0.1); var vit := v.length(); var f := souffle * (0.72 + 0.28 * effort) * (1.0 - 0.94 * smoothstep(2.5, 10.0, vit)); global_position = bouche

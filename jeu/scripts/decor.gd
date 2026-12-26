@@ -14,6 +14,9 @@ const OMBRE := [0.0, 0.0, 16.0, 32.0]      # grands ; moitié pour les petits
 const TEINTES := [Color(0.40, 0.055, 0.05), Color(0.055, 0.11, 0.24), Color(0.50, 0.50, 0.48), Color(0.05, 0.055, 0.06), Color(0.22, 0.24, 0.26), Color(0.05, 0.19, 0.13), Color(0.55, 0.28, 0.04), Color(0.10, 0.12, 0.14)]
 ## enseignes inventées : des métiers, jamais une marque
 const MOTS := [["BOULANGERIE", "ÉPICERIE", "FROMAGES", "CHOCOLATS", "CONFITURES", "GAUFRES", "CRÊPES"], ["SKIS & SURFS", "ATELIER SKI", "LAINES", "CHAUSSURES", "VÊTEMENTS"], ["LIBRAIRIE", "JOURNAUX", "SOUVENIRS", "SALON DE THÉ", "POTERIE"]]      # selon l'étalage du modèle
+## pas de banc ni de bac au pied d'un mur vers lequel la neige descend : le skieur, poussé contre le mur, restait coincé entre eux
+const PLATS := ["Banc", "Bac", "BacSel", "Corbeille", "Poubelles"]
+const PENTE := 0.2
 ## volumes durs : [centre x, z, demi-tailles x, z, bas, haut, message, mou]
 const DUR := {"SkisMur": [0.05, 0.12, 1.05, 0.30, -0.3, 1.5, "Skis !", true], "Banc": [0.0, 0.22, 0.9, 0.32, -0.3, 0.85, "Banc !", false], "Buches": [0.0, 0.17, 1.06, 0.33, -0.3, 1.45, "Bûches !", false], "Bac": [0.0, 0.18, 0.48, 0.34, -0.3, 1.1, "Bac !", false],
 	"Poubelles": [0.0, 0.32, 0.78, 0.47, -0.3, 1.45, "Poubelles !", false], "Luges": [0.1, 0.12, 0.60, 0.30, -0.3, 1.0, "Luges !", true], "Velo": [0.0, 0.16, 0.86, 0.34, -0.3, 0.9, "Vélo !", true], "BacSel": [0.0, 0.26, 0.48, 0.42, -0.3, 0.9, "Bac à sel !", false],
@@ -67,6 +70,7 @@ func _init(st: Station) -> void:
 			if not fu.has(kf): fu[kf] = []
 			fu[kf].append([p, te]); continue
 		var tr := Transform3D(Basis(Vector3.UP, f[i + 4]), p); var q := int(s >= GRANDS); var k := Vector2i(floori(p.x / CASE[q]), floori(p.z / CASE[q])); var nm: String = NOMS[s]
+		if nm in PLATS and st.solids.hf.height(p.x + tr.basis.z.x * 2.0, p.z + tr.basis.z.z * 2.0) - st.solids.hf.height(p.x, p.z) > PENTE * 2.0: continue
 		if not _cases[q].has(k): _cases[q][k] = []
 		_cases[q][k].append([s, tr, te])
 		if nm.begins_with("Boutique"): if not _cases[2].has(k): _cases[2][k] = []

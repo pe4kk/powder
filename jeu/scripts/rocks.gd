@@ -44,7 +44,7 @@ func _mat(m: int, sorte: int) -> int: return m if sorte < 9 else M_MASSIF if m =
 var _cases := {}                    # case de 16 m -> places de ses blocs, par modèle (_places), et de ses talus
 
 func ombres_courtes(on: bool) -> void:      # Très légère : les ombres s'arrêtent à 50 m
-	for n in _groupes[M_OMBRE]: n.visible = not on
+	for n in _groupes[M_OMBRE]: n.visible = not on and not (_meles and n.has_meta("mele") and int(n.get_meta("k")) > 8)
 
 func suit(oeil: Vector3) -> void:
 	if parois != null: parois.suit(oeil)
@@ -58,7 +58,7 @@ func suit(oeil: Vector3) -> void:
 		var g := c + Vector2i(i, j); if not _grid.has(g) or p.distance_squared_to((Vector2(g) + Vector2(0.5, 0.5)) * GCELL) > (PRES * RELAIS + 24.0) * (PRES * RELAIS + 24.0): continue
 		if not _cases.has(g): _cases[g] = _places(_grid[g], Vector3.ZERO)
 		var loin := not _simple and p.distance_to((Vector2(g) + Vector2(0.5, 0.5)) * GCELL) > PRES_M * RELAIS + 24.0
-		for e in _cases[g]: if not (loin and e[0] > 8): l[e[0]].append_array(e[1])
+		for e in _cases[g]: if not (loin and e[0] > 8): l[e[0] - 9 if _simple and e[0] > 8 else e[0]].append_array(e[1])
 	for k in SORTES:
 		var mi: MultiMeshInstance3D = _groupes[M_TALUS_PRES][0] if k == 8 else _groupes[M_PRES][k if k < 8 else k - 1]; var mm := mi.multimesh; var nb: int = l[k].size() / 16; mi.visible = nb > 0; if k > 8 and nb == 0: _ombres_pres[k - 9].visible = false
 		if nb == 0: continue
@@ -75,7 +75,7 @@ func _matieres() -> void:
 	for k in 16:      # 9 à 11 : les parois de près, par finesse (parois.gd)
 		var m := ShaderMaterial.new(); mats.append(m); m.set_shader_parameter("core_h", _hf.texture); m.set_shader_parameter("sun_core", load("res://data/sun_core.png")); m.set_shader_parameter("fin", 1e5)
 		if k < 8: m.set_shader_parameter("plage", PLAGES[k])
-		if k in [M_OMBRE, M_MASSIF + 2, M_OMBRE_PRES]: m.set_shader_parameter("serre", 0.94 if k != M_OMBRE_PRES else 0.96)
+		if k in [M_OMBRE, M_MASSIF + 2, M_OMBRE_PRES]: m.set_shader_parameter("serre", 0.96 if k == M_OMBRE_PRES else 0.90 if k == M_MASSIF + 2 else 0.94)
 		for n in ["bancs", "dalle"]: m.set_shader_parameter(n, load("res://data/roche_%s.webp" % n))
 		for n in ["relief", "pente"]: m.set_shader_parameter("roche_" + n, load("res://data/roche_%s.png" % n))
 		if k >= M_PAROIS and k < M_MASSIF: m.set_shader_parameter("paroi_bord", load("res://data/paroi_bord.png"))
@@ -102,12 +102,28 @@ func accorde(n: int, neige: int, leger: bool) -> void:
 	for e in _groupes[M_MOYEN]: e.visibility_range_end = MOYEN * RELAIS + DEMI * 0.5
 	for e in _groupes[M_OMBRE]: e.visibility_range_end = OMBRES + DEMI * 0.5
 	for e in _groupes[M_LOIN]: e.visibility_range_begin = 0.0; e.visibility_range_end = fond if leger else LOIN * RELAIS + DEMI
-	for e in _groupes[M_FOND]: e.visible = not leger; e.visibility_range_begin = LOIN * 0.85 - DEMI
+	_mele(_simple)
+	for e in _groupes[M_FOND]: e.visible = not leger and not (_simple and e.has_meta("mele") and int(e.get_meta("k")) > 8); e.visibility_range_begin = LOIN * 0.85 - DEMI
 	var d := 1 if leger else 0
 	for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); g.multimesh.mesh = _modeles[d + (0 if k < 4 or (k > 8 and _simple) else 1 if k < 8 else d)][_modele(k)]      # les massifs ont quatre fois plus de faces : un cran de moins sur les petites machines
-	for e in [[M_MOYEN, 1 + d], [M_OMBRE, 2 + d], [M_LOIN, 2 + d]]: for g in _groupes[e[0]]: g.multimesh.mesh = _modeles[e[1]][_modele(g.get_meta("k"))]
+	for e in [[M_MOYEN, 1 + d], [M_OMBRE, 2 + d], [M_LOIN, 2 + d]]: for g in _groupes[e[0]]: g.multimesh.mesh = _modeles[3 if e[0] == M_OMBRE and int(g.get_meta("k")) > 8 else e[1]][_modele(g.get_meta("k"))]      # l'ombre d'un massif au-delà de 36 m : le modèle le plus simple, elle est redessinée à chaque passe
 	for k in 4: _ombres_pres[k].multimesh.mesh = _modeles[1 + d][4 + k]
 	_groupes[M_TALUS_PRES][0].multimesh.mesh = _talus[d]
+
+## Très légère : les massifs y ont les mêmes modèles et la même matière que les blocs ; chaque carré les peint donc ensemble, en un seul appel de dessin au lieu de deux
+var _meles := false
+func _mele(on: bool) -> void:
+	if on == _meles: return
+	_meles = on
+	for m in [M_MOYEN, M_OMBRE, M_LOIN, M_FOND]:
+		var blocs := {}
+		for g in _groupes[m]: if int(g.get_meta("k")) < 4: blocs[[g.position, int(g.get_meta("k"))]] = g
+		for g in _groupes[m]:
+			var b: MultiMeshInstance3D = blocs.get([g.position, int(g.get_meta("k")) - 9]); if b == null: continue
+			var l: PackedFloat32Array = b.get_meta("places"); g.visible = not on; b.set_meta("mele", true); g.set_meta("mele", true)
+			if on: b.custom_aabb = Masquage.boite(b).merge(Masquage.boite(g)); l = l + g.get_meta("places")
+			else: b.custom_aabb = AABB()
+			b.multimesh.instance_count = l.size() / 16; b.multimesh.buffer = l
 
 ## modèles, par finesse : [0] le plus fin
 var _modeles := [[], [], [], []]
@@ -158,7 +174,7 @@ func _centre(c: Vector2i, cote: float) -> Vector3: var o := Vector3((c.x + 0.5) 
 
 func _groupe(m: int, k: int, places: PackedFloat32Array, ou: Vector3, bout: float) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _talus[1] if k == 8 else _modeles[[0, 1, 2, 3, 3, 0, 0, 2][m]][_modele(k)]; mm.instance_count = places.size() / 16; if not places.is_empty(): mm.buffer = places
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[_mat(m, k)]; mi.position = ou; mi.visibility_range_end = bout; mi.set_meta("k", k); add_child(mi); _groupes[m].append(mi)
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mats[_mat(m, k)]; mi.position = ou; mi.visibility_range_end = bout; mi.set_meta("k", k); add_child(mi); _groupes[m].append(mi); if k != 8: mi.set_meta("places", places)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if m == M_PRES else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi
 
 ## cases de recherche (collisions)

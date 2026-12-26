@@ -1,7 +1,7 @@
 extends SceneTree
 # vues.gd sortie "nom:x,z,cap,ambiance,secondes,cam[,mode[,vitesse[,nb,pas]]];…" : vraie boucle du jeu, touches simulées
 # cam « surf » : un snowboardeur descend 14 m devant le joueur, vu de derrière ; surfface, surfcote, surfassis (il va s'asseoir au bord)
-# cam : jeu fps loin contre dos cote face haut mains pieds oeil<h> ; mode : virages droit chute saut salto arret
+# cam : jeu fps loin contre dos cote face haut mains pieds oeil<h> ; mode : virages droit chute saut salto arret ; casque nuque gants chaussures souffle ; mode grab
 class Oeil extends Node:
 	var m; var k := "jeu"; var p0 := Vector3.ZERO; var cap := 0.0; var tilt := 0.0; var surf0 := Vector3.INF; var age := 0.0
 	func _process(_d: float) -> void:
@@ -35,8 +35,10 @@ class Oeil extends Node:
 			var bz := v.normalized(); var bx := bz.cross(Vector3.UP).normalized(); c.fov = 45.0
 			if k == "contre": var d := Vector3(m.sun.global_basis.z.x, 0, m.sun.global_basis.z.z).normalized(); c.fov = 62.0; c.look_at_from_position(p + Vector3(0, 2.6, 0) - d * 5.0, p + Vector3(0, 1.8, 0) + d * 20.0)
 			else:
-				var o: Dictionary = {"dos": -bz * 3.6 + bx * 0.5 + Vector3(0, 1.9, 0), "cote": bx * 3.0 - bz * 0.3 + Vector3(0, 0.9, 0), "face": bz * 3.4 + bx * 1.6 + Vector3(0, 1.0, 0), "haut": -bz * 5.5 + Vector3(0, 4.6, 0), "tete": bz * 1.3 + bx * 0.7 + Vector3(0, 1.45, 0), "pieds": -bz * 1.7 + bx * 1.3 + Vector3(0, 0.9, 0)}
-				var a: Dictionary = {"haut": -bz * 1.5, "tete": Vector3(0, 1.25, 0), "pieds": Vector3(0, 0.1, 0)}
+				var o: Dictionary = {"dos": -bz * 3.6 + bx * 0.5 + Vector3(0, 1.9, 0), "cote": bx * 3.0 - bz * 0.3 + Vector3(0, 0.9, 0), "face": bz * 3.4 + bx * 1.6 + Vector3(0, 1.0, 0), "haut": -bz * 5.5 + Vector3(0, 4.6, 0), "tete": bz * 1.3 + bx * 0.7 + Vector3(0, 1.45, 0), "pieds": -bz * 1.7 + bx * 1.3 + Vector3(0, 0.9, 0),
+					"casque": bz * 1.35 + bx * 0.95 + Vector3(0, 1.62, 0), "nuque": -bz * 1.5 + bx * 0.7 + Vector3(0, 1.75, 0), "gants": bz * 1.5 + bx * 0.6 + Vector3(0, 1.1, 0), "chaussures": bz * 0.95 + bx * 1.25 + Vector3(0, 0.62, 0), "souffle": bz * 1.0 + bx * 2.6 + Vector3(0, 1.45, 0)}
+				var a: Dictionary = {"haut": -bz * 1.5, "tete": Vector3(0, 1.25, 0), "pieds": Vector3(0, 0.1, 0), "casque": bz * 0.2 + Vector3(0, 1.42, 0), "nuque": Vector3(0, 1.38, 0), "gants": bz * 0.3 + bx * 0.1 + Vector3(0, 0.85, 0), "chaussures": bz * 0.1 + Vector3(0, 0.16, 0), "souffle": bz * 0.35 + Vector3(0, 1.3, 0)}
+				if k in ["casque", "nuque", "gants", "chaussures"]: c.fov = 32.0
 				c.look_at_from_position(p + o[k], p + (a[k] if a.has(k) else Vector3(0, 0.6, 0)))
 		m.terrain.update(c.position); m.rocks.suit(c.position); RenderingServer.global_shader_parameter_set("g_eye", c.position)
 func touche(n: String, v: float) -> void:
@@ -72,7 +74,8 @@ func _initialize() -> void:
 			touche("right", st); touche("left", -st)
 			touche("tuck", 1.0 if (mode in ["schuss"]) or (mode == "salto" and not s.grounded) else 0.0)
 			touche("jump", 1.0 if mode in ["saut", "salto", "vrille"] and i < n and s.grounded and i > 6 else 0.0)
-			touche("brake", 1.0 if mode == "frein" and i > n - 15 else 0.0)
+			if mode == "grab": air = air + 1 if not s.grounded else 0; touche("jump", 1.0 if (air > 3 if not s.grounded else Vector2(s.pos.x - x, s.pos.z - z).length() > 20.0) else 0.0)      # partir 34 m avant un tremplin
+			touche("brake", 1.0 if mode == "frein" and i > n - 15 or mode == "stop" else 0.0)
 			if mode == "chute" and not tombe and i >= n - 12: tombe = true; s._crash("essai", s.vel)
 			await process_frame
 			if prend:

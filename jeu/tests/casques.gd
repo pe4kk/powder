@@ -5,7 +5,7 @@ func ok(b: bool, t: String) -> void: bad += int(not b); print("CASQUES ", "ok   
 func _initialize() -> void:
 	Relais.coupe = true
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.close(); var b: SkierBody = m.body
-	var vu := func(nm: String) -> bool: return b.meshes.any(func(mi): return String(mi.name) == nm and mi.visible)
+	var vu := func(nm: String) -> bool: return b.meshes.any(func(mi): return String(mi.name) == nm and mi.visible and mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	ok(b.porte == int(m.menu.opts.get("casque", 0)), "choix enregistré appliqué au départ")
 	for i in range(1, Casques.LISTE.size()):
 		m.menu.opts.casque = i; m._apply_options()
