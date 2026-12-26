@@ -25,9 +25,9 @@ void vertex() {
 	vec3 w = MODEL_MATRIX[3].xyz; float sz = length(MODEL_MATRIX[0].xyz); MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * sz, INV_VIEW_MATRIX[1] * sz, INV_VIEW_MATRIX[2] * sz, MODEL_MATRIX[3]);
 	float h = fract(float(INSTANCE_ID) * 0.6180339), an = h * 40.0 + (h - 0.5) * 1.6 * INSTANCE_CUSTOM.y; v_g = vec4(h * 13.0, clamp(INSTANCE_CUSTOM.y, 0.0, 1.0), cos(an), sin(an)); v_a = COLOR.a;
 	float lit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(w.xz), 0.0).rgb, g_mood)) * clear_sky, haut = smoothstep(-0.1, 1.5, w.y - textureLod(core_h, core_uv(w.xz), 0.0).r);      // le bas du panache reçoit moins de ciel et de soleil que sa crête
-	vec3 lum = vec3(0.30, 0.55, 0.15); float ft = dot(lit_top, lum), fl = dot(lit_low, lum); vec3 or = lit_top / ft; ft *= 0.86; float dore = clamp((or.r / or.b - 1.06) * 2.5, 0.0, 0.75);      // soleil bas : la poudre se dore
-	v_clair = mix(vec3(0.33, 0.52, 0.98), ft * mix(vec3(0.81, 0.95, 1.14), or, 0.10 + dore) * mix(0.80, 1.0, haut), lit); v_sombre = mix(vec3(0.21, 0.34, 0.70), fl * mix(vec3(0.30, 0.48, 0.88), vec3(0.46, 0.53, 0.74), dore) * mix(0.66, 0.95, haut), lit);
-	float dos = mix(1.0, smoothstep(-1.6, 1.1, dot(w - rider + vec3(0.0, 0.6, 0.0), g_sun)), 0.55 * lit); v_clair *= mix(vec3(0.50, 0.64, 0.86), vec3(1.0), dos);      // les bouffées du côté opposé au soleil sont dans l'ombre des autres
+	vec3 lum = vec3(0.30, 0.55, 0.15); float ft = dot(lit_top, lum), fl = dot(lit_low, lum); vec3 or = lit_top / ft; ft *= 0.86; float dore = clamp((or.r / or.b - 1.04) * 11.0, 0.0, 0.8);      // soleil bas : la poudre se dore
+	v_clair = mix(vec3(0.33, 0.52, 0.98), ft * mix(vec3(0.81, 0.95, 1.14), vec3(1.12, 0.96, 0.96), dore) * mix(0.80, 1.0, haut), lit); v_sombre = mix(vec3(0.21, 0.34, 0.70), fl * mix(vec3(0.30, 0.48, 0.88), vec3(0.58, 0.52, 0.74), dore) * mix(0.66, 0.95, haut), lit);
+	float dos = mix(1.0, smoothstep(-1.6, 1.1, dot(w - rider + vec3(0.0, 0.6, 0.0), g_sun)), 0.55 * lit); v_clair *= mix(mix(vec3(0.50, 0.64, 0.86), vec3(0.70, 0.64, 0.80), dore), vec3(1.0), dos);      // les bouffées du côté opposé au soleil sont dans l'ombre des autres
 	v_z = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z; v_sol = normalize((VIEW_MATRIX * vec4(g_sun, 0.0)).xyz);
 	if (v_z < 1.2 || v_a * thick < 0.001) MODELVIEW_MATRIX = mat4(0.0);      // invisible (trop près de l'œil, ou dissipée) : aucun pixel à calculer
 	v_back = pow(max(dot(normalize((w - CAMERA_POSITION_WORLD)), g_sun), 0.0), 4.0) * lit;

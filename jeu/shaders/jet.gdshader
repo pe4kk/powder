@@ -20,8 +20,8 @@ void vertex() {
 	float sz = length(MODEL_MATRIX[1].xyz); vec3 vol = (VIEW_MATRIX * vec4(MODEL_MATRIX[1].xyz / max(sz, 1e-4), 0.0)).xyz; float lo = length(vol.xy); vec3 vy = lo > 0.05 ? vec3(vol.xy / lo, 0.0) : vec3(0.0, 1.0, 0.0), vx = vec3(vy.y, -vy.x, 0.0);
 	vec4 mi = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0); MODELVIEW_MATRIX = mat4(vec4(vx * sz, 0.0), vec4(vy * sz * mix(0.72, 1.0, lo), 0.0), vec4(0.0, 0.0, sz, 0.0), mi); v_z = -mi.z;
 	vec3 so = (VIEW_MATRIX * vec4(g_sun, 0.0)).xyz; v_sol = normalize(vec3(dot(so, vx), dot(so, vy), so.z));
-	vec3 lum = vec3(0.30, 0.55, 0.15); float ft = dot(lit_top, lum), fl = dot(lit_low, lum), dore = clamp((lit_top.r / lit_top.b - 1.06) * 2.5, 0.0, 0.75);
-	v_clair = mix(vec3(0.33, 0.52, 0.98), ft * 0.86 * mix(vec3(0.81, 0.95, 1.14), lit_top / ft, 0.10 + dore), lit); v_sombre = mix(vec3(0.20, 0.33, 0.70), fl * mix(mix(vec3(0.30, 0.48, 0.88), vec3(0.46, 0.53, 0.74), dore), vec3(0.36, 0.47, 0.66), dame), lit);
+	vec3 lum = vec3(0.30, 0.55, 0.15); float ft = dot(lit_top, lum), fl = dot(lit_low, lum), dore = clamp((lit_top.r / lit_top.b - 1.04) * 11.0, 0.0, 0.8);
+	v_clair = mix(vec3(0.33, 0.52, 0.98), ft * 0.86 * mix(vec3(0.81, 0.95, 1.14), vec3(1.12, 0.96, 0.96), dore), lit); v_sombre = mix(vec3(0.20, 0.33, 0.70), fl * mix(mix(vec3(0.30, 0.48, 0.88), vec3(0.58, 0.52, 0.74), dore), vec3(0.36, 0.47, 0.66), dame), lit);
 	v_back = pow(max(dot(normalize(MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD), g_sun), 0.0), 4.0) * lit;
 	if (v_z < 1.2 || v_vie < 0.01) MODELVIEW_MATRIX = mat4(0.0);
 }
