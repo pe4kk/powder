@@ -470,7 +470,7 @@ func _apply_options() -> void:
 	forest.perce = int(args.get("perce", menu.opts.get("perce", 1))) == 1
 	voie.regle(int(args.get("voie", menu.opts.get("voie", Voie.DEPART))), _q.neige)
 	body.tissu(_q.neige > 1)
-	body.leger(_q.decor == 0); for a in (reseau.amis.values() if reseau != null else []): a.corps.leger(_q.decor == 0)
+	body.leger(_q.decor == 0); for a in (reseau.amis.values() if reseau != null else []): a.corps.tissu(_q.neige > 1); a.corps.leger(_q.decor == 0); Skis.poser(a.corps.skis, a.fiche[1])
 	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
 	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
 	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln if args.has("masque") or menu.lens_ok(ln) else 0)
