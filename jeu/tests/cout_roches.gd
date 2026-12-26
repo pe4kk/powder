@@ -1,19 +1,13 @@
 extends SceneTree
-# cout_roches.gd -- --qualite=3 : temps de calcul par image (carte simulée : tout est du processeur) et triangles face aux rochers et aux parois, avec puis sans (_nues) le relief des parois. À lancer AVEC écran, en alternant ancienne et nouvelle version, minimum gardé :
-# . tests/env.sh; ecran -s $T/cout_roches.gd -- --qualite=3   (Très légère : --qualite=0 et le rendu mobile)
-const V := {"pitons": [745.0, 380.6, -1.51], "paroi": [1345.0, 800.0, -2.6], "falaise": [560.0, 420.0, 2.6], "loin": [850.0, 300.0, -1.2], "piste": [-397.0, 440.0, 3.14]}
-func _u() -> float: var w := FileAccess.open("/proc/self/stat", FileAccess.READ).get_line().get_slice(") ", 1).split(" "); return (float(w[11]) + float(w[12])) * 10.0
+# cout_roches.gd --qualite=n : temps d'une image devant rochers et parois (caméra posée, la plus rapide de plusieurs). À lancer en alternance dans deux copies du jeu.
+const VUES := [[3918, 3968, 3936, 3965, "pitons"], [-198, 5257, -168, 5256, "paroi 30 m"], [4336, 3930, 4248, 3864, "paroi 110 m"], [784, 2658, 790, 2656, "blocs, piste"], [4620, 3689, 4584, 3672, "mur"], [1990, 1830, 2100, 1900, "loin des rochers"]]
 func _initialize() -> void:
-	Relais.coupe = true; var m = load("res://main.tscn").instantiate(); root.add_child(m); for i in 3: await process_frame
-	m.menu.close(); m.monde.save = false; m.set_process(false); m.set_physics_process(false); m.rocks.finish(); m.solids.finish(); m.station.finish(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); m.aisance.mesure(true)
-	var q := int(m.args.get("qualite", 0)); var n := 14 if q == 0 else 3
-	for tour in (4 if q == 0 else 3):
-		for k in V:
-			var x: float = V[k][0]; var z: float = V[k][1]; var c: float = V[k][2]; var P := Vector3(x, m.core.height(x, z) + 3.0, z); m.camera.fov = 65.0; m.camera.look_at_from_position(P, P + Vector3(sin(c), -0.12, cos(c)) * 10.0)
-			for w in 40: m.terrain.update(P); m.forest.see_through(P, P + Vector3(0, 0, 0.5)); m.rocks.suit(P)
-			for sans in ([false, true] if q > 0 and m.rocks.get("parois") != null else [false]):
-				if q > 0 and m.rocks.get("parois") != null: var pa = m.rocks.parois; pa.visible = not sans; m.rocks.mats[8].set_shader_parameter("nu", 0.0 if sans else pa.portee[2])
-				for i in 3: await process_frame
-				var t := _u(); for i in n: await process_frame
-				print("COUT q%d %s %.1f tri %d" % [q, k + ("_nues" if sans else ""), (_u() - t) / n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
-	quit()
+	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.opts.quality = int(m.args.get("qualite", "3")) - 1; m._apply_options(); m.menu.close(); m._first_run = false; m.rocks.finish(); m.solids.finish(); m.aisance.coupe(false); if "--nu" in OS.get_cmdline_user_args() and m.rocks.get("parois") != null: m.rocks.parois.regle(0.0); m.rocks.mats[8].set_shader_parameter("nu", 0.0)      # sans les mailles fines
+	var s := "COUT"
+	for v in VUES:
+		var e := Vector3(v[0], 0, v[1]); var t := Vector3(v[2], 0, v[3]); e.y = m.core.height(e.x, e.z) + 3.0; t.y = m.core.height(t.x, t.z) + 2.0; m._depart(e, atan2(t.x - e.x, t.z - e.z)); m._snap_view(); for i in 3: await process_frame
+		m.set_process(false); m.set_physics_process(false); m.camera.look_at_from_position(e, t); m.terrain.update(e); m.rocks.suit(e); RenderingServer.global_shader_parameter_set("g_eye", e); var b := INF
+		for i in 3: await process_frame
+		for i in 9: var t0 := Time.get_ticks_usec(); await process_frame; await RenderingServer.frame_post_draw; b = minf(b, (Time.get_ticks_usec() - t0) / 1000.0)
+		s += " | %s %.1f" % [v[4], b]; m.set_process(true); m.set_physics_process(true)
+	print(s); quit()

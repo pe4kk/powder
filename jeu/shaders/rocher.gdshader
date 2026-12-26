@@ -231,7 +231,7 @@ void fragment() {
 	}
 #endif
 	s = max(max(s, pied), 1.0 - plein);
-	if (s > 0.0) {
+	if (s > 0.02) {
 #ifdef PAROI
 		ns = normalize(mix(ns, normalize(v_lisse), 0.75));
 #elif defined(LEGER)
