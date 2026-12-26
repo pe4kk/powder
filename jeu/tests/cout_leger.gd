@@ -27,6 +27,13 @@ func _essai(g: String, h) -> Callable:
 	if g in ["decor", "parois", "reliefs"]:      # décor du village, relief des parois, relief des façades
 		var n: Node3D = m.rocks.get("parois") if g == "parois" else m.station.get(g); if n == null: return func(): pass
 		n.visible = false; return func(): n.visible = true
+	if g in ["materiel", "tete", "tenue"]:      # le skieur par morceaux : skis, bâtons et chaussures ; casque et masque ; corps habillé
+		var l := []; var bo = m.body; var tete: Array = bo._tete.find_children("*", "MeshInstance3D", true, false) if bo.get("_tete") != null else []
+		for x: MeshInstance3D in bo.find_children("*", "MeshInstance3D", true, false):
+			var sorte := "tete" if x in tete else ("tenue" if x.skin != null else "materiel")
+			if sorte == g and x.visible and not x.name.begins_with("Ombre"): l.append(x)
+		for x in l: x.visible = false
+		return func(): for x in l: x.visible = true
 	if g == "massifs":
 		var l := []; if m.rocks.get("_ombres_pres") != null: l = m.rocks._ombres_pres.filter(func(x): return x.visible); for k in m.rocks._groupes: for x in k: if int(x.get_meta("k", 0)) > 8 and x.visible: l.append(x)
 		for x in l: x.visible = false
