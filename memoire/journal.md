@@ -3,6 +3,10 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Mémoire commune en direct, et plusieurs sessions en même temps
+
+Fil commun `memoire/direct.md` (`memoire/direct.sh dire` et `lire`), montré tout seul pendant le travail par `.claude/hooks/direct.sh` (toutes les trois minutes au plus) et au début de chaque conversation. Outil pour regarder le jeu : `jeu/tests/vues.sh`. Deux sessions séparées ouvertes à sa demande : ciel et nuages, snowboardeurs ; la poudreuse suivra. Vérifié : les deux s'y sont annoncées au démarrage.
+
 ## 2026-12-26 · Gares de télésiège refaites, contact avec la neige
 - **Gares** (`make_gares.py`, `gare.gdshader`) : capot moderne ou auvent en bois selon la remontée, mécanique visible, quais, portillons, filets, matelas, postes et cabanes, bouts de téléski. Collisions, quais et sièges inchangés.
 - **Neige** : bord de piste irrégulier et éclairé par la neige voisine au lieu d'un ruban bleu ; poudre à l'ombre bleutée, plus mauve ; gerbe basse sous la carre sur piste ; ombre de contact sous les skis ; plus de marques de dameuse en labyrinthe aux jonctions (`make_groom.py`) ; presque plus de fenêtres allumées le jour ; petits sapins avec leur ombre.
