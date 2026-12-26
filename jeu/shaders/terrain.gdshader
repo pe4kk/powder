@@ -21,12 +21,10 @@ uniform sampler2D mogul_near : filter_linear, repeat_disable;         // présen
 uniform sampler2D groom : filter_linear, repeat_disable;              // R distance signée à l'axe de piste, G validité
 #ifndef LEGER
 // neige des pistes vue de près (tools/make_piste.py) : deux images qui se répètent, posées selon le sens de la descente, et ce qui se passe à chaque endroit du domaine
-uniform sampler2D piste_traces : filter_linear_mipmap_anisotropic, repeat_enable;      // 20 m : passages de skieurs. RG pente, B neige raclée ou repoussée, A rang du passage
 uniform sampler2D piste_amas : filter_linear_mipmap_anisotropic, repeat_enable;        // 26 m : neige brassée en petits tas. RG pente, B épaisseur
 uniform sampler2D piste_etat : filter_linear, repeat_disable;                          // RG sens de la descente, B fréquentation, A piétiné
 varying vec2 v_sens;
-varying vec4 v_usage;      // tirage, fréquentation, neige brassée, neige dure
-varying float v_glace;
+varying vec2 v_usage;      // tirage, neige brassée
 #endif
 uniform sampler2D core_tint : filter_nearest, repeat_disable;         // une teinte par facette
 uniform float sous_bois = 0.38;       // forêt au loin : ombre que les sapins font sur la neige, là où les ombres portées ne sont plus calculées (Forest.SHADE)
@@ -185,12 +183,8 @@ void vertex() {
 	float bois = ici ? smoothstep(0.6, 4.6, textureLod(woods, core_uv(w.xz), 0.0).r) : 0.0; v_bois = sous_bois * bois * smoothstep(260.0, 900.0, cd) * (0.72 + 0.4 * v_big.x);
 #ifndef LEGER
 	v_couvert = bois * (1.0 - smoothstep(260.0, 900.0, cd));
-	v_sens = vec2(0.0); v_usage = vec4(0.5, 0.0, 0.0, 0.0); vec4 et = ici && cd < 300.0 ? textureLod(piste_etat, core_uv(w.xz), 0.0) : vec4(0.0);
-	if (et.b + et.a > 0.004) {      // jamais deux endroits pareils : raide, la neige est raclée et dure par plaques ; en bas, elle est molle et brassée ; au bord et sur les boulevards tranquilles, le velours reste
-		float g0 = vnoise(w.xz / 27.0 + 3.3), g1 = vnoise(w.xz / 11.0 + 17.0), raide = smoothstep(0.17, 0.42, length(v_nrm.xz) / v_nrm.y + (g0 - 0.5) * 0.12), molle = 1.0 - smoothstep(1300.0, 2050.0, h + 300.0 * g0), ici_ = smoothstep(0.28, 0.72, 0.62 * g0 + 0.38 * g1);
-		v_sens = et.rg * 2.0 - 1.0; v_usage = vec4(g0 + 0.35 * g1, clamp(et.b * (0.22 + 0.95 * ici_ + 0.25 * raide) + 0.75 * et.a, 0.0, 1.0),
-			clamp(et.b * (0.10 + 0.75 * raide + 0.50 * molle) * smoothstep(0.25, 0.75, g1 * 0.7 + g0 * 0.3 + 0.12) + 0.70 * et.a, 0.0, 1.0), et.b * smoothstep(0.35, 0.9, raide) * smoothstep(0.46, 0.66, vnoise(w.xz / vec2(8.0, 11.0) + 50.0)) * (1.0 - et.a));
-	}
+	v_sens = vec2(0.0); v_usage = vec2(0.5, 0.0); vec4 et = ici && cd < 300.0 ? textureLod(piste_etat, core_uv(w.xz), 0.0) : vec4(0.0);
+	if (et.b + et.a > 0.004) { v_sens = et.rg * 2.0 - 1.0; v_usage = vec2(vnoise(w.xz / 27.0 + 3.3) + 0.35 * vnoise(w.xz / 11.0 + 17.0), 0.55 * et.a); }      // piétiné devant les remontées et aux jonctions ; partout ailleurs le damage reste net
 #endif
 	v_ondes = ici && cd < 2000.0 ? cr_ondes(w.xz, cd) : vec3(0.0);
 #ifdef LEGER
@@ -382,26 +376,19 @@ void fragment() {
 	alb *= mix(vec3(1.0), mix(vec3(1.03), vec3(0.74, 0.82, 0.95), bshade), mog * (1.0 - smoothstep(300.0, 420.0, dist)));
 	alb *= 1.0 + (clamp(brel.x * 1.5, -0.17, 0.06) - min(brel.y * 1.0, 0.10)) * vec3(1.2, 1.0, 0.6) * (1.0 - 0.35 * marche);      // aspérités et bords : flancs un peu bleutés, crête claire, à l'ombre aussi
 	if (g_beau < 0.5) alb *= teinte_bord(bd, bq.x, clair);
-	float dame = piste * (1.0 - smoothstep(0.1, 0.4, mog)), glace = 0.0;          // pas de trace de dameuse dans les bosses
+	float dame = piste * (1.0 - smoothstep(0.1, 0.4, mog));          // pas de trace de dameuse dans les bosses
 	vec2 pg = vec2(0.0), dpx = dFdx(p.xz), dpy = dFdy(p.xz);      // pg : pente du relief de la piste (velours, bourrelets, traces, tas)
 	if (dame > 0.01) {
 		vec2 g = texture(groom, core_uv(p.xz)).rg;
 		vec2 fall = normalize(n.xz + vec2(1e-4)), sens = dot(v_sens, v_sens) > 0.01 ? normalize(v_sens) : fall, cote = vec2(sens.y, -sens.x);      // cote : vers où grandit la distance à l'axe
 		float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.25, g.g));
 		float ex = dFdx(across), ey = dFdy(across), fw = abs(ex) + abs(ey); if (dot(cote, dpx) * ex + dot(cote, dpy) * ey < 0.0) cote = -cote;      // axe dessiné vers l'amont sur quelques pistes : sans cela, bourrelet et velours y sont éclairés du mauvais côté
-		// ce que les skieurs ont fait de la neige : couv, le velours est effacé ; rac, neige raclée (-) ou repoussée (+)
-		float couv = 0.0, rac = 0.0, kt = 1.0 - smoothstep(mix(45.0, 90.0, g_beau), mix(120.0, 240.0, g_beau), dist); vec3 am = vec3(0.0);
-		if (kt > 0.0 && v_usage.y + v_usage.z > 0.01) {
-			const mat2 RA = mat2(vec2(0.8480, 0.5299), vec2(-0.5299, 0.8480)); am = textureGrad(piste_amas, RA * p.xz / 26.0, RA * dpx / 26.0, RA * dpy / 26.0).rgb;
-			float br = v_usage.z * kt; pg += ((am.rg * 2.0 - 1.0) * 0.6 * RA) * br * 1.5; couv = br * smoothstep(0.02, 0.35, am.b); rac = br * (am.b * 0.9 - 0.30); glace = v_usage.w * (1.0 - 0.85 * smoothstep(0.0, 0.55, am.b)) * kt;
-			// les passages sont posés selon le sens de la descente, par seizièmes de tour ; le tirage change aussi d'un endroit à l'autre, donc rien ne se répète en rang
-			float se = atan(sens.y, sens.x) * 2.546479 + v_usage.x * 3.0, k0 = floor(se), f = smoothstep(mix(0.46, 0.36, g_beau), mix(0.54, 0.64, g_beau), se - k0), dens = v_usage.y * 1.04;
-			for (float j = 0.0; j < 2.0; j += 1.0) {
-				float po = (j < 0.5 ? 1.0 - f : f) * kt; if (po < 0.01) continue;
-				float a = (k0 + j) * 0.3926991; vec2 d = vec2(cos(a), sin(a)); mat2 ro = mat2(vec2(-d.y, d.x), vec2(d.x, d.y)); vec2 qa = p.xz / 20.0;      // ro * v : écart en travers, puis le long
-				vec4 t = textureGrad(piste_traces, ro * qa + fract(mod(k0 + j, 16.0) * vec2(0.381966, 0.618034)), ro * dpx / 20.0, ro * dpy / 20.0);
-				float vu = (1.0 - smoothstep(dens - 0.05, dens + 0.05, t.a)) * po; pg += ((t.rg * 2.0 - 1.0) * 0.6 * ro) * vu * 1.25; float b = (t.b * 2.0 - 1.0) * vu; rac += b; couv = max(couv, smoothstep(0.05, 0.40, abs(b)));
-			}
+		// neige brassée là où l'on attend et se croise : couv, le velours est effacé ; rac, neige raclée (-) ou repoussée (+). Les traces de skis sont toujours de vraies traces (tracks.gd, memoire_neige.gd) :
+		// des passages dessinés d'avance, répétés tous les 20 m, ne menaient nulle part et couvraient le damage (retirés le 2026-12-26 à sa demande)
+		float couv = 0.0, rac = 0.0; vec3 am = vec3(0.0);
+		if (v_usage.y > 0.01) {
+			float br = v_usage.y * (1.0 - smoothstep(mix(45.0, 90.0, g_beau), mix(120.0, 240.0, g_beau), dist));
+			if (br > 0.0) { const mat2 RA = mat2(vec2(0.8480, 0.5299), vec2(-0.5299, 0.8480)); am = textureGrad(piste_amas, RA * p.xz / 26.0, RA * dpx / 26.0, RA * dpy / 26.0).rgb; pg += ((am.rg * 2.0 - 1.0) * 0.6 * RA) * br * 1.5; couv = br * smoothstep(0.02, 0.35, am.b); rac = br * (am.b * 0.9 - 0.30); }
 		}
 		// velours seulement où la distance à l'axe est régulière : ailleurs (croisements, virages) il faisait des chevrons
 		float cord = 0.0, vel = 0.0;
@@ -419,8 +406,8 @@ void fragment() {
 		float ax = across + (v_usage.x - 0.5) * 0.9, ls = (fract(ax / 5.2) - 0.5) * 5.2, lb = max(0.10, fw * 0.9), eb = exp(-ls * ls / (lb * lb)), seam = eb * reg * (1.0 - 0.8 * couv) * (1.0 - smoothstep(0.4, 1.6, fw)), band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(2.0, 7.0, fw)) * reg;
 		pg += cote * (-2.0 * ls / (lb * lb) * 0.030 * seam * (1.0 - 0.7 * am.b));
 		cord *= reg * (1.0 - couv); vel *= reg * (1.0 - couv); band *= 1.0 - 0.45 * couv;
-		alb *= mix(vec3(1.0), (0.99 - 0.095 * band + 0.02 * seam + (0.060 + 0.015 * g_beau) * cord) * (1.0 + max(rac, 0.0) * 0.07 - max(-rac, 0.0) * vec3(0.13, 0.095, 0.05)) * mix(vec3(1.0), vec3(0.89, 0.935, 0.97), glace), dame);
-		pg = (pg + cote * mix(cord * 0.10, vel * 0.16, g_beau) * max(0.45, smoothstep(0.08, 0.45, g_sun.y))) * dame; glace *= dame;
+		alb *= mix(vec3(1.0), (0.99 - 0.095 * band + 0.02 * seam + (0.060 + 0.015 * g_beau) * cord) * (1.0 + max(rac, 0.0) * 0.07 - max(-rac, 0.0) * vec3(0.13, 0.095, 0.05)), dame);
+		pg = (pg + cote * mix(cord * 0.10, vel * 0.16, g_beau) * max(0.45, smoothstep(0.08, 0.45, g_sun.y))) * dame;
 		if (g_beau < 0.5) { nw = normalize(n - vec3(pg.x, 0.0, pg.y)); alb *= cr_modele(clamp(-dot(pg, normalize(g_sun.xz)) * mix(2.4, 1.2, clair), -1.0, 1.0)); }
 	} else if (g_beau < 0.5) {
 		// neige travaillée par le vent hors piste : crêtes fines couchées dans le même sens, puis grain, de près seulement
@@ -436,7 +423,7 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - p);
 	if (g_beau > 0.5 && !tout_loin) {
 		vec3 nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
-		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE) / max(abs(dot(n0, v)), 0.12); vec2 pe = cr_rase(cr_relief(p.xz, px, piste, v_ondes, creux), dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche) * (1.0 - 0.7 * glace); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
+		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE) / max(abs(dot(n0, v)), 0.12); vec2 pe = cr_rase(cr_relief(p.xz, px, piste, v_ondes, creux), dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
 		nw = normalize(nb - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
 		if (mog > 0.0) alb *= mix(vec3(1.0), vec3(0.80, 0.88, 0.98), bshade * mog);
 		// à l'ombre, la lumière du ciel est la même partout : c'est la teinte seule qui montre le relief, d'où un modelé plus appuyé ; la pente générale compte peu, sinon elle écrase le détail
@@ -512,7 +499,7 @@ void fragment() {
 	if (g_mood.z > 0.5 && in_core && dist < 1800.0) {
 		EMISSION += vec3(1.0, 0.36, 0.07) * alb * 3.2 * texture(glow_map, core_uv(p.xz)).r * (1.0 - 0.75 * v_sunlit);
 	}
-	v_glace = glace * v_soft; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	v_eclat = rock < 0.5 && drift < 0.3 && in_core ? cr_eclats(p, v, nw, dist, mix(60.0, 200.0, g_beau), g_sun, dpx, dpy, CR_ECHELLE) * (1.0 - 0.45 * piste) : vec3(0.0);
 }
 #endif
@@ -526,6 +513,6 @@ void light() {
 	DIFFUSE_LIGHT += l * k * mix(vec3(1.0), vec3(0.86, 0.98, 1.16), v_soft * (1.0 - smoothstep(0.0, 0.5, nl))) / PI;      // la neige diffuse la lumière dans sa masse : le passage à l'ombre est un peu plus doux, et glacé
 	// chemin de lumière sous le soleil, rasants qui s'allument à contre-jour, cristaux
 	float f = 1.0 - max(dot(NORMAL, VIEW), 0.0), ct = max(dot(-VIEW, LIGHT), 0.0), nh = max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0);
-	SPECULAR_LIGHT += mix(l, LIGHT_COLOR * ATTENUATION * v_sunlit, 0.6) * v_soft * (k * (pow(nh, 14.0) * (0.12 + 0.16 * v_glace) * v_sheen + (v_glace > 0.01 ? pow(nh, 90.0) * v_glace * 0.55 : 0.0)) + f * f * ct * ct * ct * 0.26) + l * smoothstep(0.0, 0.15, nl) * v_eclat * 2.6;      // le reflet garde l'or du soleil que la neige, elle, ne prend pas
+	SPECULAR_LIGHT += mix(l, LIGHT_COLOR * ATTENUATION * v_sunlit, 0.6) * v_soft * (k * (pow(nh, 14.0) * 0.12 * v_sheen) + f * f * ct * ct * ct * 0.26) + l * smoothstep(0.0, 0.15, nl) * v_eclat * 2.6;      // le reflet garde l'or du soleil que la neige, elle, ne prend pas
 #endif
 }
