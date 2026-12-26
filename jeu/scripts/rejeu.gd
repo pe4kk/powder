@@ -77,7 +77,7 @@ func note(dt: float) -> void:
 	_h += dt; var p: Vector3 = m.v_pos
 	if _vu != Vector3.INF and p.distance_to(_vu) > 3.0 + m.skier.speed() * dt * 2.0: var ev := _ev.duplicate(); coupe(); _ev = ev      # téléporté : ce qui précède n'a plus de suite
 	_vu = p
-	if _h - _dern >= PAS: _prends()
+	if _h - _dern >= (PAS if not SkierBody.compact else 1.0 / 34.0): _prends()      # Très légère : une trentaine par seconde suffisent, le rejeu passe en douceur de l'une à l'autre
 
 func _prends() -> void:
 	var b: SkierBody = m.body; var s: Skier = m.skier; var f: Image_
