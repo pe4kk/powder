@@ -35,7 +35,8 @@ func suivant(s: int) -> void:
 
 func sort() -> void:
 	if id == 0: return
-	_tete(0); id = 0; m.skier.vel = _elan; m.skier._need_release = true; m.skier._jump_held = false; nom.visible = false; m.look_off = Vector2.ZERO; m._fig_t = 0.0; m._snap_view()
+	_tete(0); id = 0; if m.skier.speed() == 0.0: m.skier.vel = _elan
+	m.skier._need_release = true; m.skier._jump_held = false; nom.visible = false; m.look_off = Vector2.ZERO; m._fig_t = 0.0; m._snap_view()
 
 func _tete(i: int) -> void:            # sa tête et ses bâtons, cachés quand on est dans ses yeux
 	if i == _yeux: return

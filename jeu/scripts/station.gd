@@ -48,6 +48,7 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	var ch = JSON.parse_string(FileAccess.get_file_as_string("res://data/chronos.json")) if FileAccess.file_exists("res://data/chronos.json") else {}
 	_pistes = features["pistes"].filter(func(p): return ch is Dictionary and ch.has(p["name"]))
 	for l in features["lifts"]: _lift(l)
+	for i in lines.size(): lines[i].no = i      # le même numéro chez tout le monde
 	_job2 = WorkerThreadPool.add_task(func(): _near_shapes = _shapes(features["buildings"], 512.0, true), true)      # pendant que les jalons se posent ; attendu par finish_near()
 	_job = WorkerThreadPool.add_task(func(): _far = _shapes(features["farBuildings"], 2048.0, false), true)      # 0,6 s de calcul pur : sur un autre cœur, posé par finish()
 	_marks(features["pistes"]); finish_near(); _life()
@@ -382,7 +383,37 @@ func _doux(l: Dictionary, s: float) -> Vector3:
 ## repère d'un siège : a = balancement d'avant en arrière
 func suspendu(l: Dictionary, s: float, yaw: float, a: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, a), _doux(l, s))
 func place_x(l: Dictionary, n: int) -> float: return (n - (l.places - 1) * 0.5) * 0.52
-func occupe(i: int) -> int: return 0 if i % 5 == 4 else 1 + i % 2
+## passagers du siège i (à l'abscisse s de sa ligne) ; à plusieurs, un siège sur deux part vide, pour qu'un ami trouve une place à côté. Ceux qui étaient déjà en route gardent leur monde
+func occupe(i: int, l := {}, s := 0.0) -> int:
+	var p := plusieurs if l.is_empty() or s <= 0.0 or _t - _depuis >= s / float(l.speed) else not plusieurs
+	var n := 0 if i % 5 == 4 or (p and i % 2 == 0) else 1 + i % 2
+	if n > 0 and not l.is_empty(): for c in portes: if c.vide and c.i == i and is_same(c.l, l): return 0
+	return n
+var plusieurs := false
+var _depuis := -INF              # heure du dernier changement
+func ensemble(on: bool) -> void: if on != plusieurs: plusieurs = on; _depuis = _t
+
+## amis assis (reseau.gd) : chacun sur le siège de même numéro que chez lui, à sa place. Un siège qui en porte un se dessine suspendu, comme le nôtre
+var voisins: Array = []          # {id, c : siège, x : place, part : il s'est levé, la place est rendue}
+var portes: Array = []           # sièges qui portent des amis : {l, i, s, a, v, yaw, T}
+func voisin(id: int, l: Dictionary, i: int, n: int) -> Dictionary:
+	voisin_part(id); var c := {}
+	for q in portes: if q.i == i and is_same(q.l, l): c = q
+	if c.is_empty(): c = {"l": l, "i": i, "s": 0.0, "a": 0.0, "v": 0.0, "yaw": INF, "T": Transform3D(), "vide": false}; portes.append(c); _tient(c, 0.0)
+	if not n in LIBRES[l.places][occupe(i, l, c.s)]: c.vide = true      # il est parti avec un siège encore vide chez lui, pas chez nous : personne sur ses genoux
+	var v := {"id": id, "c": c, "x": place_x(l, n), "part": false}; voisins.append(v); return v
+func voisin_part(id: int) -> void:
+	voisins = voisins.filter(func(v): return v.id != id); portes = portes.filter(func(c): return voisins.any(func(v): return is_same(v.c, c)))
+## la place x du siège i est-elle prise par un ami ? (sans x : y a-t-il un ami sur ce siège ?)
+func prise(l: Dictionary, i: int, x := INF, sauf := 0) -> bool:
+	for v in voisins: if v.c.i == i and not v.part and v.id != sauf and is_same(v.c.l, l) and (x == INF or absf(v.x - x) < 0.3): return true
+	return false
+func _tient(c: Dictionary, dt: float) -> void:
+	c.s = fposmod(_t * c.l.speed + c.i * c.l.len / c.l.n, c.l.len)
+	if not nacelle.is_empty() and nacelle.i == c.i and is_same(nacelle.l, c.l): c.a = nacelle.a; c.v = nacelle.v; c.yaw = nacelle.yaw; c.T = nacelle.T; return      # le même que le nôtre : côte à côte, au millimètre
+	if c.yaw == INF: c.yaw = (c.l.turn[_sur(c.l, c.s)] as Basis).get_euler().y
+	for i in 4: balance(c, dt * 0.25)
+	c.T = suspendu(c.l, c.s, c.yaw, c.a)
 ## abscisse du siège i au plus près de s
 func abscisse(l: Dictionary, i: int, s: float) -> float: var e: float = _tm() * l.speed + i * l.len / l.n - s; return s + fposmod(e + l.len * 0.5, l.len) - l.len * 0.5
 func _tm() -> float: return _t + avance
@@ -400,7 +431,7 @@ func siege_pres(p: Vector3) -> Dictionary:
 		if absf(at - s) > 4.0 or at < 0.0 or at > l.half - 14.0: continue
 		var best := INF; var px := 0.0
 		var deja: float = l.get("pris", {}).get(i, INF)      # quelqu'un de la file s'y est assis (passants.gd)
-		for n in LIBRES[l.places][occupe(i)]: var e := place_x(l, n); if absf(e - x) < absf(best) and absf(e - deja) > 0.3: best = x - e; px = e
+		for n in LIBRES[l.places][occupe(i, l, at)]: var e := place_x(l, n); if absf(e - x) < absf(best) and absf(e - deja) > 0.3 and (voisins.is_empty() or not prise(l, i, e)): best = x - e; px = e
 		var y := p.y - cable(l, at).y - PIEDS.y
 		if absf(best) + absf(y) >= top: continue
 		top = absf(best) + absf(y); out = {"l": l, "i": i, "s": at, "px": px, "x": best, "z": s - at - PIEDS.z, "y": y, "f": r.f, "w": r.w}
@@ -501,15 +532,25 @@ func _outside(b: AABB, planes: Array[Plane]) -> bool:
 		if p.distance_to(b.get_support(-p.normal)) > 0.0: return true
 	return false
 
-## à plusieurs : l'horloge de celui qui invite, pour que les sièges soient au même endroit chez tout le monde. Assis, on la rejoint tout doucement.
-func regler(h: float) -> void:
-	if absf(h - _t) < 0.03: return
-	if absf(h - _t) < 1.5 or not nacelle.is_empty(): _t += clampf(h - _t, -0.04, 0.04); return
-	_t = h
-	for l in lines: l.t = -1.0
+## à plusieurs, tous les sièges marchent à l'heure de celui qui invite. Un petit écart se rattrape en douceur : les sièges vont un peu plus ou un peu moins vite, 10 % au plus, sans jamais sauter.
+## Un grand (on vient d'arriver dans la partie) se règle d'un coup, mais caché derrière le menu ou le plan ; au pire après 20 s, et jamais quand on est assis.
+var _ecart := 0.0                # ce qui reste à rattraper (s)
+var _attente := 0.0
+var cache: Callable              # () -> l'écran cache-t-il les sièges ?
+func regler(h: float) -> void: _ecart = h - _t
+func _accorde(dt: float) -> void:
+	if absf(_ecart) < 0.002: _ecart = 0.0; return
+	if absf(_ecart) > 4.0:
+		_attente += dt
+		if not nacelle.is_empty() or _attente < 20.0 and not (cache.is_valid() and cache.call()): return
+		_t += _ecart; _ecart = 0.0; _attente = 0.0; _depuis = -INF
+		for l in lines: l.t = -1.0
+		return
+	var k := clampf(_ecart * dt * 0.7, -0.1 * dt, 0.1 * dt); _t += k; _ecart -= k
 
 func update(dt: float, cam: Vector3) -> void:
-	_t += dt; var eye := get_viewport().get_camera_3d() if is_inside_tree() else null; var planes: Array[Plane] = eye.get_frustum() if eye != null else [] as Array[Plane]
+	_t += dt; _accorde(dt); for c in portes: _tient(c, dt)
+	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null; var planes: Array[Plane] = eye.get_frustum() if eye != null else [] as Array[Plane]
 	lift_near = 1e9; avance = 0.0; reliefs.suit(cam); decor.suit(cam)
 	if nacelle.get("libre", false): _calme(dt)
 	for l in lines:
@@ -541,6 +582,8 @@ func update(dt: float, cam: Vector3) -> void:
 		var k := cum.bsearch(s) - 1
 		var multi: bool = l.mms.size() > 1; var trie := dc < 260.0 and planes.size() == 6      # déplacée à chaque image : seuls les sièges à l'écran, ou assez près pour y jeter leur ombre, sont dessinés
 		var used := PackedInt32Array(); used.resize(l.mms.size()); var mine: int = nacelle.i if not nacelle.is_empty() and is_same(nacelle.l, l) else -1
+		var amis := {}; for c in portes: if is_same(c.l, l): amis[c.i] = c.T
+		var change := plusieurs or _t - _depuis < 1200.0
 		for i in l.n:
 			while cum[k + 1] < s:
 				k += 1
@@ -548,6 +591,7 @@ func update(dt: float, cam: Vector3) -> void:
 			var p := path[k].lerp(path[k + 1], (s - cum[k]) / maxf(0.001, cum[k + 1] - cum[k]))
 			var tr := Transform3D(turn[k], p)
 			if i == mine: tr = nacelle.T                # le siège du joueur : exactement là où il est assis, balancement compris
+			elif not amis.is_empty() and amis.has(i): tr = amis[i]
 			var v := 0; var d2 := p.distance_squared_to(cam)
 			if trie and d2 > 14400.0 and (planes[2].distance_to(p) > marge or planes[4].distance_to(p) > marge or planes[0].distance_to(p) > marge):
 				s += step
@@ -555,7 +599,7 @@ func update(dt: float, cam: Vector3) -> void:
 				continue
 			if multi:
 				# à la montée : sièges occupés ; à la descente : sièges vides
-				var full: bool = s < l.half and i % 5 != 4
+				var full: bool = s < l.half and i % 5 != 4 and not (change and occupe(i, l, s) == 0)
 				if l.mms.size() == 2: v = int(d2 < close * close * 1.7)      # cabines : simplifiée au loin, détaillée de près
 				elif d2 < close * close: v = (3 + i % 2) if full else 2
 				else: v = 1 if full and d2 < sobre * sobre else 0

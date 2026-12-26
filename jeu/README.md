@@ -41,6 +41,7 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Revenir sur la piste | T | LB |
 | Caméra (proche, large, première personne) | C | Y |
 | Regarder autour | bouger la souris, sans clic (Réglages → Souris) ; la caméra revient seule derrière | stick droit |
+| Revoir son dernier saut | B (Espace ralenti, C autre vue, B ou Échap revenir) | croix haut |
 | Regarder un ami skier | F (← → un autre ami, C la vue, Échap revenir) | |
 | Zoom | molette | |
 | Plan des pistes (clic n'importe où : partir de là) | M | Select |
@@ -54,6 +55,8 @@ En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace ou 
 un 360 demande environ 30 km/h et un saut préparé ; un salto demande un tremplin, une bosse, une rupture de pente, ou une vraie pente à bonne vitesse.
 
 **Se poser** : sur la neige, aucune hauteur n'est perdue d'avance. Plus la chute est haute et le sol plat, plus il faut être droit (salto fini) et dans l'axe (skis dans le sens où l'on va) : environ 48° d'écart permis pour 11 m, 32° pour 20 m, 22° pour 32 m (`DROIT` et `AXE`, `skier.gd`), et l'on y laisse jusqu'à la moitié de son élan. Le message de chute dit ce qui manquait. La roche ne pardonne que 5 m. Touches lâchées en l'air, il finit seul sa rotation, mais plus doucement sur un vrai saut que sur un petit (`_aide`) : lâcher n'importe quand ne suffit pas. Contrôles : `tests/banc.sh plat`, `tests/banc.sh brouillon` (joueur soigné, joueur qui appuie au hasard).
+
+**Revoir son saut** (`rejeu.gd`) : les vingt dernières secondes sont gardées en permanence, B les rejoue avec un second corps ; le nôtre ne bouge pas. Contrôle : `DUREE=400 tests/banc.sh rejeu [corps|camera]`.
 
 **En arrière**, l'allure plafonne 15 % plus bas qu'à l'endroit (`ARRIERE`).
 
@@ -125,6 +128,7 @@ Deux plongeons raides donnent l'élan, avant les premiers sauts et après les ra
 - **Télésièges** : on s'assoit sur un siège qui monte. Le plus simple : grimper sur le **quai de neige** de la gare du bas, s'arrêter sur la ligne rouge face à la montée, le siège suivant cueille le skieur (un toutes les 5 s).
   On peut aussi sauter dessus en route. Il faut être à peu près en face d'une place libre et ne pas arriver trop vite ; sinon le siège passe, sans chute. **Espace** pour descendre quand on veut ; en haut, le skieur se lève et repart tout seul.
   Réglages : `PRISE` et `_assoir` (`skier.gd`), quais : `_quai` (`station.gd`, `QUAIS := false` les retire). Contrôle : `DUREE=900 tests/banc.sh telesiege [quai|prise|montee|saut]` ; images : `tests/telesiege_img.gd`.
+  **À plusieurs**, on peut monter côte à côte sur le même siège : les sièges de tous marchent à l'heure de celui qui invite (`TOP`/`TOC` dans `reseau.gd`, rattrapage de 10 % au plus dans `Station._accorde`), un siège sur deux part vide, une place prise ne l'est qu'une fois. L'ami assis est posé sur notre siège, pas là où le réseau le dit. Contrôle : `DUREE=500 tests/banc.sh siege_deux`.
 - Les points de tout le passage s'additionnent, avec un record.
 - **Ralenti** léger sur les grosses figures (salto, plus d'un tour, ou presque un tour avec un grab), seulement au snowpark. Réglages → « Ralenti au snowpark ».
 
