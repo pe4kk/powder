@@ -57,6 +57,7 @@ func regle(q: int) -> void:
 	portee = PORTEE[q]
 	for m in mats + [_mat]: m.set_shader_parameter("relief", portee)
 	if portee <= 0.0: vide()
+	if _st.decor != null: _st.decor.regle(q)
 
 func vide() -> void:
 	for k in _la: _jette(_la[k])
@@ -252,16 +253,18 @@ class Lot:
 			_boite(x - l, x + l, yb - e, yb, 0.0, 0.80, cb, "")
 			_pt(x - l, ya - e, 0.10, Vector3.DOWN, cb, Vector2(-l, 0.0)); _pt(x + l, ya - e, 0.10, Vector3.DOWN, cb, Vector2(l, 0.0)); _pt(x + l, yb - e, 0.80, Vector3.DOWN, cb, Vector2(l, 0.7)); _pt(x - l, yb - e, 0.80, Vector3.DOWN, cb, Vector2(-l, 0.7)); _indices(Vector3.DOWN)
 
-	## neige accumulée au pied du mur
+	## neige accumulée au pied du mur ; sa hauteur suit le terrain (_tas), pas la façade : elle tourne les coins sans marche ni fente
+	const TAS := [[0.0, 1.0, 0.30], [0.13, 0.86, 0.55], [0.32, 0.55, 0.85], [0.58, 0.24, 0.62], [0.88, 0.06, 0.30], [1.14, -0.10, 0.10]]      # [distance au mur, part de la hauteur, inclinaison de la normale]
+	static func _onde2(p: Vector2) -> float: var i := floori(p.x); var j := floori(p.y); var u := p.x - i; var v := p.y - j; u = u * u * (3.0 - 2.0 * u); v = v * v * (3.0 - 2.0 * v); return lerpf(lerpf(Reliefs.hachi(i, j, 7, 13), Reliefs.hachi(i + 1, j, 7, 13), u), lerpf(Reliefs.hachi(i, j + 1, 7, 13), Reliefs.hachi(i + 1, j + 1, 7, 13), u), v)
 	func _congere(f: Dictionary, xa: float, xb: float) -> void:
 		if fin: return
-		var n := maxi(1, roundi((xb - xa) / 1.5)); var av := []
+		var n := maxi(1, roundi((xb - xa) / 0.8)); var av := []; var o := O + or_
 		for i in n + 1:
-			var x := lerpf(xa, xb, float(i) / n); var h := 0.12 + 0.34 * Reliefs.hachi(roundi(x * 2.0), 0, f.fac, 9); var p := []
-			for e: Array in [[PIED - 0.02, h], [PIED + 0.20, h * 0.62], [PIED + 0.48, h * 0.16], [PIED + 0.75, -0.07]]: p.append(Vector3(x, _sol(x, e[0]) + float(e[1]), e[0]))
+			var x := lerpf(xa, xb, float(i) / n); var m := o + X * x; var w := Vector2(m.x, m.z); var h := 0.10 + 0.50 * smoothstep(0.15, 0.85, _onde2(w * 0.23) * 0.65 + _onde2(w * 0.9) * 0.35); var large := 0.75 + 0.55 * _onde2(w * 0.37 + Vector2(40, 0)); var p := []
+			for e: Array in TAS: var z: float = PIED - 0.02 + float(e[0]) * large; var c := w + Vector2(X.x, X.z) * ((-z * t0 if x < 0.001 else 0.0) + (z * t1 if x > L - 0.001 else 0.0)) + Vector2(Z.x, Z.z) * z; p.append(Vector3(x, st._ground(c.x, c.y) - O.y + h * float(e[1]) + (0.04 * (_onde2(c * 2.1) - 0.5) if e[1] > 0.0 else 0.0), z))
 			if i > 0 and p[0].y > -1.0 and absf(p[0].y - av[0].y) < 1.2 and p[0].y < f.yr:
-				for j in 3:
-					var a: Vector3 = av[j]; var b: Vector3 = p[j]; var c: Vector3 = p[j + 1]; var d: Vector3 = av[j + 1]; var na := (Vector3.UP + Z * float([0.35, 0.65, 0.5, 0.25][j])).normalized(); var nb := (Vector3.UP + Z * float([0.35, 0.65, 0.5, 0.25][j + 1])).normalized(); var ba := Vector3(0, h + 0.2, 0)
+				for j in TAS.size() - 1:
+					var a: Vector3 = av[j]; var b: Vector3 = p[j]; var c: Vector3 = p[j + 1]; var d: Vector3 = av[j + 1]; var na := (Vector3.UP + Z * float(TAS[j][2])).normalized(); var nb := (Vector3.UP + Z * float(TAS[j + 1][2])).normalized(); var ba := Vector3(0, h + 0.2, 0)
 					_pt(a.x, a.y, a.z, na, NEIGE, Vector2.ZERO, ba); _pt(b.x, b.y, b.z, na, NEIGE, Vector2.ZERO, ba); _pt(c.x, c.y, c.z, nb, NEIGE, Vector2.ZERO, ba); _pt(d.x, d.y, d.z, nb, NEIGE, Vector2.ZERO, ba); _indices(Vector3.UP)
 			av = p
 
