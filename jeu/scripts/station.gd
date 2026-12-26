@@ -484,7 +484,7 @@ func regler(h: float) -> void:
 
 func update(dt: float, cam: Vector3) -> void:
 	_t += dt; var eye := get_viewport().get_camera_3d() if is_inside_tree() else null; var planes: Array[Plane] = eye.get_frustum() if eye != null else [] as Array[Plane]
-	lift_near = 1e9; avance = 0.0; reliefs.suit(cam)
+	lift_near = 1e9; avance = 0.0; reliefs.suit(cam); decor.suit(cam)
 	if nacelle.get("libre", false): _calme(dt)
 	for l in lines:
 		var near: Vector3 = cam.clamp(l.box.position, l.box.end)
@@ -551,9 +551,10 @@ func _calme(dt: float) -> void:
 
 # ------------------------------------------------------------------ bâtiments
 func finish_near() -> void:
-	WorkerThreadPool.wait_for_task_completion(_job2); _place(_near_shapes, 512.0, true); _near_shapes = []; reliefs = Reliefs.new(self, _morceaux, _murs[0]); reliefs.mats.assign(_murs); _morceaux = []; add_child(reliefs)
+	WorkerThreadPool.wait_for_task_completion(_job2); _place(_near_shapes, 512.0, true); _near_shapes = []; reliefs = Reliefs.new(self, _morceaux, _murs[0]); reliefs.mats.assign(_murs); _morceaux = []; add_child(reliefs); decor = Decor.new(self); add_child(decor)
 	for q in _stacks: solids.box(Transform3D(Basis(), q), Vector2.ZERO, Vector2(0.55, 0.55), -0.6, 1.95, "Cheminée !", true)
 var reliefs: Reliefs                    # épaisseur des façades proches
+var decor: Decor                        # entrées, vitrines, bancs, balcons habités, cheminées, voitures
 var _morceaux := []                    # façades, bords de toit et balcons à mettre en relief
 var _murs: Array[ShaderMaterial] = []
 var _stacks := PackedVector3Array()      # cheminées des toits où l'on peut se poser
@@ -666,7 +667,7 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 			for q4 in 4:
 				var ca: Vector2 = cp + cc[q4]; var cb: Vector2 = cp + cc[(q4 + 1) % 4]; var nn: Vector2 = (cc[q4] + cc[(q4 + 1) % 4]).normalized()
 				_quad(R, [Vector3(ca.x, cy, ca.y) - o, Vector3(cb.x, cy, cb.y) - o, Vector3(cb.x, cy + 1.7, cb.y) - o, Vector3(ca.x, cy + 1.7, ca.y) - o], Vector3(nn.x, 0, nn.y), [], Color(0.20, 0.15, 0.13))
-			_quad(R, cc.map(func(q5): return Vector3(cp.x + q5.x * 1.25, cy + 1.95, cp.y + q5.y * 1.25) - o), Vector3.UP, [], Color(0.90, 0.93, 0.98))
+			_quad(R, cc.map(func(q5): return Vector3(cp.x + q5.x * 1.25, cy + 1.80, cp.y + q5.y * 1.25) - o), Vector3.UP, [], Color(0.90, 0.93, 0.98))
 		if gable:
 			var far := 400.0; var t2 := Vector2(-axis.y, axis.x)
 			var h1 := PackedVector2Array([c - t2 * far, c + t2 * far, c + t2 * far + axis * far, c - t2 * far + axis * far])

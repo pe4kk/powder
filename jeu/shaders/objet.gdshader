@@ -8,17 +8,27 @@ global uniform vec3 g_mood;
 global uniform float g_beau;          // 1 en qualité Haute
 varying vec3 v_o;
 uniform float ciel = 0.0;      // 1 : loin au-dessus du sol, hors de l'ombre des montagnes
+#define SOL
+varying vec3 v_sol;      // la neige posée (toits, sièges, tables) est du même blanc que le sol
+varying float v_mat;
+global uniform vec3 g_soleil;
 #include "res://shaders/ombre.gdshaderinc"
 void vertex() { v_o = VERTEX; v_tint = INSTANCE_CUSTOM.rgb; if (!IN_SHADOW_PASS) { vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_air = air_objet(w, CAMERA_POSITION_WORLD); v_sunlit = max(ciel, au_soleil(w)); } }
 void fragment() {
 	vec3 c = COLOR.rgb;
 	ALBEDO = (c.r > 0.9 && c.b > 0.9 && c.g < 0.1) ? v_tint : c;
 	if (c.r > 0.9 && c.g > 0.9 && c.b < 0.1) { ALBEDO = vec3(0.75, 0.52, 0.26); EMISSION = vec3(1.0, 0.42, 0.11) * (0.10 + 0.9 * (1.0 - v_sunlit) + 5.0 * g_mood.z); }      // lampe : allumée au crépuscule
+	bool neige = c.b > 0.93 && c.r > 0.83 && c.r < 0.93 && c.g > 0.87; v_sol = vec3(1.0); v_mat = 1.0; if (neige) { ALBEDO = vec3(0.61, 0.665, 0.73); v_sol = g_soleil; }
 	ROUGHNESS = 0.65; SPECULAR = 0.35; FOG = v_air;
 	if (g_beau > 0.5) {      // Haute : le bois a ses planches, les vitres reflètent, la peinture et la neige ne sont plus des aplats
 		vec3 g = abs(cross(dFdx(v_o), dFdy(v_o))); vec2 q = g.y > max(g.x, g.z) ? v_o.xz : (g.x > g.z ? v_o.zy : v_o.xy); vec3 a = ALBEDO;
 		float px = max(fwidth(q.x), fwidth(q.y)), pr = 1.0 - smoothstep(0.02, 0.10, px), mi = 1.0 - smoothstep(0.10, 0.50, px); if (g.x + g.y + g.z <= 0.0) { pr = 0.0; mi = 0.0; }
-		if (c.r > 0.08 && c.r < 0.6 && abs(c.g / c.r - 0.53) < 0.09 && abs(c.b / c.r - 0.29) < 0.09) {
+		if (neige) {      // coussins mous, petites cuvettes, creux bleutés
+			vec3 o = air_noise_d(q * 0.36 + 9.0), w = air_noise_d(q * 1.5), p = mi > 0.0 ? air_noise_d(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * q * 6.5 + 3.0) : vec3(0.5, 0.0, 0.0);
+			float pm = 1.0 - smoothstep(0.35, 1.6, px); if (g.x + g.y + g.z <= 0.0) pm = 0.0; a *= mix(vec3(1.0), vec3(0.84, 0.92, 1.0), clamp(0.95 - o.x * 0.6 - w.x * 0.5 * pm - p.x * 0.25 * mi, 0.0, 1.0));
+			if (g.y > max(g.x, g.z)) { vec2 s = o.yz * 0.10 + w.yz * 0.11 * pm + p.yz * 0.07 * mi + (pr > 0.0 ? air_noise_d(q * 26.0).yz * 0.05 * pr : vec2(0.0)); NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(mat3(MODEL_MATRIX) * vec3(s.x, 0.0, s.y), 0.0)).xyz); }
+			ROUGHNESS = 0.85; SPECULAR = 0.0;
+		} else if (c.r > 0.08 && c.r < 0.6 && abs(c.g / c.r - 0.53) < 0.09 && abs(c.b / c.r - 0.29) < 0.09) {
 			float x = q.x / 0.145, i = floor(x), v = air_hash(vec2(i, 7.0)), f = abs(fract(x) - 0.5);
 			a = mix(a, vec3(dot(a, vec3(0.3, 0.55, 0.15))), 0.28) * mix(1.0, (0.70 + 0.55 * v) * (1.0 - 0.60 * smoothstep(0.42, 0.485, f) * pr), mi);
 			a *= 1.0 + (air_noise(vec2(q.x * 34.0 + v * 50.0, q.y * 1.7)) - 0.5) * 0.45 * pr; a *= 1.0 - 0.22 * mi * smoothstep(0.45, 0.8, air_noise(vec2(q.x * 1.1, q.y * 0.7) + v * 0.6)); ROUGHNESS = 0.85; SPECULAR = 0.2;
@@ -33,7 +43,6 @@ void fragment() {
 				vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float fz = 0.05 + 0.75 * pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 4.0);
 				a = mix(a * (1.0 - 0.10 * smoothstep(0.5, 0.9, air_noise(q * vec2(5.0, 1.3)))), mix(g_haze.rgb * 0.25, mix(g_far.rgb, g_haze.rgb * 0.8, smoothstep(0.0, 0.5, r.y)), smoothstep(-0.15, 0.10, r.y)), fz * mi); ROUGHNESS = 0.32; SPECULAR = 0.5;
 			}
-			if (min(c.r, c.g) > 0.76) a *= mix(vec3(1.0), vec3(0.90, 0.94, 1.0), smoothstep(0.35, 0.75, air_noise(q * 0.8 + 3.0)) * mi);
 		}
 		ALBEDO = a;
 	}
