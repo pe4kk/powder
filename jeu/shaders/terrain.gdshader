@@ -379,12 +379,12 @@ void fragment() {
 		float across = mix(dot(p.xz, vec2(-fall.y, fall.x)), g.r, step(0.25, g.g));
 		float fw = fwidth(across);
 		// ce que les skieurs ont fait de la neige : couv, le velours est effacé ; rac, neige raclée (-) ou repoussée (+)
-		float couv = 0.0, rac = 0.0, kt = 1.0 - smoothstep(90.0, 240.0, dist); vec3 am = vec3(0.0);
+		float couv = 0.0, rac = 0.0, kt = 1.0 - smoothstep(mix(45.0, 90.0, g_beau), mix(120.0, 240.0, g_beau), dist); vec3 am = vec3(0.0);
 		if (kt > 0.0 && v_usage.y + v_usage.z > 0.01) {
 			const mat2 RA = mat2(vec2(0.8480, 0.5299), vec2(-0.5299, 0.8480)); am = textureGrad(piste_amas, RA * p.xz / 26.0, RA * dpx / 26.0, RA * dpy / 26.0).rgb;
 			float br = v_usage.z * kt; pg += ((am.rg * 2.0 - 1.0) * 0.6 * RA) * br * 1.5; couv = br * smoothstep(0.02, 0.35, am.b); rac = br * (am.b * 0.9 - 0.30); glace = v_usage.w * (1.0 - 0.85 * smoothstep(0.0, 0.55, am.b)) * kt;
 			// les passages sont posés selon le sens de la descente, par seizièmes de tour ; le tirage change aussi d'un endroit à l'autre, donc rien ne se répète en rang
-			float se = atan(sens.y, sens.x) * 2.546479 + v_usage.x * 3.0, k0 = floor(se), f = smoothstep(0.36, 0.64, se - k0), dens = v_usage.y * 1.04;
+			float se = atan(sens.y, sens.x) * 2.546479 + v_usage.x * 3.0, k0 = floor(se), f = smoothstep(mix(0.46, 0.36, g_beau), mix(0.54, 0.64, g_beau), se - k0), dens = v_usage.y * 1.04;
 			for (float j = 0.0; j < 2.0; j += 1.0) {
 				float po = (j < 0.5 ? 1.0 - f : f) * kt; if (po < 0.01) continue;
 				float a = (k0 + j) * 0.3926991; vec2 d = vec2(cos(a), sin(a)); mat2 ro = mat2(vec2(-d.y, d.x), vec2(d.x, d.y)); vec2 qa = p.xz / 20.0;      // ro * v : écart en travers, puis le long
