@@ -17,10 +17,13 @@ const LONG := 2.6                      # écart entre deux points, en ligne droi
 const VOIR := 420.0
 const ALLEE := 8.0                     # sur piste : largeur d'une allée (m), et passages gardés dans chacune
 const PASSES := 2
+const DOUX := 0.75                     # force des passages d'avance
 const LAME := 64.0                     # côté d'un morceau de sillons
 const DOSSIER := "user://neige/"
+const PASSAGES := "res://data/passages.bin"      # quelques descentes entières sur chaque piste, reliées entre elles (tools/make_passages.py) : elles étaient là avant nous
 static var coupe := false              # essais automatiques : rien n'est lu ni gardé
 
+var _livre: FileAccess
 var actif := true                      # lit et garde sur le disque
 var partage := true                    # Réglages → « Traces partagées »
 var dense := 1.0                       # part des passages montrés (qualité)
@@ -131,6 +134,15 @@ func _lis(s: int) -> Dictionary:
 		for b in passages(FileAccess.get_file_as_bytes(f)): if not e.ids.has(b.decode_u32(0)): e.p.append(b); e.ids[b.decode_u32(0)] = true; e.taille += b.size()
 	return e
 
+## les passages d'avance d'un secteur : lus au moment de les dessiner, jamais gardés ni partagés
+func _avance(s: int) -> Array:
+	if dense < 0.5: return []
+	if _livre == null: _livre = FileAccess.open(PASSAGES, FileAccess.READ)
+	if _livre == null: return []
+	_livre.seek(s * 12); var ou := _livre.get_32(); var n := _livre.get_32(); var brut := _livre.get_32()
+	if n == 0: return []
+	_livre.seek(ou); return passages(_livre.get_buffer(n).decompress(brut, FileAccess.COMPRESSION_DEFLATE))
+
 ## un secteur à la fois, sauf en quittant : jamais d'à-coup
 func garde(tout := false) -> void:
 	if not actif: return
@@ -169,7 +181,7 @@ func _cherche(p: Vector2) -> void:
 	for j in range(-2, 3): for i in range(-2, 3): var s := secteur(p.x + i * COTE, p.y + j * COTE); if s >= 0 and _loin(s, p) < VOIR and (not _vus.has(s) or _vus[s].get("vieux", false)): l.append(s)
 	l.sort_custom(func(a, b): return _loin(a, p) < _loin(b, p))
 	for s in l:      # les secteurs où personne n'est passé ne coûtent rien
-		if _lis(s).p.is_empty() and not _vus.has(s): _vus[s] = {"n": [], "sil": []}
+		if _lis(s).p.is_empty() and _avance(s).is_empty() and not _vus.has(s): _vus[s] = {"n": [], "sil": []}
 		else: _lance(s); return
 
 func _lance(s: int) -> void:
@@ -179,6 +191,8 @@ func _lance(s: int) -> void:
 		if ami_depuis > 0 and b.decode_u32(4) >= ami_depuis: continue
 		l.append([b, not _fraiche.has(id), not _fraiche.has(id) or _fraiche[id] < mini_id])      # à dessiner sur piste ; en poudreuse : la mémoire du jour (wake.gd) est courte
 	if dense < 1.0: l = l.slice(int(l.size() * (1.0 - dense)))
+	var base := _avance(s).map(func(b): return [b, true, false, true]); if dense < 0.9: base = base.filter(func(e): return e[0].decode_u32(0) % 2 == 0)
+	l = base + l
 	if l.is_empty(): _pret = {"s": s, "l": []}; _montre(); return
 	_pret = {"s": s}; _tache = WorkerThreadPool.add_task(_calcule.bind(_pret, l, _core), false, "traces")
 
@@ -190,8 +204,8 @@ static func _calcule(o: Dictionary, l: Array, core: HeightField) -> void:
 	for z in range(l.size() - 1, -1, -1):
 		var b: PackedByteArray = l[z][0]; var n := b.decode_u16(8); var bords := []; var avant := {}; var cases := {}
 		# sur piste, la dameuse passe : il ne reste que les PASSES derniers passages d'une même allée. Un passage est montré en entier ou pas du tout : une trace ne commence ni ne finit au milieu de la neige
-		var allees := {}; var sur := 0; var plein := 0
-		for i in n:
+		var allees := {}; var sur := 0; var plein := 0; var avance: bool = l[z].size() > 3
+		for i in 0 if avance else n:
 			var k := TETE + i * PT; if b[k + 9] > 60: continue
 			var c := int(b.decode_u16(k + 2) * ech / ALLEE) * cotd + int(b.decode_u16(k) * ech / ALLEE); allees[c] = true; sur += 1; plein += int(dame[c] >= PASSES)
 		var efface := plein > sur * 0.34
@@ -201,6 +215,7 @@ static func _calcule(o: Dictionary, l: Array, core: HeightField) -> void:
 			var c := int((p.y - a.y) * 2.0) * cote + int((p.x - a.x) * 2.0); c = clampi(c, 0, foule.size() - 1); var deja := foule[c]; cases[c] = true
 			var force: float = [1.0, 0.85, 0.65, 0.5, 0.35, 0.22, 0.12][mini(deja, 6)] * (0.85 + 0.6 * deep) if deja < 7 else 0.0
 			if deep < 0.24: force = 0.0 if efface else 0.85
+			if avance: force = DOUX * (1.0 - smoothstep(0.05, 0.4, core.bumpy(p.x, p.y)))      # un peu effacée ; dans les bosses, rien
 			var neuf := []
 			for w in 2:
 				var m: Vector2 = p + x * e[w]; var y0 := m - x * la; var y1 := m + x * la
