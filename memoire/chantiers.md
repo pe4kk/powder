@@ -8,5 +8,7 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
 | 2026-12-24 | Progression : premier secteur et première légende | à définir (`monde.gd`, `chrono.gd`, `crowd.gd`, `menu.gd`) | accepté, prochain grand chantier |
 | 2026-12-26 | Très légère encore plus fluide (PC de son ami, sans carte graphique) | `aisance.gd`, `station.gd`, `skier_body.gd`, `ski_wear.gdshader`, `main.gd` | petite carte livrée, suite en cours |
-| 2026-12-26 | Gares de télésiège plus réalistes | `station.gd`, `tools/make_station.py`, `models/` (binaire) | fini et contrôlé, images envoyées, attend son accord ; sur la branche `claude/friendly-johnson-vmutxm`, pas sur `main` |
-| 2026-12-26 | Contact et neige vivante (bord de piste, gerbe, dameuse, ombre sous les skis) | `terrain.gdshader`, `jet.gdshader`, `nuage.gdshader`, `main.gd`, `skier_body.gd`, `parc.gdshader`, `facade.gdshaderinc`, `data/groom.f16` (binaire) | fini et contrôlé, images envoyées, attend son accord ; même branche que les gares |
+| 2026-12-26 | Skieur encore plus réaliste et détaillé | `skier_body.gd`, `ski_wear.gdshader`, `vivant.gd`, `models/` du skieur (binaire) | sous-agent, images à montrer avant livraison |
+| 2026-12-26 | Neige des pistes plus détaillée | `terrain.gdshader`, `cristal.gdshaderinc`, `tracks.gd` | sous-agent, images à montrer avant livraison |
+| 2026-12-26 | Rochers et parois sans « papier découpé » | `rocks.gd`, `roche*.gdshader*`, `tools/make_roches.py`, `data/cliffs*.bin` et `models/` des roches (binaires) | sous-agent, images à montrer avant livraison |
+| 2026-12-26 | Critiques : idées à ajouter, chasse aux bugs, défauts en mouvement | rien dans `jeu/` (rapports), sauf corrections de bugs simples | sous-agents |

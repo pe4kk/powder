@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Gares de télésiège refaites, contact avec la neige
+- **Gares** (`make_gares.py`, `gare.gdshader`) : capot moderne ou auvent en bois selon la remontée, mécanique visible, quais, portillons, filets, matelas, postes et cabanes, bouts de téléski. Collisions, quais et sièges inchangés.
+- **Neige** : bord de piste irrégulier et éclairé par la neige voisine au lieu d'un ruban bleu ; poudre à l'ombre bleutée, plus mauve ; gerbe basse sous la carre sur piste ; ombre de contact sous les skis ; plus de marques de dameuse en labyrinthe aux jonctions (`make_groom.py`) ; presque plus de fenêtres allumées le jour ; petits sapins avec leur ombre.
+- Accepté sur images. Coût, rendu logiciel : Très légère pas plus chère ; Haute +7 à +8 % à 12 m d'une gare (but de 5 % pas atteint), 0 à 95 m ; neige dans le bruit (−4 à +1 %).
+- Vérifié : `telesiege`, `toits`, `masquage` 0 faute, `etats`, `menu`, `amis`, `empreintes`, `arrivees` 0 défaut, `departs` comme avant. Vu en images fixes seulement, jamais sur une vraie carte graphique.
+- Reste : sièges qui coupent tout droit sous le capot et mordent sur le poste (déjà avant) ; gare du téléphérique ; liste des vieux télésièges à vérifier ; neige des sapins de tout près (un réglage de couleur ne suffit pas).
+
 ## 2026-12-26 · Bosses jusqu'au bord, grosses bosses à Tuffes, touche E en haut du télésiège, petite carte dix fois moins chère
 - **Bosses** (`make_asperites.py`) : un second passage prolonge les champs jusqu'au bord des 14 pistes à bosses, 1 546 bosses de plus ; entre 2 et 4 m du bord, la neige bosselée passe de 37 à 85 % à Clair Blanc, de 50 à 97 % à Tuffes, de 65 à 95 % à Bois de l'Ours. Tuffes : bosses de 1,15 m au lieu de 66 cm (99 % sous 1,14 m).
 - **Touche E** (`_arrivee`) : on arrive à 16-20 m du sommet du câble, là où la neige descend ; avant, jusqu'à 88 m (Droset), 81 m (Mont-Blanc). Transarc I et II : 37 et 43 m, le terrain n'offre rien de plus près. Les départs de chrono ne changent pas.
