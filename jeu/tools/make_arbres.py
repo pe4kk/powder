@@ -273,7 +273,7 @@ def nu(E,niv,seed,large,neige):
     morts(M,E,axe,seed,niv,.8,1.9,4,1.0); return M
 def modeles():
     global NEIGES; NEIGES=neiges(); E=contours(); out=open(J+'/data/arbres.bin','wb')
-    for nom,f in (('épicéa',lambda n:sapin(E,n,3,2.75,6,27,.045,.50,.60)),('épicéa chargé',lambda n:sapin(E,n,11,2.45,6,28,.03,.62,.86)),('pin cembro',lambda n:pin(E,n,7,2.75,.55)),('mélèze',lambda n:nu(E,n,9,2.9,.72))):
+    for nom,f in (('épicéa',lambda n:sapin(E,n,3,2.75,6,27,.045,.50,.60)),('épicéa chargé',lambda n:sapin(E,n,11,2.45,6,28,.03,.62,.86)),('pin cembro',lambda n:pin(E,n,7,2.75,.55)),('mélèze',lambda n:nu(E,n,9,2.9,.42))):
         t=[]
         for n in range(4):
             M=f(n); P,N,U,C=(np.array(q,np.float32) for q in (M.P,M.N,M.U,M.C)); s=1/(H*.58); P=np.stack([P[:,0]*s,P[:,2]/H,-P[:,1]*s],1); N=np.stack([N[:,0],N[:,2],-N[:,1]],1); I=np.array(M.I,np.int32); t.append(f'{NOMS[n]} {len(I)//3}'); assert P[:,1].max()<1.08 and np.abs(P[:,[0,2]]).max()<.56,(nom,n,P.max(0),np.abs(P).max(0))
