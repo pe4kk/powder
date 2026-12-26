@@ -3,6 +3,18 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Quelques traces sur les pistes, qui vont quelque part
+
+- Une à quatre descentes par piste (355 en tout, 519 km), chacune du haut en bas, avec le style d'un skieur : grands virages, moyens ou petits. Aux croisements, elles sortent des traces de l'autre piste ou les rejoignent (toutes les arrivées, 184 départs sur 195). Discrètes, le damage reste devant ; rien dans les bosses.
+- Fichier de 3,3 Mo, lu secteur par secteur : 0,3 ms au pire. Contrôles `memoire` et `traces` : 0 défaut. Coût à l'image pas mesuré ; rien vu en Très légère.
+
+## 2026-12-26 · Pistes : le damage revient ; tremplin remonté dans la pente ; test détaillé
+
+- **Traces sur les pistes** (« pas cohérentes du tout, overwhelming ») : les passages dessinés d'avance, répétés tous les 20 m, sont retirés. Restent le damage, bien net, et les vraies traces. Celles des parties d'avant ne s'entassent plus sur les pistes : deux passages par allée, montrés en entier. La poudreuse garde tout. Vu en images avant/après à Belvédère. Un peu moins de travail pour la carte graphique.
+- **Tremplin du Kilomètre Lancé** : remonté au milieu de la pente, au centre de la piste, 2,2 m de haut. De 60 à 130 km/h, 40 à 140 m de vol, retombée dans une pente de 24 à 32° ; à 170 km/h, 130 à 180 m, encore 18 à 25°. Toujours debout, tout droit.
+- **Test détaillé** : bouton sous le résultat de « Tester la fluidité » ; une minute et demie, dit ce que coûte chaque partie de l'image. Déroulement vérifié sans carte graphique, jamais avec une vraie.
+- **Fluidité mesurée par lui après le grand lot** : 127 à 195 images/s en Haute, but de 120 tenu.
+
 ## 2026-12-26 · Coût du grand lot en Haute, remesuré
 
 - Outil seulement, le jeu ne change pas : `tests/cout_leger.gd --peinture` ne compte que le dessin, sans les recompilations du rendu logiciel.

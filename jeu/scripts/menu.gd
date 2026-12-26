@@ -151,8 +151,8 @@ func open(p: String, data := {}) -> void:
 			label("Pseudo", 92, Color.WHITE, bold); _gap(26); var e := _saisie("Affiché au-dessus de toi, sur le plan et avec tes figures, chez tes amis", "nom", "Skieur", 16, "pris"); _gap(40); button("Au hasard", "").pressed.connect(func(): opts.nom = au_hasard(); e.text = opts.nom; ecrire(OPTS, opts))
 			button("Retour", "back"); (func(): if is_instance_valid(e) and e.is_inside_tree(): e.grab_focus(); e.caret_column = e.text.length()).call_deferred()
 		"bench":
-			result = data.get("text", ""); label("Fluidité", 92, Color.WHITE, bold); _gap(14); label(result, 28, Color(1, 1, 1, 0.92)); _gap(26)
-			first = button("Copier le résultat", "copy"); first.pressed.connect(func(): first.text = "Copié"); button("Refaire le test", "bench"); button("Retour", "back")
+			result = data.get("text", ""); label("Fluidité", 92, Color.WHITE, bold); _gap(14); label(result, 28, Color(1, 1, 1, 0.92)); _gap(14)
+			first = button("Copier le résultat", "copy"); first.pressed.connect(func(): first.text = "Copié"); button("Test détaillé (une minute et demie)", "loupe"); button("Refaire le test", "bench"); button("Retour", "back")
 	if first: (func(): if is_instance_valid(first) and first.is_inside_tree(): first.grab_focus()).call_deferred()
 
 func _titre(t: String) -> void: label(t, 46, Color.WHITE, bold)

@@ -1628,7 +1628,10 @@ func _menu(id: String) -> void:
 		"regarder": _regarder()
 		"pseudo": menu.open(id)
 		"code": DisplayServer.clipboard_set(reseau.code if reseau.code != "" else reseau.code_maison)
-		"bench": slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0; bench.start()
+		"bench", "loupe":
+			slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0
+			if id == "loupe": bench.detail(self)
+			else: bench.start()
 		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
 		"back": menu.open("options") if menu.page in ["bench", "image", "pseudo"] else menu.open("carnet") if menu.page in ["figures", "exploits"] else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
 		"apply": _apply_options()
