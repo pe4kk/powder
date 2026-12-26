@@ -82,6 +82,9 @@ func _initialize() -> void:
 		m.aisance.coupe(true); m._depart(Vector3(p[1], 0, p[2]), cap); s.vel = Vector3(sin(cap), 0, cos(cap)) * (0.0 if p[4] == "arret" else 13.0); m._snap_view(); scr.clear(); var t0 := 0.0; var r := []
 		im.clear()
 		for i in 45 + n:
+			if i == 45 - pre - 1:      # décor et façades des environs, construits en tâche de fond après une téléportation : finis avant de compter, sinon ils faussent la mesure ; leur durée est dite à part
+				var c0 := _used(); for q in ["reliefs", "decor"]: var o: Node3D = m.station.get(q); if o != null and o.has_method("maintenant"): o.maintenant(m.camera.global_position)
+				print("COUT fond %s : %.0f ms de calcul" % [p[0], _used() - c0])
 			if i == 45 - pre: m.aisance.coupe(false)
 			if i == 45: await RenderingServer.frame_post_draw; t0 = _used(); scr.clear()
 			var t := i / 30.0; var err := wrapf(s.yaw - cap, -PI, PI); var st := clampf((err - (0.6 * sin(t * TAU / 2.8) if p[4] == "virages" else 0.0)) * 1.8, -0.9, 0.9) if p[4] != "arret" else 0.0
