@@ -38,19 +38,20 @@ func _corps() -> void:
 				if cas == "chute" and saute >= 0 and i == saute + 12: s._crash("Sapin !", s.vel)
 				if saute >= 0 and s.grounded and s.crash_t <= 0.0 and fini > 900: fini = i + 50
 			await process_frame
-			vrai.append([m.rejeu._h, _points(m.body)])
+			vrai.append([m.rejeu._h, _points(m.body), m.body.viv.expire])
 			if i >= fini or cas in ["rien", "piste"] and i > 200: break
 		for q in ["jump", "brake", "left"]: Input.action_release(q)
-		await process_frame; vrai.append([m.rejeu._h, _points(m.body)])
+		await process_frame; vrai.append([m.rejeu._h, _points(m.body), m.body.viv.expire])
 		var avant := _tout(); var r: Rejeu = m.rejeu; var t0 := Time.get_ticks_usec(); Input.action_press("revoir"); await process_frame; Input.action_release("revoir"); var pret := (Time.get_ticks_usec() - t0) / 1000.0
 		if not r.on(): ok(false, cas + " : le rejeu ne s'ouvre pas"); continue
-		var pire := 0.0; var n := 0; var ici := r.t
+		var pire := 0.0; var n := 0; var buee := 0.0; var ici := r.t
 		for e in vrai:
 			if e[0] < r.debut or e[0] > r.fin + 0.001: continue
-			r.pose(e[0]); var p := _points(r.acteur); n += 1
+			r.pose(e[0]); var p := _points(r.acteur); n += 1; buee = maxf(buee, absf(r.acteur.viv.expire - e[2]))
 			for j in p.size(): pire = maxf(pire, p[j].distance_to(e[1][j]))
 		r.pose(ici); ok(pire < 0.003 and n > 60, "%s : %d images rejouées, écart au plus %.2f mm ; %.1f s, dont le saut ; prêt en %d ms" % [cas, n, pire * 1000.0, r.fin - r.debut, pret])
 		ok(r.fin - r.debut <= Rejeu.DUREE + 0.01 and (saute < 0 or range(r._nb).any(func(q): return r._im(q).fort and r._im(q).t >= r.debut)), cas + " : dix secondes au plus, le saut dedans")
+		ok(buee < 0.01, cas + " : même respiration, écart au plus %.3f" % buee); var souffle := 0
 		var g := 0; var vues := 0; var hors := 0; var tours := 0
 		while r.on() and tours < 2400:
 			tours += 1
@@ -59,8 +60,9 @@ func _corps() -> void:
 			if tours == 130: Input.action_press("jump")
 			await process_frame; Input.action_release("camera"); Input.action_release("jump")
 			if not r.on(): break
-			g += int(r.gene(m.camera.position) != ""); var q: Vector3 = m.camera.global_transform.affine_inverse() * r.centre; hors += int(q.z > -1.0 or absf(q.y / q.z) > 0.36 or absf(q.x / q.z) > 0.64)
+			souffle += int(m.buee.visible); g += int(r.gene(m.camera.position) != ""); var q: Vector3 = m.camera.global_transform.affine_inverse() * r.centre; hors += int(q.z > -1.0 or absf(q.y / q.z) > 0.36 or absf(q.x / q.z) > 0.64)
 		ok(g == 0 and hors == 0 and tours < 2400, "%s : %d images filmées, trois vues, ralenti : caméra gênée %d, skieur hors cadre %d" % [cas, tours, g, hors])
+		if cas == "rien": ok(souffle > 0, "rien : son souffle se voit dans le rejeu (%d images)" % souffle)
 		m.set_process(false); var apres := _tout(); var faux := avant.keys().filter(func(c): return str(avant[c]) != str(apres[c])); ok(faux.is_empty() and m.camera.global_transform == avant.cam, cas + " : retour exactement où l'on était " + str(faux)); m.set_process(true)
 		await process_frame; ok(s.pos.distance_to(avant.pos) < 0.3 + (avant.vel as Vector3).length() * 0.05 and m.ui.visible and m.body.visible and not r.acteur.visible, cas + " : la glisse reprend"); await process_frame
 		t0 = Time.get_ticks_usec(); for i in 200: r._prends()

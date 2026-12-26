@@ -48,6 +48,7 @@ static func _contact() -> ImageTexture:
 func tissu(fin: bool) -> void:
 	for d in _contacts: d.visible = fin
 	var change := _fin != fin; _fin = fin
+	for mi in meshes: if mi.name == "Pantalon": mi.lod_bias = 1.0 if fin else 0.6      # le nouveau modèle garde deux fois plus de triangles au même éloignement : pas en Légère ni en Très légère
 	for nm in _wear: if _wear[nm].shader != _tissu(): _wear[nm].shader = _tissu()
 	if change or _pieces[0].mesh != _maille("Ski"): _materiel()
 	casque(porte)
