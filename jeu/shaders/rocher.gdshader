@@ -68,14 +68,14 @@ void vertex() {
 		v_w = o + f * VERTEX; float h = ro_h(v_w.xz), ecart = ro_affiche(v_w.xz, h) - h; const float e = 6.0; v_ecart = ecart; v_corr = ecart; v_teinte = 0.5; v_bord = vec3(1.0);
 		v_lisse = normalize(vec3(h - ro_h(v_w.xz + vec2(e, 0.0)), e, h - ro_h(v_w.xz + vec2(0.0, e))));
 		// d'une finesse à l'autre, chaque point glisse vers le milieu de ses deux voisins que la suivante garde : ni saut, ni jour entre deux carreaux
-		vec3 ou; float w; float d = distance(v_w, g_eye), t = smoothstep(mix(plage.y, plage.x, 0.55), plage.y - 11.0, d), y = pa_relief(v_w, v_lisse, pa_bord(v_w.xz), tuile_lod, ou, w); v_lit = ou; v_sur.x = w;
-		if (maillon > 0.5) { y *= 1.0 - t; v_sur.y = 1.0 - t; }
-		else { v_sur.y = 1.0; if (t > 0.0 && UV != vec2(0.0)) { vec3 k, u = f * vec3(UV, -UV.x - UV.y); float l; y = mix(y, 0.5 * (pa_relief(v_w + u, v_lisse, pa_bord(v_w.xz + u.xz), tuile_lod, k, l) + pa_relief(v_w - u, v_lisse, pa_bord(v_w.xz - u.xz), tuile_lod, k, l)), t); } }
-		v_w.y += ecart + y; v_ecart += y; vec3 q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; float l = length(q); VERTEX = q; NORMAL = mat3(VIEW_MATRIX) * v_lisse;
+		vec3 ou; float w; float d = distance(v_w, g_eye), t = smoothstep(mix(plage.y, plage.x, 0.55), plage.y - 11.0, d), y = pa_relief(v_w, v_lisse, pa_bord(v_w.xz), h, tuile_lod, ou, w); v_lit = ou; v_sur.x = w;
+		if (maillon > 0.5) { y = mix(y, pa_loin(v_lisse), t); v_sur.y = 1.0 - t; }
+		else { v_sur.y = 1.0; if (t > 0.0 && UV != vec2(0.0)) { vec3 k, u = f * vec3(UV, -UV.x - UV.y); float l; y = mix(y, 0.5 * (pa_relief(v_w + u, v_lisse, pa_bord(v_w.xz + u.xz), h, tuile_lod, k, l) + pa_relief(v_w - u, v_lisse, pa_bord(v_w.xz - u.xz), h, tuile_lod, k, l)), t); } }
+		v_w += v_lisse * y; v_w.y += ecart; vec3 q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; float l = length(q); VERTEX = q; NORMAL = mat3(VIEW_MATRIX) * v_lisse;
 		vec4 a = PROJECTION_MATRIX * vec4(q, 1.0), b = PROJECTION_MATRIX * vec4(q * (1.0 - clamp((l - 50.0) * 0.008, 0.0, 1.6) / l), 1.0); POSITION = vec4(a.xy, b.z / b.w * a.w, a.w); o = v_w;
 	}
 #elif defined(PAROI)
-	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float h = ro_h(v_w.xz), ecart = ro_affiche(v_w.xz, h) - h; v_ecart = ecart; v_w.y += ecart; VERTEX.y += ecart; o = v_w;
+	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 v_brut = v_w; float h = ro_h(v_w.xz), ecart = ro_affiche(v_w.xz, h) - h; v_ecart = ecart; v_w.y += ecart; VERTEX.y += ecart; o = v_w;
 	v_bord = CUSTOM0.a > 0.5 ? CUSTOM0.rgb : vec3(1.0); v_teinte = fract(dot(NORMAL, vec3(37.1, 91.7, 53.3)));
 	const float e = 6.0;
 #ifdef LEGER
@@ -87,8 +87,9 @@ void vertex() {
 	vec3 q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; float l = length(q); vec4 a = PROJECTION_MATRIX * vec4(q, 1.0), b = PROJECTION_MATRIX * vec4(q * (1.0 - clamp((l - 50.0) * 0.008, 0.0, 1.6) / l), 1.0);
 	POSITION = IN_SHADOW_PASS ? a : vec4(a.xy, b.z / b.w * a.w, a.w);
 #ifdef BANCS
-	vec3 ou; float w; pa_relief(v_w - vec3(0.0, ecart, 0.0), v_lisse, 9.0, 3.0, ou, w); v_lit = ou; v_sur = vec2(w, 0.0);
-	if (nu > 0.0 && distance((MODEL_MATRIX * vec4(VERTEX - vec3(0.0, ecart, 0.0) + CUSTOM1.xyz, 1.0)).xyz, g_eye) < nu) POSITION = vec4(2.0, 2.0, 2.0, 1.0);      // un carreau le dessine
+	vec3 ou; float w; pa_relief(v_w - vec3(0.0, ecart, 0.0), v_lisse, 9.0, -1e4, 4.0, ou, w); v_lit = ou; v_sur = vec2(w, 0.0);
+	{ vec3 av = v_lisse * pa_loin(v_lisse); v_w += av; VERTEX += av; o = v_w; q = (VIEW_MATRIX * vec4(v_w, 1.0)).xyz; l = length(q); a = PROJECTION_MATRIX * vec4(q, 1.0); b = PROJECTION_MATRIX * vec4(q * (1.0 - clamp((l - 50.0) * 0.008, 0.0, 1.6) / l), 1.0); POSITION = IN_SHADOW_PASS ? a : vec4(a.xy, b.z / b.w * a.w, a.w); }
+	if (nu > 0.0 && distance(v_brut + CUSTOM1.xyz, g_eye) < nu) POSITION = vec4(2.0, 2.0, 2.0, 1.0);      // un carreau le dessine
 #endif
 #else
 	float r = length(MODEL_MATRIX[1].xyz), d = distance(o, g_eye); bool vu = d >= plage.x * 0.85 && d < plage.y * 1.15;
@@ -128,7 +129,7 @@ void fragment() {
 #ifdef PAROI
 	float ao = 1.0, s = 0.0, plein = 1.0;
 #ifdef CARREAU
-	n = normalize(cross(dFdx(v_w), dFdy(v_w))); n *= sign(dot(n, vue));      // la cassure franche des mailles fines
+	n = cross(dFdx(VERTEX), dFdy(VERTEX)); n = normalize((INV_VIEW_MATRIX * vec4(n * sign(dot(n, VIEW)), 0.0)).xyz);      // la cassure franche des mailles fines ; vue de l'œil : loin de l'origine du monde, v_w est trop grossier et la neige grésille
 #endif
 	n = normalize(mix(n, normalize(v_lisse), LISSE)); nr = n;
 #else
@@ -162,12 +163,12 @@ void fragment() {
 	float t2 = dist < 60.0 ? air_noise(q0.xz * 6.5 + q0.y * 3.0) : 0.5;
 #ifdef PAROI
 	// la neige mord sur les bords libres, inégalement ; on ne voit plus les triangles
-	vec3 lit = pa_lit(v_lit, v_sur.x, max(0.0, log2(max(fwidth(v_lit.z), 0.5 * fwidth(v_lit.x + v_lit.y)) * 256.0 + 1e-6) - 0.7));
-	float b1 = pa_bord(v_w.xz), f1 = max(0.10, fwidth(b1)), pied = 0.0; if (b1 < 7.5) { float a = -0.25 + 7.0 * lit.g * lit.g * mix(0.55, 1.0, smoothstep(0.25, 0.60, nm.y)) + 0.4 * t2; pied = (1.0 - smoothstep(a - f1, a + f1, b1)) * (1.0 - v_sur.y); }
+	vec3 lit = pa_lit(v_lit, v_sur.x, max(0.0, log2(max(fwidth(v_lit.z), 0.5 * fwidth(v_lit.x + v_lit.y)) * 512.0 + 1e-6) - 0.7));
+	float b1 = pa_bord(v_w.xz), f1 = max(0.10, fwidth(b1)), pied = 0.0; if (b1 < 7.5) { float a = -0.25 + (7.0 * lit.g * lit.g + 0.4 * t2) * nm.y * nm.y; pied = (1.0 - smoothstep(a - f1, a + f1, b1)) * (1.0 - v_sur.y); }
 #ifdef CARREAU
 	float haut = v_w.y - ro_h(v_w.xz) - v_corr, flou = max(0.04, fwidth(haut)), large = 0.05 + 0.30 * t2 * lit.g; pied = max(pied, 1.0 - smoothstep(large - flou, large + flou, haut));
-	ao = mix(1.0, clamp(0.15 + 1.5 * lit.b, 0.0, 1.25), v_sur.y);
 #endif
+	ao = clamp(0.15 + 1.5 * lit.b, 0.0, 1.25);
 #else
 	if (v_ta.z > 0.0 && haut < v_ta.z * 0.45) haut -= v_ta.z * ta_haut((v_w.xz - v_ta.xy) / v_r);
 	float flou = max(0.03, fwidth(haut)), large = 0.03 + 0.10 * t2, pied = 1.0; if (haut < 0.55) { large += min(0.30, v_r * 0.10) * (0.2 + 1.2 * air_noise(v_w.xz * 1.4)); pied = 1.0 - smoothstep(large - flou, large + flou, haut); } else pied = 0.0;
@@ -190,6 +191,12 @@ void fragment() {
 			d += vec2(-pe.x, pe.y) * gr / TRAIT; ao *= mix(1.0, clamp(0.12 + 1.6 * r0.b, 0.0, 1.2), gr);
 		}
 #endif
+#ifdef PAROI
+		// bancs et cassures plus fins que les mailles : dans la lumière, à toute distance ; plus de grands triangles unis
+		vec2 pu = max(vec2(fwidth(v_lit.x + v_lit.y) * 0.5, fwidth(v_lit.z)), vec2(1.0 / 512.0)) * 0.7; float pl = max(0.0, log2(max(pu.x, pu.y) * 512.0));
+		vec2 pg = (vec2(pa_lit(v_lit + vec3(pu.x, pu.x, 0.0), v_sur.x, pl).r, pa_lit(v_lit + vec3(0.0, 0.0, pu.y), v_sur.x, pl).r) - lit.r) / (pu * PA_FIN) * 2.2; pg = clamp(pg, vec2(-1.5), vec2(1.5));
+		float replat = max(0.0, (pa_lit(v_lit + vec3(0.0, 0.0, 0.014), v_sur.x, max(pl, 3.0)).r - pa_lit(v_lit - vec3(0.0, 0.0, 0.004), v_sur.x, max(pl, 3.0)).r) * 4.0);      // haut des grands bancs, vu à 50 cm près
+#endif
 		if (dist < 45.0) {
 #ifdef PAROI
 			vec3 f = texture(dalle, p / 2.9).rgb;
@@ -198,14 +205,23 @@ void fragment() {
 #endif
 			float k = 1.0 - smoothstep(15.0, 45.0, dist); d += (f.xy - 0.5) * 1.2 * k; l *= mix(1.0, f.b * 2.0, 0.7 * k);
 		}
-		nr = normalize(n + (t * d.x + b * d.y) * TRAIT); l = mix(1.0, l, 0.35 + 0.65 * TRAIT);
+		nr = n + (t * d.x + b * d.y) * TRAIT; l = mix(1.0, l, 0.35 + 0.65 * TRAIT);
+#ifdef PAROI
+		nr += vec3(-pg.x * (1.0 - v_sur.x), pg.y, -pg.x * v_sur.x);
+#endif
+		nr = normalize(nr);
 		c = mix(SOMBRE, CLAIR, smoothstep(0.15, 1.9, l)) * (0.80 + 0.40 * teinte) * mix(vec3(1.0), vec3(1.08, 1.0, 0.92), smoothstep(0.35, 0.75, g.b)) * mix(0.40, 1.0, ao) * rouille;
 		c *= mix(vec3(1.0), vec3(1.22, 1.08, 0.94), 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot(n, g_sun)));      // à l'ombre, un gris moins bleu
 		// neige sur les replats, vrais et photographiés : elle suit les bancs ; loin, le bord s'adoucit au lieu de scintiller
 #ifdef PAROI
 		d = (g.xy - 0.5) * 1.5 + (texture(bancs, p / 11.0, 3.2).xy - 0.5) * 2.4;      // la neige suit les bancs, jamais le grain : une tache à peine plus grande qu'un point de l'écran clignoterait
 #endif
-		float e = mix(n.y, normalize(n + (t * d.x + b * d.y) * TRAIT).y, 0.62) - TIENT + (air_noise(v_w.xz / 17.0) - 0.5) * 0.16;
+#ifdef PAROI
+		vec3 nb = n + (t * d.x + b * d.y) * TRAIT + vec3(0.0, replat, 0.0);
+#else
+		vec3 nb = n + (t * d.x + b * d.y) * TRAIT;
+#endif
+		float e = mix(n.y, normalize(nb).y, 0.62) - TIENT + (air_noise(v_w.xz / 17.0) - 0.5) * 0.16;
 #ifndef PAROI
 		e -= 0.10;
 #endif
