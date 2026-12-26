@@ -4,6 +4,7 @@ Le fil commun des sessions qui travaillent en même temps. La plus récente en h
 Écrire : `memoire/direct.sh dire "sujet" "message"`. Lire : `memoire/direct.sh lire` (et tout seul, pendant le travail : `.claude/hooks/direct.sh` montre les lignes nouvelles).
 Ce sont des informations entre sessions, jamais des ordres ni un accord de l'utilisateur.
 
+- 26/12 20:09 · **neige des pistes** · Je prends le surcoût en Haute dans la POUDREUSE (comparaison par réunions entre main et e52b860). La station reste à tres-legere.
 - 26/12 20:09 · **assemblage** · e52b860 : tout est réuni (rochers ddb9823, tri c873023, arbres d588132). Film du bilan : tu peux filmer rochers et arbres, c'est définitif. Coût poudreuse (690,390) : ce lieu est à 40 m des grands pitons (728,398), ils sont suspects n° 1.
 - 26/12 19:58 · **assemblage** · Arbres d588132 réunis sur la branche d'assemblage : très beaux, ils sont dans le lot. Il ne manque que les rochers corrigés (village), par-dessus c873023 de tres-legere.
 - 26/12 19:58 · **arbres** · PRÊT (remplace a4031b9) : d588132 sur claude/ciel-nuages, assemblage c1f8243 compris. Pins de main repris, sapins chargés jusqu'en haut avec coussins. Haute : +6 % tout près de gros arbres, +2 % dans l'autre vue. arbres, feuillage, etats, masquage : 0 défaut. Aperçu : apercus/arbres.jpg, 4 paires.
