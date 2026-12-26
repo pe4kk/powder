@@ -278,14 +278,14 @@ func _lift(l: Dictionary) -> void:
 	var names := ["Perche"] if drag else ((["Benne"] if tram else ["Cabine_l0", "Cabine"]) if cabin else (["Siege6_l0", "Siege6_l1", "Siege6_0", "Siege6_1", "Siege6_2"] if six else ["Siege4_l0", "Siege4_l1", "Siege4_0", "Siege4_1", "Siege4_2"]))
 	var total := cum[-1]
 	var n := 2 if tram else int(total / (12.0 if drag else (55.0 if cabin else 24.0)))
-	var mms: Array[MultiMesh] = []
+	var mms: Array[MultiMesh] = []; var mis: Array[MultiMeshInstance3D] = []
 	var hue := fmod(absf(String(l["name"]).hash()) * 0.0000731, 1.0)
 	for nm in names:
 		var items := []
 		for i in n: items.append([Transform3D(Basis(), path[0]), Color(0.62, 0.03, 0.03) if tram else Color.from_hsv(hue, 0.75, 0.38)])
 		var mi := _many(nm, items, 900.0, root, not nm.contains("_l") and not drag)
 		mi.position = Vector3.ZERO; mi.set_meta("bouge", true)
-		mms.append(mi.multimesh)
+		mms.append(mi.multimesh); mis.append(mi)
 		var bb := AABB(path[0], Vector3.ZERO)
 		for q in path: bb = bb.expand(q)
 		mi.custom_aabb = bb.grow(5.0); mi.multimesh.custom_aabb = mi.custom_aabb
@@ -294,7 +294,7 @@ func _lift(l: Dictionary) -> void:
 	for q in path: box = box.expand(q)
 	var turn: Array[Basis] = []      # orientation des sièges sur chaque tronçon
 	for i in path.size() - 1: var d := path[i + 1] - path[i]; turn.append(Basis(Vector3.UP, atan2(d.x, d.z)))
-	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram, "places": 6 if six else 4})
+	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "mis": mis, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram, "places": 6 if six else 4})
 	if not drag and not cabin: _montee(lines[-1], up.size()); _quai(knots[0], knots[1], false, root); _quai(knots[-1], knots[-1] * 2.0 - knots[-2], true, root)
 	_brins(lines[-1], up.size(), 1.0 if drag else (12.5 if tram else 7.3), "" if drag or tram else ("Cabine" if cabin else "Siège"), 1.7 if six else 1.2, n1)
 
@@ -560,8 +560,7 @@ func update(dt: float, cam: Vector3) -> void:
 		if dc < 90.0:
 			for q in l.knots: lift_near = minf(lift_near, cam.distance_to(q))
 		if not vis:
-			for m in l.mms:
-				if m.visible_instance_count != 0: m.visible_instance_count = 0
+			for q in l.mms.size(): _montre(l, q, 0)
 			l.t = -1.0
 		# câble entier hors champ, et assez loin pour que ses sièges ne projettent pas d'ombre : rien à déplacer (remis en place dès qu'il revient)
 		if vis and dc > 165.0 and l.mms.size() > 1 and _outside(l.far_box, planes): l.t = -1.0; continue
@@ -577,7 +576,7 @@ func update(dt: float, cam: Vector3) -> void:
 			for i in 2:
 				var a: float = lerpf(6.0, l.half - 6.0, u) + (l.half if i == 1 else 0.0); var b := clampi(cum.bsearch(a) - 1, 0, turn.size() - 1)
 				l.mms[0].set_instance_transform(i, Transform3D(turn[b], path[b].lerp(path[b + 1], (a - cum[b]) / maxf(0.001, cum[b + 1] - cum[b]))))
-			l.mms[0].visible_instance_count = 2; continue
+			_montre(l, 0, 2); continue
 		var s := fmod(_t * l.speed, l.len)
 		var k := cum.bsearch(s) - 1
 		var multi: bool = l.mms.size() > 1; var trie := dc < 260.0 and planes.size() == 6      # déplacée à chaque image : seuls les sièges à l'écran, ou assez près pour y jeter leur ombre, sont dessinés
@@ -606,7 +605,14 @@ func update(dt: float, cam: Vector3) -> void:
 			l.mms[v].set_instance_transform(used[v], tr); used[v] += 1
 			s += step
 			if s >= l.len: s -= l.len; k = 0
-		for q in used.size(): l.mms[q].visible_instance_count = used[q]
+		for q in used.size(): _montre(l, q, used[q])
+
+## n sièges de cette sorte ; aucun : l'objet se cache, sinon Godot l'envoie quand même à la carte (un appel de dessin sur quatre en forêt, tous vides)
+func _montre(l: Dictionary, q: int, n: int) -> void:
+	var m: MultiMesh = l.mms[q]
+	if m.visible_instance_count != n: m.visible_instance_count = n
+	var mi: MultiMeshInstance3D = l.mis[q]
+	if mi.visible != (n > 0): mi.visible = n > 0
 
 ## balancement du siège, un pas : pendule amorti ; le cap rattrape celui du tronçon (aux pylônes, il ne saute pas)
 func balance(n: Dictionary, dt: float) -> void:

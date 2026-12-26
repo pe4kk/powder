@@ -7,7 +7,7 @@ const LIEUX := [["piste", 377.0, 807.0, -1.75, "schuss"], ["poudreuse", 690.0, 3
 var m: Node; var dt := 1.0 / 30.0; var scr := PackedFloat32Array()
 ## temps de calcul de tous les fils du programme (ms) ; schedstat est mille fois plus fin que /proc/self/stat, mais un fil qui finit en sort : ceux du rendu et du jeu durent toute la partie
 func _used() -> float:
-	if m != null and m.args.has("peinture"): return _fils().get("llvmpipe-", 0.0)      # la peinture seule : en Haute, le rendu logiciel refait sans cesse ses programmes (réserve pleine, vu au débogueur le 2026-12-26), ce qu'une vraie carte ne fait pas
+	if m != null and m.args.has("peinture"): return _fils().get("llvmpipe-", 0.0)      # la peinture seule : en Haute, un fil du pilote logiciel recompile des programmes même vue figée (vu au débogueur le 2026-12-26), ce qu'une vraie carte ne fait pas
 	var o := 0.0
 	for t in DirAccess.get_directories_at("/proc/self/task"): var f := FileAccess.open("/proc/self/task/%s/schedstat" % t, FileAccess.READ); if f != null: o += float(f.get_line().get_slice(" ", 0)) / 1e6
 	return o
@@ -27,6 +27,13 @@ func _essai(g: String, h) -> Callable:
 	if g in ["decor", "parois", "reliefs"]:      # décor du village, relief des parois, relief des façades
 		var n: Node3D = m.rocks.get("parois") if g == "parois" else m.station.get(g); if n == null: return func(): pass
 		n.visible = false; return func(): n.visible = true
+	if g in ["materiel", "tete", "tenue"]:      # le skieur par morceaux : skis, bâtons et chaussures ; casque et masque ; corps habillé
+		var l := []; var bo = m.body; var tete: Array = bo._tete.find_children("*", "MeshInstance3D", true, false) if bo.get("_tete") != null else []
+		for x: MeshInstance3D in bo.find_children("*", "MeshInstance3D", true, false):
+			var sorte := "tete" if x in tete else ("tenue" if x.skin != null else "materiel")
+			if sorte == g and x.visible and not x.name.begins_with("Ombre"): l.append(x)
+		for x in l: x.visible = false
+		return func(): for x in l: x.visible = true
 	if g == "massifs":
 		var l := []; if m.rocks.get("_ombres_pres") != null: l = m.rocks._ombres_pres.filter(func(x): return x.visible); for k in m.rocks._groupes: for x in k: if int(x.get_meta("k", 0)) > 8 and x.visible: l.append(x)
 		for x in l: x.visible = false

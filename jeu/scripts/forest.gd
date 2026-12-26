@@ -141,7 +141,7 @@ func restyle(meshes: Array) -> void:
 			if _detail:
 				var me: Mesh = meshes[SP * [4, 4, 4, 5 if vrai else 0, 3][q] + i]; var weld: Mesh = me.shadow_mesh if me is ArrayMesh and not vrai and (q in [1, 2] or q == 3 and solo) else null      # en réaliste, q = 3 est l'ombre en triangles pleins
 				_near[i * 5 + q].mesh = weld if weld != null else me
-			else: _near[i * 5 + q].visible_instance_count = 0
+			else: _near[i * 5 + q].visible_instance_count = 0; _near_mi[i * 5 + q].visible = false
 	for m in [_mat, _fade]: (m as ShaderMaterial).set_shader_parameter("r_in", R2 if _detail else 0.0)
 	for i in _near_was.size(): _near_was[i] = PackedInt32Array()
 	_last_eye = Vector3(1e6, 0, 0); _more = true
@@ -265,14 +265,14 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 		var ids := _near_ids[q]; var n := mini(ids.size(), CAP); var mm: MultiMesh = _near[q]
 		if n == 0:
 			if mm.visible_instance_count != 0: mm.visible_instance_count = 0; _near_was[q] = PackedInt32Array()
-			continue
+			_near_mi[q].visible = false; continue      # vide mais visible, Godot l'enverrait quand même à la carte
 		if ids == _near_was[q]: continue      # mêmes arbres qu'au choix précédent
 		_near_was[q] = ids.duplicate()
 		var b := PackedFloat32Array(); var lo := Vector3(INF, INF, INF); var hi := -lo
 		for k in n:
 			var o := ids[k] * 16; b.append_array(_buf.slice(o, o + 16))
 			var p := Vector3(_buf[o + 3], _buf[o + 7], _buf[o + 11]); lo = lo.min(p); hi = hi.max(p + Vector3(0, _buf[o + 5], 0))
-		b.resize(CAP * 16); mm.buffer = b; mm.visible_instance_count = n
+		b.resize(CAP * 16); mm.buffer = b; mm.visible_instance_count = n; _near_mi[q].visible = true
 		for z in _shaking:      # un arbre en train de se balancer garde sa pose
 			var r := ids.find(z.r)
 			if r >= 0 and r < n and z.has("now"): mm.set_instance_transform(r, z.now)
