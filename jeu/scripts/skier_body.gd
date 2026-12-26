@@ -41,7 +41,7 @@ static func _contact() -> ImageTexture:
 	if _tache == null:
 		var im := Image.create(32, 128, false, Image.FORMAT_RGBA8)
 		for j in 128: for i in 32:
-			var x := maxf(absf(i - 15.5) / 32.0 * 0.40 - 0.050, 0.0) / 0.15; var z := maxf(absf(j - 63.5) / 128.0 * 1.98 - 0.80, 0.0) / 0.18
+			var x := maxf(absf(i - 15.5) / 32.0 * 0.28 - 0.050, 0.0) / 0.09; var z := maxf(absf(j - 63.5) / 128.0 * 1.90 - 0.82, 0.0) / 0.13
 			im.set_pixel(i, j, Color(1, 1, 1, pow(maxf(1.0 - Vector2(x, z).length(), 0.0), 1.6)))
 		im.generate_mipmaps(); _tache = ImageTexture.create_from_image(im)
 	return _tache
@@ -186,7 +186,7 @@ func _gear() -> void:
 			for f in o.mesh.get_surface_count():
 				var mt := o.mesh.surface_get_material(f) as StandardMaterial3D
 				if mt != null and mt.resource_name == "mat_v": mt = mt.duplicate(); mt.albedo_color = Color(0.62, 0.62, 0.64); mt.roughness = 0.5; o.set_surface_override_material(f, mt)
-		var d := Decal.new(); d.texture_albedo = _contact(); d.cull_mask = Terrain.SOL; d.size = Vector3(0.40, 0.30, 1.98); d.position = Vector3(0, -0.05, 0.06); d.upper_fade = 0.001; d.lower_fade = 0.6; d.modulate = Color(0.26, 0.36, 0.56, 0.85); d.visible = _fin; ski.get_child(0).add_child(d); _contacts.append(d)
+		var d := Decal.new(); d.texture_albedo = _contact(); d.cull_mask = Terrain.SOL; d.size = Vector3(0.28, 0.30, 1.90); d.position = Vector3(0, -0.05, 0.06); d.upper_fade = 0.001; d.lower_fade = 0.6; d.modulate = Color(0.50, 0.56, 0.64, 0.62); d.visible = _fin; ski.get_child(0).add_child(d); _contacts.append(d)
 		add_child(ski); skis.append(ski)
 		var pole: Node3D = part.call("Baton")
 		add_child(pole); poles.append(pole)
