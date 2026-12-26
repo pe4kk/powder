@@ -111,8 +111,8 @@ func avance(x: float, y: float, z: float, n: Vector3, h: float) -> float:      #
 	c += (g.y - 0.5) * 2.5
 	if w < 1.0: f += _lit(x / 32.0, c / 32.0) * (1.0 - w)
 	if w > 0.0: f += _lit((z + 11.0) / 32.0, c / 32.0) * w
-	var raide := 1.0 - smoothstep(0.45, 0.68, n.y); var a := 0.15 + 4.0 * f.y * f.y * n.y * n.y
-	var e := (f.x - 0.55) * lerpf(0.60, 1.55, raide) + (g.x - 0.5) * lerpf(0.60, 1.10, raide) + lerpf(0.06, 0.62, raide)
+	var raide := 1.0 - smoothstep(0.36, 0.50, n.y); var a := lerpf(0.4 + 7.0 * f.y * f.y, 0.15 + 4.0 * f.y * f.y * n.y * n.y, raide)
+	var e := (f.x - 0.55) * lerpf(0.55, 1.55, raide) + (g.x - 0.5) * lerpf(0.60, 1.10, raide) + lerpf(-0.04, 0.62, raide)
 	e = lerpf(e, 0.10 + maxf(e, 0.0), raide) + clampf((h - y) * n.y, 0.0, 0.6) * raide - 1.2 * (1.0 - smoothstep(-0.3 * n.y, a, bord(x, z)))
-	e += lerpf(-0.10, 0.05, smoothstep(-0.06, 0.06, e + (y - h) * n.y))
+	e += lerpf(-0.12, 0.02, smoothstep(-0.06, 0.06, e + (y - h) * n.y))
 	return e / (1.0 + e / (lerpf(1.5, 1.9, raide) * maxf(n.y, 0.34))) if e > 0.0 else e
