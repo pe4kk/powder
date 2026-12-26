@@ -342,7 +342,7 @@ func _cadre(v: int) -> void:
 	_plan = -1; _coupure()
 
 func _filme(dt: float, coup: bool) -> void:
-	var c: Camera3D = m.camera; var x := clampf((t - debut) / CLE, 0.0, _cs.size() - 1.001); var i := int(x); var u := x - i; var d: Dictionary = _c[vue]; var q := Vector3.INF; var fov := 50.0
+	var c: Camera3D = m.camera; var x := clampf((t - debut) / CLE, 0.0, _cs.size() - 1.001); var i := int(x); var u := x - i; var d: Dictionary = _c[vue]; var q := Vector3.INF; var fov := 42.0
 	if d.has("postes"):
 		var j := 0; while j < d.postes.size() - 1 and d.postes[j + 1][0] <= x: j += 1
 		if j != _plan: _plan = j; coup = true; _coupure()

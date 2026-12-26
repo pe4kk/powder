@@ -59,7 +59,7 @@ func _corps() -> void:
 			if tours == 130: Input.action_press("jump")
 			await process_frame; Input.action_release("camera"); Input.action_release("jump")
 			if not r.on(): break
-			g += int(r.gene(m.camera.position) != ""); var q: Vector3 = m.camera.global_transform.affine_inverse() * r.centre; hors += int(q.z > -1.0 or absf(q.y / q.z) > 0.45 or absf(q.x / q.z) > 0.8)
+			g += int(r.gene(m.camera.position) != ""); var q: Vector3 = m.camera.global_transform.affine_inverse() * r.centre; hors += int(q.z > -1.0 or absf(q.y / q.z) > 0.36 or absf(q.x / q.z) > 0.64)
 		ok(g == 0 and hors == 0 and tours < 2400, "%s : %d images filmées, trois vues, ralenti : caméra gênée %d, skieur hors cadre %d" % [cas, tours, g, hors])
 		m.set_process(false); var apres := _tout(); var faux := avant.keys().filter(func(c): return str(avant[c]) != str(apres[c])); ok(faux.is_empty() and m.camera.global_transform == avant.cam, cas + " : retour exactement où l'on était " + str(faux)); m.set_process(true)
 		await process_frame; ok(s.pos.distance_to(avant.pos) < 0.3 + (avant.vel as Vector3).length() * 0.05 and m.ui.visible and m.body.visible and not r.acteur.visible, cas + " : la glisse reprend"); await process_frame
