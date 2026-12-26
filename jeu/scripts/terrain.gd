@@ -17,6 +17,7 @@ var _trou := Vector4(1, 0, 0, 0)
 var mats: Array[ShaderMaterial] = []      # un matériau par niveau (voir _ordered), ou un seul pour tous
 var _tex := {}
 var _light := false
+const PISTE := ["piste_traces", "piste_amas", "piste_etat"]      # neige des pistes vue de près (tools/make_piste.py) ; pas chargée en version légère
 const STRIP := 8
 var rings: Array = []     # par niveau : [[MeshInstance3D, Rect2i], …]
 var _last: Array[Vector2] = []
@@ -27,6 +28,7 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 	material = ShaderMaterial.new()
 	material.shader = load("res://shaders/terrain.gdshader")
 	_tex = {"core_h": core.texture, "mid_h": mid.texture, "mid_half": mid.half}; _tex.merge(tex); for k in Loin.IMAGES: _tex[k] = load("res://data/%s.jpg" % k)
+	for k in PISTE: _tex[k] = load("res://data/%s.png" % k)
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	_h = [core, mid, far]; add_child(loin)
 	_rings(); _vive()
@@ -38,6 +40,7 @@ func setup(n: int, on: bool) -> void:
 	var sh: Shader = load("res://shaders/terrain.gdshader")
 	if on: var l := Shader.new(); l.code = sh.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEGER"); sh = l
 	material.shader = sh; _tex.core_mask = _allege() if on else load("res://data/core_mask_low.png")
+	for k in PISTE: _tex[k] = null if on else load("res://data/%s.png" % k)
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	for r in rings: for b in r: b[0].queue_free()
 	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _rings(); _vive(); loin.regle(on, n); mats.append_array(loin.mats)
