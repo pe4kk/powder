@@ -252,7 +252,7 @@ environ une minute, deux rendus en même temps au plus. Blender s'utilise par `p
   la qualité démarre alors sur « Très légère », 2 à 3 fois moins chère que l'ancienne « Légère » (mesuré en rendu logiciel seulement).
 
 Jamais essayé sur un vrai PC Windows par Claude. Un ami sans carte graphique teste (2026-12-23) : attendre son résultat de
-Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec l'ancienne « Légère »).
+Réglages → « Tester la fluidité ». But : 40 images/s (il en avait 15 avec l'ancienne « Légère », 30 le 23, et « parfois 60 » le 25 : endroits et réglages pas connus).
 
 ## Reste à faire
 
