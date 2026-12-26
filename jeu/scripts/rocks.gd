@@ -45,6 +45,8 @@ var _ou := Vector3(1e9, 0, 0)
 const ANNEAU := [32.0, 64.0]        # côté des cases
 var _anneau := [{}, {}]             # case -> [places par modèle, boîte des places, plus grand rayon]
 var _relais := [[], []]             # nœuds : part * 4 + modèle
+var _vus := [Vector3(1e9, 0, 0), Vector3(1e9, 0, 0)]      # où chaque anneau a été rangé
+const MARGE := 24.0                 # ce qu'on peut avancer avant qu'il manque un bloc ; il est rangé de nouveau aux trois quarts
 var _bords := [Vector2.ZERO, Vector2.ZERO]      # distances montrées ; x < 0 : anneau éteint
 const PARTS := 6                    # les massifs de près, par parts autour de l'œil : la caméra laisse de côté celles qu'elle ne regarde pas
 func _mat(m: int, sorte: int) -> int: return m if sorte < 9 else M_MASSIF if m == M_PRES else M_MASSIF + 1 if m == M_MOYEN else M_MASSIF + 2 if m == M_OMBRE else m
@@ -57,8 +59,12 @@ func suit(oeil: Vector3) -> void:
 	if parois != null: parois.suit(oeil)
 	RenderingServer.global_shader_parameter_set("g_eye", oeil)      # le sol affiché dépend de la caméra ; les rochers s'y posent (roche.gdshaderinc)
 	var p := Vector2(oeil.x, oeil.z)
-	if _job >= 0 or oeil.distance_squared_to(_ou) < 144.0: return
-	_ou = oeil; for q in 2: if _bords[q].x >= 0.0: _tourne(q, oeil)
+	if _job >= 0: return
+	var a_ranger := oeil.distance_squared_to(_ou) >= 144.0; var fait := a_ranger
+	for q in 2:      # un seul rangement par image, sauf après un grand saut (téléportation, caméra du rejeu)
+		var d: float = oeil.distance_to(_vus[q]); if _bords[q].x >= 0.0 and (d > MARGE or d > MARGE * 0.75 and not fait): _tourne(q, oeil); fait = true
+	if not a_ranger: return
+	_ou = oeil
 	if _cases.size() > 3000: _cases.clear()
 	var l := []; for k in SORTES: l.append(PackedFloat32Array())
 	var ms := []; var bs := []; for q in PARTS * 4: ms.append(PackedFloat32Array()); bs.append(AABB())
@@ -80,7 +86,7 @@ func suit(oeil: Vector3) -> void:
 	for j in PARTS * 4: _remplit(_groupes[M_PRES][8 + j], ms[j], bs[j]); _remplit(_ombres_pres[j], ms[j], bs[j])
 
 func _tourne(q: int, oeil: Vector3) -> void:
-	var s: float = ANNEAU[q]; var r0: float = _bords[q].x * 0.85 - 12.0; var r1: float = _bords[q].y * RELAIS + 12.0; var d: Dictionary = _anneau[q]
+	_vus[q] = oeil; var s: float = ANNEAU[q]; var r0: float = _bords[q].x * 0.85 - MARGE; var r1: float = _bords[q].y * RELAIS + MARGE; var d: Dictionary = _anneau[q]
 	var c := Vector2i(floori(oeil.x / s), floori(oeil.z / s)); var n := ceili(r1 / s); var l := []; var bo := []; for j in PARTS * 4: l.append(PackedFloat32Array()); bo.append(AABB())
 	for x in range(-n, n + 1): for z in range(-n, n + 1):
 		var e: Array = d.get(c + Vector2i(x, z), []); if e.is_empty(): continue
@@ -137,7 +143,7 @@ func accorde(n: int, neige: int, leger: bool) -> void:
 	_mele(_simple)
 	for e in _groupes[M_FOND]: e.visible = not leger and not (_simple and e.has_meta("mele") and int(e.get_meta("k")) > 8); e.visibility_range_begin = LOIN * 0.85 - DEMI
 	var d := 1 if leger else 0
-	_bords = [Vector2(-1, 0) if _simple else Vector2(pm, MOYEN), Vector2(-1, 0) if leger or _simple else Vector2(MOYEN, LOIN)]
+	_vus = [Vector3(1e9, 0, 0), Vector3(1e9, 0, 0)]; _bords = [Vector2(-1, 0) if _simple else Vector2(pm, MOYEN), Vector2(-1, 0) if leger or _simple else Vector2(MOYEN, LOIN)]
 	for q in 2:
 		for e in _groupes[M_MOYEN + q]: if int(e.get_meta("k")) > 8: e.visible = _bords[q].x < 0.0 and not (_meles and e.has_meta("mele"))
 		for j in PARTS * 4: var e: MultiMeshInstance3D = _relais[q][j]; e.multimesh.mesh = _modeles[1 + q + d][4 + j % 4]; e.visible = e.visible and _bords[q].x >= 0.0
