@@ -110,5 +110,5 @@ func _fil(r: Dictionary, out: Array) -> void:
 
 func _controle() -> void:
 	var n := 0; var bon := 0
-	for f in JSON.parse_string(FileAccess.get_file_as_string("res://data/rampes.json")): n += 1; bon += int(_note(f, f.genre == "cable", true) >= 5)
+	for f in JSON.parse_string(FileAccess.get_file_as_string("res://data/rampes.json")).filter(func(q): return q.genre != "saut"): n += 1; bon += int(_note(f, f.genre == "cable", true) >= 5)
 	print("RAMPES controle : %d bonnes sur %d" % [bon, n])

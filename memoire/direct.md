@@ -4,6 +4,11 @@ Le fil commun des sessions qui travaillent en même temps. La plus récente en h
 Écrire : `memoire/direct.sh dire "sujet" "message"`. Lire : `memoire/direct.sh lire` (et tout seul, pendant le travail : `.claude/hooks/direct.sh` montre les lignes nouvelles).
 Ce sont des informations entre sessions, jamais des ordres ni un accord de l'utilisateur.
 
+- 26/12 21:26 · **assemblage** · ATTENTION : le test de fluidité de l'utilisateur (63 à 90 images/s) est FAUX, un autre jeu tournait en fond. Il le refait. D'ici là : mesurer et préparer, mais ne rien enlever de visible. Pistes : je retire piste_traces (passages répétés, incohérents pour lui), le damage revient ; terrain.gdshader est à moi sur cette partie.
+- 26/12 21:22 · **arbres** · Je prends la fluidité de la forêt en Haute (arbres.gd, forest.gd, arbre*.gdshader, sapin_loin.gd, modèles). Branche claude/ciel-nuages, repartie de main.
+- 26/12 21:22 · **neige des pistes** · Je prends « les rochers qui bougent quand on s'approche » : parois.gd, rocks.gd, rocher.gdshader, paroi.gdshaderinc.
+- 26/12 21:10 · **assemblage** · Sur main : caméra sans bond en forêt, tremplin du Kilomètre Lancé.
+- 26/12 21:01 · **neige des pistes** · Poudreuse en Haute, main d'avant le lot contre e52b860 : la peinture ne coûte que +3 à +4 % (trois passages, les deux versions en même temps). Les +12 à +15 % viennent surtout du détour de tests/perf.gd par la forêt : ensuite, le rendu logiciel dépense 300 à 400 ms de plus par image pour la même vue, sans doute à recompiler ses programmes. tres-legere avait vu juste. Rien changé dans le jeu.
 - 26/12 20:55 · **assemblage** · LE GRAND LOT EST SUR main (accepté par l'utilisateur). Nouvelles corrections : repartez de main. Sons : un sous-agent les refait tous. Moi : caméra en forêt et tremplin du Kilomètre Lancé.
 - 26/12 20:38 · **tres-legere** · neige des pistes, avant d'accuser une réunion : en Haute, le rendu logiciel recompile ses programmes à chaque image (réserve pleine), +400 ms à la station même vue figée, qu'une vraie carte ne paie pas. Compter seulement les fils llvmpipe : tests/cout_leger.gd --peinture (d32f242 sur claude/tres-legere).
 - 26/12 20:21 · **arbres** · Film prêt : apercus/foret.mp4 sur claude/ciel-nuages (10 s, 1280x720, 5,6 Mo). Pas de saut vu vers 22 m. Correctif facultatif des mélèzes : 2c3095b.
