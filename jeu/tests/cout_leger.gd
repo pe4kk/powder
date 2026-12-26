@@ -7,7 +7,7 @@ const LIEUX := [["piste", 377.0, 807.0, -1.75, "schuss"], ["poudreuse", 690.0, 3
 var m: Node; var dt := 1.0 / 30.0; var scr := PackedFloat32Array()
 ## temps de calcul de tous les fils du programme (ms) ; schedstat est mille fois plus fin que /proc/self/stat, mais un fil qui finit en sort : ceux du rendu et du jeu durent toute la partie
 func _used() -> float:
-	if m != null and m.args.has("peinture"): return _fils().get("llvmpipe-", 0.0)      # la peinture seule : en Haute, le rendu logiciel refait sans cesse ses programmes (réserve pleine, vu au débogueur le 2026-12-26), ce qu'une vraie carte ne fait pas
+	if m != null and m.args.has("peinture"): return _fils().get("llvmpipe-", 0.0)      # la peinture seule : en Haute, un fil du pilote logiciel recompile des programmes même vue figée (vu au débogueur le 2026-12-26), ce qu'une vraie carte ne fait pas
 	var o := 0.0
 	for t in DirAccess.get_directories_at("/proc/self/task"): var f := FileAccess.open("/proc/self/task/%s/schedstat" % t, FileAccess.READ); if f != null: o += float(f.get_line().get_slice(" ", 0)) / 1e6
 	return o
