@@ -1,19 +1,20 @@
 ## Parois de près : chaque grand triangle de data/cliffs.bin, dans les environs, est redessiné par un carreau de mailles fines dont le relief (bancs, blocs, fissures) sort du triangle,
-## et rentre sous la neige près des bords libres. Le relief grandit peu à peu en approchant (rocher.gdshader, CARREAU). La même formule sert à la physique : on skie sur ce qu'on voit.
+## et rentre sous la neige près des bords libres. Le relief ne bouge jamais : en approchant, une finesse se fond dans l'autre (rocher.gdshader, CARREAU). La même formule sert à la physique : on skie sur ce qu'on voit.
 class_name Parois
 extends Node3D
 
 const FINS := [12, 6, 3]            # mailles par côté de triangle
-const PORTEE := [24.0, 60.0, 140.0]      # jusqu'où va chaque finesse (m) ; au-delà, les triangles nus
+const PORTEE := [40.0, 100.0, 210.0]      # jusqu'où va chaque finesse (m) ; au-delà, les triangles nus
 const CASES := [16.0, 16.0, 32.0]
 const PAS := 8.0
+const RELAIS := 0.80                # même nombre que PA_RELAIS dans rocher.gdshader
 const PARTS := 6                    # chaque finesse est coupée en parts autour de l'œil : la caméra laisse de côté celles qu'elle ne regarde pas
 var mats: Array[ShaderMaterial] = []
 var portee := [0.0, 0.0, 0.0]
 var actif := false                  # faux en Très légère : triangles nus, à l'image comme pour les skis
 var _hf: HeightField
 var _mi: Array[MultiMeshInstance3D] = []
-var _cases := {}                    # case de 16 m -> [carreaux, boîte de leurs milieux, boîte de leurs sommets] ; _gros : de 32 m
+var _cases := {}                    # case de 16 m -> [carreaux, boîte de leurs sommets] ; _gros : de 32 m
 var _gros := {}
 var _ou := Vector3(1e9, 0, 0)
 var _job := -1
@@ -45,19 +46,18 @@ static func milieux(v: PackedVector3Array) -> PackedFloat32Array:
 ## finesses utiles selon la qualité ; 0 : aucune, les triangles nus
 func regle(k: float) -> void:
 	for i in 3: portee[i] = PORTEE[i] * (k if i > 0 else floorf(k))
-	for i in 3: mats[i].set_shader_parameter("plage", Vector2(portee[i - 1] if i > 0 else 0.0, portee[i])); mats[i].set_shader_parameter("nu", portee[2]); mats[i].set_shader_parameter("maillon", [0.0, 0.0, 1.0][i]); mats[i].set_shader_parameter("tuile_lod", [1.7, 2.7, 3.7][i])
+	for i in 3: mats[i].set_shader_parameter("plage", Vector2(portee[i - 1] if i > 0 else 0.0, portee[i])); mats[i].set_shader_parameter("nu", portee[2]); mats[i].set_shader_parameter("tuile_lod", [1.7, 2.7, 3.7][i])
 	_ou = Vector3(1e9, 0, 0); actif = k > 0.0; visible = actif
 
-## triangle régulier de n mailles par côté ; UV : vers les deux voisins que la finesse suivante garde (0 : ce sommet y reste)
+## triangle régulier de n mailles par côté
 func _carreau(n: int) -> ArrayMesh:
-	var v := PackedVector3Array(); var u := PackedVector2Array(); var ix := PackedInt32Array(); var no := {}
+	var v := PackedVector3Array(); var ix := PackedInt32Array(); var no := {}
 	for i in n + 1: for j in n + 1 - i:
-		no[Vector2i(i, j)] = v.size(); v.append(Vector3(i, j, n - i - j) / n); var d := Vector2(i % 2, j % 2); if d == Vector2.ONE: d = Vector2(1, -1)
-		u.append(d / n)
+		no[Vector2i(i, j)] = v.size(); v.append(Vector3(i, j, n - i - j) / n)
 	for i in n: for j in n - i:
 		var a: int = no[Vector2i(i, j)]; var b: int = no[Vector2i(i + 1, j)]; var c: int = no[Vector2i(i, j + 1)]; ix.append_array([a, b, c])
 		if i + j < n - 1: ix.append_array([b, no[Vector2i(i + 1, j + 1)], c])
-	var l := []; l.resize(Mesh.ARRAY_MAX); l[Mesh.ARRAY_VERTEX] = v; l[Mesh.ARRAY_TEX_UV] = u; l[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l); return m
+	var l := []; l.resize(Mesh.ARRAY_MAX); l[Mesh.ARRAY_VERTEX] = v; l[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l); return m
 
 ## un carreau : ses trois sommets, autour d'une origine à l'écart de leur plan (sinon le repère ne s'inverse pas)
 func _range(tri: Array) -> void:
@@ -68,14 +68,14 @@ func _range(tri: Array) -> void:
 			var q := PackedFloat32Array([a.x - g.x, b.x - g.x, c.x - g.x, g.x, a.y - g.y, b.y - g.y, c.y - g.y, g.y, a.z - g.z, b.z - g.z, c.z - g.z, g.z])
 			for l in 2:
 				var d: Dictionary = _cases if l == 0 else _gros; var k := Vector2i(floori(g.x / CASES[l * 2]), floori(g.z / CASES[l * 2]))
-				if not d.has(k): d[k] = [PackedFloat32Array(), AABB(g, Vector3.ZERO), AABB(a, Vector3.ZERO)]
-				var l0: Array = d[k]; l0[0].append_array(q); l0[1] = l0[1].expand(g); l0[2] = l0[2].expand(a).expand(b).expand(c)
+				if not d.has(k): d[k] = [PackedFloat32Array(), AABB(a, Vector3.ZERO)]
+				var l0: Array = d[k]; l0[0].append_array(q); l0[1] = l0[1].expand(a).expand(b).expand(c)
 
 func suit(oeil: Vector3) -> void:
 	if portee[2] <= 0.0 or _job >= 0 or oeil.distance_squared_to(_ou) < PAS * PAS: return
 	_ou = oeil; var p := Vector2(oeil.x, oeil.z)
 	for i in 3:
-		var s: float = CASES[i]; var d: Dictionary = _cases if i < 2 else _gros; var r: float = portee[i] + PAS; var r0: float = (portee[i - 1] if i > 0 else 0.0) - PAS
+		var s: float = CASES[i]; var d: Dictionary = _cases if i < 2 else _gros; var r: float = portee[i] + PAS; var r0: float = (portee[i - 1] * RELAIS if i > 0 else 0.0) - PAS
 		var parts := []; var boites := []; for j in PARTS: parts.append(PackedFloat32Array()); boites.append(AABB())
 		if portee[i] > 0.0:
 			var c := Vector2i(floori(p.x / s), floori(p.y / s)); var n := ceili(r / s)
@@ -83,7 +83,7 @@ func suit(oeil: Vector3) -> void:
 				var e: Array = d.get(c + Vector2i(x, z), []); if e.is_empty(): continue
 				var b: AABB = e[1]; if oeil.distance_squared_to(oeil.clamp(b.position, b.end)) > r * r: continue      # tous trop loin d'ici au prochain passage
 				var u := (oeil - b.position).abs().max((oeil - b.end).abs()); if r0 > 0.0 and u.length_squared() < r0 * r0: continue      # tous dans la finesse d'avant
-				var j := clampi(int((atan2(x, z) + PI) / TAU * PARTS), 0, PARTS - 1); parts[j].append_array(e[0]); boites[j] = e[2] if boites[j].size == Vector3.ZERO else boites[j].merge(e[2])
+				var j := clampi(int((atan2(x, z) + PI) / TAU * PARTS), 0, PARTS - 1); parts[j].append_array(e[0]); boites[j] = b if boites[j].size == Vector3.ZERO else boites[j].merge(b)
 		for j in PARTS:
 			var mi := _mi[i * PARTS + j]; var l: PackedFloat32Array = parts[j]; var nb := l.size() / 12; mi.visible = nb > 0; if nb == 0: continue
 			var mm := mi.multimesh; if mm.instance_count < nb: mm.instance_count = nb + 60

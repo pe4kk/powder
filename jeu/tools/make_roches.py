@@ -1,6 +1,6 @@
 """Rochers taillés dans des bancs de schiste. Usage : python make_roches.py data [style]   (pip install bpy scikit-image) ; style 3 : celui du jeu ; 1, réaliste, et 2, lisible, ont été essayés le 2026-12-24
 Écrit data/roches.bin (quatre blocs, quatre finesses : sommets, normales, ombre propre et neige) et data/roches_sdf.f16 (volume de collision), relus par rocks.gd ; à la suite, quatre grands massifs (rayon de plus de 3,2 m), et leur volume plus fin dans data/roches_grands.f16.
-Hauteur = Y, rayon du bloc 1, neige du sol vers y = 0,12. La neige posée dessus fait partie du bloc : on marche sur ce qu'on voit."""
+Hauteur = Y, rayon du bloc 1, neige du sol vers y = 0,12. La neige posée dessus fait partie du bloc : on marche sur ce qu'on voit. À faire suivre de make_roches_loin.py data, qui refait la finesse vue entre 36 et 200 m."""
 import bpy, bmesh, math, sys, os, struct
 import numpy as np
 from mathutils import Vector, Matrix
