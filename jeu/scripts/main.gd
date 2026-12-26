@@ -437,6 +437,7 @@ func _apply_options() -> void:
 	if memoire.dense != part_traces: memoire.dense = part_traces; memoire.refais()
 	forest.perce = int(args.get("perce", menu.opts.get("perce", 1))) == 1
 	voie.regle(int(args.get("voie", menu.opts.get("voie", Voie.DEPART))), _q.neige)
+	body.tissu(_q.neige > 1)
 	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
 	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
 	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln if args.has("masque") or menu.lens_ok(ln) else 0)
@@ -1665,9 +1666,23 @@ func _depart(p: Vector3, yaw: float) -> void:
 	run = {"time": 0.0, "vmax": 0.0, "dist": 0.0, "top": skier.pos.y, "jumps": 0, "best_jump": 0.0, "falls": 0, "on": true, "last": skier.pos}
 	chrono.reset(); chrono.visible = slalom.state == "off"; crowd.quiet = slalom.state != "off"
 
+## en haut d'une remontée : à la sortie de la gare même, là où le siège nous laisse, jamais au départ d'une piste du même nom plus loin. Devant de préférence, sur du plat dégagé, face à la descente
+func _arrivee(top: Vector2, bas: Vector2) -> Array:
+	var f := (top - bas).normalized(); var l := []
+	for d in range(16, 62, 3):
+		for k in 24:
+			var c := top + f.rotated(k * TAU / 24.0) * d; if not _is_free(c, 2.6): continue
+			l.append([d * 0.05 - 0.7 * cos(k * TAU / 24.0) - 2.0 * mask.piste(c.x, c.y) + 4.0 * (1.0 - core.normal(c.x, c.y, 4.0).y), c])
+	if l.is_empty(): return _start_near(top)
+	l.sort_custom(func(a, b): return a[0] < b[0]); var best := []; var bs := -1e9
+	for q in l.slice(0, 16):
+		var g := _way_down(q[1]); var sc: float = g[1] - q[0]
+		if sc > bs: bs = sc; best = [Vector3(q[1].x, 0, q[1].y), g[0]]
+	return best
+
 func _spawn_at_lift(i: int) -> void:
 	var top: Vector2 = lifts[i].top
-	var st: Array = [parc.at(20.0), parc.yaw_at(20.0)] if lifts[i].name == "Snow Park" else [Vector3(top.x, 0, top.y), lifts[i].yaw] if lifts[i].has("yaw") else _start_near(top, str(lifts[i].name))
+	var st: Array = [parc.at(20.0), parc.yaw_at(20.0)] if lifts[i].name == "Snow Park" else [Vector3(top.x, 0, top.y), lifts[i].yaw] if lifts[i].has("yaw") else _arrivee(top, lifts[i].bottom)
 	home_spot = [st[0], st[1], "Sommet : " + str(lifts[i].name), "départ " + str(lifts[i].name)]      # le troisième sert de clé aux records
 	slalom.stop(); _toggle_map(false)
 	_depart(st[0], st[1])

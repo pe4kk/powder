@@ -36,7 +36,6 @@ var _moved := false
 var font: Font
 var info: Callable                # (monde) -> texte affiché sous la souris
 var _hover := Vector2(-1, -1)
-var _disc := PackedVector2Array()
 const BAR := 74.0                # bandeau du haut
 var sel := -1                    # sommet choisi au clavier ou à la manette
 
@@ -63,7 +62,8 @@ func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 	font = ThemeDB.fallback_font
 	if mini:
 		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/plan_rond.gdshader"); material = sm
-		for f in [_mini_traces, _mini_dessus]: var s := Node2D.new(); s.use_parent_material = true; s.draw.connect(f); add_child(s); _sheets.append(s)
+		_four = SubViewport.new(); _four.disable_3d = true; _four.gui_disable_input = true; _four.size_2d_override_stretch = true; _four.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(_four)
+		for f in [_mini_traces, _mini_dessus]: var s := Node2D.new(); s.draw.connect(f); (_four if _sheets.is_empty() else self).add_child(s); _sheets.append(s)
 	else:
 		for i in 2: var s := Node2D.new(); s.draw.connect(_sheet.bind(i)); add_child(s); _sheets.append(s)
 		resized.connect(refresh)
@@ -121,60 +121,37 @@ func _wilds(rad: float, ci: CanvasItem = self) -> void:
 			ci.draw_line(a, world_to_screen(l.p[mini(i + 2, l.p.size() - 1)]), Color(0.05, 0.09, 0.15, 0.75), 6.0); ci.draw_line(a, world_to_screen(l.p[mini(i + 2, l.p.size() - 1)]), Color(1.0, 0.55, 0.10), 3.6)
 
 func _draw() -> void:
-	if mini: (material as ShaderMaterial).set_shader_parameter("centre", global_position + size / 2.0); (material as ShaderMaterial).set_shader_parameter("rayon", size.x / 2.0 + 1.5)
-	else: _frame()
-	var view := Rect2(screen_to_world(Vector2.ZERO), size * mpp); var xf := _xf()
+	if mini: _draw_mini(); return
+	_frame()
 	var r := Rect2(Vector2.ZERO, size)
-	if mini:
-		draw_circle(size / 2.0, size.x / 2.0, Color(0.045, 0.085, 0.14, 0.9))
-	else:
-		draw_rect(r, Color(0.08, 0.1, 0.14, 0.92))
-	# portion de la carte visible
-	var tl := screen_to_world(Vector2.ZERO)
-	var br := screen_to_world(size)
-	var px := tex.get_width() / (2.0 * half)
-	var src := Rect2((tl - mid + Vector2(half, half)) * px, (br - tl) * px)
-	if mini:
-		# carte circulaire : on dessine en bandes horizontales découpées au disque
-		var rad := size.x / 2.0
-		var n := 48
-		if maxf(absf(center.x - mid.x), absf(center.y - mid.y)) + rad * mpp < half:      # loin des bords du relevé : un seul polygone au lieu de 96 rectangles
-			n = 0
-			if _disc.is_empty(): for i in 96: _disc.append(Vector2.from_angle(TAU * i / 96.0))
-			var pts := PackedVector2Array(); var uvs := PackedVector2Array(); var o := (center - mid + Vector2(half, half)) / (2.0 * half); var w := rad * mpp / (2.0 * half)
-			for d in _disc: pts.append(size / 2.0 + d * rad); uvs.append(o + d * w)
-			draw_colored_polygon(pts, Color(0.86, 0.89, 0.96), uvs, tex)
-		for i in n:
-			var y0 := size.y * i / n
-			var y1 := size.y * (i + 1) / n
-			var yc := (y0 + y1) / 2.0 - rad
-			var hw := sqrt(maxf(0.0, rad * rad - yc * yc))
-			var dst := Rect2(rad - hw, y0, 2.0 * hw, y1 - y0)
-			var s0 := screen_to_world(dst.position)
-			var s1 := screen_to_world(dst.end)
-			draw_rect(dst.grow_individual(0, 0, 0, 0.5), Color(0.70, 0.76, 0.85))      # au-delà du terrain : fond uni
-			var in0 := s0.clamp(mid - Vector2(half, half), mid + Vector2(half, half)); var in1 := s1.clamp(mid - Vector2(half, half), mid + Vector2(half, half))
-			if in1.x <= in0.x or in1.y <= in0.y: continue
-			var k := dst.size / (s1 - s0)
-			draw_texture_rect_region(tex, Rect2(dst.position + (in0 - s0) * k, (in1 - in0) * k), Rect2((in0 - mid + Vector2(half, half)) * px, (in1 - in0) * px), Color(0.86, 0.89, 0.96))
-	else:
-		draw_rect(r, Color(0.80, 0.86, 0.92))
-		var w0 := world_to_screen(mid - Vector2(half, half)); var w1 := world_to_screen(mid + Vector2(half, half))
-		draw_texture_rect(tex, Rect2(w0, w1 - w0), false)
-	if mini:
-		if center.distance_to(_ref[0][0]) > DEBORD * 0.9 or _ref[0][1] != mpp: _sheets[0].queue_redraw()
-		_sheets[0].position = (_ref[0][0] - center) / mpp; _sheets[1].queue_redraw()
+	draw_rect(r, Color(0.08, 0.1, 0.14, 0.92)); draw_rect(r, Color(0.80, 0.86, 0.92))
+	var w0 := world_to_screen(mid - Vector2(half, half)); var w1 := world_to_screen(mid + Vector2(half, half))
+	draw_texture_rect(tex, Rect2(w0, w1 - w0), false)
 
-## petite carte : les tracés et les noms, longs à dessiner (1 à 2 ms), sont posés une fois sur une feuille plus grande que le disque, qui glisse ; refaite tous les 120 m environ
+## petite carte : fond, tracés et noms sont peints une fois sur une feuille plus grande que le disque, refaite tous les 120 m environ ; chaque image n'en montre qu'un morceau, coupé en rond, anneau compris (plan_rond.gdshader).
+## Dessinés trait par trait à chaque image, ils coûtaient un dixième de la qualité Très légère.
 const DEBORD := 130.0      # mètres
+var _four: SubViewport
+func _draw_mini() -> void:
+	var cote := ceilf(size.x + 2.0 * DEBORD / mpp); var e := get_viewport().get_screen_transform().get_scale().x; var px := Vector2i.ONE * maxi(2, ceili(cote * e))
+	if center.distance_to(_ref[0][0]) > DEBORD * 0.9 or _ref[0][1] != mpp or _four.size != px:
+		_ref[0] = [center, mpp]; _four.size = px; _four.size_2d_override = Vector2i.ONE * int(cote); _sheets[0].queue_redraw(); _four.render_target_update_mode = SubViewport.UPDATE_ONCE
+	(material as ShaderMaterial).set_shader_parameter("centre", size / 2.0); (material as ShaderMaterial).set_shader_parameter("rayon", size.x / 2.0 + 1.5)
+	var r := Rect2(Vector2.ZERO, size).grow(2.0); var k := px.x / cote
+	draw_texture_rect_region(_four.get_texture(), r, Rect2(((Vector2(cote, cote) - size) / 2.0 + (center - _ref[0][0]) / mpp + r.position) * k, r.size * k))
+	_sheets[1].queue_redraw()
+
 func _mini_traces() -> void:
-	var ci := _sheets[0]; _ref[0] = [center, mpp]; ci.position = Vector2.ZERO; var m := DEBORD / mpp; var view := Rect2(screen_to_world(Vector2.ZERO), size * mpp).grow(DEBORD); var xf := _xf()
+	var ci := _sheets[0]; var m := DEBORD / mpp; var bord := (Vector2.ONE * float(_four.size_2d_override.x) - size) / 2.0; ci.position = bord      # la feuille déborde du disque de tous côtés
+	var now := center; center = _ref[0][0]; var view := Rect2(screen_to_world(Vector2.ZERO), size * mpp).grow(DEBORD); var xf := _xf(); var w0 := world_to_screen(mid - Vector2(half, half)); var w1 := world_to_screen(mid + Vector2(half, half))
+	ci.draw_rect(Rect2(-bord, size + bord * 2.0), Color(0.70, 0.76, 0.85)); ci.draw_texture_rect(tex, Rect2(w0, w1 - w0), false, Color(0.86, 0.89, 0.96))      # au-delà du terrain : fond uni
 	if plan != null: plan.draw_lines(ci, xf, view, mpp, true)
 	_glades(size.x / 2.0 + m, ci); _wilds(size.x / 2.0 + m, ci)
 	if plan != null: plan.draw_labels(ci, xf, view, mpp, ["piste", "freeride"])
+	center = now
 
 func _mini_dessus() -> void:
-	var ci := _sheets[1]; ci.draw_arc(size / 2.0, size.x / 2.0 - 2.0, 0, TAU, 72, Color(0.045, 0.085, 0.14, 0.92), 7.0, true)
+	var ci := _sheets[1]
 	var best := {}; var bd := 1100.0      # le lieu inconnu le plus proche : un point d'or, collé au bord s'il est plus loin que la carte
 	for l in places:
 		var d := Vector2(l.x, l.z).distance_to(center)

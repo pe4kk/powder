@@ -7,4 +7,5 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 |---|---|---|---|
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
 | 2026-12-24 | Progression : premier secteur et première légende | à définir (`monde.gd`, `chrono.gd`, `crowd.gd`, `menu.gd`) | accepté, prochain grand chantier |
-| 2026-12-26 | Très légère encore plus fluide (PC de son ami, sans carte graphique) | `aisance.gd`, `terrain.gdshader` (partie LEGER), `forest.gd`, `mood.gd`, `main.gd` | mesures en cours |
+| 2026-12-26 | Très légère encore plus fluide (PC de son ami, sans carte graphique) | `aisance.gd`, `station.gd`, `skier_body.gd`, `ski_wear.gdshader`, `main.gd` | petite carte livrée, suite en cours |
+| 2026-12-26 | Gares de télésiège plus réalistes | `station.gd`, `tools/make_station.py`, `models/` (binaire) | sous-agent, images à montrer avant livraison |

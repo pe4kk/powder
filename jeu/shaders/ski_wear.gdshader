@@ -1,5 +1,6 @@
 // Tenue de ski : tissu technique noir. Le tombé vient d'une simulation (tools/make_tenue.py) ; coutures, zips et poches sont dans « relief »,
 // « matiere » donne teinte (R), rugosité (G) et panneaux renforcés (B). COLOR = ombre des creux.
+// LEGER (Très légère et Légère) : sans la trame, les grains fins de la neige ni les plis des articulations, trop petits pour s'y voir.
 // part : 0 veste, 1 pantalon, 2 gants, 3 capuche, 4 tour de cou (maille), 5 sac à dos (COLOR.g : toile, sangle, plastique, mousse).
 shader_type spatial;
 render_mode cull_disabled;
@@ -40,6 +41,7 @@ void vertex() {
 			h += a * raf * (0.0085 + 0.0070 * sin(p1) + 0.0026 * sin(p2)) - 0.0015 * vent * (1.0 - abri); g += a * raf * (0.0070 * cos(p1) * k1 + 0.0026 * cos(p2) * k2);
 		}
 		// plis aux articulations : le tissu se tasse au creux des genoux, des coudes et des hanches, d'autant plus qu'ils sont fléchis
+#ifndef LEGER
 		if (part < 2) for (int i = 0; i < 6; i++) {
 			vec4 c = pli[i]; if (c.w <= 0.02) continue;
 			vec3 q = VERTEX - c.xyz; float d2 = dot(q, q); if (d2 > 0.055) continue;
@@ -47,6 +49,7 @@ void vertex() {
 			vec3 t = cross(axe[i], creux[i]); vec3 k = axe[i] * 215.0 + creux[i] * 40.0; float ph = dot(q, k) + 1.1 * sin(dot(q, t) * 31.0 + float(i) * 2.1);
 			h += w * 0.0065 * sin(ph); g += w * 0.0065 * cos(ph) * (k + t * 34.0 * cos(dot(q, t) * 31.0 + float(i) * 2.1));
 		}
+#endif
 		VERTEX += NORMAL * h; NORMAL = normalize(NORMAL - (g - NORMAL * dot(g, NORMAL)));
 	}
 }
@@ -60,11 +63,13 @@ void fragment() {
 	// trame du tissu : fine toile croisée, armature anti-déchirure sur les panneaux ; s'efface avec la distance
 	vec2 m = part == 1 ? UV * vec2(0.70, 1.0) : part == 0 ? (UV.y > 0.5 ? UV * vec2(1.26, 1.92) : UV * vec2(0.50, 1.32)) : part == 5 ? UV : part == 3 ? vec2(rp.x, rp.y + rp.z) : vec2(rp.x + rp.z, rp.y);
 	int sm = part == 5 ? int(COLOR.g * 3.0 + 0.5) : 0; if (part == 5) { k.b = sm == 0 ? 1.0 : 0.0; c = main_color * (sm == 0 ? 1.0 : sm == 1 ? 0.62 : sm == 2 ? 0.45 : 0.75); rough = sm == 2 ? 0.34 : sm == 0 ? 0.66 : 0.88; }
+#ifndef LEGER
 	float px = max(fwidth(m.x), fwidth(m.y));
 	float near = 1.0 - smoothstep(0.0003, 0.0011, px);
 	vec2 t = m * 6283.0 / 1.6; float weave = sin(t.x + t.y) * 0.5 + 0.5; vec2 rip = smoothstep(0.86, 1.0, abs(cos(m * 3.14159 / 0.0065)));
 	c *= mix(1.0, 0.82 + 0.30 * weave + 0.18 * max(rip.x, rip.y) * k.b, near);
 	n.xy += (vec2(cos(t.x + t.y)) * 0.035 + (rip - 0.12) * 0.03 * k.b) * near;
+#endif
 	if (part == 4) { vec2 q = vec2(atan(rp.x, rp.z) * 0.09, rp.y) / 0.0042; float rib = abs(sin(q.x * 3.14159)); c *= 0.70 + 0.45 * rib * (0.75 + 0.25 * sin(q.y * 6.2832 + 3.14159 * floor(q.x))); rough = 0.95; n.x += cos(q.x * 6.2832) * 0.10; }
 	if (part == 2) { float g = vn3(rp * 420.0); c *= 0.80 + 0.4 * g; rough = 0.50 + 0.22 * g; }
 	if (part == 5 && sm == 1) c *= 0.85 + 0.3 * step(0.5, fract(UV.y * 330.0));
@@ -79,12 +84,18 @@ void fragment() {
 	if (s > 0.01) {
 		vec2 g = part == 2 || part == 3 ? UV * 0.5 : m;
 		float gros = vn2(g * vec2(24.0, 17.0)) * 0.55 + vn2(g * 58.0 + 7.3) * 0.45;                               // plaques de quelques centimètres
+#ifdef LEGER
+		float fin = 0.5;
+#else
 		float fin = mix(0.5, vn2(g * 150.0) * 0.55 + vn2(g * 370.0) * 0.45, 1.0 - smoothstep(0.0016, 0.0050, px));      // bord poudreux, effacé de loin
+#endif
 		float q = gros * 0.62 + fin * 0.38;
 		float plaque = smoothstep(0.88 - s * 0.95, 1.14 - s * 0.95, q);
 		float voile = smoothstep(0.10, 0.90, s) * (0.05 + 0.50 * smoothstep(0.35, 0.80, q));                                      // fine pellicule entre les plaques
 		sn = max(plaque, voile);
+#ifndef LEGER
 		n.xy = mix(n.xy, vec2(0.5) + (vec2(vn2(g * 71.0 + vec2(8.3, 7.3)), vn2(g * 71.0 + vec2(7.3, 8.3))) - vec2(vn2(g * 71.0 + 7.3))) * 0.35, plaque * 0.8);      // la plaque efface la trame et prend du relief
+#endif
 	}
 	c = mix(c, vec3(0.86, 0.90, 0.96), sn); rough = mix(rough, 0.92, sn);
 	ALBEDO = c * (FRONT_FACING ? 1.0 : 0.4);

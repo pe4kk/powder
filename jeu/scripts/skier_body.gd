@@ -25,6 +25,17 @@ const WEAR := [[Color(0.108, 0.113, 0.128), Color(0.100, 0.105, 0.119), Color(0.
 	[Color(0.20, 0.25, 0.31), Color(0.09, 0.10, 0.12), Color(0.45, 0.53, 0.60)], [Color(0.30, 0.03, 0.07), Color(0.07, 0.06, 0.07), Color(0.62, 0.46, 0.30)], [Color(0.46, 0.29, 0.15), Color(0.13, 0.09, 0.06), Color(0.80, 0.70, 0.54)], [Color(0.20, 0.09, 0.36), Color(0.05, 0.04, 0.10), Color(0.95, 0.38, 0.16)], [Color(0.82, 0.10, 0.05), Color(0.70, 0.08, 0.05), Color(0.95, 0.80, 0.08)], [Color(0.82, 0.83, 0.85), Color(0.09, 0.09, 0.10), Color(0.78, 0.56, 0.16)],
 	[Color(0.80, 0.74, 0.62), Color(0.20, 0.125, 0.075), Color(0.42, 0.26, 0.15)], [Color(0.36, 0.10, 0.055), Color(0.50, 0.41, 0.29), Color(0.66, 0.55, 0.40)], [Color(0.02, 0.17, 0.21), Color(0.045, 0.055, 0.07), Color(0.40, 0.50, 0.52)], [Color(0.15, 0.17, 0.08), Color(0.42, 0.26, 0.08), Color(0.075, 0.085, 0.045)], [Color(0.42, 0.36, 0.50), Color(0.10, 0.045, 0.12), Color(0.16, 0.08, 0.19)], [Color(0.03, 0.06, 0.15), Color(0.72, 0.72, 0.70), Color(0.72, 0.72, 0.70)], [Color(0.34, 0.40, 0.335), Color(0.03, 0.05, 0.10), Color(0.10, 0.15, 0.13)], [Color(0.58, 0.26, 0.27), Color(0.10, 0.115, 0.15), Color(0.80, 0.68, 0.62)]]      # ces huit derniers : manteau et pantalon de couleurs différentes, accordées
 var _wear := {}
+## Très légère et Légère : tissu sans ce qui est trop petit pour s'y voir (trame, grains fins, plis des articulations). Vaut pour tous les corps, nos amis compris.
+static var _fin := true
+static var _tissus := {}
+static func _tissu() -> Shader:
+	if not _tissus.has(_fin):
+		var o: Shader = load("res://shaders/ski_wear.gdshader")
+		if _fin: _tissus[true] = o
+		else: var l := Shader.new(); l.code = o.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEGER"); _tissus[false] = l
+	return _tissus[_fin]
+func tissu(fin: bool) -> void:
+	_fin = fin; for nm in _wear: if _wear[nm].shader != _tissu(): _wear[nm].shader = _tissu()
 var worn := 0
 func wear(i: int) -> void:
 	worn = i
@@ -115,7 +126,7 @@ func _init() -> void:
 	var mat_for := {}
 	for nm in ["Veste", "Col", "Capuche", "Pantalon", "Gants", "Cagoule", "Sac"]:
 		var m := ShaderMaterial.new(); var part: int = {"Veste": 0, "Col": 0, "Capuche": 3, "Pantalon": 1, "Gants": 2, "Cagoule": 4, "Sac": 5}[nm]
-		m.shader = load("res://shaders/ski_wear.gdshader"); m.set_shader_parameter("part", part)
+		m.shader = _tissu(); m.set_shader_parameter("part", part)
 		if part < 2: var tx := "res://models/tenue_%s_" % ("pantalon" if part == 1 else "veste"); m.set_shader_parameter("relief", load(tx + "relief.png")); m.set_shader_parameter("matiere", load(tx + "matiere.png"))
 		if part == 2 or part == 4: m.set_shader_parameter("main_color", Color(0.088, 0.091, 0.102)); m.set_shader_parameter("accent", Color(0.088, 0.091, 0.102))
 		mat_for[nm] = m

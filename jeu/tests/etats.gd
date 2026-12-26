@@ -61,5 +61,5 @@ func _initialize() -> void:
 	# petite carte découpée au bon endroit après un changement de forme de la fenêtre, sans bouger
 	m._restart(true); for i in 20: s.vel = Vector3.ZERO; await process_frame
 	root.size = Vector2i(1000, 1000); for i in 5: s.vel = Vector3.ZERO; await process_frame
-	var mm: MapView = m.mini_map; dit(((mm.material as ShaderMaterial).get_shader_parameter("centre") as Vector2).distance_to(mm.global_position + mm.size / 2.0) < 2.0, "petite carte après redimensionnement")
+	var mm: MapView = m.mini_map; dit(((mm.material as ShaderMaterial).get_shader_parameter("centre") as Vector2).distance_to(mm.size / 2.0) < 2.0 and mm._four.size.x >= int(mm.size.x * mm.get_viewport().get_screen_transform().get_scale().x), "petite carte après redimensionnement")
 	dit(m.menu.figures != null and not m.aisance._coupe, "montagne affichée"); print("ETAT bilan : %d défauts" % mal); quit()

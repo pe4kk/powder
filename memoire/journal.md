@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Bosses jusqu'au bord, grosses bosses à Tuffes, touche E en haut du télésiège, petite carte dix fois moins chère
+- **Bosses** (`make_asperites.py`) : un second passage prolonge les champs jusqu'au bord des 14 pistes à bosses, 1 546 bosses de plus ; entre 2 et 4 m du bord, la neige bosselée passe de 37 à 85 % à Clair Blanc, de 50 à 97 % à Tuffes, de 65 à 95 % à Bois de l'Ours. Tuffes : bosses de 1,15 m au lieu de 66 cm (99 % sous 1,14 m).
+- **Touche E** (`_arrivee`) : on arrive à 16-20 m du sommet du câble, là où la neige descend ; avant, jusqu'à 88 m (Droset), 81 m (Mont-Blanc). Transarc I et II : 37 et 43 m, le terrain n'offre rien de plus près. Les départs de chrono ne changent pas.
+- **Très légère** : petite carte peinte une fois sur une feuille au lieu d'être redessinée à chaque image, 30 → 1,7 ms (rendu logiciel), environ 10 % de l'image ; tissu du skieur sans les détails trop petits pour s'y voir.
+- Médailles des 14 pistes recalées. Vérifié : `arrivees`, `departs`, `etats` (contrôle de la petite carte adapté), `menu`, `amis`, `hasard` 1, `clics`, `plan`, `carte`, `bords`, `bosses`, `bosses_droit`, `bosses_rythme`, `camera_bosses`, `asperites`. Pas essayé sur un vrai PC.
+
 ## 2026-12-25 · Lumière et ombres plus vraies, rayons de soleil
 - Contre-jour : air qui s'allume vers le soleil, branches éclairées par derrière, ombres plus bleues, liseré du skieur ; brume moins épaisse en altitude, le Mont-Blanc se voit enfin depuis l'Aiguille Rouge.
 - **Rayons** (`rayons.gd`, Moyenne et Haute) entre les sapins et derrière les crêtes ; force choisie et rendu acceptés par lui sur images. Il les trouvait un peu saccadés : fondu de 0,12 à 0,45 s, à-coups divisés par deux et demi.
