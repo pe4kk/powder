@@ -49,7 +49,7 @@ func _init(t: Terrain, core: HeightField) -> void:
 		var it := rs.canvas_item_create(); set(e[0], it); rs.canvas_item_set_parent(it, _toile.get_canvas_item()); rs.canvas_item_set_draw_index(it, e[1]); rs.canvas_item_set_custom_rect(it, true, Rect2(0, 0, PX, PX))
 		var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/%s.gdshader" % e[2]); mt.set_shader_parameter("px_m", PX / FEN); set(e[3], mt); rs.canvas_item_set_material(it, mt.get_rid())
 	_vif = _planche(VIF)
-	_mi = MeshInstance3D.new(); _mi.visible = false; add_child(_mi)
+	_mi = MeshInstance3D.new(); _mi.visible = false; _mi.layers = 1 | Terrain.SOL; add_child(_mi)
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_PREDELETE: for r: RID in [_vide, _trait, _ronds, _rappel, _anciens, _corps]: RenderingServer.free_rid(r)

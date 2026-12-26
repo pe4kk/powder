@@ -952,4 +952,4 @@ func saplings(meshes: Array, m: Material) -> void:
 			var v := rng.randf_range(0.9, 1.2)
 			sets[k].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.62, h, h * 0.62)), Vector3(q.x, y - 0.15, q.y)), Color(v, v, v)])
 	for k in sets:
-		var mi := _many(k[0], sets[k], 260.0, self, false); mi.material_override = m; _young.append([mi.multimesh, int(String(k[0]).right(1)), mi])
+		var mi := _many(k[0], sets[k], 260.0, self, true); mi.material_override = m; _young.append([mi.multimesh, int(String(k[0]).right(1)), mi])

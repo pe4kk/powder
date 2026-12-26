@@ -74,10 +74,10 @@ void fragment() {
 			mur *= 0.86 + 0.28 * usure; mur = mix(mur, vec3(dot(mur, vec3(0.35, 0.45, 0.20))) * vec3(1.03, 1.0, 0.96), bois_haut * (1.0 - socle) * 0.26 * usure); mur *= 1.0 - 0.13 * coule;
 		} else if (px < 0.12) mur *= 1.0 - 0.13 * bois_haut * (1.0 - socle) * step(0.5, fract(UV.y * 2.5));
 		// derrière la vitre
-		vec3 verre = mix(vec3(0.035, 0.05, 0.07), vec3(0.10, 0.13, 0.16), h * h); float on = step(mix(0.93, 0.62, g_mood.z), h), hb2 = hachi(ix, iy, fac, 6), rid = step(0.45, hb2) * smoothstep(hx * 0.52 - a.x, hx * 0.52 + a.x, abs(q.x + (hb2 - 0.7) * 0.3 * hx));
+		vec3 verre = mix(vec3(0.035, 0.05, 0.07), vec3(0.10, 0.13, 0.16), h * h); float on = step(mix(0.985, 0.62, g_mood.z), h), hb2 = hachi(ix, iy, fac, 6), rid = step(0.45, hb2) * smoothstep(hx * 0.52 - a.x, hx * 0.52 + a.x, abs(q.x + (hb2 - 0.7) * 0.3 * hx));
 		verre = mix(verre, vec3(0.30, 0.28, 0.25) * (0.75 + 0.25 * sin(q.x * 55.0) * near), rid * 0.55);
 		vec3 lampe = mix(vec3(1.0, 0.27, 0.05), vec3(1.0, 0.50, 0.17), hb2) * mix(0.6, 2.4, hb2 * hb2) * (1.0 - 0.55 * step(p.y, 0.9 + fract(hb2 * 7.3)) * step(0.6, fract(hb2 * 13.1))) * (1.0 - 0.35 * rid);      // lampes chaudes ou claires, rideaux, meubles
-		verre = mix(verre, vec3(0.5, 0.275, 0.10), on * 0.8); EMISSION = lampe * on * vitre * fade * (0.12 + 0.30 * (1.0 - v_sunlit) + 0.9 * g_mood.z);
+		verre = mix(verre, vec3(0.5, 0.275, 0.10), on * mix(0.30, 0.8, g_mood.z)); EMISSION = lampe * on * vitre * fade * (0.12 + 0.30 * (1.0 - v_sunlit) + 0.9 * g_mood.z);
 		if (g_beau > 0.5) {      // reflet : la montagne d'en face, puis le ciel ; chaque vitre un rien de travers
 			vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; r.y += (hb - 0.5) * 0.10; float fz = 0.10 + 0.90 * pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 4.0);
 			vec3 ciel = mix(g_far.rgb, g_haze.rgb * 0.75, smoothstep(0.0, 0.45, r.y + (air_noise(UV * 0.45) - 0.5) * 0.10)); ciel = mix(g_haze.rgb * 0.28, ciel, smoothstep(-0.04, 0.03, r.y + (air_noise(vec2(UV.x * 0.7, h * 9.0)) - 0.5) * 0.16));

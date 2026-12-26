@@ -2,6 +2,7 @@
 ## centré sur la caméra ; le relief est lu dans le shader. Détail constant à l'écran, coût fixe.
 class_name Terrain
 extends Node3D
+const SOL := 1 << 10      # calque de la neige seule : l'ombre de contact des skis ne se pose que sur elle
 
 var LEVELS := 8           # assez pour couvrir toute la zone skiable depuis son bord ; au-delà, maille fixe (loin.gd)
 var N := 192              # mailles par côté et par niveau, multiple de 8 (moitié moins : quatre fois moins de triangles)
@@ -73,7 +74,7 @@ func _rings() -> void:
 					# les blocs voisins du trou débordent de 3 mailles : l'anneau fin est recalé par pas de 2
 					if bj in [1, 2]: r = r.grow_side(SIDE_RIGHT, 3) if bi == 0 else r.grow_side(SIDE_LEFT, 3)
 					elif bi in [1, 2]: r = r.grow_side(SIDE_BOTTOM, 3) if bj == 0 else r.grow_side(SIDE_TOP, 3)
-				var mi := MeshInstance3D.new()
+				var mi := MeshInstance3D.new(); mi.layers = 1 | SOL
 				mi.mesh = _block(r); mi.material_override = mats[l % mats.size()]
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 2 and not _light else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)

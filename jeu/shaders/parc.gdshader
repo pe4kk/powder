@@ -42,11 +42,11 @@ void fragment() {
 	if (g_beau > 0.5) {      // Haute : même teinte que la neige autour, surface soufflée et marquée par les passages au lieu d'un carton blanc
 		vec3 cl = normalize(vec3(g_sun.x, 0.55, g_sun.z)); float a = clamp((dot(v_n, cl) - cl.y) * 1.6, -1.0, 1.0), kd = 1.0 - smoothstep(60.0, 230.0, dist);
 		float w0 = vnoise(p.xz * vec2(0.45, 0.8)), w1 = vnoise(p.xz * vec2(0.45, 0.8) + vec2(0.12, 0.12)), f0 = vnoise(vec2(u * 0.35, v * 5.0)), f1 = vnoise(vec2(u * 0.35, v * 21.0));
-		alb *= vec3(0.93, 0.955, 0.985) * (a < 0.0 ? mix(vec3(1.0), vec3(0.76, 0.84, 0.95), -a) : mix(vec3(1.0), vec3(1.06, 1.03, 1.0), a));
+		alb *= vec3(0.93, 0.955, 0.985) * (a < 0.0 ? mix(vec3(1.0), vec3(0.88, 0.92, 0.97), -a) : mix(vec3(1.0), vec3(1.06, 1.03, 1.0), a));
 		alb *= mix(vec3(1.0), vec3(0.88, 0.925, 0.975), kd * (0.6 * smoothstep(0.35, 0.70, w0) + top * (0.55 * smoothstep(0.55, 0.75, f0) + 0.45 * smoothstep(0.62, 0.80, f1) * (1.0 - smoothstep(20.0, 60.0, dist)))));
 		// flancs taillés à la pelle : couches de neige tassée à peu près horizontales, coups de lame inclinés, creux bleutés
 		float fl = (1.0 - top) * kd, y = p.y + (vnoise(p.xz * 0.5) - 0.5) * 0.35, co = vnoise(vec2(y * 5.5, dot(p.xz, vec2(0.08)))), la = vnoise(vec2(dot(p.xz, vec2(0.8, -0.6)) * 3.2 + p.y * 1.4, y * 0.6));
-		alb *= mix(vec3(1.0), vec3(0.80, 0.87, 0.96), fl * (0.62 + 0.60 * smoothstep(0.38, 0.66, co) + 0.35 * smoothstep(0.50, 0.75, la) * (1.0 - smoothstep(25.0, 70.0, dist))));
+		alb *= mix(vec3(1.0), vec3(0.80, 0.87, 0.96), fl * (0.12 + 0.75 * smoothstep(0.38, 0.66, co) + 0.35 * smoothstep(0.50, 0.75, la) * (1.0 - smoothstep(25.0, 70.0, dist))));
 		n = normalize(n + vec3(w0 - w1, 0.0, w0 - w1) * 0.5 * kd + vec3(la - 0.5, (co - 0.5) * 0.7, 0.5 - la) * 0.22 * fl * (1.0 - smoothstep(25.0, 70.0, dist)));
 	}
 	if (g_beau > 0.5) v_eclat = cr_eclats(p, normalize(CAMERA_POSITION_WORLD - p), n, dist, 200.0, g_sun, dFdx(p.xz), dFdy(p.xz), CR_ECHELLE) * 0.55 * v_neige;

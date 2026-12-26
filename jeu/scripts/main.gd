@@ -1211,13 +1211,16 @@ func _make_jet() -> GPUParticles3D:
 	return p
 
 func _jet_fx(on: bool, ob: Basis, out: float, turn: float) -> void:
-	turn = maxf(turn, vive._choc); var sp := skier.speed(); var e := _profond() * smoothstep(1.5, 9.0, sp) if on else 0.0; jet.emitting = e > 0.05
+	turn = maxf(turn, vive._choc); var sp := skier.speed(); var e := _profond() * smoothstep(1.5, 9.0, sp) if on else 0.0
+	var pi := (1.0 - _profond()) * smoothstep(6.0, 15.0, sp) * smoothstep(0.35, 0.85, turn) * (1.0 - clampf(e * 2.0, 0.0, 1.0)) if on and skier.doll == null else 0.0      # piste damée : un éventail bas et court sous la carre, dès qu'elle mord
+	e = maxf(e, pi); jet.emitting = e > 0.05
 	if not jet.emitting: return
-	_mat_jet.set_shader_parameter("clear_sky", _clear); jet.amount_ratio = clampf(e * (0.34 + 0.66 * turn), 0.05, 1.0) * _fournies
+	_mat_jet.set_shader_parameter("clear_sky", _clear); _mat_jet.set_shader_parameter("dame", pi); jet.amount_ratio = clampf(e * (0.34 + 0.66 * turn), 0.05, 1.0) * _fournies
 	var ext := (body.skis[0].global_position + body.skis[1].global_position) * 0.5 - ob.x * out * (0.16 * turn); var pm := jet.process_material as ParticleProcessMaterial      # tout droit, aux deux tibias ; en virage, sous le ski extérieur
 	jet.global_transform = Transform3D(ob, ext + ob.z * lerpf(0.22, -0.05, turn) + Vector3(0, skier.sink * 0.8, 0)); pm.emission_box_extents = Vector3(0.20 - 0.08 * turn, 0.03, 0.10 + 0.45 * turn)
 	pm.direction = (ob.inverse() * ((-ob.x * out * (0.15 + 1.0 * turn) + Vector3(0, 0.75 + 0.25 * turn, 0)).normalized() + skier.vel * 0.035)).normalized(); pm.spread = 34.0 - 16.0 * turn + (30.0 * turn if out == 0.0 else 0.0)
 	pm.initial_velocity_min = 0.5 + sp * (0.05 + 0.08 * turn); pm.initial_velocity_max = 1.1 + sp * (0.09 + 0.23 * turn); pm.scale_min = 0.45 + 0.25 * turn; pm.scale_max = 0.85 + 0.65 * turn
+	if pi > 0.0: pm.direction = (ob.inverse() * (-ob.x * out + Vector3(0, 0.34, 0) + skier.vel * 0.02).normalized()).normalized(); pm.spread = lerpf(pm.spread, 13.0, pi); pm.initial_velocity_max *= lerpf(1.0, 0.72, pi); pm.scale_min *= lerpf(1.0, 0.65, pi); pm.scale_max *= lerpf(1.0, 0.85, pi)
 
 ## poudreuse : la neige jaillit du virage par-dessus l'épaule, une étrave s'ouvre devant les tibias, un nuage reste dans l'air
 var _clear := 1.0
@@ -1229,10 +1232,11 @@ func _profond() -> float: return skier.deep if skier.doll == null else _laboure
 func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	var sp := skier.speed(); var e := _profond() * smoothstep(3.0, 13.0, sp) if on else 0.0
 	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0) if skier.doll == null else 0.8
+	if on: _clear = lerpf(_clear, forest.sunlit(v_pos + Vector3(0, 0.8, 0), sun.global_basis.z), 0.12)      # sur la piste aussi, sinon la gerbe y garde l'ombre de la dernière forêt
 	plume.emitting = e > 0.05; cloud.emitting = e > 0.05; _jet_fx(on, ob, out, turn)
 	if e <= 0.05: return
 	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0) * _fournies; cloud.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.1, 1.0) * _fournies
-	_clear = lerpf(_clear, forest.sunlit(v_pos + Vector3(0, 0.8, 0), sun.global_basis.z), 0.12); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
+	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("rider", v_pos + Vector3(0, 0.95, 0))
 	_thick = lerpf(_thick, lerpf(0.4, 1.0, smoothstep(0.1, 0.6, turn)), 0.08); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("thick", _thick)
 	var o := v_pos - ob.x * out * 0.30 + Vector3(0, 0.10, 0)

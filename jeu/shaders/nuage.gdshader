@@ -39,7 +39,7 @@ void fragment() {
 	float a = smoothstep(0.12, 0.50, (1.0 - r) * 0.95 + n * mix(0.75, 1.35, g_beau) - mix(0.42, 0.70, g_beau)) * (1.0 - smoothstep(0.75, 1.0, r));
 	float up = clamp(mix(0.55, 0.46, g_beau) + mix(0.5, 0.62, g_beau) * dot(vec2(p.x, -p.y), v_sun) + (n - 0.5) * mix(0.7, 1.7, g_beau), 0.0, 1.0);      // Haute : des volutes, avec un côté au soleil et un creux bleuté
 	vec3 bl = mix(vec3(1.0), g_soleil, 0.3);      // presque le blanc du sol, un peu d'or gardé
-	ALBEDO = mix(mix(vec3(0.44, 0.46, 0.86), lit_low * bl * mix(vec3(1.0), vec3(0.66, 0.76, 0.96), g_beau), v_lit), mix(vec3(0.68, 0.70, 1.22), lit_top * bl * (1.0 + 0.6 * v_back), v_lit), up);
+	ALBEDO = mix(mix(vec3(0.20, 0.33, 0.70), lit_low * bl * mix(vec3(1.0), vec3(0.66, 0.76, 0.96), g_beau), v_lit), mix(vec3(0.33, 0.52, 1.02), lit_top * bl * (1.0 + 0.6 * v_back), v_lit), up);
 	// bouffées passées entre l'œil et le skieur : trouées autour de lui, intactes derrière et sur les côtés
 	vec3 rv = (VIEW_MATRIX * vec4(rider, 1.0)).xyz; float off = length(cross(normalize(VERTEX), rv));
 	float veil = (1.0 - smoothstep(0.9, 2.3, off + (n - 0.5) * 0.9)) * (1.0 - smoothstep(0.4, 1.3, v_z + rv.z));
