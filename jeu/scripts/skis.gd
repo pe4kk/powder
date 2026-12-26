@@ -23,4 +23,4 @@ static func poser(skis: Array, i: int) -> void:
 		for f in mi.mesh.get_surface_count():
 			var o := mi.mesh.surface_get_material(f); var nm := o.resource_name if o else ""
 			if nm == "ski_dessus": d.set_shader_parameter("dessin", (o as BaseMaterial3D).albedo_texture)
-			mi.set_surface_override_material(f, null if l.size() == 1 else d if nm == "ski_dessus" else r if nm == "mat_v" else null)
+			mi.set_surface_override_material(f, (mi.get_meta("mat%d" % f) if mi.has_meta("mat%d" % f) else null) if l.size() == 1 else d if nm == "ski_dessus" else r if nm == "mat_v" else null)

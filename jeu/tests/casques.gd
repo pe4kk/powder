@@ -23,6 +23,7 @@ func _initialize() -> void:
 			var os := b.sk.global_transform * b.sk.get_bone_global_pose(b.bi["head"]) * b._pose_tete; pire = maxf(pire, os.origin.distance_to(b._tete.get_child(0).global_transform.origin))
 			var g := b.sk.get_bone_global_pose(b.bi["spine_03"]).affine_inverse() * b.sk.get_bone_global_pose(b.bi["head"]); plie[quoi] = maxf(plie[quoi], rad_to_deg(g.basis.get_rotation_quaternion().angle_to(haut.basis.get_rotation_quaternion())))
 	ok(pire < 0.002, "écart à la tête : %.4f m au plus ; tête pliée de %d° en glisse, %d° en chute" % [pire, plie.glisse, plie.chute])
-	b.casque(0); ok(vu.call("Casque") and vu.call("Masque") and b._tete.get_child_count() == 0, "retour au casque d'origine")
+	b.tissu(true); b.casque(0); ok(not vu.call("Casque") and not vu.call("Masque") and b._tete.get_child_count() == 1, "casque noir détaillé en Moyenne et Haute")
+	b.tissu(false); b.casque(0); ok(vu.call("Casque") and vu.call("Masque") and b._tete.get_child_count() == 0, "casque noir simple en Légère et Très légère")
 	b.casque(99); ok(b.porte == Casques.LISTE.size() - 1, "valeur inconnue ramenée au dernier"); ok(Monde.WEAR.size() == SkierBody.WEAR.size(), "autant de noms que de tenues : %d" % Monde.WEAR.size())
 	print("CASQUES bilan : %d défauts" % bad); quit()

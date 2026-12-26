@@ -1,6 +1,6 @@
 #!/bin/bash
 # fabrique.sh dossier_de_travail : refait le skieur de A à Z (environ 8 min). PY = python avec bpy, numpy, scipy, pillow ; GODOT = Godot 4.5+
-# corps -> pose de ski -> tissus simulés dans cette pose (pantalon, veste par-dessus, capuche, sac à dos) -> coutures et zips -> models/human.glb, gear.glb, tenue_*.png, main_*.res
+# corps -> pose de ski -> tissus simulés dans cette pose (pantalon, veste par-dessus, capuche, sac à dos) -> coutures et zips -> finitions -> models/human.glb, gear.glb, gear_leger.glb, casque_origine.glb, tenue_*.png, main_*.res
 set -e
 W=$(realpath -m "$1"); H=$(cd "$(dirname "$0")" && pwd); P=$(dirname "$(dirname "$H")"); PY=${PY:-python3}; export TENUE=$W; OUT=${OUT:-$P/models}
 mkdir -p "$W" "$OUT"
@@ -9,5 +9,7 @@ mkdir -p "$W" "$OUT"
 "$PY" "$H/pantalon.py" b; "$PY" "$H/veste.py" c; "$PY" "$H/capuche.py" c; "$PY" "$H/sac.py"; "$PY" "$H/capuche.py" c sac
 "$PY" "$H/motifs.py" "$OUT"
 "$PY" "$P/tools/make_outfit.py" "$W" "$W/corps.blend" "$OUT"
+mv "$OUT/human.glb" "$W/human_brut.glb"; "$PY" "$H/finitions.py" "$W/human_brut.glb" "$OUT/human.glb"      # bas de pantalon sur la chaussure, gants, sangles libres
+"$PY" "$P/tools/make_materiel.py" "$OUT/"; "$PY" "$P/tools/make_casques.py" --origine "$OUT/casque_origine.glb"      # skis, chaussures, bâtons et casque noir détaillés
 [ "$OUT" = "$P/models" ] || exit 0
 "${GODOT:-godot}" --headless --import --path "$P"; "${GODOT:-godot}" --headless --path "$P" -s "$P/tools/bake_mains.gd"

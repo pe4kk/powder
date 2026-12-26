@@ -11,6 +11,10 @@ uniform float mat_ = 1.0;                             // 1 mat, 0 brillant
 global uniform float g_beau;
 global uniform vec4 g_haze;
 #include "res://shaders/lisere.gdshaderinc"
+uniform float neige = 0.0;                            // poudre restée sur le dessus
+#ifndef LEGER
+#include "res://shaders/givre.gdshaderinc"
+#endif
 varying vec3 wn;
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
@@ -33,13 +37,21 @@ void fragment() {
 	} else if (z == 1) { c = piece; rough = mix(0.18, 0.55, mat_); coat = 0.8 * (1.0 - mat_); }
 	else if (z == 2) { c = vec3(0.020, 0.021, 0.025); rough = 0.42; }
 	else if (z == 3) { c = vec3(0.016, 0.016, 0.018); rough = 0.95; }
-	else if (z == 4) { c = sangle; rough = 0.86; float px = fwidth(UV.x) * 0.8 + fwidth(UV.y) * 0.25; float t = sin(UV.x * 1900.0) * sin(UV.y * 620.0); c *= 1.0 + 0.22 * t * (1.0 - smoothstep(0.0006, 0.0020, px)); }
+	else if (z == 4) { c = sangle; rough = 0.86; float px = fwidth(UV.x) * 0.8 + fwidth(UV.y) * 0.25; float t = sin(UV.x * 1900.0) * sin(UV.y * 620.0); c *= 1.0 + 0.22 * t * (1.0 - smoothstep(0.0006, 0.0020, px)); 
+#ifndef LEGER
+		float hs = UV.y * 0.25, li = 1.0 - smoothstep(0.0006, 0.0006 + max(fwidth(hs), 0.0003), abs(abs(fract(hs * 125.0) - 0.5) - 0.28) / 125.0); c = mix(c, c * 0.45, li * 0.8); rough = mix(rough, 0.34, li);      // filets de silicone : ils empêchent la sangle de glisser
+#endif
+	}
 	else {      // maille : côtes verticales en V, revers plus serré ; tout s'efface de loin
 		float co = UV.x * 84.0, w = fwidth(co), x = fract(co) - 0.5, pres = 1.0 - smoothstep(0.25, 0.9, w); float r = UV.y * 58.0 + abs(x) * 1.3, y = fract(r) - 0.5, py = 1.0 - smoothstep(0.25, 0.8, fwidth(r));
 		c = coque;
 		if (motif == 6) { float b = fract(UV.y * 5.2 - 0.12), wb = fwidth(UV.y * 5.2) + 0.01; c = mix(coque, second, smoothstep(0.5 - wb, 0.5 + wb, b)); }
 		float creux = smoothstep(0.30, 0.5, abs(x)); c *= 1.0 - 0.55 * creux * pres - 0.22 * smoothstep(0.25, 0.5, abs(y)) * py; n.xy += vec2(-sin(x * 6.2832) * 0.30 * pres, sin(y * 6.2832) * 0.10 * py); c *= 0.92 + 0.16 * vn(UV * vec2(900.0, 260.0)); rough = 0.96;
 	}
+#ifndef LEGER
+	if (z < 3) { float us = 1.0 - smoothstep(0.0025, 0.0100, fwidth(UV2.x) + fwidth(UV2.y)); if (us > 0.0) { float r = smoothstep(0.83, 0.95, vn(vec2(UV2.x + UV2.y * 0.35, UV2.y - UV2.x * 0.35) * vec2(260.0, 9.0))) * smoothstep(0.50, 0.75, vn(UV2 * 3.1 + 2.0)); c = mix(c, c * 1.35 + 0.012, r * us * 0.7); rough = mix(rough, 0.70, r * us * 0.6); } }      // fines rayures d'usage, par endroits
+	if (neige > 0.0) { vec2 gv = givre(UV2 * 0.1, neige * smoothstep(0.45, 0.95, normalize(wn).y) * 0.75, (fwidth(UV2.x) + fwidth(UV2.y)) * 0.07); c = mix(c, vec3(0.86, 0.90, 0.96), gv.x); rough = mix(rough, 0.92, gv.x); coat *= 1.0 - gv.x; }
+#endif
 	ALBEDO = c * mix(0.45, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.35; ROUGHNESS = rough; SPECULAR = z >= 3 ? 0.18 : 0.45; NORMAL_MAP = n;
 	CLEARCOAT = coat; CLEARCOAT_ROUGHNESS = 0.07;
 	RIM = z > 3 ? 0.35 : z == 3 ? 0.06 : 0.25; RIM_TINT = 0.3;

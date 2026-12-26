@@ -195,7 +195,7 @@ func _ready() -> void:
 	plume = _make_spray(); plume.amount = 5200; plume.lifetime = 1.3; plume.visibility_aabb = AABB(Vector3(-40, -15, -40), Vector3(80, 35, 80)); add_child(plume)
 	var pp := plume.process_material as ParticleProcessMaterial
 	pp.gravity = Vector3(0, -6.0, 0); pp.damping_min = 1.5; pp.damping_max = 4.0; pp.spread = 24.0; pp.scale_min = 0.4; pp.scale_max = 1.5
-	cloud = _make_cloud(); add_child(cloud); crowd.gerbe = _make_jet(); _mat_gerbe = _mat_jet; _mat_gerbe.set_shader_parameter("dame", 1.0); crowd.regle_gerbe(); jet = _make_jet(); add_child(jet)
+	cloud = _make_cloud(); add_child(cloud); crowd.gerbe = _make_jet(); _mat_gerbe = _mat_jet; _mat_gerbe.set_shader_parameter("dame", 1.0); crowd.regle_gerbe(); jet = _make_jet(); add_child(jet); buee = Buee.new(); add_child(buee)
 	_index_pistes()
 	audio = SkiAudio.new()
 	add_child(audio)
@@ -448,7 +448,7 @@ func _avance_heure(montee: float, coupe := false) -> void:
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
 func _lumiere() -> void:
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
-	for k in ["lit_top", "lit_low"]: for mj: ShaderMaterial in [_mat_jet, _mat_gerbe]: mj.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
+	for k in ["lit_top", "lit_low"]: for mj: ShaderMaterial in [_mat_jet, _mat_gerbe, buee.mat]: mj.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
 	vent.lumiere(_mat_jet.get_shader_parameter("lit_low"), _mat_jet.get_shader_parameter("lit_top"))
 
 func _apply_options() -> void:
@@ -1035,6 +1035,14 @@ func _update_body(dt: float) -> void:
 		body.pose_doll(skier.doll, _vu, w, skier.doll.released and not (skier.rising and skier.crash_t < 0.6 * Skier.RISE), dt)
 		var bas := 0.24 * w * (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - smoothstep(0.2, 0.9, v_pos.y - core.height(v_pos.x, v_pos.z))) if vive.actif else 0.0; body.global_position.y -= bas      # couché dans le creux qu'il fait (neige_vive.gd), pas posé dessus ; ni sur un toit ni en l'air
 		if body._off: for k in 2: (body.skis[k].get_child(0) as Node3D).global_position.y += bas * 0.95      # skis déchaussés : ils glissent presque en surface
+
+	# souffle visible dans le froid : à l'arrêt, sur le siège, après l'effort ; rien en Très légère
+	if _q.effets > 0:
+		var bo := body.bouche(); if _t_soleil <= 0.0 and _q.neige < 3: _t_soleil = 0.4; _eclaire = forest.sunlit(v_pos + Vector3(0, 0.9, 0), sun.global_basis.z.normalized())
+		_t_soleil -= dt; buee.image(dt, bo[0], bo[1], body.viv.expire if body.visible and cam_mode != 2 else 0.0, body.viv.effort, skier.vel, _eclaire * (1.0 - _shade_k))
+	elif buee.visible: buee.visible = false
+var buee: Buee
+var _t_soleil := 0.0
 
 ## en arrière : il regarde par-dessus l'épaule du côté où il tourne ; prévenu une seule fois de la façon d'en sortir
 var _back_t := 0.0
