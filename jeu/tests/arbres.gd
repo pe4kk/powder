@@ -7,7 +7,7 @@ func _initialize() -> void:
 	var m: Node = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; root.disable_3d = true; m.menu.close(); var f: Forest = m.forest
 	var tri := func(me: Mesh) -> int: return me.surface_get_array_index_len(0) / 3
 	var mo := Arbres.modeles(); var t := []; for g in [3, 4, 0, 5]: t.append(range(4).map(func(i): return tri.call(mo[g * 4 + i])))
-	ok(t[0].max() < 6500 and t[1].max() < 2000 and t[2].max() < 450 and t[3].max() < 450, "triangles : près %s, moyen %s, tuile %s, ombre %s" % t)
+	ok(t[0].max() < 14500 and t[1].max() < 2000 and t[2].max() < 450 and t[3].max() < 450, "triangles : près %s, moyen %s, tuile %s, ombre %s" % t)
 	var enfants := []; var avant := ""
 	for tour in 3:
 		for q in [3, 1]:

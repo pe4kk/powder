@@ -562,7 +562,7 @@ func _layout() -> void:
 		order.sort(); _buf.resize(count * 16)
 		for r in count:
 			var id := order[r] & 0xffffff; var sp := (order[r] >> 24) & 3; var x := xs[id]; var z := zs[id]; var h := hs[id]; var o := r * 16
-			var w := h * 0.56 * (0.88 + float((id * 7919) % 100) / 100.0 * 0.30); var b := Basis(Vector3.UP, fmod(id * 2.399, TAU)).scaled(Vector3(w, h, w))
+			var w := h * 0.56 * (0.88 + float((id * 7919) % 100) / 100.0 * 0.30); var b := _penche(id, h) * Basis(Vector3.UP, fmod(id * 2.399, TAU)).scaled(Vector3(w, h, w))
 			_buf[o] = b.x.x; _buf[o + 1] = b.y.x; _buf[o + 2] = b.z.x; _buf[o + 3] = x; _buf[o + 4] = b.x.y; _buf[o + 5] = b.y.y; _buf[o + 6] = b.z.y; _buf[o + 7] = ys[id] - 0.4; _buf[o + 8] = b.x.z; _buf[o + 9] = b.y.z; _buf[o + 10] = b.z.z; _buf[o + 11] = z
 			# teinte ; pente du terrain au pied ; nuance de vert. Les signes de la première et de la dernière disent l'espèce aux modèles de loin
 			_buf[o + 12] = (0.82 + float((id * 104729) % 100) / 100.0 * 0.32) * (-1.0 if sp & 1 else 1.0)
@@ -582,8 +582,12 @@ func _layout() -> void:
 			var q := g >> 6; var k := Vector2i(((q >> 4) & 1023) * 4 + ((q >> 1) & 2) + (q & 1), (q >> 14) * 4 + ((q >> 2) & 2) + ((q >> 1) & 1)); t = {"a": r, "b": count, "runs": [], "mi": null, "on": true, "top": -INF}; _tiles[k] = t; t.k = k
 		t.top = maxf(t.top, tall)
 		t.runs.append(PackedInt32Array([g & 3, r, count, roundi(t.k.x * TILE - half + hf.cx + ((g >> 2) & 3) * SUB), roundi(t.k.y * TILE - half + hf.cz + ((g >> 4) & 3) * SUB)])); last = g
+## aucun arbre n'est tout à fait droit : un degré ou deux, plutôt sous le vent ; un sur douze penche pour de bon (4 à 6°), jamais les plus grands. Le pied, donc la collision, ne bouge pas
+static func _penche(id: int, h: float) -> Basis:
+	var u := float((id * 48271) % 997) / 997.0; var v := float((id * 31337) % 991) / 991.0; var a := atan2(0.50, 0.86) + (v - 0.5) * 4.6
+	return Basis(Vector3(sin(a), 0, -cos(a)), deg_to_rad(0.3 + 1.5 * u * u if u < 0.92 else lerpf(5.6, 2.5, smoothstep(9.0, 20.0, h))))
 const CACHE := "user://foret.bin"
-const LAYOUT := 2                   # à augmenter si ce calcul change
+const LAYOUT := 3                   # à augmenter si ce calcul change
 
 # --- sapins d'appoint : purement visuels, dessinés seulement par les niveaux de loin (sapin_loin.gdshader les fait pousser entre 305 et 715 m de l'œil)
 var _mask: Mask

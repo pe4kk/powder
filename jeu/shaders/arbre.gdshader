@@ -1,4 +1,5 @@
-// Arbres réalistes de près (qualité Haute) : branches scannées sur cartes pliées, neige posée dessus (tools/make_arbres.py).
+// Arbres réalistes de près (qualité Haute) : branches scannées sur cartes pliées, neige en coussins posés dessus (tools/make_arbres.py).
+// COLOR.a : 0 écorce, 0,5 mélèze, 0,8 coussin de neige (seulement de près), 1 aiguilles.
 // Relève des niveaux, comme sapin.gdshader : branche par branche entre « près », « moyen » et « tuile » (r_in, r_out) ; arbre par arbre, en fondu, vers les images de loin (r_loin).
 // Variantes choisies par Arbres.matieres : PRES (aiguilles en relief), FONDU (s'efface entre l'œil et le skieur), RELAIS (niveau « tuile »), SEUL (aucun arbre détaillé à côté).
 shader_type spatial;
@@ -12,6 +13,7 @@ global uniform vec3 g_eye;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform sampler2D t_col : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D t_nor : filter_linear_mipmap, repeat_disable;
+uniform sampler2D t_nei : filter_linear_mipmap, repeat_disable;      // neige : épaisseur, pente x, y
 uniform sampler2D t_eco : source_color, filter_linear_mipmap, repeat_enable;
 uniform float r_in = 0.0;
 uniform float r_out = 0.0;
@@ -27,16 +29,22 @@ varying flat float v_loin;
 uniform int cuit = 0;
 #endif
 varying flat vec4 v_air;
-varying flat vec4 v_arbre;      // soleil, clarté, tirage, neige en plus
+varying flat vec4 v_arbre;      // soleil, clarté, tirage, essence
+varying float v_tas;            // neige : seuil au-dessus duquel elle se voit (épaisseur lue dans t_nei)
+varying float v_sol;            // tronc : hauteur au-dessus de la neige, en mètres
 varying flat vec2 v_show;
 varying float v_h;
 varying vec3 v_n;
 varying float v_blanc; varying float v_bout;
 varying flat float v_pin;
 void vertex() {
-	v_pin = INSTANCE_CUSTOM.r >= 0.0 && INSTANCE_CUSTOM.a < 0.0 ? 1.0 : 0.0; v_h = COLOR.b * 0.96 + 0.02; vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), t = fract(o.x * 0.37 + o.z * 0.61);
+	v_pin = INSTANCE_CUSTOM.r >= 0.0 && INSTANCE_CUSTOM.a < 0.0 ? 1.0 : 0.0; v_h = COLOR.b * 0.96 + 0.02; vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), t = fract(o.x * 0.37 + o.z * 0.61); vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz;
+	v_tas = arbre_seuil(COLOR.g, t, off / max(length(off), 0.3)); v_sol = VERTEX.y * length(MODEL_MATRIX[1].xyz) - 0.4;
+#ifdef CUISSON
+	v_sol = VERTEX.y * 16.0 - 0.4;
+#endif
 #ifndef JEUNE
-	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.02, 0.10, VERTEX.y));
+	VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.02, 0.10, VERTEX.y));
 #endif
 #ifdef FONDU
 	VERTEX = branches(MODEL_MATRIX, VERTEX);
@@ -51,7 +59,7 @@ void vertex() {
 #endif
 	if (!IN_SHADOW_PASS) {
 		v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL); v_air = air_objet(o, CAMERA_POSITION_WORLD);
-		v_arbre = vec4(smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)), abs(INSTANCE_CUSTOM.r), t, (fract(t * 7.13) - 0.5) * 0.22);
+		v_arbre = vec4(smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)), abs(INSTANCE_CUSTOM.r), t, 0.0);
 	}
 }
 void fragment() {
@@ -61,24 +69,44 @@ void fragment() {
 #ifdef RELAIS
 	if (v_loin > arbre_grain(FRAGCOORD.xy)) discard;
 #endif
-	vec3 n = normalize(v_n), c, c0 = vec3(0.0); float s = 0.0, occ = COLOR.r;
+	vec3 n = normalize(v_n), c, c0 = vec3(0.0); float s = 0.0, occ = COLOR.r, dessous = 0.0, creux = 1.0;
 	if (COLOR.a > 0.25) {
-		vec4 t = texture(t_col, UV); float neige = texture(t_nor, UV).b; vec2 ux = dFdx(UV) * vec2(4096.0, 2048.0), uy = dFdy(UV) * vec2(4096.0, 2048.0);
-		float nu = step(COLOR.a, 0.75), a = t.a * (1.0 + (0.42 - 0.06 * v_pin) * max(0.0, 0.5 * log2(max(dot(ux, ux), dot(uy, uy)))));      // de loin, l'image réduite perd ses aiguilles fines : on les lui rend
-		s = smoothstep(0.0, 0.16, neige - 0.15 * step(COLOR.a, 0.75) + COLOR.g * 0.62 + v_arbre.w - 0.74) * step(0.001, COLOR.g) * step(0.08, neige); a = max(a, s * mix(0.95, smoothstep(0.05, 0.4, t.a), max(nu, v_pin * 0.8)));
-		a *= smoothstep(0.04, 0.26, abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW)));      // carte vue par la tranche : effacée
-		ALPHA = a;      // bords adoucis par le lissage de l'image (4 points par pixel en Haute)
-		c0 = t.rgb; c = COLOR.a > 0.75 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + 0.8 * v_pin) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
+		vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); float face = dot(g, VIEW); g *= sign(face); dessous = step(dot(g, (VIEW_MATRIX * vec4(n, 0.0)).xyz), -0.08) * step(0.001, COLOR.g);      // branche vue par-dessous : la neige est de l'autre côté
+		vec4 t = texture(t_col, UV); vec3 nei = texture(t_nei, UV).rgb; vec2 ux = dFdx(UV) * vec2(4096.0, 2048.0), uy = dFdy(UV) * vec2(4096.0, 2048.0);
+		float nu = step(COLOR.a, 0.6), a = t.a * (1.0 + (0.42 - 0.06 * v_pin) * max(0.0, 0.5 * log2(max(dot(ux, ux), dot(uy, uy)))));      // de loin, l'image réduite perd ses aiguilles fines : on les lui rend
+		float e = (nei.r - v_tas - 0.15 * nu) * step(0.001, COLOR.g) * step(0.08, nei.r); s = smoothstep(0.0, 0.10, e); e = clamp(e / 0.30, 0.0, 1.0);
 #ifdef PRES
-		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, dx = dFdx(w), dy = dFdy(w), T = normalize(dx * uy.y - dy * ux.y + 1e-6), B = normalize(dy * ux.x - dx * uy.x + 1e-6); vec2 q = (texture(t_nor, UV).rg * 2.0 - 1.0) * (1.0 - 0.75 * s);
-		n = normalize(n + (T * q.x - B * q.y) * sign(ux.x * uy.y - ux.y * uy.x) * 0.75);
-		if (s > 0.0) { vec3 r = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 9.0); n = normalize(mix(n, normalize(vec3(n.x * 0.5, 1.0, n.z * 0.5) - vec3(r.y, 0.0, r.z) * 0.20), s)); }
+		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, dx = dFdx(w), dy = dFdy(w), T = normalize(dx * uy.y - dy * ux.y + 1e-6), B = normalize(dy * ux.x - dx * uy.x + 1e-6); float sens = sign(ux.x * uy.y - ux.y * uy.x);
+		vec2 pente = (nei.gb - 0.5) * (5.5 * (1.0 - e) / sqrt(e * (2.0 - e) + 0.04));      // coussin arrondi : la pente de son épaisseur
+		if (abs(COLOR.a - 0.8) < 0.1) {
+			a = s * smoothstep(0.03, 0.16, abs(face)); s = 1.0; creux = mix(0.74, 1.0, smoothstep(0.0, 0.55, e)) * (1.0 - 0.45 * dessous); dessous = 0.0;
+			vec3 r1 = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 7.0), r2 = air_noise_d((w.xz * 1.3 + w.y * vec2(0.5, 0.7)) * 31.0); vec2 r = r1.yz * 0.20 + r2.yz * 0.10 * (1.0 - smoothstep(4.0, 12.0, -VERTEX.z));
+			n = normalize(n - (T * pente.x + B * pente.y) * sens - vec3(r.x, 0.0, r.y));
+		} else {      // aiguilles : la neige est dans le coussin ; ici, il n'en reste que du givre, et de l'ombre sous elle
+			vec2 q = texture(t_nor, UV).rg * 2.0 - 1.0; n = normalize(n + (T * q.x - B * q.y) * sens * 0.75);
+			if (nu < 0.5) { s *= 0.5 * smoothstep(0.02, 0.22, t.g); creux = 1.0 - 0.35 * smoothstep(0.0, 0.5, e); } else a = max(a, s * 0.95 * smoothstep(0.02, 0.20, t.a));
+		}
 #else
-		n = normalize(mix(n, vec3(n.x * 0.5, 1.0, n.z * 0.5), s * 0.7));
+		a = max(a, s * mix(0.95, smoothstep(0.05, 0.4, t.a), max(nu, v_pin * 0.8))); n = normalize(mix(n, vec3(n.x * 0.5, 1.0, n.z * 0.5), s * 0.7)); creux = mix(1.0, mix(0.80, 1.0, smoothstep(0.0, 0.5, e)), s);
 #endif
-	} else { ALPHA = 1.0; c0 = texture(t_eco, UV).rgb; c = c0 * 0.95; s = 0.7 * smoothstep(0.86, 1.04, dot(n.xz, vec2(-0.75, 0.55)) + c.g * 2.4); }
+		a *= smoothstep(0.04, 0.26, abs(face));      // carte vue par la tranche : effacée
+		ALPHA = a;      // bords adoucis par le lissage de l'image (4 points par pixel en Haute)
+		c0 = t.rgb; c = nu < 0.5 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + 0.8 * v_pin) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
+		c = mix(c, mix(c * 0.62, vec3(0.16, 0.20, 0.27), s * (1.0 - t.a)), dessous); s *= 1.0 - dessous; n = normalize(n * mix(1.0, -0.35, dessous) + vec3(0.0, 0.001, 0.0));
+	} else {      // tronc : écorce en relief, neige plaquée du côté du vent et amassée au pied
+		ALPHA = 1.0; c0 = texture(t_eco, UV).rgb; float bruit = air_noise(vec2(UV.x * 9.0, v_sol * 3.0)) * 0.6 + air_noise(vec2(UV.x * 26.0, v_sol * 11.0)) * 0.4, au_vent = dot(normalize(n.xz + 1e-4), VENTE);
+#ifdef CUISSON
+		au_vent = 0.0;
+#endif
+#ifdef PRES
+		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 cote = normalize(vec3(-n.z, 0.0, n.x) + 1e-4); vec2 pas = vec2(0.004, 0.0); vec2 q = vec2(texture(t_eco, UV + pas.xy).g - texture(t_eco, UV - pas.xy).g, texture(t_eco, UV + pas.yx).g - texture(t_eco, UV - pas.yx).g) * (1.0 - smoothstep(5.0, 16.0, -VERTEX.z));
+		n = normalize(n - cote * q.x * 4.0 + vec3(0.0, q.y * 2.0, 0.0));
+#endif
+		c = c0 * 0.95 * mix(vec3(1.0), vec3(0.92, 1.12, 0.84), 0.6 * smoothstep(0.55, 0.72, bruit));      // lichens
+		s = max(0.85 * smoothstep(1.02, 1.22, au_vent * 0.62 + c0.g * 1.6 + bruit * 0.55), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
+	}
 	ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;
-	ALBEDO = mix(c * mix(0.30, 1.0, occ), arbre_neige(occ), s); AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ;
+	ALBEDO = mix(c * mix(0.30, 1.0, occ), arbre_neige(occ), s) * creux; AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ * (1.0 - 0.5 * dessous);
 #ifdef CUISSON
 	vec3 q = cuit == 0 ? pow(c0 * mix(0.72, 1.15, COLOR.b), vec3(1.0 / 2.2)) : cuit == 1 ? vec3(n.xy * 0.5 + 0.5, 1.0) : vec3(s, occ, 1.0); ALBEDO = pow(q, vec3(2.2));      // pour tools/bake_arbres_loin.gd
 #endif
