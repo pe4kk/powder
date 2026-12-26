@@ -9,7 +9,8 @@ const FUMEE := 29
 const ETALAGES := 30               # puis les articles des trois vitrines : de tout près seulement, sans ombre, ils s'aplatissent sur le fond
 const CASE := [32.0, 64.0, 64.0]
 const PORTEE := [[0.0, 0.0, 0.0], [22.0, 60.0, 14.0], [38.0, 105.0, 24.0], [56.0, 170.0, 38.0]]      # selon « Neige et matières » : petits, grands, articles des vitrines
-const OMBRE := [0.0, 0.0, 16.0, 32.0]
+## l'ombre vient d'un double du maillage, matière simple et sans agrandissement : celle de decor.gdshader, qui déplace les sommets, coûtait jusqu'à 20 % de l'image à elle seule
+const OMBRE := [0.0, 0.0, 16.0, 32.0]      # grands ; moitié pour les petits
 const TEINTES := [Color(0.40, 0.055, 0.05), Color(0.055, 0.11, 0.24), Color(0.50, 0.50, 0.48), Color(0.05, 0.055, 0.06), Color(0.22, 0.24, 0.26), Color(0.05, 0.19, 0.13), Color(0.55, 0.28, 0.04), Color(0.10, 0.12, 0.14)]
 ## enseignes inventées : des métiers, jamais une marque
 const MOTS := [["BOULANGERIE", "ÉPICERIE", "FROMAGES", "CHOCOLATS", "CONFITURES", "GAUFRES", "CRÊPES"], ["SKIS & SURFS", "ATELIER SKI", "LAINES", "CHAUSSURES", "VÊTEMENTS"], ["LIBRAIRIE", "JOURNAUX", "SOUVENIRS", "SALON DE THÉ", "POTERIE"]]      # selon l'étalage du modèle
@@ -21,6 +22,7 @@ const DUR := {"SkisMur": [0.05, 0.12, 1.05, 0.30, -0.3, 1.5, "Skis !", true], "B
 	"Caisson": [0.1, 0.0, 0.9, 0.53, -0.6, 1.0, "Ventilation !", false], "Events": [0.0, 0.0, 0.42, 0.14, -0.6, 0.7, "Tuyau !", true], "Antenne": [0.0, 0.0, 0.06, 0.06, -0.6, 2.0, "Antenne !", true]}
 var portee := [0.0, 0.0, 0.0]
 var ombre := 0.0
+var _simple := StandardMaterial3D.new()
 var cadre: Callable:              # (nœud, ajouté) : masquage, le même que pour les façades
 	get: return _st.reliefs.cadre
 var n := 0
@@ -117,7 +119,7 @@ func suit(oeil: Vector3) -> void:
 	for q in 3:
 		for k in _la[q]:
 			var m: MeshInstance3D = _la[q][k]; if m == null: continue
-			var o := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q < 2 and _loin(q, k, p) < ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if m.cast_shadow != o: m.cast_shadow = o
+			if m.get_child_count() > 0: m.get_child(0).visible = _loin(q, k, p) < ombre * (0.5 if q == 0 else 1.0)
 		var r: float = portee[q] + 14.0; var w := ceili(r / CASE[q]); var c := Vector2i(floori(p.x / CASE[q]), floori(p.y / CASE[q]))
 		for i in range(-w, w + 1):
 			for j in range(-w, w + 1):
@@ -140,6 +142,7 @@ func _pose() -> void:
 	if (_res[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty(): _la[_q][_k] = null; return
 	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _res, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); _res = []
 	var m := MeshInstance3D.new(); m.mesh = me; m.material_override = _mats[_q]; m.position = _origine(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); _la[_q][_k] = m
+	if _q < 2: var o := MeshInstance3D.new(); o.mesh = me; o.material_override = _simple; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; o.visible = false; m.add_child(o)
 	if cadre.is_valid(): cadre.call(m, true)
 ## tout de suite, pour les images et les essais
 func maintenant(oeil: Vector3) -> int:
