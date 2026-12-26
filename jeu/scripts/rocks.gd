@@ -129,7 +129,7 @@ func accorde(n: int, neige: int, leger: bool) -> void:
 		for t in ["", "\n#define TALUS", "\n#define PAROI", "\nrender_mode skip_vertex_transform;\n#define PAROI\n#define CARREAU"]: var s := Shader.new(); s.code = code.replace("shader_type spatial;", "shader_type spatial;" + t + dessin); sh.append(s)
 		for k in [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 15]: mats[k].shader = sh[TALUS if k in [M_TALUS_PRES, M_TALUS] else PAROI if k == M_PAROIS else BLOC]
 		if neige > 0: for k in range(M_CARREAUX, 12): mats[k].shader = sh[3]
-	if parois != null: parois.regle([0.0, 0.5, 0.6, 1.0][neige]); mats[M_PAROIS].set_shader_parameter("nu", parois.portee[2])
+	if parois != null: parois.regle([0.0, 0.33, 0.42, 1.0][neige]); mats[M_PAROIS].set_shader_parameter("nu", parois.portee[2])
 	for m in mats: m.set_shader_parameter("maille", float(n))
 	var pm := PRES if _simple else PRES_M; _ou = Vector3(1e9, 0, 0); _cases.clear()
 	for k in 4: mats[M_MASSIF + k].set_shader_parameter("plage", [Vector2(0, pm), Vector2(pm, MOYEN), Vector2(pm, OMBRES), Vector2(0, pm)][k])
