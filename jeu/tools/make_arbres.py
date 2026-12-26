@@ -247,16 +247,17 @@ def pin(E,niv,seed,large,neige):
             if niv==PRES: G=[[(F(s)+q*(.045*(1-.6*s)),(j,s*L/2),np.array([0,0,1.]),(.30+.3*s,0,0,0)) for j,q in enumerate((sd,UP,-sd))] for s in (0,.5,.92)]; M.grille(G)
             T=[(.98,0,.0,.27),(.80,.42,.25,.27),(.76,-.42,.25,.27),(.52,.20,.55,.25),(.46,-.35,-.1,.25)]       # au moyen, les trois premières seulement ; de plus loin, une seule : les mêmes, aux mêmes places, sinon la neige saute au changement
             for j,(s,q,up,rr) in enumerate(T):
+                sj=max(0,sn+random.Random(seed*7919+w*1000+i*10+j).uniform(-.62,.10))      # charge inégale d'une touffe à l'autre, la même à tous les niveaux : sinon l'arbre paraît à pois
                 s*=r.uniform(.92,1.06); c=F(s)+sd*q*L*.55*r.uniform(.7,1.3); R1=(rr*L*.62+.17)*r.uniform(.85,1.2)*g; aa=.42+.58*s*s; nd=dh*(.35+.5*s)+sd*q*.9+UP*(.75+up)+np.array([r.uniform(-.2,.2),r.uniform(-.2,.2),0])
                 if niv==TUILE:
-                    if j==0: dome(M,c-dh*R1*.25,nd,R1*1.75,max(0,sn-.10),aa*.9,h,niv)
+                    if j==0: dome(M,c-dh*R1*.25,nd,R1*1.75,max(0,sj-.10),aa*.9,h,niv)
                     elif j==3 and (w+i)%2: dome(M,c,nd,R1*2.0,0,aa*.7,h,niv)
                     continue
                 if niv==MOYEN and j>2:
                     if j==3: dome(M,c,nd,R1*1.2,0,aa,h,niv)
                     continue
-                R1*=1.1 if niv==MOYEN else 1; dome(M,c,nd,R1,sn,aa,h,niv)
-                if niv==PRES and s>.72: dome(M,c,nd,R1,sn,aa,h,niv,True)
+                R1*=1.1 if niv==MOYEN else 1; dome(M,c,nd,R1,sj,aa,h,niv)
+                if niv==PRES and s>.72: dome(M,c,nd,R1,sj,aa,h,niv,True)
                 if niv==PRES or s>.8: dome(M,c-UP*R1*.45,dh*(.9)+sd*q*1.1-UP*.05,R1*.85,sn*.35,aa*.62,h,MOYEN)
     morts(M,E,axe,seed,niv,.9,2.6,9,1.5)
     for i in range((5,3,2,2)[niv]): a=i*2.1; c=axe(H*(.90+.022*i)); n=np.array([math.cos(a)*.7,math.sin(a)*.7,.8]); (dome(M,c+n*[.12,.12,.05],n,.42*(1,1,1.2,1)[niv],neige,.95,.5,niv) if niv else [dome(M,c+n*[.12,.12,.05],n,.42,neige,.95,.5,niv,z) for z in (False,True)] if niv<OMBRE else losange(M,c,n*[1,1,0],np.cross(n,UP),.40))

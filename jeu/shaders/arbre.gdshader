@@ -91,7 +91,7 @@ void fragment() {
 		a = max(a, s * mix(0.95, smoothstep(0.05, 0.4, t.a), max(nu, v_pin * 0.2))); n = normalize(mix(n, vec3(n.x * 0.5, 1.0, n.z * 0.5), s * 0.7)); creux = mix(1.0, mix(0.80, 1.0, smoothstep(0.0, 0.5, e)), s);
 #endif
 		a *= smoothstep(0.04, 0.26, abs(face));      // carte vue par la tranche : effacée
-		ALPHA = a;      // bords adoucis par le lissage de l'image (4 points par pixel en Haute)
+		ALPHA = min(a, 1.0);      // jamais plus de 1 : l'adoucissement compare au point voisin, un écart trop grand perçait la neige de points noirs ; bords adoucis par le lissage de l'image (4 points par pixel en Haute)
 		c0 = t.rgb; c = nu < 0.5 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + 0.8 * v_pin) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
 		c = mix(c, mix(c * 0.62, vec3(0.16, 0.20, 0.27), s * (1.0 - t.a)), dessous); s *= 1.0 - dessous; n = normalize(n * mix(1.0, -0.35, dessous) + vec3(0.0, 0.001, 0.0));
 	} else {      // tronc : écorce en relief, neige plaquée du côté du vent et amassée au pied
