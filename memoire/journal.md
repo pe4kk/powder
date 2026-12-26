@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-26 · Le grand lot : tout plus réaliste, et de nouvelles choses à faire
+- **Skieur** : skis, chaussures, casque et bâtons détaillés, bâtons qui ont du poids, souffle dans le froid. **Pistes** : passages croisés, bourrelets, velours usé, tas en bas ; bourrelet éclairé du bon côté, taches bleues pâlies ; en Haute, ombres formées dès 60-70 m. **Poudreuse** : panache en volume, boules qui roulent.
+- **Rochers** : pitons refaits avec leur collision, parois au vrai relief que la glisse suit. **Arbres** : vrais coussins de neige sur les sapins, pins gardés. **Village** : 61 boutiques, balcons, cheminées, voitures. **Ciel** : nuages nets et en volume. **Vent** sur les crêtes, **snowboardeurs** (un sur cinq).
+- **Pour jouer** : revoir son saut (B), radar du Kilomètre Lancé et record, l'heure qui avance en montant (réglable), sons selon l'endroit, s'asseoir à côté d'un ami.
+- **Coût** (rendu logiciel) : Très légère 5 à 18 % plus rapide qu'avant (mesuré avant les derniers rochers et arbres) ; Haute : piste +4 %, forêt 0 à +7, station +8 à +12, poudreuse +12 à +15, dont une part propre au rendu logiciel ; chargement +10 à +15 %. Allègement en cours.
+- Vérifié : 46 contrôles, aucun défaut nouveau. Restes : 6 arrêts nets sur 376 contre les rochers (4 sur 400 avant), un pylône traversé 2 images par la caméra, ciel le même à chaque partie, voitures simples de tout près, notre trace déjà devant nous dans le rejeu. Jamais essayé : vraie carte graphique, manette, siège à deux avec un vrai ami ; sons mesurés, pas écoutés.
+
 ## 2026-12-26 · Chasse aux bugs : gares posées sur la neige, regarder un ami sans rien casser, salto qui se redresse en douceur
 - **Gares** : 50 barrières sur 122 et 13 pieds flottaient, jusqu'à 6 m au Cabriolet ; ils suivent la neige, dessin et collision (152 défauts, puis 0), avec un socle de béton là où le sol s'éloigne. Toit du poste rogné pour les sièges à six.
 - **Regarder un ami** depuis un slalom, un siège ou l'accueil : chronos, siège et cap retrouvés au retour. **Première personne** : plus jamais sous la neige pendant une chute.
