@@ -1294,7 +1294,7 @@ func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	var turn := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0) if skier.doll == null else 0.8
 	if on: _clear = lerpf(_clear, forest.sunlit(v_pos + Vector3(0, 0.8, 0), sun.global_basis.z), 0.12)      # sur la piste aussi, sinon la gerbe y garde l'ombre de la dernière forêt
 	plume.emitting = e > 0.05; cloud.emitting = e > 0.05; _jet_fx(on, ob, out, turn)
-	var dt := clampf(get_process_delta_time(), 0.004, 0.05); _ombre_fx(e * turn, ob, out, dt)
+	var dt := clampf(get_process_delta_time(), 0.004, 0.05) * (rejeu._vit if rejeu != null and rejeu.on() else 1.0); _ombre_fx(e * turn, ob, out, dt)      # au ralenti du rejeu, elles ralentissent aussi
 	if _q.effets > 1: boules.suit(v_pos - ob.x * out * 0.35, -ob.x * out, skier.vel, e * turn if out != 0.0 else 0.0, dt)
 	if e <= 0.05: return
 	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0) * _fournies; cloud.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.1, 1.0) * _fournies
