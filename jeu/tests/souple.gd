@@ -1,0 +1,29 @@
+extends SceneTree
+# souple.gd : la résolution automatique (aisance.gd) face à des PC imaginaires, écran à 60 images/s : durée d'image = part fixe + part qui suit les pixels.
+class PC extends Aisance:
+	var gpu := 0.0; var su := true
+	func carte() -> float: return gpu if su else 0.0
+	func mesure(_o: bool) -> void: pass
+var mal := 0
+func dit(ok: bool, t: String) -> void: print("SOUPLE %s  %s" % ["ok   " if ok else "DÉF  ", t]); if not ok: mal += 1
+## joue sec secondes ; charge(t) -> [processeur, part fixe de la carte, part des pixels à la netteté de départ] en ms ; rend [images/s de la fin, k de la fin, changements, k le plus bas]
+func joue(a: PC, sec: float, charge: Callable) -> Array:
+	var t := 0.0; var ch := 0; var k0 := a.k; var fin := []; var bas := 9.0
+	while t < sec:
+		var c: Array = charge.call(t); a.gpu = c[1] + c[2] * a.k * a.k; var ms := maxf(maxf(16.67, c[0]), a.gpu); a._process(ms / 1000.0); t += ms / 1000.0
+		if a.k != k0: ch += 1; k0 = a.k
+		if t > sec - 20.0: fin.append(1000.0 / ms); bas = minf(bas, a.k)
+	return [fin.reduce(func(x, y): return x + y) / fin.size(), a.k, ch, bas]
+func pc(su := true, l := 0) -> PC: var a := PC.new(); a.su = su; root.add_child(a); a.set_process(false); a.setup(l); return a
+func _initialize() -> void:
+	await process_frame
+	for su in [true, false]:
+		var q := "" if su else " (temps de la carte inconnu)"
+		var r := joue(pc(su), 120.0, func(_t): return [5.0, 6.0, 14.0]); dit(r[0] > 57.0 and r[3] > 0.84, "50 images/s : monte à %.0f, netteté %.2f, %d changements%s" % [r[0], r[1], r[2], q])
+		r = joue(pc(su), 120.0, func(_t): return [5.0, 6.0, 17.0]); dit(r[0] > 48.0 and r[1] > 0.84, "43 images/s : monte à %.0f, netteté %.2f, %d changements%s" % [r[0], r[1], r[2], q])
+		r = joue(pc(su), 200.0, func(_t): return [19.0, 6.0, 8.0]); dit(r[1] > 0.99 if su else r[2] <= 8, "processeur trop lent (53) : netteté %.2f, %d changements%s" % [r[1], r[2], q])
+		r = joue(pc(su), 200.0, func(_t): return [5.0, 18.0, 1.0]); dit(r[1] > 0.91 and r[2] <= 8, "les pixels n'y sont pour rien : netteté %.2f, %d changements%s" % [r[1], r[2], q])
+		r = joue(pc(su), 120.0, func(_t): return [5.0, 8.0, 24.0]); dit(r[1] < 0.8, "31 images/s : descend au plancher, %.0f, netteté %.2f%s" % [r[0], r[1], q])
+		r = joue(pc(su), 300.0, func(t): return [5.0, 5.0, 14.5 if fmod(t, 40.0) < 20.0 else 6.0]); dit(r[2] <= 26, "forêt puis piste toutes les 20 s, cinq minutes : %d changements%s" % [r[2], q])
+	var g := joue(pc(), 120.0, func(_t): return [5.0, 3.0, 5.0]); dit(g[1] > 1.15, "très à l'aise : plus net, %.2f" % g[1])
+	print("SOUPLE bilan : %d défauts" % mal); quit()

@@ -46,6 +46,9 @@ func _essai(g: String, h) -> Callable:
 	if g.begins_with("roc"):      # roc0 à roc7 : une finesse de rochers (Rocks._groupes), roc8 : ombres des massifs de près
 		var l: Array = m.rocks._ombres_pres if g == "roc8" else m.rocks._groupes[int(g.right(1))]; l = l.filter(func(x): return x.visible); for x in l: x.visible = false
 		return func(): for x in l: x.visible = true
+	if g == "ordre":      # sapins du fond peints après le sol proche et les arbres proches
+		var o: Array = m.forest._far_mat.map(func(x): return x.render_priority); for i in 3: m.forest._far_mat[i].render_priority = [2, 4, 6][i] if o[0] == 0 else 0
+		return func(): for i in 3: m.forest._far_mat[i].render_priority = o[i]
 	if g == "falaises":
 		var l := m.get_tree().get_nodes_in_group("falaises"); for x in l: x.visible = false
 		return func(): for x in l: x.visible = true
@@ -83,6 +86,7 @@ func _initialize() -> void:
 	Relais.coupe = true; var t00 := Time.get_ticks_msec(); var u00 := _used(); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	print("COUT chargement : %d ms de montre, %.0f ms de calcul" % [Time.get_ticks_msec() - t00, _used() - u00])
 	m.args["qualite"] = m.args.get("qualite", "0"); m.args["perf"] = "1"; m._apply_options(); m.menu.close(); m._first_run = false; m.rocks.finish(); m.set_process(false)
+	if m.args.has("k"): m.aisance.k = float(m.args.k); m.aisance._fit()      # --k=0.85 : netteté des paliers de la résolution automatique
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; seed(7)
 	var n := int(m.args.get("n", "16")); var pre := int(m.args.get("pre", "6")); var im := PackedFloat32Array(); var s: Skier = m.skier; var perf = load("res://tests/perf.gd")
 	for l in String(m.args.get("lieux", "0,1,2,3,4")).split(","):

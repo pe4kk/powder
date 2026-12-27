@@ -677,6 +677,8 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 			for i in poly.size(): dq = minf(dq, Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()]).distance_to(q))
 			if dq < (12.0 if absf(area) < 900.0 else 3.0): on_gare = true
 		if on_gare: continue
+		var fond := not solid and not hf.inside(c.x, c.y, -500.0)      # vallée à plus de 500 m de la zone skiable : ni cheminées, ni bord de toit arrondi, ni décrochements de façade de moins de 1,5 m : un pixel ou deux au plus
+		if fond: poly = _sans_redans(poly, 1.5)
 		var h: float = clampf(float(b.get("h", 7.0)), 3.0, 45.0)
 		var top := maxf(lo + h, hi + 2.4)
 		var key := Vector2i(floori(c.x / chunk), floori(c.y / chunk))
@@ -733,9 +735,9 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 		for i in rp.size():
 			var e0 := (rp[i] - rp[i - 1]).normalized(); var e1 := (rp[(i + 1) % rp.size()] - rp[i]).normalized(); var m0 := Vector2(-e0.y, e0.x) + Vector2(-e1.y, e1.x)
 			rin.append(rp[i] + m0 * (0.45 / maxf(0.35, m0.length_squared() * 0.5)) if m0.length_squared() > 0.01 else rp[i])
-		if _area(rin) < _area(rp) * 0.5 or Geometry2D.triangulate_polygon(rin).is_empty(): rin = rp
+		if fond or _area(rin) < _area(rp) * 0.5 or Geometry2D.triangulate_polygon(rin).is_empty(): rin = rp
 		var parts := [rin, rp]; var haut_n := 1             # d'abord les dessus, puis les sous-faces
-		for ci in clampi(int(absf(area) / 260.0), 1, 3):        # cheminées coiffées de neige
+		for ci in 0 if fond else clampi(int(absf(area) / 260.0), 1, 3):        # cheminées coiffées de neige
 			var cp := c + Vector2(-axis.y, axis.x) * (ci - 0.5) * minf(9.0, ext * 0.5) + axis * minf(1.6, ext * 0.25)
 			if not Geometry2D.is_point_in_polygon(cp, poly): continue
 			var cy: float = rz.call(cp) + 0.4; var hw := 0.55
@@ -755,7 +757,7 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 			var part: PackedVector2Array = parts[pi]; var tri := Geometry2D.triangulate_polygon(part); var dy := 0.65 if pi < haut_n else 0.02
 			for i in range(0, tri.size(), 3): _tri(R, [0, 1, 2].map(func(j: int) -> Vector3: var q := part[tri[i + j]]; return Vector3(q.x, rz.call(q) + dy, q.y) - o), Vector3.UP if pi < haut_n else Vector3.DOWN, snow if pi < haut_n else lame * 0.8)
 		var cr := _coins(rp)
-		for i in rp.size():
+		for i in 0 if fond else rp.size():
 			var q := rp[i]
 			var r := rp[(i + 1) % rp.size()]
 			var n3 := Vector3((r - q).y, 0, -(r - q).x).normalized()
@@ -842,6 +844,17 @@ static func _tops(a: Array) -> Array:
 		if n[j].y > 0.15: for k in 3: keep.append(i + k if old.is_empty() else old[i + k])
 	if not keep.is_empty(): a[Mesh.ARRAY_INDEX] = keep
 	return a
+
+## contour sans ses décrochements de moins de tol mètres
+static func _sans_redans(p: PackedVector2Array, tol: float) -> PackedVector2Array:
+	var o := p.duplicate()
+	while o.size() > 4:
+		var k := -1; var pire := tol
+		for i in o.size():
+			var a := o[i - 1]; var b := o[(i + 1) % o.size()]; var d := o[i].distance_to(Geometry2D.get_closest_point_to_segment(o[i], a, b)); if d < pire: pire = d; k = i
+		if k < 0: break
+		o.remove_at(k)
+	return o
 
 static func _area(p: PackedVector2Array) -> float:
 	var a := 0.0

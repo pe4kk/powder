@@ -84,14 +84,14 @@ func _stars(mesh: Mesh, list: Array) -> void:
 	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/etoile.gdshader"); var cells := {}
 	for e in list:
 		var p := Vector3(e[0], e[1], e[2]); var i := stars.size(); stars.append([p, e[3], "%d,%d" % [roundi(p.x), roundi(p.z)]])
-		var k := Vector2i(floori(p.x / 1024.0), floori(p.z / 1024.0)); if not cells.has(k): cells[k] = []
+		var k := Vector2i(floori(p.x / 512.0), floori(p.z / 512.0)); if not cells.has(k): cells[k] = []
 		cells[k].append(i); var g := Vector2i(floori(p.x / 32.0), floori(p.z / 32.0)); if not _sg.has(g): _sg[g] = []
 		_sg[g].append(i)
 	for k in cells:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = cells[k].size()
 		for j in cells[k].size():
 			var i: int = cells[k][j]; _mm[i] = [mm, j]; mm.set_instance_custom_data(j, Color(fmod(i * 0.381966, 1.0), 0, 0)); mm.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ZERO) if taken.has(stars[i][2]) else Basis(), stars[i][0]))
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 1065.0; mi.set_meta("fixe", true); add_child(mi)      # etoile.gdshader les fait disparaître à 700 m : plus loin (demi-diagonale du carré comprise), rien à envoyer à la carte
 
 ## ballons à l'ancre, parapentes et aigles en rond : des repères qui bougent à l'horizon
 func _heaven(kit: Dictionary) -> void:

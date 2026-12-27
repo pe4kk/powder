@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-27 · Très légère vise 60 images/s
+
+- **Résolution automatique** : entre 42 et 57 images/s, l'image perd un tout petit peu de netteté pour se rapprocher de 60, et la rend si cela ne sert à rien (avant, rien ne bougeait au-dessus de 42).
+- **Moins à dessiner** : maisons de la vallée simplifiées (303 000 triangles au lieu de 348 000 près de la station, même image), étoiles à ramasser trop loin pour être vues plus envoyées à la carte (en forêt, 328 dessins au lieu de 370).
+- **Test de fluidité** : dit pour les pires images si c'est la carte ou le processeur, et où.
+- Contrôles à 0 défaut : `souple` (nouveau), `menu`, `etats`, `masquage`, `melange`. Gain réel pas mesuré sur le PC de son ami. Essayé sans effet : changer l'ordre de peinture des sapins du fond.
+
 ## 2026-12-26 · Tous les sons refaits
 
 - Vraies prises de ski (CC0) : glisse en couches selon la vitesse et la neige, virages qui suivent l'appui, dérapage qui s'éteint, poudreuse feutrée, réceptions choisies selon la force, corps qui glisse pendant une chute, air pendant les sauts, câble sur le télésiège. Plus de notes qui tintent. Outil `tools/ecoute.py`.

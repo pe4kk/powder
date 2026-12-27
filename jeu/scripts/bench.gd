@@ -15,6 +15,7 @@ var _t := 0.0
 var _prev := 0
 var _begin := 0
 var _frames := PackedFloat32Array()
+var _qui := []                # par image : temps de la carte, temps du processeur, endroit ; pour dire d'où viennent les plus lentes
 var _gpu := 0.0
 var _cpu := 0.0              # nos scripts seuls, chronométrés du premier au dernier _process de l'image
 var _draw := 0.0             # préparation du dessin par le processeur
@@ -51,7 +52,7 @@ func stop() -> void:
 	_top.clear(); on = false; _label = aisance.label() if aisance != null else ""; DisplayServer.window_set_vsync_mode(_vsync); Engine.max_fps = _max; aisance.mesure(false)
 
 func _next() -> void:
-	place += 1; _t = 0.0; _prev = 0; _frames = PackedFloat32Array(); _gpu = 0.0; _cpu = 0.0; _draw = 0.0
+	place += 1; _t = 0.0; _prev = 0; _frames = PackedFloat32Array(); _qui = []; _gpu = 0.0; _cpu = 0.0; _draw = 0.0
 	if place < PLACES.size(): depart.call(Vector3(PLACES[place][1], 0, PLACES[place][2]), PLACES[place][3]); return
 	stop(); finished.emit(report())
 
@@ -69,8 +70,8 @@ func _process(_dt: float) -> void:
 	if first: return
 	_t += d / 1000.0
 	if _t < WARM: return
-	_frames.append(d); _gpu += aisance.carte(); _cpu += code; _draw += aisance.dessin() + RenderingServer.get_frame_setup_time_cpu()
-	if _t >= WARM + LAST: _rows.append(measure(PLACES[place][0], _frames, _gpu / _frames.size(), _cpu / _frames.size())); _rows[-1]["draw"] = _draw / _frames.size(); _rows[-1]["px"] = roundi(aisance.echelle() * 100.0); _next()
+	var g := aisance.carte(); var pd := aisance.dessin() + RenderingServer.get_frame_setup_time_cpu(); _frames.append(d); _gpu += g; _cpu += code; _draw += pd; _qui.append([d, g, code + pd, Vector2i(int(skier.pos.x), int(skier.pos.z))])
+	if _t >= WARM + LAST: _rows.append(measure(PLACES[place][0], _frames, _gpu / _frames.size(), _cpu / _frames.size())); _rows[-1]["draw"] = _draw / _frames.size(); _rows[-1]["px"] = roundi(aisance.echelle() * 100.0); _rows[-1]["lentes"] = lentes(_qui); _next()
 
 ## moyenne, et moyenne du centième le plus lent (« 1 % bas »)
 static func measure(name: String, ms: PackedFloat32Array, gpu: float, cpu: float) -> Dictionary:
@@ -80,8 +81,15 @@ static func measure(name: String, ms: PackedFloat32Array, gpu: float, cpu: float
 	for i in n: worst += s[s.size() - 1 - i]
 	return {"name": name, "fps": 1000.0 * s.size() / sum, "low": 1000.0 * n / worst, "max": s[s.size() - 1], "gpu": gpu, "cpu": cpu}
 
+## le centième d'images le plus lent : la carte et le processeur en moyenne, et l'endroit de la pire. Le temps de la carte arrive une à trois images après : on garde le plus grand.
+static func lentes(q: Array) -> String:
+	if q.is_empty(): return ""
+	var s := range(q.size()); s.sort_custom(func(a, b): return q[a][0] > q[b][0]); var n := maxi(1, s.size() / 100); var g := 0.0; var c := 0.0
+	for i in n: g += q.slice(s[i], s[i] + 4).map(func(x): return x[1]).max() / n; c += q[s[i]][2] / n
+	return " (carte %.1f, processeur %.1f, en %d %d)" % [g, c, q[s[0]][3].x, q[s[0]][3].y]
+
 func report() -> String:
 	var w := get_window().size; var t := "%s · %d × %d\n" % [RenderingServer.get_video_adapter_name(), w.x, w.y]
 	if _label != "": t += _label + "\n"
-	for r in _rows: t += "\n%s : %d images/s, au pire %d\n   carte %.1f ms · jeu %.1f ms · préparation du dessin %.1f ms · pic %.0f ms · 3D à %d %%\n" % [r.name, r.fps, r.low, r.gpu, r.cpu, r.get("draw", 0.0), r.max, r.get("px", 100)]
+	for r in _rows: t += "\n%s : %d images/s, au pire %d%s\n   carte %.1f ms · jeu %.1f ms · préparation du dessin %.1f ms · pic %.0f ms · 3D à %d %%\n" % [r.name, r.fps, r.low, r.get("lentes", ""), r.gpu, r.cpu, r.get("draw", 0.0), r.max, r.get("px", 100)]
 	return t
