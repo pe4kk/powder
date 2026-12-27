@@ -5,7 +5,7 @@ extends Node
 const NAMES := ["Très légère", "Légère", "Moyenne", "Haute"]
 ## choix détaillés : clef, nom, valeurs proposées, niveau (0 à 3) de chacune, ce que ça change. Sans choix, chacun suit la qualité générale.
 const DETAILS := [
-	["res", "Résolution", ["Très basse", "Basse", "Bonne", "Pleine"], [0, 1, 2, 3], "Le nombre de points calculés. C'est ce qui compte le plus si le jeu saccade."],
+	["res", "Résolution", ["Automatique", "Basse", "Bonne", "Native"], [0, 1, 2, 3], "Automatique : la plus nette que ton PC tient sans saccader. Native : toujours celle de l'écran, plus belle mais plus lourde."],
 	["bords", "Contours", ["Simples", "Lissés", "Très lissés"], [1, 2, 3], "Adoucit les bords en escalier."],
 	["neige", "Neige et matières", ["Simples", "Normales", "Détaillées", "Très belles"], [0, 1, 2, 3], "Le grain de la neige, de la pierre et des façades, et la lumière."],
 	["ombres", "Ombres", ["Très courtes", "Courtes", "Longues", "Très longues"], [0, 1, 2, 3], "Jusqu'où l'on voit les ombres, et leur finesse."],
@@ -36,9 +36,11 @@ var loin := 3                # distance du décor
 var nom := ""                # qualité générale, pour le test de fluidité
 var k := 1.0                 # résolution dynamique : facteur en cours
 var cap := 0
+var essaie: Callable         # () -> bool : menu ouvert, on peut essayer les façons de peindre
 var hold: Callable           # () -> bool : menu ou plan ouvert, on ne mesure pas
 var _t := 0.0
 var _n := 0
+var _g3 := 0.0               # et de la montagne seule
 var _g := 0.0                # temps de la carte graphique sur la même période
 var _good := 0.0
 var _wait := 0.0
@@ -61,14 +63,66 @@ var _toile: CanvasLayer
 var _oeil: Camera3D
 var _coupe := false          # plan ouvert : la montagne n'est plus calculée
 
+## Très légère : trois façons de peindre la montagne, de la plus belle à la plus légère. Laquelle tient dépend de la puce : le jeu les essaie lui-même derrière le menu (_essaie), puis choisit en skiant (_choisit).
+enum {NATIVE, CONTOURS, AGRANDIE}      # tout à la taille de l'écran ; calculée en petit, contours à la taille de l'écran (contours.gd) ; calculée en petit, puis agrandie
+const FACONS := ["native", "contours natifs", "agrandie"]
+const AISE := 0.80                     # part de l'image que la carte peut prendre avant de passer à plus beau
+var facon := AGRANDIE
+var couts := []                        # durée de la montagne sur cette carte pour chaque façon, au même endroit (ms) ; vide : pas encore mesurée
+var contours: Contours
+var _rect: TextureRect
+var _env: Environment
+var _libre := false                    # le jeu choisit la façon ; faux : agrandie, comme avant
+var _essai := -1                       # image de l'essai en cours
+var _notes := [[], [], []]
+var _pres := {NATIVE: 0.0, CONTOURS: 0.0}      # façon qui n'a pas tenu -> secondes avant de la réessayer
+const TIENS := "user://facon.json"
+
+func natif(on: bool, env: Environment) -> void:
+	_env = env; _libre = on and level == 0 and petite != null and _oeil != null; _essai = -1; couts = []
+	if _libre and FileAccess.file_exists(TIENS): var d = JSON.parse_string(FileAccess.get_file_as_string(TIENS)); if d is Dictionary and d.get("clef") == _clef() and d.get("couts") is Array and d.couts.size() == 3: couts = d.couts; _vue = true      # déjà mesuré sur ce PC : pas d'essai à chaque lancement
+	_peins(CONTOURS if vaut() else AGRANDIE)
+func _clef() -> String: return "%s %s 1" % [RenderingServer.get_video_adapter_name(), get_window().size]
+## les contours natifs valent-ils leur prix ici ? Bien moins chers que le natif, et pas beaucoup plus que l'image agrandie
+func vaut() -> bool: return couts.size() == 3 and couts[CONTOURS] < couts[NATIVE] * 0.85 and couts[CONTOURS] < couts[AGRANDIE] * 1.6
+
+func _peins(f: int) -> void:
+	facon = f; if petite == null: return
+	if f == CONTOURS and contours == null and _oeil != null: contours = Contours.new(); contours.env = _env; var c := Compositor.new(); c.compositor_effects = [contours]; _oeil.compositor = c
+	elif f != CONTOURS and contours != null: _rect.texture = petite.get_texture(); _oeil.compositor = null; contours = null
+	petite.msaa_3d = Viewport.MSAA_4X if f == CONTOURS else Viewport.MSAA_DISABLED; petite.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if f == CONTOURS else Viewport.SCREEN_SPACE_AA_FXAA; _fit()
+
+func carte_3d() -> float: return RenderingServer.viewport_get_measured_render_time_gpu(petite.get_viewport_rid()) if petite != null else 0.0
+
+## une image de l'essai, derrière le menu : chaque façon deux fois, 24 images, les 12 premières pour laisser la carte s'installer
+const TOURS := [AGRANDIE, CONTOURS, NATIVE, AGRANDIE, CONTOURS, NATIVE]
+func _essaie() -> void:
+	if _essai < 0: _essai = 0; _notes = [[], [], []]; mesure(true)
+	var n := _essai / 24; var f: int = TOURS[n]
+	if _essai % 24 == 0: _peins(f)
+	elif _essai % 24 >= 12: _notes[f].append(carte_3d())
+	_essai += 1
+	if _essai < TOURS.size() * 24: return
+	_essai = -1; couts = _notes.map(func(l): l.sort(); return l[l.size() / 2])
+	if couts.min() <= 0.0: couts = []; _libre = false      # carte qui ne donne pas ses temps : on reste à l'image agrandie
+	else: var o := FileAccess.open(TIENS, FileAccess.WRITE); if o != null: o.store_string(JSON.stringify({"clef": _clef(), "couts": couts}))
+	_vue = true; _peins(CONTOURS if vaut() else AGRANDIE)
+var _vue := false                      # essai fait depuis le lancement
+
+## durée de la montagne si elle était peinte autrement, d'après celle d'à présent
+func prevu(f: int, ms: float) -> float:
+	var a: float = couts[AGRANDIE]; var part: float = (couts[NATIVE] - a) / 3.0      # le prix des pixels : la façon native en a quatre fois plus
+	var ici: float = couts[NATIVE] if facon == NATIVE else maxf(couts[facon] + part * (k * k - 1.0), 0.1); return ms * couts[f] / ici
+
 func _petite(on: bool) -> void:
 	if on == (petite != null): return
+	if not on: _libre = false; _peins(AGRANDIE)
 	if on:
 		petite = SubViewport.new(); petite.gui_disable_input = true; petite.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(petite)
 		vois(_oeil)
 		var t := TextureRect.new(); t.texture = petite.get_texture(); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.set_anchors_preset(Control.PRESET_FULL_RECT)
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/vue.gdshader"); t.material = m
-		_toile = CanvasLayer.new(); _toile.layer = -100; _toile.add_child(t); add_child(_toile)
+		_rect = t; _toile = CanvasLayer.new(); _toile.layer = -100; _toile.add_child(t); add_child(_toile)
 	else:
 		petite.queue_free(); petite = null; _toile.queue_free(); _toile = null
 	coupe(_coupe)
@@ -93,8 +147,9 @@ func carte() -> float: return RenderingServer.viewport_get_measured_render_time_
 func dessin() -> float: return RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + (RenderingServer.viewport_get_measured_render_time_cpu(petite.get_viewport_rid()) if petite != null else 0.0)
 
 func _fit() -> void:
-	var w := get_window().size; _size = w; var e := clampf(minf(SCALE[level], sqrt(PIXELS[level] / maxf(1.0, float(w.x) * w.y))) * k, 0.25, 1.0)
+	var w := get_window().size; _size = w; var e := clampf(minf(SCALE[level], sqrt(PIXELS[level] / maxf(1.0, float(w.x) * w.y))) * k, 0.25, 1.0) if facon != NATIVE or petite == null else 1.0
 	if petite != null: petite.size = Vector2i((Vector2(w) * e).round()).max(Vector2i(2, 2))
+	if contours != null: contours.taille = w
 	get_viewport().scaling_3d_scale = 1.0 if petite != null else e
 
 ## images par seconde : synchro de l'écran, valeur choisie, ou aucune limite
@@ -105,26 +160,34 @@ func limit(c: int) -> void:
 
 ## description pour le test de fluidité
 func label() -> String:
-	var w := Vector2(get_window().size) * echelle()
-	return "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [nom, roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_method())] + (" · décor allégé %d / %d" % [secours, SECOURS] if secours > 0 else "")
+	var w := Vector2(get_window().size) * echelle(); var meth := RenderingServer.get_current_rendering_method()
+	var t := "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [nom, roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(meth, meth)]
+	if secours > 0: t += " · décor allégé %d / %d" % [secours, SECOURS]
+	if petite != null and level == 0: t += "\nMontagne " + FACONS[facon] + (" · essai : native %.1f ms, contours natifs %.1f, agrandie %.1f" % couts if couts.size() == 3 else "")
+	return t
 
 ## Sous 42 images/s pendant plus d'une seconde (ou sous la limite choisie, si elle est plus basse), les pixels baissent d'un palier ; ils remontent après six secondes à l'aise.
 ## En Très légère, une fois la résolution au plancher, le décor s'allège à son tour.
 ## Entre 42 et 57 images/s, deux paliers doux seulement, et seulement s'ils servent : un PC à 50 images/s passe près de 60 pour une image à peine moins nette.
 ## Un palier qui n'a pas tenu n'est retenté qu'une minute plus tard (cinq pour le décor) : pas de va-et-vient. Rien ne baisse quand c'est le processeur qui peine.
 func _process(dt: float) -> void:
-	if get_window().size != _size: _fit()
+	if get_window().size != _size: _fit(); if _libre and _vue: _vue = false; couts = []; _peins(AGRANDIE)      # autre taille d'écran, autre prix
+	if contours != null and contours.prete and _rect.texture != contours.image: _rect.texture = contours.image
+	if _libre and not _vue and dt < 0.25 and not _coupe and essaie.is_valid() and essaie.call(): _essaie(); return
+	if _essai >= 0: _essai = -1; _peins(CONTOURS if vaut() else AGRANDIE)      # menu refermé avant la fin : on recommencera au prochain
 	if level > 1 or dt > 0.25 or (hold.is_valid() and hold.call()): _t = 0.0; _n = 0; _g = 0.0; return
 	for s in _shut: _shut[s] -= dt
 	_sourd -= dt
+	for f in _pres: _pres[f] -= dt
 	if _wait > 0.0: _wait -= dt; return
 	if _n == 0: mesure(true)
-	_t += dt; _n += 1; _g += carte()
+	_t += dt; _n += 1; _g += carte(); _g3 += carte_3d()
 	if _t < 1.2: return
-	var ms := 1000.0 * _t / _n; var gpu := _g / _n; _t = 0.0; _n = 0; _g = 0.0; var rate := DisplayServer.screen_get_refresh_rate(); var top := rate if rate > 1.0 else 60.0
+	var ms := 1000.0 * _t / _n; var gpu := _g / _n; var g3 := _g3 / _n; _t = 0.0; _n = 0; _g = 0.0; _g3 = 0.0; var rate := DisplayServer.screen_get_refresh_rate(); var top := rate if rate > 1.0 else 60.0
 	if cap > 0: top = minf(top, cap)
 	if cap < 0: top = 75.0
 	var goal := minf(GOAL, top * 0.9); var vif := minf(VIF, top * 0.95); var av := _avant; _avant = 0.0
+	if _choisit(ms, gpu, g3, vif) or facon == NATIVE and petite != null: return
 	if av > 0.0 and ms > av * 0.97 and ms <= 1000.0 / goal: _sourd = 120.0; _good = 0.0; _move(_step + 1)      # moins de pixels et pas plus vite : ce n'est pas l'image qui freine
 	elif ms > 1000.0 / goal:
 		_good = 0.0
@@ -135,6 +198,22 @@ func _process(dt: float) -> void:
 	else:
 		_good += 1.2
 		if _good > 6.0 and (secours > 0 or k / 0.92 < HIGH[level] + 0.001) and _shut.get(_step + 1, 0.0) <= 0.0 and (gpu < ms * 0.7 if gpu > 0.0 else k < 0.99): _good = 0.0; _move(_step + 1)
+
+## la plus belle façon qui tient : le natif s'il reste de la marge, sinon les contours natifs, sinon l'image agrandie. Rend vrai si elle vient de changer
+func _choisit(ms: float, gpu: float, g3: float, vif: float) -> bool:
+	if not _libre or couts.size() < 3 or g3 <= 0.0: return false
+	if facon == NATIVE:      # il ne tient plus : tout de suite moins cher
+		if ms > 1000.0 / (vif * 0.9) and gpu > ms * 0.55: _rates += 1; _pres[NATIVE] = minf(60.0 * _rates * _rates, 900.0); _change(CONTOURS if vaut() and _pres[CONTOURS] <= 0.0 else AGRANDIE); return true
+		return false
+	var large := 1000.0 / vif * AISE; var ailleurs := gpu - g3
+	_aise = _aise + 1 if _pres[NATIVE] <= 0.0 and secours == 0 and ailleurs + prevu(NATIVE, g3) < large else 0
+	if _aise >= 4: _change(NATIVE); return true
+	if facon == CONTOURS and _step <= DOUX and ms > 1000.0 / GOAL and gpu > ms * 0.55: _pres[CONTOURS] = 300.0; _change(AGRANDIE); return true      # même un peu moins nets, ils coûtent trop ici
+	if facon == AGRANDIE and vaut() and _pres[CONTOURS] <= 0.0 and _step >= 0 and ailleurs + prevu(CONTOURS, g3) < large: _change(CONTOURS); return true
+	return false
+var _aise := 0
+var _rates := 0      # fois où le natif n'a pas tenu : on le réessaie de moins en moins souvent, pour que l'image ne change pas sans arrêt
+func _change(f: int) -> void: _aise = 0; _step = 0; k = 1.0; _good = 0.0; _avant = 0.0; _wait = 1.0; _peins(f)
 
 func _move(s: int) -> void:
 	_step = s; k = pow(0.92, mini(-s, _plancher())); _wait = 0.6; var n := maxi(0, -s - _plancher())

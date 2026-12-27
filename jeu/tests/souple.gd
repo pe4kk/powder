@@ -2,6 +2,7 @@ extends SceneTree
 # souple.gd : la résolution automatique (aisance.gd) face à des PC imaginaires, écran à 60 images/s : durée d'image = part fixe + part qui suit les pixels.
 class PC extends Aisance:
 	var gpu := 0.0; var su := true
+	func carte_3d() -> float: return gpu - 1.0 if su else 0.0
 	func carte() -> float: return gpu if su else 0.0
 	func mesure(_o: bool) -> void: pass
 var mal := 0
@@ -26,4 +27,13 @@ func _initialize() -> void:
 		r = joue(pc(su), 120.0, func(_t): return [5.0, 8.0, 24.0]); dit(r[1] < 0.8, "31 images/s : descend au plancher, %.0f, netteté %.2f%s" % [r[0], r[1], q])
 		r = joue(pc(su), 300.0, func(t): return [5.0, 5.0, 14.5 if fmod(t, 40.0) < 20.0 else 6.0]); dit(r[2] <= 26, "forêt puis piste toutes les 20 s, cinq minutes : %d changements%s" % [r[2], q])
 	var g := joue(pc(), 120.0, func(_t): return [5.0, 3.0, 5.0]); dit(g[1] > 1.15, "très à l'aise : plus net, %.2f" % g[1])
+	# façons de peindre : prix de chacune [native, contours, agrandie] ; charge(t) -> durée de la montagne en façon agrandie, à la netteté de départ
+	for cas in [["bonne puce", [9.0, 4.0, 3.2], func(_t): return 3.2, 0, 57.0, 2], ["puce moyenne", [22.0, 9.5, 7.5], func(_t): return 7.5, 1, 57.0, 2], ["puce faible, contours chers", [40.0, 36.0, 12.0], func(_t): return 12.0, 2, 57.0, 2],
+			["puce faible", [55.0, 22.0, 17.0], func(_t): return 17.0, -1, 48.0, 14], ["puce très faible", [80.0, 34.0, 26.0], func(_t): return 26.0, 2, 40.0, 6], ["natif juste en forêt, dix minutes", [13.0, 5.5, 4.4], func(t): return 6.6 if fmod(t, 60.0) < 25.0 else 3.6, -1, 57.0, 12]]:
+		var a := pc(); a._libre = true; a._vue = true; a.couts = cas[1]; a._peins(1 if a.vaut() else 2); var t := 0.0; var ch := 0; var f0 := a.facon; var fin := []; var c: Array = cas[1]; var beau := 0.0
+		while t < 600.0:
+			var part: float = (c[0] - c[2]) / 3.0; a.gpu = 1.0 + cas[2].call(t) / c[2] * (c[0] if a.facon == 0 else c[a.facon] + part * (a.k * a.k - 1.0)); var ms := maxf(16.67, a.gpu); a._process(ms / 1000.0); t += ms / 1000.0
+			if a.facon != f0: ch += 1; f0 = a.facon
+			if t > 300.0: fin.append(1000.0 / ms); beau += ms / 300000.0 * float(a.facon < 2)
+		var im: float = fin.reduce(func(x, y): return x + y) / fin.size(); dit((cas[3] < 0 or a.facon == cas[3]) and im >= cas[4] and ch <= cas[5], "%s : %s, %.0f images/s, %d changements de façon, contours nets %d %% du temps, netteté %.2f" % [cas[0], Aisance.FACONS[a.facon], im, ch, roundi(beau * 100.0), a.k])
 	print("SOUPLE bilan : %d défauts" % mal); quit()

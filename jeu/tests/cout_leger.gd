@@ -46,6 +46,9 @@ func _essai(g: String, h) -> Callable:
 	if g.begins_with("roc"):      # roc0 à roc7 : une finesse de rochers (Rocks._groupes), roc8 : ombres des massifs de près
 		var l: Array = m.rocks._ombres_pres if g == "roc8" else m.rocks._groupes[int(g.right(1))]; l = l.filter(func(x): return x.visible); for x in l: x.visible = false
 		return func(): for x in l: x.visible = true
+	if g == "natif":      # la remise des contours à l'écran (contours.glsl) ; « msaa » : les quatre places de contour par point
+		var c = m.aisance.get("contours"); if c == null: return func(): pass
+		c.enabled = false; return func(): c.enabled = true
 	if g == "ordre":      # sapins du fond peints après le sol proche et les arbres proches
 		var o: Array = m.forest._far_mat.map(func(x): return x.render_priority); for i in 3: m.forest._far_mat[i].render_priority = [2, 4, 6][i] if o[0] == 0 else 0
 		return func(): for i in 3: m.forest._far_mat[i].render_priority = o[i]

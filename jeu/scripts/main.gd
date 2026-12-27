@@ -510,7 +510,7 @@ func _secours(n: int) -> void:
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
-		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
+		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.essaie = func(): return menu.visible and not map_view.visible; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
@@ -533,12 +533,18 @@ func _quality(q: Dictionary) -> void:
 	# Haute : deuxième zone jusque vers 70 m, sinon les ombres des parasols et des arbres se précisent d'un coup devant soi. En Moyenne, sans fondu, elles sont déjà nettes de loin : rien à changer.
 	sun.directional_shadow_split_1 = 0.04 if fond else 0.035; sun.directional_shadow_split_2 = 0.17 if fond else 0.12; sun.directional_shadow_split_3 = 0.42 if fond else 0.40
 	env.glow_enabled = q.effets > 1; _pose_rayons.call_deferred(q.effets > 1 and full)      # la caméra n'existe pas encore au premier appel
+	_natif.call_deferred(q.res == 0 and q.bords < 2)
 	station.reliefs.regle(q.neige)
 	forest.simple = q.bords < 3; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
 	forest.reach(sa); forest.sans_ombre(sun.directional_shadow_max_distance < sa[2] - 40.0); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
 	if masquage != null: masquage.portees()
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
+
+## Très légère : la montagne native, aux contours natifs ou agrandie, selon ce que la carte supporte (aisance.gd) ; --facon=0..2 pour l'imposer
+func _natif(on: bool) -> void:
+	aisance.natif(on and not args.has("facon") and not args.has("shot") and not args.has("perf"), env)
+	if args.has("facon"): aisance._peins(int(args.facon))
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and not menu.visible and not map_view.visible: _regarde(e.relative)
@@ -1558,7 +1564,7 @@ var _shade_t := 0.0
 var _shade_k := 0.0
 var _shaded := false
 func _shade(dt: float) -> void:
-	_shade_t -= dt; var d := sun.global_basis.z.normalized(); if camera.compositor != null: rayons.vers = d; rayons.dt = dt; rayons.pres = camera.near
+	_shade_t -= dt; var d := sun.global_basis.z.normalized(); if rayons != null and camera.compositor != null: rayons.vers = d; rayons.dt = dt; rayons.pres = camera.near
 	if _shade_t <= 0.0:
 		_shade_t = 0.2; _shaded = false; var r := 25.0
 		while r < 5000.0 and not _shaded:

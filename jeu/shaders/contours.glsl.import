@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://x23wjj5e30gi"
+path="res://.godot/imported/contours.glsl-fb53114e1a983ccd8cf9d7f7d6bfee65.res"
+
+[deps]
+
+source_file="res://shaders/contours.glsl"
+dest_files=["res://.godot/imported/contours.glsl-fb53114e1a983ccd8cf9d7f7d6bfee65.res"]
+
+[params]
+

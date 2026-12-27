@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-27 · Résolution native en Très légère, quand le PC la tient
+
+- **Automatique** : au premier lancement, le jeu mesure derrière le menu (environ deux secondes) ce que coûtent trois façons de peindre la montagne : native, contours natifs, agrandie (celle d'avant). En skiant, il prend la plus nette qui tient et revient en arrière si ça ralentit.
+- **Contours natifs** (nouveau) : couleurs calculées en petit, contours remis à la taille de l'écran. Presque aussi net que la native ; les détails fins de la neige au loin et les petites fenêtres restent plus flous.
+- **Réglages → « Résolution »** : « Automatique » et « Native » (toujours la taille de l'écran) remplacent « Très basse » et « Pleine ». Page du test de fluidité resserrée : « Retour » est visible.
+- Contrôles à 0 défaut : `facons` (nouveau, avec image), `souple`, `menu`, `etats`, `amis`, `amis_etats`, `rejeu`, `masquage`, `melange`. Sans carte graphique, la native coûte environ 2,1 fois l'image agrandie, et les contours natifs encore plus : pas mesuré sur une vraie puce, d'où l'essai automatique.
+
 ## 2026-12-27 · Très légère vise 60 images/s
 
 - **Résolution automatique** : entre 42 et 57 images/s, l'image perd un tout petit peu de netteté pour se rapprocher de 60, et la rend si cela ne sert à rien (avant, rien ne bougeait au-dessus de 42).
