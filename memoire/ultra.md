@@ -18,3 +18,7 @@ Essais dans `main.gd` `_ultra`, par `--ultra=ombres,arbres,teinte,rebond,air,bor
 | Damage trop régulier ; autres skieurs sans plis ; toits et murs des villages ; fond de vallée plat ; buée trop grosse à l'arrêt | voir critiques | plus tard |
 
 Écarté : lumière qui rebondit (SSIL/SSAO), presque invisible et chère.
+
+**Son avis (2026-12-28)** sur le premier essai (paquets de neige seuls) : « c'est mieux mais je ne vois pas trop de différence ». Règle : Ultra doit se voir au premier coup d'œil ; juger chaque essai à côté d'une vraie photo.
+**Deuxième essai** (`--ultra=ombres,arbres,teinte,oeil`), envoyé avec la photo : ombre claire (`ombre_claire`, lumière ambiante), œil qui s'habitue en forêt (`_habitue`), neige sur les troncs et à leur pied (`pied`).
+Restes vus à l'image : bord net de la neige au pied du tronc sur la pente ; plaque grise plate tout près du skieur (branche basse) ; paquets trop gros et trop lisses, à casser en plus petits ; ombres des branches lointaines encore anguleuses ; neige au soleil un peu jaune à côté de la photo. Coût sur une vraie carte : pas mesuré.
