@@ -7,7 +7,8 @@ Le détail est dans git (`git log`).
 
 - Test de l'Aspire en Haute, résolution basse (3D à 52 %), version non dite : Cachette 25 images/s, poudreuse 19, forêt 16 (carte 60 ms), forêt dense 21, station 29. Le filtre léger de la 0.2.2 n'agissait pas : « Rester fluide » se tait quand la résolution est « Basse ». Il agit maintenant aussi dans ce cas (`_contours` dans `main.gd`), sauf contours choisis par le joueur.
 - Forêt un peu plus lente qu'avant (19 puis 16) : peut-être le prix du passage unique de la 0.2.1. Le test détaillé le mesure maintenant (« Forme à part »). Les deux tests disent la version de Powder et les choix changés.
-- Contrôles à 0 défaut : `contours_puce` (nouveau, `--forme=0` et `1`), `menu`, `souple`, `etats`, `vol_qualite`, `melange`, `nouveau`. **Gain pas mesuré, image pas comparée à 52 %** (elle l'a été à 59 %).
+- Contrôles à 0 défaut : `contours_puce` (nouveau, `--forme=0` et `1`), `menu`, `souple`, `etats`, `vol_qualite`, `melange`, `nouveau`. Image pas comparée à 52 % (elle l'a été à 59 %).
+- **Mesuré sur l'Aspire avec la 0.2.4**, mêmes réglages : Cachette 39 images/s (25 avant), poudreuse 24 (19), forêt 20 (16), forêt dense 26 (21), station 40 (29). But de 40 atteint sur piste et en station ; reste la carte en poudreuse (40 ms) et en forêt (48 ms) : attendre le test détaillé avant de toucher aux ombres, aux rochers ou à la « forme à part ».
 
 ## 2026-12-28 · 0.2.3 : le jeu dit quand une nouvelle version est sortie
 
