@@ -16,6 +16,12 @@ var _trou := Vector4(1, 0, 0, 0)
 var bouge := Callable()                   # appelé dès que des blocs ont changé de place (masquage.gd)
 var mats: Array[ShaderMaterial] = []      # un matériau par niveau (voir _ordered), ou un seul pour tous
 var _tex := {}
+## Puce intégrée (Arbres.un_passage) : Godot dessine d'abord la forme de tout, puis les couleurs, ce qui évite de peindre dix fois les branches cachées ; mais cette puce ne retrouve pas la même
+## hauteur les deux fois, et la neige passait derrière sa propre forme (sol noir). Le sol est donc peint à part, une seule fois, après tout le reste et du plus près au plus loin ;
+## peint ainsi il ne porte plus d'ombre : des doubles invisibles (matières « _o ») s'en chargent.
+var apart := false
+var _plein_o: ShaderMaterial
+var vive_o: ShaderMaterial
 var _light := false
 var _fond := false
 var _ombre := true
@@ -36,16 +42,19 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 	_rings(); _vive()
 
 ## finesse du maillage (qualité) ; on : version légère, matériau allégé (LEGER dans terrain.gdshader) ; fond : montagnes du fond allégées ; ombre : le terrain porte la sienne
-func setup(n: int, on: bool, fond := on, ombre := not on) -> void:
-	if on == _light and n == N and fond == _fond and ombre == _ombre: return
-	_light = on; _fond = fond; _ombre = ombre; N = n; Q = N / 4
+func setup(n: int, on: bool, fond := on, ombre := not on, ap := false) -> void:
+	if on == _light and n == N and fond == _fond and ombre == _ombre and ap == apart: return
+	apart = ap; _light = on; _fond = fond; _ombre = ombre; N = n; Q = N / 4
 	var sh: Shader = load("res://shaders/terrain.gdshader")
 	if on: var l := Shader.new(); l.code = sh.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEGER"); sh = l
-	material.shader = sh; _tex.core_mask = _allege() if on else load("res://data/core_mask_low.png")
+	material.shader = _a_part(sh); _tex.core_mask = _allege() if on else load("res://data/core_mask_low.png")
 	for k in PISTE: _tex[k] = null if on else load("res://data/%s.png" % k)
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
-	for r in rings: for b in r: b[0].queue_free()
-	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _co = [-1, null, null]; _rings(); _vive(); loin.regle(fond, n); mats.append_array(loin.mats); _dit()
+	_plein_o = null; vive_o = null
+	if apart: _plein_o = ShaderMaterial.new(); _plein_o.shader = sh; vive_o = ShaderMaterial.new(); for k in _tex: _plein_o.set_shader_parameter(k, _tex[k])
+	for r in rings: for b in r: b[0].queue_free(); if b[4] != null: b[4].queue_free()
+	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _co = [-1, null, null]; _rings(); _vive(); loin.regle(fond, n); mats.append_array(loin.mats); if apart: mats.append_array([_plein_o, vive_o])
+	_dit()
 
 ## « Neige détaillée » sur Oui : relief fin, creux bleutés et cristaux, jusqu'au fond ; f : voir finesse (terrain.gdshader)
 var _fine := 1.0
@@ -60,9 +69,16 @@ func sans_ombre(portee: float) -> void:
 	var nu := Shader.new(); nu.code = (material.shader as Shader).code.replace("render_mode ", "render_mode shadows_disabled, ")
 	for l in range(1, LEVELS): mats[l].shader = nu if N * BASE * pow(2.0, l - 1) * 0.5 > portee + 20.0 else material.shader
 
+func _a_part(s: Shader) -> Shader:
+	if not apart: return s
+	var o := Shader.new(); o.code = s.code.replace("depth_draw_opaque", "depth_draw_always").replace("void fragment() {", "void fragment() {\n	ALPHA = 1.0;"); return o
+## réglage du carré de neige vive, et de son double qui porte l'ombre
+func dit_vive(k: String, v: Variant) -> void: vive.set_shader_parameter(k, v); if vive_o != null: vive_o.set_shader_parameter(k, v)
 func _vive() -> void:
 	var s := Shader.new(); s.code = (material.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define VIVE"); vive.shader = s
-	for k in _tex: vive.set_shader_parameter(k, _tex[k])
+	vive.render_priority = -128 if apart else 0
+	if apart: var o := Shader.new(); o.code = _plein_o.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define VIVE"); vive_o.shader = o
+	for k in _tex: dit_vive(k, _tex[k])
 	for k in ["woods", "sous_bois", "snow_sun", "snow_cool"]: vive.set_shader_parameter(k, material.get_shader_parameter(k))
 
 ## version légère : le masque réduit à ce que le sol y lit, piste et forêt (32 Mo au lieu de 64, et moitié moins à lire en mémoire par pixel)
@@ -72,14 +88,14 @@ func _allege() -> Texture2D:
 
 ## Hors du rendu complet, rien ne trie les objets opaques du plus proche au plus lointain : le sol, le plus cher à calculer, était peint d'abord, puis recouvert
 ## par les arbres. Avec un ordre par niveau, il passe après tout le reste, et du plus près au plus loin : mêmes images, moins de pixels calculés pour rien.
-func _ordered() -> bool: return RenderingServer.get_current_rendering_method() != "forward_plus"
+func _ordered() -> bool: return apart or RenderingServer.get_current_rendering_method() != "forward_plus"
 
 func _rings() -> void:
 	LEVELS = 1; while N * BASE * pow(2.0, LEVELS - 1) * 0.5 < 8330.0: LEVELS += 1
 	mats = [material]
 	if _ordered():
 		mats = []
-		for l in LEVELS: var m: ShaderMaterial = material.duplicate(); m.render_priority = 1 + l; mats.append(m)
+		for l in LEVELS: var m: ShaderMaterial = material.duplicate(); m.render_priority = l - 128 if apart else 1 + l; mats.append(m)
 	# chaque anneau = 4 × 4 blocs (les 4 du centre retirés : couverts par le niveau plus fin), éliminés hors champ un par un
 	for l in LEVELS:
 		var blocks := []
@@ -95,8 +111,10 @@ func _rings() -> void:
 				var mi := MeshInstance3D.new()
 				mi.mesh = _block(r); mi.material_override = mats[l % mats.size()]
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 2 and _ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				add_child(mi)
-				blocks.append([mi, r, Rect2i(), Vector2.ZERO])
+				add_child(mi); var om: MeshInstance3D = null
+				if apart and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+					om = MeshInstance3D.new(); om.mesh = mi.mesh; om.material_override = _plein_o; om.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(om)
+				blocks.append([mi, r, Rect2i(), Vector2.ZERO, om])
 		rings.append(blocks); _tiles.append({})
 		_last.append(Vector2(INF, INF))
 
@@ -175,6 +193,12 @@ func _dit_ombres(m: ShaderMaterial) -> void: m.set_shader_parameter("co_nb", _co
 static func _axes(o: PackedVector4Array, t: Transform3D, w: float) -> void:
 	var x := t.basis.x.normalized(); var z := t.basis.z.normalized(); o.append(Vector4(t.origin.x, t.origin.y, t.origin.z, w)); o.append(Vector4(x.x, x.y, x.z, 0.0)); o.append(Vector4(z.x, z.y, z.z, 0.0))
 
+## ce qui est peint à part l'est d'ordinaire du plus loin au plus près : l'inverse évite de peindre ce qu'une bosse va cacher
+func _du_pres(cam: Vector3) -> void:
+	var c := get_viewport().get_camera_3d(); if c == null: return
+	var av := -c.global_basis.z
+	for l in LEVELS: for b in rings[l]: if b[0].visible: var mi: MeshInstance3D = b[0]; mi.sorting_offset = 2.0 * av.dot(mi.position + mi.custom_aabb.get_center() - cam)
+
 ## recentre les anneaux sur la caméra (alignés sur la maille double de chaque niveau)
 func update(cam: Vector3) -> void:
 	_ombres(cam)
@@ -182,7 +206,7 @@ func update(cam: Vector3) -> void:
 	var prev_e := 0.0
 	var moved := false; var un := false
 	if trou != _trou:
-		_trou = trou; for b in rings[0]: b[0].set_instance_shader_parameter("inner_info", trou)
+		_trou = trou; for b in rings[0]: b[0].set_instance_shader_parameter("inner_info", trou); if b[4] != null: b[4].set_instance_shader_parameter("inner_info", trou)
 	for l in LEVELS:
 		var s := BASE * pow(2.0, l)
 		var snap := 2.0 * s
@@ -198,8 +222,10 @@ func update(cam: Vector3) -> void:
 					mi.position = Vector3(c.x, 0.0, c.y); Aisance.saute(mi)
 					mi.custom_aabb = _bounds(l, b, s, c)
 				mi.set_instance_shader_parameter("inner_info", Vector4(prev_c.x, prev_c.y, prev_e, 0) if l > 0 else trou)
+				if b[4] != null: var om: MeshInstance3D = b[4]; om.position = mi.position; om.custom_aabb = mi.custom_aabb; om.set_instance_shader_parameter("level_info", Vector4(s, e, 0, 0)); om.set_instance_shader_parameter("inner_info", mi.get_instance_shader_parameter("inner_info"))
 		_last[l] = c
 		moved = me; un = un or me
 		prev_c = c
 		prev_e = e
 	if un and bouge.is_valid(): bouge.call()
+	if apart: _du_pres(cam)

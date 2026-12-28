@@ -24,6 +24,8 @@ static func modeles() -> Array:
 static func un_passage() -> bool:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--forme="): return a == "--forme=0"
 	return RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+## sol peint à part (Terrain.apart) : la passe de forme revient pour tout le reste, sans la neige que cette puce rate ; --apart=0|1 pour comparer. FSR 2 suit mal ce qui est peint à part : avec lui, un seul passage
+static func sol_a_part(fsr2: bool) -> bool: return un_passage() and not fsr2 and RenderingServer.get_current_rendering_method() == "forward_plus" and not OS.get_cmdline_user_args().has("--apart=0")
 static func _franc(c: String) -> String: return c.replace(", alpha_to_coverage", "").replace("ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;", "") if un_passage() else c
 ## les six variantes : [niveau « tuile », le même entre l'œil et le skieur, le même loin des arbres détaillés, près, moyen, petits sapins du bord des pistes] (voir arbre.gdshader)
 static func shaders(simple := false) -> Array:

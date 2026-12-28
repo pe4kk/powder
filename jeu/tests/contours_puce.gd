@@ -16,6 +16,12 @@ func _initialize() -> void:
 		var veut: int = Viewport.MSAA_DISABLED if filtre else Viewport.MSAA_4X if c[0] == 2 else Viewport.MSAA_2X
 		dit(vp.msaa_3d == veut and (vp.screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA) == filtre, "%s, palier %d : lissage %d, filtre %d" % [m.aisance.nom, c[2], vp.msaa_3d, vp.screen_space_aa])
 	await regle({"d_res": 1}); dit("Résolution : basse" in m.aisance.nom and not "Ombres" in m.aisance.nom, m.aisance.nom)
+	# la neige peinte à part, sauf avec FSR 2 ; le reste garde ses deux passages ; aller et retour, tout revient, ombres comprises
+	for f2 in [0, 1, 0]:
+		m.menu.opts.fsr = f2; await regle({}); var ap: bool = puce and f2 == 0; var te = m.terrain; var b: Array = te.rings[0][5]
+		var ombre: bool = b[4] != null and b[4].cast_shadow == 3 and b[0].cast_shadow == 0 if ap else b[4] == null and b[0].cast_shadow == 1
+		dit(te.apart == ap and ("ALPHA = 1.0;" in te.mats[0].shader.code) == ap and ("ALPHA = 1.0;" in te.vive.shader.code) == ap and (te.vive_o != null) == ap and ombre and ProjectSettings.get_setting("rendering/driver/depth_prepass/enable") == (ap or not puce), "FSR 2 %d : neige à part %s, ombre %s" % [f2, te.apart, ombre])
+	m.menu.opts.fsr = 0; await regle({})
 	# test détaillé : tout ce qu'on coupe est bien rendu
 	var l: Array = m.bench.loupe._liste() if m.bench.loupe.m != null else []
 	if l.is_empty(): m.bench.loupe.m = m; l = m.bench.loupe._liste()

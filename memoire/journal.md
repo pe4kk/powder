@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.5 : forêt allégée sur l'Aspire, et un test de fluidité sans chute
+
+- **Test détaillé de l'Aspire** (0.2.4, avec FSR 2, 3D à 43 %, forêt 58,9 ms, poudreuse 50,1 ms) : remettre la « forme à part » ferait gagner 16,6 ms en forêt et 4,7 en poudreuse : c'était le prix de la correction du sol noir. Ensuite : ombres 13,6 | 9,7, sapins 20,6 | 4,4, sol 8,6 | 8,2, rochers 2,6 | 6,4. FSR 2 ne lui apporte rien : moins de points calculés et pourtant plus lent qu'en résolution basse sans lui.
+- **La neige seule est peinte à part, une seule fois** (`Terrain.apart`) ; tout le reste retrouve ses deux passages. Puce intégrée sans FSR 2 seulement, rien ne change ailleurs. Images comparées : identiques. **Gain et absence de sol noir à confirmer sur l'Aspire.**
+- **Test de fluidité** : le skieur fonçait dans les sapins de « Forêt » et les rochers de « Poudreuse » (environ deux chutes par test), ce qui faussait la mesure. Il les contourne. Chiffres de ces deux lieux pas tout à fait comparables à ceux d'avant. Chute « bizarre » signalée en forêt dense : jamais obtenue là (390 essais, et 21 tests entiers) ; sans doute celle de « Forêt », juste avant. Son allure n'a pas été revue en images.
+- Contrôles à 0 défaut : `test_fluidite` (nouveau, 75 descentes), `contours_puce` (complété), `vol_qualite`, `empreintes`, `melange`, `trous`, `masquage`, `etats`, `menu`, `souple`, `chutes` sapins (561 chutes), `articulations` (0,22 défaut par chute).
+
 ## 2026-12-28 · 0.2.4 : contours légers aussi en résolution basse (Aspire)
 
 - Test de l'Aspire en Haute, résolution basse (3D à 52 %), version non dite : Cachette 25 images/s, poudreuse 19, forêt 16 (carte 60 ms), forêt dense 21, station 29. Le filtre léger de la 0.2.2 n'agissait pas : « Rester fluide » se tait quand la résolution est « Basse ». Il agit maintenant aussi dans ce cas (`_contours` dans `main.gd`), sauf contours choisis par le joueur.

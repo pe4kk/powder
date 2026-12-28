@@ -10,6 +10,9 @@ uniform float clear_sky = 1.0;             // 0 : à l'ombre des arbres
 uniform float dame = 0.0;                  // 1 sur piste : neige fine et sèche, bouffée douce et blanche, à peine bleutée dessous ; trop modelée, elle ferait un semis de taches grises sur la neige au soleil
 uniform vec3 lit_low = vec3(1.5, 1.45, 1.5);
 uniform vec3 lit_top = vec3(2.6, 2.4, 2.2);
+#ifdef SOL_A_PART
+uniform sampler2D core_h : filter_linear, repeat_disable;
+#endif
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 varying flat vec3 v_clair; varying flat vec3 v_sombre; varying flat vec3 v_sol; varying flat float v_seed; varying flat float v_back;
 varying float v_vie; varying float v_z;
@@ -27,7 +30,11 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0; p.y = -p.y; float r = length(p); if (r >= 1.0) discard;
-	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_tex, SCREEN_UV, 0.0).r, 1.0); float doux = smoothstep(-0.01, 0.16, -q.z / q.w - v_z); if (doux < 0.01) discard;
+	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_tex, SCREEN_UV, 0.0).r, 1.0); float gap = -q.z / q.w - v_z;
+#ifdef SOL_A_PART
+	vec3 ici = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; gap = min(gap, 2.5 * (ici.y - textureLod(core_h, core_uv(ici.xz), 0.0).r));      // sol peint à part : absent de la profondeur lue ici
+#endif
+	float doux = smoothstep(-0.01, 0.16, gap); if (doux < 0.01) discard;
 	float age = 1.0 - v_vie; vec2 u = p * vec2(0.13, 0.12) + vec2(v_seed, v_seed * 1.7); vec4 a = texture(volute, u - vec2(0.0, 0.07) * age), b = texture(volute, u * 2.3 + vec2(0.05, -0.16) * age + 0.41); float g = texture(volute, u * 1.9 + 0.2).a, n = a.b * 0.62 + b.b * 0.30 + g * 0.12;
 	// il se vide par le bruit, pas en devenant transparent : des paquets, puis des grains
 	float seuil = 0.20 + 0.40 * age + 0.42 * r * r, flou = mix(0.22, 0.46, age), al = smoothstep(seuil - flou * 0.5, seuil + flou, n) * (1.0 - smoothstep(0.70, 1.0, r));

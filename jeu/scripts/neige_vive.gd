@@ -13,6 +13,7 @@ var actif := false
 var _terrain: Terrain
 var _core: HeightField
 var _mi: MeshInstance3D
+var _mo: MeshInstance3D      # son double, pour l'ombre, quand le sol est peint à part (Terrain.apart)
 var _toile: Node2D
 var _vide: RID
 var _trait: RID
@@ -49,16 +50,17 @@ func _init(t: Terrain, core: HeightField) -> void:
 		var it := rs.canvas_item_create(); set(e[0], it); rs.canvas_item_set_parent(it, _toile.get_canvas_item()); rs.canvas_item_set_draw_index(it, e[1]); rs.canvas_item_set_custom_rect(it, true, Rect2(0, 0, PX, PX))
 		var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/%s.gdshader" % e[2]); mt.set_shader_parameter("px_m", PX / FEN); set(e[3], mt); rs.canvas_item_set_material(it, mt.get_rid())
 	_vif = _planche(VIF)
-	_mi = MeshInstance3D.new(); _mi.visible = false; add_child(_mi)
+	_mi = MeshInstance3D.new(); _mi.visible = false; add_child(_mi); _mo = MeshInstance3D.new(); _mi.add_child(_mo)
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_PREDELETE: for r: RID in [_vide, _trait, _ronds, _rappel, _anciens, _corps]: RenderingServer.free_rid(r)
 
 ## finesse : mailles par mètre
 func regle(par_metre: int, ombres: bool) -> void:
-	_mi.material_override = _terrain.vive; _terrain.vive.set_shader_parameter("empreinte", vp.get_texture()); _terrain.vive.set_shader_parameter("fenetre", FEN)
-	_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombres else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_terrain.vive.set_shader_parameter("maille", 1.0 / par_metre)
+	_mi.material_override = _terrain.vive; _terrain.dit_vive("empreinte", vp.get_texture()); _terrain.dit_vive("fenetre", FEN)
+	var ap: bool = _terrain.vive_o != null; _mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombres and not ap else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mo.material_override = _terrain.vive_o; _mo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; _mo.visible = ap and ombres
+	_terrain.dit_vive("maille", 1.0 / par_metre)
 	if par_metre == _maille: return
 	_maille = par_metre; var l := PackedFloat32Array()      # lignes de la grille, les mêmes dans les deux sens
 	if par_metre > 6: for i in COTE * par_metre + 1: l.append(i / float(par_metre) - COTE * 0.5)
@@ -74,7 +76,7 @@ func regle(par_metre: int, ombres: bool) -> void:
 				var a := j * (n + 1) + i
 				for k: int in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]: ix[q] = k; q += 1
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_INDEX] = ix
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); _mi.mesh = m
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); _mi.mesh = m; _mo.mesh = m
 
 ## plus de suite avec la tranche précédente (saut, téléportation)
 func coupe() -> void: _avant = {}; _membres = {}; _flanc = Vector2.INF
@@ -109,7 +111,7 @@ func suit(p: Vector3, vel: Vector3, skis: Array, deep: float, sink: float, appui
 		var a := Vector2(s.origin.x, s.origin.z) - o; var sens := signf(s.basis.z.x * d.x + s.basis.z.z * d.y); var b := s * Vector3(0, 0, -0.70 * (sens if sens != 0.0 else 1.0)); var e0 := a.dot(x); var e1 := (Vector2(b.x, b.z) - o).dot(x)
 		var av := (s.basis.z * (sens if sens != 0.0 else 1.0)).normalized(); var h0 := _core.height(s.origin.x, s.origin.z); var bout := s.origin + av * 0.8; lame.append(e0); lame.append((e0 - e1) / 0.70); penche.append(h0 - s.origin.y); penche.append((h0 - s.origin.y - _core.height(bout.x, bout.z) + bout.y) / 0.8)
 		l.append((e0 + e1) * 0.5); m.append(minf(absf(e1 - e0) * 0.5, 0.42) + 0.065 + 0.10 * _choc)
-	var t := _terrain.vive; t.set_shader_parameter("marche_a", Vector4(o.x, o.y, d.x, d.y)); t.set_shader_parameter("lames", Vector4(lame[0], lame[2], lame[1], lame[3])); t.set_shader_parameter("plonge", Vector2(maxf(penche[0], penche[2]) if deep > 0.03 else 0.0, (penche[1] + penche[3]) * 0.5)); t.set_shader_parameter("etrave", Vector4(lame[0], lame[2], _force, appui * jet)); t.set_shader_parameter("ouvre", smoothstep(0.3, 2.0, v) if pose else 0.0)
+	var t := _terrain; t.dit_vive("marche_a", Vector4(o.x, o.y, d.x, d.y)); t.dit_vive("lames", Vector4(lame[0], lame[2], lame[1], lame[3])); t.dit_vive("plonge", Vector2(maxf(penche[0], penche[2]) if deep > 0.03 else 0.0, (penche[1] + penche[3]) * 0.5)); t.dit_vive("etrave", Vector4(lame[0], lame[2], _force, appui * jet)); t.dit_vive("ouvre", smoothstep(0.3, 2.0, v) if pose else 0.0)
 	if not pose or deep < 0.03:
 		_avant = {}; if not chute and sillage: sillage.cut()
 		return
@@ -146,8 +148,8 @@ func _centre(c: Vector2i) -> void:
 			var a: float = (e[1] + h if e[0] > 0 else e[1] + e[0] - h); var lar: float = absf(e[0]) * u; var s := fposmod(a, FEN) * u
 			for w: float in [0.0, -PX]: RenderingServer.canvas_item_add_rect(_vide, Rect2(s + w, 0, lar, PX) if e[2] else Rect2(0, s + w, PX, lar), Color.WHITE)
 	_rappelle(Vector2(c), Vector2(_c), tout)
-	_c = c; _peint(); _mi.position = Vector3(c.x, 0, c.y); Aisance.saute(_mi); var y := _core.height(c.x, c.y); _mi.custom_aabb = AABB(Vector3(-COTE * 0.5, y - 22.0, -COTE * 0.5), Vector3(COTE, 44.0, COTE))
-	_terrain.trou = Vector4(c.x, c.y, COTE * 0.5 - 1.0, 0.0); _terrain.vive.set_shader_parameter("milieu", Vector2(c))
+	_c = c; _peint(); _mi.position = Vector3(c.x, 0, c.y); Aisance.saute(_mi); var y := _core.height(c.x, c.y); _mi.custom_aabb = AABB(Vector3(-COTE * 0.5, y - 22.0, -COTE * 0.5), Vector3(COTE, 44.0, COTE)); _mo.custom_aabb = _mi.custom_aabb
+	_terrain.trou = Vector4(c.x, c.y, COTE * 0.5 - 1.0, 0.0); _terrain.dit_vive("milieu", Vector2(c))
 
 # --------------------------------------------------------------- corps tombé
 const VIF := 192                     # empreintes de membres par image, au plus

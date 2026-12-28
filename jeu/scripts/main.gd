@@ -531,7 +531,7 @@ func _habitue(dt: float) -> void:
 			var a: Vector3 = p + f * q[0] + f.cross(Vector3.UP) * q[1]; a.y = _ground(a.x, a.z) + 0.5; s += 1.0 - forest.sunlit(a, d) * (1.0 - _shade_k)
 		_oeil_vu = smoothstep(0.35, 1.0, s / 8.0)
 	_oeil = lerpf(_oeil, _oeil_vu, 1.0 - exp(-dt / 1.1)); env.tonemap_exposure = _oeil_de * lerpf(0.98, 1.60, _oeil)
-	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); for m in [terrain.material, terrain.vive]: m.set_shader_parameter("ombre_claire", t)
+	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); for m in [terrain.material, terrain.vive] + terrain.mats: m.set_shader_parameter("ombre_claire", t)
 ## Ultra : au-dessus de Haute, pour les grosses cartes (Réglages → Qualité ; essai d'une partie : --ultra=ombres,arbres…)
 const ULTRA := "ombres,arbres,teinte,oeil,sol,gerbe,lumiere"
 func _ultra(quoi: String) -> void:
@@ -554,8 +554,8 @@ func _ultra(quoi: String) -> void:
 		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
 	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0])
 	if "teinte" in u: env.ambient_light_energy *= float(args.get("clarte", 1.65)); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.95, 0.90, 0.88), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
-	for q in [terrain.material, terrain.vive]: q.set_shader_parameter("ombre_claire", Vector3(1.11, 1.14, 1.11) if "teinte" in u else Vector3.ONE)
-	for q in [terrain.material, terrain.vive]:
+	for q in [terrain.material, terrain.vive] + terrain.mats: q.set_shader_parameter("ombre_claire", Vector3(1.11, 1.14, 1.11) if "teinte" in u else Vector3.ONE)
+	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0)
 		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png"))
 	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 420 if "gerbe" in u else 150
@@ -566,16 +566,18 @@ func _ultra(quoi: String) -> void:
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
-		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.pose = _palier; aisance.occupe = _plan_ou_loupe
+		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; bench.foret = forest; bench.solides = solids; bench.rochers = rocks; aisance.allege = _secours; aisance.pose = _palier; aisance.occupe = _plan_ou_loupe
 		aisance.essaie = func(): return menu.visible and not map_view.visible
 		aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
 	# Puce intégrée (Adreno de l'Aspire) : Godot dessine d'abord la forme de tout, puis les couleurs. Cette puce ne retrouve pas au bit près la même hauteur les deux fois : la neige passait « derrière » sa propre forme, d'où un sol noir par moments. Un seul passage, donc.
-	ProjectSettings.set_setting("rendering/driver/depth_prepass/enable", not Arbres.un_passage())
+	# Mais sans ce premier passage, chaque branche cachée est peinte pour rien (16,6 ms en forêt sur l'Aspire) : la neige seule est donc peinte à part, en une fois (Terrain.apart), et le reste garde ses deux passages.
+	var ap := Arbres.sol_a_part(int(q.get("fsr", 0)) > 0 and q.res > 1); ProjectSettings.set_setting("rendering/driver/depth_prepass/enable", ap or not Arbres.un_passage())
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
-	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.sol == 0, q.neige == 0, q.neige > 0); terrain.beau(q.sol > 0); parc.beau(q.sol > 0); if masquage != null: masquage.terrain(terrain)
+	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.sol == 0, q.neige == 0, q.neige > 0, ap); terrain.beau(q.sol > 0); parc.beau(q.sol > 0); if masquage != null: masquage.terrain(terrain)
 	vive.regle(6 if Arbres.un_passage() else [6, 8, 8, 8][q.sol], q.ombres > 1)      # puce intégrée : 8 ms pour ce seul carré, mesurées sur l'Aspire ; trois fois moins de sommets, le détail reste calculé au pixel
+	for e in [[cloud.draw_pass_1.surface_get_material(0), "nuage"], [_mat_jet, "jet"]]: _souple_sol(e[0], e[1], ap)
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
 	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.sol = q.sol; var full := RenderingServer.get_current_rendering_method() == "forward_plus"; aisance.fsr = int(q.get("fsr", 0)) if full and q.res > 1 else 0; aisance.setup(q.res); var vp := aisance.vue(); var f2: bool = aisance.fsr > 0
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if f2 else Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR; terrain.finesse(aisance.grain())
@@ -588,7 +590,7 @@ func _quality(q: Dictionary) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q.ombres])
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q.ombres]
 	sun.directional_shadow_max_distance = [50.0, 180.0, 320.0, 420.0][q.ombres]
-	if q.sol == 0 and q.ombres == 0: terrain.sans_ombre(sun.directional_shadow_max_distance)
+	if q.sol == 0 and q.ombres == 0 or ap: terrain.sans_ombre(sun.directional_shadow_max_distance)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if q.effets == 0 else Environment.REFLECTION_SOURCE_SKY      # Très légère : le reflet du ciel était cherché pour chaque pixel de l'image, neige et sapins compris, qui n'en montrent rien (8 % de la vue de piste)
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
 	var fond: bool = q.ombres > 2; sun.directional_shadow_blend_splits = fond
@@ -619,6 +621,11 @@ func _palier(n: int) -> void:
 		sun.directional_shadow_max_distance = ([320.0, 420.0][_q.ombres - 2]) * (0.75 if p[1] > 0 else 1.0)
 	_contours()
 	aisance.limit(aisance.cap)
+
+## poudre en l'air : elle se fond dans ce qu'elle touche ; quand le sol est peint à part, elle lit sa hauteur sur la carte du relief
+func _souple_sol(m: ShaderMaterial, nom: String, ap: bool) -> void:
+	var s: Shader = load("res://shaders/%s.gdshader" % nom); if ap: var o := Shader.new(); o.code = s.code.replace("shader_type spatial;", "shader_type spatial;\n#define SOL_A_PART"); s = o
+	m.shader = s; m.set_shader_parameter("core_h", core.texture)
 
 ## puce intégrée qui peine (palier de « Rester fluide », ou résolution basse) : le lissage 4X prend le quart de l'image (14 à 16 ms sur 55, mesurés sur l'Aspire) ; le filtre d'écran suffit, sauf si le joueur a choisi ses contours
 func _contours() -> void:

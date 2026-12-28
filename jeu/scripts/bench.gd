@@ -4,6 +4,7 @@ extends Node
 
 signal finished(text: String)
 const PLACES := [["Sommet de la Cachette", 377.0, 807.0, -1.75], ["Poudreuse", 690.0, 390.0, -1.0], ["Forêt", -397.0, 440.0, 3.14], ["Forêt dense", 154.0, -1345.0, 0.0], ["Station", -560.0, -560.0, -2.6]]
+static var BIAIS := [0.0, 0.6, 0.3, 0.0, 0.0]      # écart au cap de la plus grande pente : un côté sans barre rocheuse ni fourré (cherché par tests/test_fluidite.gd --biais)
 const WARM := 1.5
 const LAST := 6.0
 var on := false
@@ -53,7 +54,7 @@ func stop() -> void:
 
 func _next() -> void:
 	place += 1; _t = 0.0; _prev = 0; _frames = PackedFloat32Array(); _qui = []; _gpu = 0.0; _cpu = 0.0; _draw = 0.0
-	if place < PLACES.size(): depart.call(Vector3(PLACES[place][1], 0, PLACES[place][2]), PLACES[place][3]); return
+	if place < PLACES.size(): depart.call(Vector3(PLACES[place][1], 0, PLACES[place][2]), PLACES[place][3]); _lance(); return
 	stop(); finished.emit(report())
 
 func label() -> String: return loupe.label() if loupe.on else "Test de fluidité  %d / %d · %s        Échap : arrêter" % [place + 1, PLACES.size(), PLACES[place][0]] if on else ""
@@ -61,8 +62,36 @@ func label() -> String: return loupe.label() if loupe.on else "Test de fluidité
 ## pilote : suit la pente en virages réguliers
 func input() -> Dictionary:
 	if loupe.on: return loupe.input()
-	var n := core.normal(skier.pos.x, skier.pos.z, 6.0); var err := wrapf(skier.yaw - atan2(n.x, n.z), -PI, PI)
+	skier.safe = maxf(skier.safe, 0.5)      # jamais de chute ici : elle fausserait la mesure (le corps au sol, la caméra arrêtée)
+	var n := core.normal(skier.pos.x, skier.pos.z, 6.0); var pente := atan2(n.x, n.z); var err := wrapf(skier.yaw - pente, -PI, PI)
+	if absf(_t - _vu) > 0.1: _vu = _t; _cap = _passage(pente + BIAIS[place] + 0.6 * signf(sin(_t * TAU / 2.8)))
+	if _cap == INF and BIAIS[place] != 0.0: err -= BIAIS[place]
+	if _cap != INF: return {"steer": clampf(wrapf(skier.yaw - _cap, -PI, PI) * 2.4, -1.0, 1.0), "tuck": 0.0, "push": 1.0 if skier.speed() < 6.0 else 0.0, "brake": 0.6 if skier.speed() > 12.5 else 0.0, "jump": false, "flip": 0.0}
 	return {"steer": clampf((err - 0.6 * signf(sin(_t * TAU / 2.8))) * 1.6, -0.8, 0.8), "tuck": 0.0, "push": 1.0 if skier.speed() < 6.0 else 0.0, "brake": 0.0, "jump": false, "flip": 0.0}
+
+## le skieur du test contourne les arbres et les rochers : le cap libre le plus proche de celui voulu, ou INF si celui-ci l'est déjà
+var foret: Forest; var solides: Solids; var rochers: Node
+var _vu := -9.0
+var _cap := INF
+func _passage(veut: float) -> float:
+	if foret == null: return INF
+	var de := Vector2(skier.pos.x, skier.pos.z); var mieux := INF; var loin := -1.0
+	for k: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]:
+		var c := veut + k * 0.22; var d := Vector2(sin(c), cos(c)); var l := 0.0
+		for i in 18:
+			var p := de + d * (1.5 + i * 1.5); if _pris(p): break
+			l += 1.5
+		if l >= 26.9: return INF if k == 0 else c
+		if l > loin: loin = l; mieux = c
+	return mieux
+## au départ : tourné tout de suite vers le bas de la pente et un passage libre, sinon le premier arbre est déjà trop près
+func _lance() -> void:
+	if skier == null: return
+	var n := core.normal(skier.pos.x, skier.pos.z, 6.0); var c: float = atan2(n.x, n.z) + BIAIS[place]; var l := _passage(c); if l != INF: c = l
+	skier.yaw = c; skier.vel = Vector3(sin(c), 0.0, cos(c)) * 5.0; _vu = -9.0; _cap = l
+func _pris(p: Vector2) -> bool:
+	var a: Dictionary = foret.nearest(p.x, p.y, 4.0); if a.i >= 0 and a.d < 1.5: return true
+	var h := core.height(p.x, p.y); return solides.near(p.x, p.y) and (solides.cliff(p.x, p.y) > h - 0.3 or solides.wall(p, 0.8, h + 0.2, h + 1.6).size() > 0) or rochers.probe(Vector3(p.x, h + 0.5, p.y), 0.9).length() > 0.05
 
 func _process(_dt: float) -> void:
 	if not on or loupe.on: return

@@ -37,6 +37,9 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0; p.y = -p.y; float r2 = dot(p, p);
 	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_tex, SCREEN_UV, 0.0).r, 1.0); float gap = -q.z / q.w - v_z;
+#ifdef SOL_A_PART
+	vec3 ici = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; gap = min(gap, 2.5 * (ici.y - textureLod(core_h, core_uv(ici.xz), 0.0).r));      // sol peint à part : absent de la profondeur lue ici
+#endif
 	float most = thick * v_a * smoothstep(0.0, 0.5, gap) * smoothstep(1.2, 3.0, v_z);
 	if (r2 >= 1.0 || most < 0.001) discard;      // rien à voir ici : on ne calcule pas la suite
 	float age = v_g.y; mat2 tour = mat2(vec2(v_g.z, v_g.w), vec2(-v_g.w, v_g.z)); vec2 u = tour * p * (0.20 + 0.10 * age) + vec2(v_g.x, v_g.x * 1.7);
