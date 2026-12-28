@@ -79,7 +79,7 @@ void fragment() {
 #ifdef PRES
 	if (abs(COLOR.a - 0.30) < 0.02) {      // Ultra : paquet rond, posé sur les aiguilles
 		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float p1 = 1.0 - smoothstep(8.0, 22.0, -VERTEX.z), p2 = 1.0 - smoothstep(3.0, 9.0, -VERTEX.z); vec3 b1 = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 7.0), b2 = air_noise_d((w.xz + w.y * vec2(0.5, 0.7)) * 34.0);
-		n = normalize(n - vec3(b1.y, 0.0, b1.z) * 0.30 * p1 - vec3(b2.y, 0.0, b2.z) * 0.16 * p2); c = vec3(1.0); s = 1.0; creux = mix(0.60, 1.0, smoothstep(-0.35, 0.75, n.y)) * mix(0.90, 1.0, b1.x); ALPHA = 1.0;
+		n = normalize(n - vec3(b1.y, 0.0, b1.z) * 0.30 * p1 - vec3(b2.y, 0.0, b2.z) * 0.16 * p2); c = vec3(1.0); s = 1.0; float ronge = UV.x * 1.6 + (b1.x - 0.5) * 0.55 + (b2.x - 0.5) * 0.60 * p1; creux = mix(0.62, 1.0, smoothstep(-0.25, 0.80, n.y)) * mix(0.80, 1.0, smoothstep(0.10, 0.70, ronge)); ALPHA = smoothstep(0.12, 0.42, ronge);      // bord rongé par les aiguilles
 	} else
 #endif
 	if (COLOR.a > 0.25) {
