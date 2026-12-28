@@ -19,6 +19,15 @@ static func details(q: int, opts: Dictionary) -> Dictionary:
 	var o := {}
 	for d in DETAILS: var v := int(opts.get("d_" + d[0], -1)); o[d[0]] = v if v >= 0 and v <= 3 else q
 	return o
+## ce que le joueur a changé, en clair, pour le test de fluidité : « Résolution basse, Ombres courtes »
+static func changes(q: int, d: Dictionary) -> String:
+	var l := PackedStringArray()
+	for e in DETAILS:
+		if d[e[0]] == q: continue
+		var i := 0
+		for k in e[3].size(): if e[3][k] <= d[e[0]]: i = k
+		l.append("%s : %s" % [e[1], str(e[2][i]).to_lower()])
+	return ", ".join(l)
 const CAPS := [0, 30, 60, 90, 120, 144, -1]      # 0 : celle de l'écran (synchro verticale) ; -1 : sans limite
 const SCALE := [1.0, 0.67, 0.85, 1.0]            # part de la définition de l'écran, au plus
 const PIXELS := [0.5184e6, 1.3e6, 1e9, 1e9]        # et nombre de pixels calculés, au plus : un écran plus grand ne coûte pas plus cher
@@ -221,7 +230,7 @@ func limit(c: int) -> void:
 ## description pour le test de fluidité
 func label() -> String:
 	var w := Vector2(get_window().size) * echelle(); var meth := RenderingServer.get_current_rendering_method()
-	var t := "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [nom, roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(meth, meth)]
+	var t: String = ("" if str(ProjectSettings.get_setting("application/config/version", "")) == "" else "Powder %s · " % ProjectSettings.get_setting("application/config/version", "")) + "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [nom, roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(meth, meth)]
 	if fsr > 0: t += " · FSR 2"
 	if level > 1 and souple: t += " · palier %d / %d" % [palier, PALIERS.size() - 1]
 	if secours > 0: t += " · décor allégé %d / %d" % [secours, SECOURS]

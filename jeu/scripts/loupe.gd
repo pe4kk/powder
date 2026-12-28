@@ -66,6 +66,7 @@ func report() -> String:
 func _liste() -> Array:
 	var vp: Viewport = m.aisance.vue(); var sun: DirectionalLight3D = m.sun; var env: Environment = m.env; var o := []
 	for e in [["Contours 2x", Viewport.MSAA_2X], ["Contours sans", Viewport.MSAA_DISABLED]]: o.append([e[0], _valeur.bind(vp, "msaa_3d", e[1]), true])
+	if m._q.res > 0: var f := "rendering/driver/depth_prepass/enable"; var la: bool = ProjectSettings.get_setting(f); o.append(["Forme à part" if not la else "Sans forme à part", func(coupe: bool): ProjectSettings.set_setting(f, la != coupe), true])      # dessiner d'abord la forme de tout, puis les couleurs (Arbres.un_passage)
 	o.append(["3D à 70 %", _valeur.bind(vp, "scaling_3d_scale", 0.7), true])
 	o.append(["Toutes les ombres", _valeur.bind(sun, "shadow_enabled", false), true])
 	o.append(["Ombres deux fois moins loin", _valeur.bind(sun, "directional_shadow_max_distance", sun.directional_shadow_max_distance * 0.5), false])

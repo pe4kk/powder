@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.4 : contours légers aussi en résolution basse (Aspire)
+
+- Test de l'Aspire en Haute, résolution basse (3D à 52 %), version non dite : Cachette 25 images/s, poudreuse 19, forêt 16 (carte 60 ms), forêt dense 21, station 29. Le filtre léger de la 0.2.2 n'agissait pas : « Rester fluide » se tait quand la résolution est « Basse ». Il agit maintenant aussi dans ce cas (`_contours` dans `main.gd`), sauf contours choisis par le joueur.
+- Forêt un peu plus lente qu'avant (19 puis 16) : peut-être le prix du passage unique de la 0.2.1. Le test détaillé le mesure maintenant (« Forme à part »). Les deux tests disent la version de Powder et les choix changés.
+- Contrôles à 0 défaut : `contours_puce` (nouveau, `--forme=0` et `1`), `menu`, `souple`, `etats`, `vol_qualite`, `melange`, `nouveau`. **Gain pas mesuré, image pas comparée à 52 %** (elle l'a été à 59 %).
+
 ## 2026-12-28 · 0.2.3 : le jeu dit quand une nouvelle version est sortie
 
 - Regardé au démarrage puis tous les quarts d'heure (200 octets, sur un autre fil) : « 0.2.4 disponible, relance Powder » à côté du numéro dans le menu, et une seule fois en skiant, cinq secondes près de la petite carte, jamais en slalom ni en l'air. Rien sans Internet. Les versions d'avant la 0.2.3 ne peuvent pas l'afficher.

@@ -472,7 +472,7 @@ func _apply_options() -> void:
 	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti])
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); var fs := clampi(int(args.get("fsr", 0 if args.has("qualite") else menu.opts.get("fsr", 0))), 0, 3); if fs > 0: d.fsr = fs
 	if int(menu.opts.quality) == 3 and not args.has("qualite"): d.ultra = 3      # passer d'Ultra à Haute change donc les réglages : tout est reposé, ombres comprises
-	_quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); _souple(); aisance.limit(int(menu.opts.get("cap", 0)))
+	_quality(d); aisance.nom = Aisance.NAMES[q] + ("" if Aisance.changes(q, d) == "" else " modifiée (%s)" % Aisance.changes(q, d)); _souple(); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
 	skier.elan_libre = int(args.get("elan_libre", menu.opts.get("elan_libre", 0))) == 1; chrono.essai = skier.elan_libre; radar.essai = skier.elan_libre; slalom.essai = skier.elan_libre      # à l'essai : les records ne bougent pas
@@ -582,6 +582,7 @@ func _quality(q: Dictionary) -> void:
 	if RenderingServer.get_current_rendering_method() == "mobile": get_tree().root.anisotropic_filtering_level = Viewport.ANISOTROPY_2X; vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X      # puce sans carte graphique (avant : override.cfg)
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][0 if f2 else q.bords]      # FSR 2 lisse déjà les bords, d'une image à l'autre
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q.bords < 2 and not f2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	_contours()
 	vp.mesh_lod_threshold = [4.0, 2.0, 1.0, 1.0][q.decor]      # pixels d'écart permis aux modèles simplifiés
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][q.ombres], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q.ombres])
@@ -616,10 +617,14 @@ func _palier(n: int) -> void:
 	if _q.ombres > 1:
 		RenderingServer.directional_shadow_atlas_set_size(3072 if p[1] > 0 else 4096, true)
 		sun.directional_shadow_max_distance = ([320.0, 420.0][_q.ombres - 2]) * (0.75 if p[1] > 0 else 1.0)
-	if Arbres.un_passage() and full and aisance.fsr == 0 and _q.bords > 1:      # puce intégrée qui peine : le lissage 4X prend le quart de l'image (14 à 16 ms sur 55, mesurés sur l'Aspire) ; le filtre d'écran suffit, sauf si le joueur a choisi ses contours
-		var filtre: bool = n > 0 and int(menu.opts.get("d_bords", -1)) < 0 and not args.has("msaa")
-		vp.msaa_3d = Viewport.MSAA_DISABLED if filtre else Viewport.MSAA_2X if _q.bords == 2 else Viewport.MSAA_4X; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if filtre else Viewport.SCREEN_SPACE_AA_DISABLED
+	_contours()
 	aisance.limit(aisance.cap)
+
+## puce intégrée qui peine (palier de « Rester fluide », ou résolution basse) : le lissage 4X prend le quart de l'image (14 à 16 ms sur 55, mesurés sur l'Aspire) ; le filtre d'écran suffit, sauf si le joueur a choisi ses contours
+func _contours() -> void:
+	if not Arbres.un_passage() or RenderingServer.get_current_rendering_method() != "forward_plus" or aisance.fsr > 0 or _q.bords < 2: return
+	var vp := aisance.vue(); var filtre: bool = (aisance.palier > 0 or _q.res < 2) and int(menu.opts.get("d_bords", -1)) < 0 and not args.has("msaa")
+	vp.msaa_3d = Viewport.MSAA_DISABLED if filtre else Viewport.MSAA_2X if _q.bords == 2 else Viewport.MSAA_4X; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if filtre else Viewport.SCREEN_SPACE_AA_DISABLED
 
 ## Très légère : la montagne native, aux contours natifs ou agrandie, selon ce que la carte supporte (aisance.gd) ; --facon=0..2 pour l'imposer
 func _natif(on: bool) -> void:
