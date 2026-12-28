@@ -34,9 +34,12 @@ def main():
     for i, p in enumerate(paquets):
         if i not in rang and os.path.exists(ou + "/" + p): os.remove(ou + "/" + p)
     if k[0]: k[0].close()
-    v = {"forme": 1, "version": version, "date": time.strftime("%Y-%m-%d"), "taille": os.path.getsize(pck), "sha": tout.hexdigest(), "paquets": [paquets[i] for i in cites], "morceaux": liste, "lanceur": av.get("lanceur", {})}
+    v = {"forme": 1, "version": version, "date": time.strftime("%Y-%m-%d"), "taille": os.path.getsize(pck), "sha": tout.hexdigest(), "paquets": [paquets[i] for i in cites], "morceaux": liste, "lanceur": av.get("lanceur", {}), "lanceur_pck": av.get("lanceur_pck", {})}
     if exe:
         d = open(exe, "rb").read(); open(ou + "/Powder.exe", "wb").write(d); v["lanceur"] = {"fichier": "Powder.exe", "sha": hashlib.sha256(d).hexdigest(), "taille": len(d)}
+    petit = exe and os.path.join(os.path.dirname(exe), "Powder.pck")
+    if petit and os.path.exists(petit):      # la forme en deux fichiers
+        d = open(petit, "rb").read(); open(ou + "/Powder.pck", "wb").write(d); v["lanceur_pck"] = {"fichier": "Powder.pck", "sha": hashlib.sha256(d).hexdigest(), "taille": len(d)}
     json.dump(v, open(ou + "/version.json", "w"), separators=(",", ":"))
     print("%s : %d morceaux, %.2f Mo à mettre en ligne, %.1f Mo en tout, %d paquets, liste %d ko" % (version, len(liste), neufs / 1e6, sum(m[4] for m in {m[1]: m for m in liste}.values()) / 1e6, len(cites), os.path.getsize(ou + "/version.json") // 1000))
 main()

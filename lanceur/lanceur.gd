@@ -120,12 +120,13 @@ func _menage() -> void:
 	var i := _lit(dossier.path_join("installe.json")); if i.is_empty(): return
 	for n in DirAccess.get_files_at(dossier):
 		if n.begins_with("jeu-") and n != i.fichier and (ici.get("sha") == i.sha or Time.get_unix_time_from_system() - FileAccess.get_modified_time(dossier.path_join(n)) > 604800): DirAccess.remove_absolute(dossier.path_join(n))
-	var vieil := OS.get_executable_path() + ".ancien"; if FileAccess.file_exists(vieil): DirAccess.remove_absolute(vieil)
+	for vieil in [OS.get_executable_path() + ".ancien", OS.get_executable_path().get_basename() + ".pck.ancien"]: if FileAccess.file_exists(vieil): DirAccess.remove_absolute(vieil)
 
 # ------------------------------------------------------------------ le lanceur lui-même, quand il change (rare)
+## Deux formes : Powder.exe seul (logo compris), ou en deux fichiers, le programme officiel de Godot intact et Powder.pck à côté, pour les PC où le « Contrôle intelligent des applications » de Windows refuse un programme inconnu. En deux fichiers, seul Powder.pck change.
 func _lanceur(v: Dictionary) -> void:
-	var l: Dictionary = v.get("lanceur", {}); if OS.get_name() != "Windows" and not args.has("exe") or l.is_empty() or OS.has_feature("editor"): return
-	var moi := OS.get_executable_path(); if FileAccess.get_sha256(moi) == l.sha or _lit(dossier.path_join("lanceur.json")).get("sha") == l.sha: return      # déjà essayé : jamais deux fois
+	var pck := OS.get_executable_path().get_basename() + ".pck"; var deux := FileAccess.file_exists(pck); var l: Dictionary = v.get("lanceur_pck" if deux else "lanceur", {}); if OS.get_name() != "Windows" and not args.has("exe") or l.is_empty() or OS.has_feature("editor"): return
+	var moi := pck if deux else OS.get_executable_path(); if FileAccess.get_sha256(moi) == l.sha or _lit(dossier.path_join("lanceur.json")).get("sha") == l.sha: return      # déjà essayé : jamais deux fois
 	_ecrit("Mise à jour du lanceur…"); var tout := PackedByteArray(); var n := int(l.taille); _part = 0.0
 	while tout.size() < n:
 		var b := await _demande("%s/%s" % [base, l.fichier], [tout.size(), mini(n, tout.size() + LOT)], 90.0); if b.is_empty(): _part = -1.0; return
