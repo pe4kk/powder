@@ -30,3 +30,5 @@ Règle de l'utilisateur : la clarté dépend de l'ombre ou du soleil. `_habitue`
 **Poudreuse** (sa règle : brassée si des gens sont passés, lisse sinon) : `sol` = `data/brasse.png` (`tools/make_brasse.py data`) et `cr_brasse` ; environ 10 % du hors-piste brassé, 85 % vierge. **Gerbe** : `gerbe` = nuage plus blanc et plus plein (`blanc`), présent aussi tout droit (`_panache`).
 Essai complet : `--ultra=ombres,arbres,teinte,oeil,sol,gerbe`. Vues qui servent : brassée `-1376,1928,-1.49`, virage `-780,2920,-2.16`, forêt vierge `154,-1345,0`.
 Reste : la gerbe un peu rugueuse, à adoucir ; tout droit en forêt elle se voit à peine ; pied des troncs ; ombres anguleuses ; neige du pantalon ; nuit ; paquets qui tombent ; rochers.
+
+**Son avis (2026-12-28) sur la poudreuse brassée et la gerbe** : « y'a pas ou peu de différence, si ? ». Constat : vrai sur ces deux vues, seul le grain du sol change ; ciel, montagnes, arbres et lumière y sont identiques. Le gain net est en forêt. Ne plus empiler de petits détails : viser ce qui change toute l'image (vrai relief de la neige avec ses ombres, lumière, grande gerbe).
