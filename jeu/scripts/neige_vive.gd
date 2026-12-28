@@ -146,7 +146,7 @@ func _centre(c: Vector2i) -> void:
 			var a: float = (e[1] + h if e[0] > 0 else e[1] + e[0] - h); var lar: float = absf(e[0]) * u; var s := fposmod(a, FEN) * u
 			for w: float in [0.0, -PX]: RenderingServer.canvas_item_add_rect(_vide, Rect2(s + w, 0, lar, PX) if e[2] else Rect2(0, s + w, PX, lar), Color.WHITE)
 	_rappelle(Vector2(c), Vector2(_c), tout)
-	_c = c; _peint(); _mi.position = Vector3(c.x, 0, c.y); var y := _core.height(c.x, c.y); _mi.custom_aabb = AABB(Vector3(-COTE * 0.5, y - 22.0, -COTE * 0.5), Vector3(COTE, 44.0, COTE))
+	_c = c; _peint(); _mi.position = Vector3(c.x, 0, c.y); Aisance.saute(_mi); var y := _core.height(c.x, c.y); _mi.custom_aabb = AABB(Vector3(-COTE * 0.5, y - 22.0, -COTE * 0.5), Vector3(COTE, 44.0, COTE))
 	_terrain.trou = Vector4(c.x, c.y, COTE * 0.5 - 1.0, 0.0); _terrain.vive.set_shader_parameter("milieu", Vector2(c))
 
 # --------------------------------------------------------------- corps tombé

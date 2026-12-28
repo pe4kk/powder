@@ -466,7 +466,8 @@ func _apply_options() -> void:
 	_regle_heure(); _lumiere()
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
 	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti])
-	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); _souple(); aisance.limit(int(menu.opts.get("cap", 0)))
+	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); var fs := clampi(int(args.get("fsr", 0 if args.has("qualite") else menu.opts.get("fsr", 0))), 0, 3); if fs > 0: d.fsr = fs
+	_quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); _souple(); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
 	skier.elan_libre = int(args.get("elan_libre", menu.opts.get("elan_libre", 0))) == 1; chrono.essai = skier.elan_libre; radar.essai = skier.elan_libre; slalom.essai = skier.elan_libre      # à l'essai : les records ne bougent pas
@@ -520,11 +521,11 @@ func _quality(q: Dictionary) -> void:
 	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.sol == 0, q.neige == 0, q.neige > 0); terrain.beau(q.sol > 0); parc.beau(q.sol > 0); if masquage != null: masquage.terrain(terrain)
 	vive.regle([6, 8, 8, 8][q.sol], q.ombres > 1)
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
-	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.sol = q.sol; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
+	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.sol = q.sol; var full := RenderingServer.get_current_rendering_method() == "forward_plus"; aisance.fsr = int(q.get("fsr", 0)) if full and q.res > 1 else 0; aisance.setup(q.res); var vp := aisance.vue(); var f2: bool = aisance.fsr > 0
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if f2 else Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR; terrain.finesse(aisance.grain())
 	if RenderingServer.get_current_rendering_method() == "mobile": get_tree().root.anisotropic_filtering_level = Viewport.ANISOTROPY_2X; vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X      # puce sans carte graphique (avant : override.cfg)
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q.bords]
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q.bords < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][0 if f2 else q.bords]      # FSR 2 lisse déjà les bords, d'une image à l'autre
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q.bords < 2 and not f2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.mesh_lod_threshold = [4.0, 2.0, 1.0, 1.0][q.decor]      # pixels d'écart permis aux modèles simplifiés
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][q.ombres], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q.ombres])
@@ -539,7 +540,7 @@ func _quality(q: Dictionary) -> void:
 	env.glow_enabled = q.effets > 1; _pose_rayons.call_deferred(q.effets > 1 and full)      # la caméra n'existe pas encore au premier appel
 	_natif.call_deferred(q.res == 0 and q.bords < 2)
 	station.reliefs.regle(q.neige)
-	forest.simple = q.bords < 3; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
+	forest.simple = q.bords < 3 or f2; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
 	forest.reach(sa); forest.sans_ombre(sun.directional_shadow_max_distance < sa[2] - 40.0); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
 	if masquage != null: masquage.portees()
@@ -555,7 +556,7 @@ func _plan_ou_loupe() -> bool: return map_view.visible or bench.loupe.on
 func _palier(n: int) -> void:
 	if _q.is_empty() or _q.res < 2: return
 	var p: Array = Aisance.PALIERS[n]; var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
-	terrain.finesse(pow(p[0], 0.8)); aisance._fit(); vp.fsr_sharpness = 0.5 if n > 0 else 0.2; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if (n > 0 or _q.res == 2) and full else Viewport.SCALING_3D_MODE_BILINEAR
+	terrain.finesse(aisance.grain()); aisance._fit(); vp.fsr_sharpness = 0.5 if n > 0 or aisance.fsr > 0 else 0.2; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if aisance.fsr > 0 else Viewport.SCALING_3D_MODE_FSR if (n > 0 or _q.res == 2) and full else Viewport.SCALING_3D_MODE_BILINEAR
 	if _q.ombres > 1:
 		RenderingServer.directional_shadow_atlas_set_size(3072 if p[1] > 0 else 4096, true)
 		sun.directional_shadow_max_distance = ([320.0, 420.0][_q.ombres - 2]) * (0.75 if p[1] > 0 else 1.0)

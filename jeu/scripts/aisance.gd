@@ -152,13 +152,20 @@ func _fit() -> void:
 	var w := get_window().size; _size = w; var e := clampf(minf(SCALE[level], sqrt(PIXELS[level] / maxf(1.0, float(w.x) * w.y))) * k, 0.25, 1.0) if facon != NATIVE or petite == null else 1.0
 	if petite != null: petite.size = Vector2i((Vector2(w) * e).round()).max(Vector2i(2, 2))
 	if contours != null: contours.taille = w
-	get_viewport().scaling_3d_scale = 1.0 if petite != null else e * (PALIERS[palier][0] if level > 1 else 1.0)
+	get_viewport().scaling_3d_scale = 1.0 if petite != null else e * (part() if level > 1 else 1.0)
 
 ## Moyenne et Haute sur un PC trop juste : l'image s'allège par paliers, du moins visible au plus visible, seulement quand la carte ne tient plus TENIR images/s ; un PC à l'aise reste au palier 0, l'image pleine.
 ## Chaque palier (posé par main.gd, _palier) : part de la définition de l'écran (agrandie par FSR), ombres (1 : un quart moins loin, image des ombres plus petite d'autant, donc aussi fines de près). Lissage des bords, douceur des ombres et sapins ne changent jamais (essayé : grain au bord des ombres, sapins qui changent de forme, pour presque rien) : l'image réduite reste propre, et la carte n'a aucun programme à refaire en route.
 const TENIR := 40.0
 const PALIERS := [[1.0, 0], [0.85, 0], [0.75, 1], [0.67, 1], [0.59, 1]]
 var prix := [1.0, 0.80, 0.65, 0.55, 0.47]      # part du travail de la carte à chaque palier : une estimation, corrigée par ce qu'on mesure en changeant
+## « FSR 2 » (rendu complet, Moyenne et Haute) : l'image est calculée plus petite et reconstruite avec les précédentes ; le plus proche du DLSS qui marche sur toutes les cartes. Les paliers la réduisent encore, jamais sous la moitié.
+## Tout objet déplacé d'un coup sans que l'image bouge (sol qui suit la caméra) doit le dire : Aisance.saute, sinon FSR 2 croit à un mouvement et l'image bave.
+const FSR := [1.0, 0.67, 0.59, 0.5]
+var fsr := 0
+func part() -> float: return PALIERS[palier][0] if fsr == 0 else maxf(0.5, FSR[fsr] * PALIERS[palier][0])
+func grain() -> float: return pow(part(), 0.8)
+static func saute(o: GeometryInstance3D) -> void: RenderingServer.instance_teleport(o.get_instance())
 var souple := false          # réglage « Rester fluide »
 var palier := 0
 var pose: Callable           # (n: int) : applique le palier n
@@ -215,6 +222,7 @@ func limit(c: int) -> void:
 func label() -> String:
 	var w := Vector2(get_window().size) * echelle(); var meth := RenderingServer.get_current_rendering_method()
 	var t := "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [nom, roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(meth, meth)]
+	if fsr > 0: t += " · FSR 2"
 	if level > 1 and souple: t += " · palier %d / %d" % [palier, PALIERS.size() - 1]
 	if secours > 0: t += " · décor allégé %d / %d" % [secours, SECOURS]
 	if petite != null and level == 0: t += "\nMontagne " + FACONS[facon] + (" · essai : native %.1f ms, contours natifs %.1f, agrandie %.1f" % couts if couts.size() == 3 else "")

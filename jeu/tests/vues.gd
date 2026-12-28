@@ -51,7 +51,7 @@ func touche(n: String, v: float) -> void:
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args(); var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	m.menu.opts.quality = 2; m._apply_options(); m.menu.close(); m._first_run = false; m.rocks.finish(); var s: Skier = m.skier; var c = m.core
-	var ui := "--ui" in a
+	var ui := "--ui" in a; var net := "--net" in a      # --net : les 14 images d'avant sont peintes en entier (FSR 2 se sert des précédentes) ; --fsr=1..3
 	var oe := Oeil.new(); oe.m = m; oe.process_priority = 1000; root.add_child(oe)
 	if not ui: for l in m.get_children(): if l is CanvasLayer and l != m.aisance.get("_toile"): l.visible = false
 	for i in 20: await process_frame
@@ -68,10 +68,11 @@ func _initialize() -> void:
 		for i in n + nb * pas:
 			var t := i / 30.0
 			if i == maxi(0, n - 24): m.aisance.coupe(false); vp.scaling_3d_scale = 0.25
+			if net and i == n - 14: vp.scaling_3d_scale = e0
 			var reste := i - n
 			var prend := reste >= 0 and reste % pas == 0
 			if prend: vp.scaling_3d_scale = e0
-			elif i > n: vp.scaling_3d_scale = 0.25
+			elif i > n and not net: vp.scaling_3d_scale = 0.25
 			var err := wrapf(s.yaw - cap, -PI, PI); var want := 0.6 * sin(t * TAU / 2.8) if mode in ["virages"] else 0.0
 			var st := clampf((err - want) * 1.8, -0.9, 0.9) if mode != "arret" else 0.0
 			if mode in ["saut", "salto", "vrille"] and not s.grounded: st = 1.0 if mode == "vrille" else 0.0; air += 1

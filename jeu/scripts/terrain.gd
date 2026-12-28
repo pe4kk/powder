@@ -177,7 +177,7 @@ func update(cam: Vector3) -> void:
 				if first: mi.set_instance_shader_parameter("level_info", Vector4(s, e, 0, 0))
 				if l > 4: var r: Rect2i = b[1]; mi.visible = Rect2(c + Vector2(r.position) * s, Vector2(r.size) * s).grow(2.0 * s).intersects(Rect2(-2048, -2048, 8192, 8192)); if not mi.visible: continue      # tout entier hors de la zone skiable
 				if me:
-					mi.position = Vector3(c.x, 0.0, c.y)
+					mi.position = Vector3(c.x, 0.0, c.y); Aisance.saute(mi)
 					mi.custom_aabb = _bounds(l, b, s, c)
 				mi.set_instance_shader_parameter("inner_info", Vector4(prev_c.x, prev_c.y, prev_e, 0) if l > 0 else trou)
 		_last[l] = c
