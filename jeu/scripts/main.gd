@@ -501,6 +501,7 @@ func _beau(on: bool) -> void:
 	env.glow_hdr_threshold = 1.25
 	Mood.vraie(_mood(), env, sky_mat, sun)
 	poussiere.visible = _q.neige > 2; vent.regle(_q.neige)
+	if args.has("ultra"): _ultra(String(args.ultra))
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
@@ -509,6 +510,19 @@ func _secours(n: int) -> void:
 	if _q.sapins == 0: forest.reach([0.0, 26.0, 62.0, 220.0, 2000.0, 12.0] if n > 0 else SAPINS[0])      # un détail relevé exprès par le joueur reste comme il l'a choisi
 	if _q.monde == 0: crowd.few = 0.2 if n > 0 else 0.4
 	_fournies = 0.5 if n > 1 else 1.0
+## Ultra : au-dessus de Haute, pour les grosses cartes (essai : --ultra=ombres,rebond,air,bords)
+func _ultra(quoi: String) -> void:
+	var u := quoi.split(","); var vp := aisance.vue()
+	if "ombres" in u:      # le soleil a une vraie taille : ombre franche au pied de l'arbre, floue au bout
+		sun.light_angular_distance = 0.53; sun.shadow_blur = 1.0; RenderingServer.directional_shadow_atlas_set_size(8192, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA); sun.directional_shadow_max_distance = 600.0
+		sun.directional_shadow_split_1 = 0.028; sun.directional_shadow_split_2 = 0.10; sun.directional_shadow_split_3 = 0.34
+	if "rebond" in u:
+		env.ssil_enabled = true; env.ssil_radius = 6.0; env.ssil_intensity = 1.1; env.ssil_sharpness = 0.98; env.ssao_enabled = true; env.ssao_radius = 2.2; env.ssao_intensity = 3.0; env.ssao_power = 1.4; env.ssao_light_affect = 0.0
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, false, 0.5, 3, 120.0, 400.0); RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, false, 0.5, 4, 120.0, 400.0)
+	if "air" in u:
+		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.0035; env.volumetric_fog_albedo = Color(0.93, 0.96, 1.0); env.volumetric_fog_anisotropy = 0.72; env.volumetric_fog_length = 160.0; env.volumetric_fog_detail_spread = 2.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_sky_affect = 0.0; env.volumetric_fog_gi_inject = 0.0
+		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
+	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
