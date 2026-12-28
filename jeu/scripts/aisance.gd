@@ -2,7 +2,7 @@
 class_name Aisance
 extends Node
 
-const NAMES := ["Très légère", "Légère", "Moyenne", "Haute"]
+const NAMES := ["Très légère", "Légère", "Moyenne", "Haute", "Ultra"]      # Ultra : Haute, plus _ultra dans main.gd
 ## choix détaillés : clef, nom, valeurs proposées, niveau (0 à 3) de chacune, ce que ça change. Sans choix, chacun suit la qualité générale.
 const DETAILS := [
 	["res", "Résolution", ["Automatique", "Basse", "Bonne", "Native"], [0, 1, 2, 3], "Automatique : la plus nette que ton PC tient sans saccader. Native : toujours celle de l'écran, plus belle mais plus lourde."],

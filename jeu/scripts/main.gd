@@ -501,7 +501,7 @@ func _beau(on: bool) -> void:
 	env.glow_hdr_threshold = 1.25
 	Mood.vraie(_mood(), env, sky_mat, sun)
 	poussiere.visible = _q.neige > 2; vent.regle(_q.neige)
-	if args.has("ultra"): _ultra(String(args.ultra))
+	_ultra(String(args.ultra) if args.has("ultra") else ULTRA if int(menu.opts.quality) == 3 and not args.has("qualite") and RenderingServer.get_current_rendering_method() == "forward_plus" else "")
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
@@ -511,6 +511,7 @@ func _secours(n: int) -> void:
 	if _q.monde == 0: crowd.few = 0.2 if n > 0 else 0.4
 	_fournies = 0.5 if n > 1 else 1.0
 ## Ultra : l'œil s'habitue (mesuré sur de vraies photos de ski) : ombre plus sombre à côté du soleil, claire et bleutée quand tout est à l'ombre
+var _etait_u := false
 var _panache := 0.0      # Ultra : la poudre vole autour des jambes même tout droit
 var _oeil_de := 0.0
 var _oeil := 0.0
@@ -526,9 +527,17 @@ func _habitue(dt: float) -> void:
 		_oeil_vu = smoothstep(0.35, 1.0, s / 8.0)
 	_oeil = lerpf(_oeil, _oeil_vu, 1.0 - exp(-dt / 1.1)); env.tonemap_exposure = _oeil_de * lerpf(0.98, 1.60, _oeil)
 	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); for m in [terrain.material, terrain.vive]: m.set_shader_parameter("ombre_claire", t)
-## Ultra : au-dessus de Haute, pour les grosses cartes (essai : --ultra=ombres,rebond,air,bords)
+## Ultra : au-dessus de Haute, pour les grosses cartes (Réglages → Qualité ; essai d'une partie : --ultra=ombres,arbres…)
+const ULTRA := "ombres,arbres,teinte,oeil,sol,gerbe,lumiere"
 func _ultra(quoi: String) -> void:
 	var u := quoi.split(","); var vp := aisance.vue()
+	var plein := quoi != ""; sun.light_angular_distance = 0.0
+	if not plein and not _etait_u: return
+	_etait_u = plein; forest.ultra("arbres" in u)
+	if "lumiere" in u and not Mood.M[_mood()].has("nuit"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
+		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.62, 0.76, 0.95), 0.55 * j), o.dens * lerpf(0.70, 0.42, j)))
+		sky_mat.set_shader_parameter("zenith", Mood._v3((o.zenith as Color).darkened(0.34 * j))); sky_mat.set_shader_parameter("middle", Mood._v3((o.middle as Color).darkened(0.22 * j)))
+		sun.light_energy *= 1.06; env.adjustment_contrast = 1.19; env.adjustment_saturation *= 1.05
 	if "ombres" in u:      # le soleil a une vraie taille : ombre franche au pied de l'arbre, floue au bout
 		sun.light_angular_distance = 0.53; sun.shadow_blur = 1.0; RenderingServer.directional_shadow_atlas_set_size(8192, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA); sun.directional_shadow_max_distance = 600.0
 		sun.directional_shadow_split_1 = 0.028; sun.directional_shadow_split_2 = 0.10; sun.directional_shadow_split_3 = 0.34
@@ -538,13 +547,13 @@ func _ultra(quoi: String) -> void:
 	if "air" in u:
 		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.0035; env.volumetric_fog_albedo = Color(0.93, 0.96, 1.0); env.volumetric_fog_anisotropy = 0.72; env.volumetric_fog_length = 160.0; env.volumetric_fog_detail_spread = 2.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_sky_affect = 0.0; env.volumetric_fog_gi_inject = 0.0
 		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
-	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0]); forest.ultra(true)
-	if "teinte" in u: env.ambient_light_energy *= float(args.get("clarte", 1.9)); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.95, 0.90, 0.88), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
+	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0])
+	if "teinte" in u: env.ambient_light_energy *= float(args.get("clarte", 1.65)); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.95, 0.90, 0.88), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
 	for q in [terrain.material, terrain.vive]: q.set_shader_parameter("ombre_claire", Vector3(1.11, 1.14, 1.11) if "teinte" in u else Vector3.ONE)
 	for q in [terrain.material, terrain.vive]:
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0)
 		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png"))
-	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 260 if "gerbe" in u else 150
+	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 420 if "gerbe" in u else 150
 	if cloud.amount != nb: cloud.amount = nb      # même valeur ou non, le moteur relance le nuage à zéro
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("blanc", _panache)
 	_oeil_de = env.tonemap_exposure if "oeil" in u and not Mood.M[_mood()].has("nuit") else 0.0; _oeil_t = 0.0
@@ -1408,7 +1417,8 @@ func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	pm.direction = (loc * (side + Vector3(0, 0.95, 0) + skier.vel * 0.035)).normalized(); pm.spread = 20.0 + 14.0 * (1.0 - turn)
 	pm.initial_velocity_min = 1.0 + sp * 0.10; pm.initial_velocity_max = 3.0 + sp * (0.20 + 0.26 * turn); pm.emission_box_extents = Vector3(0.25, 0.04, 0.55)
 	var cm := cloud.process_material as ParticleProcessMaterial
-	cm.direction = (loc * (side * 0.8 + Vector3(0, 0.62 + 0.42 * haut, 0) + skier.vel * (0.05 + 0.05 * haut))).normalized(); cm.initial_velocity_min = 1.0 + sp * 0.12; cm.initial_velocity_max = 2.0 + sp * (0.26 + 0.22 * haut); cm.scale_min = 0.7 + 0.15 * haut; cm.scale_max = 1.3 + 0.45 * haut
+	cm.direction = (loc * (side * 0.8 + Vector3(0, 0.62 + 0.42 * haut, 0) + skier.vel * (0.05 + 0.05 * haut))).normalized(); cm.initial_velocity_min = 1.0 + sp * 0.12; cm.initial_velocity_max = 2.0 + sp * (0.26 + 0.22 * haut); cm.scale_min = (0.7 + 0.15 * haut) * (1.0 + 0.25 * _panache); cm.scale_max = (1.3 + 0.45 * haut) * (1.0 + 0.55 * _panache)
+	if _panache > 0.0: cm.initial_velocity_max *= 1.25; cm.direction = (cm.direction + loc * Vector3(0, 0.45 * turn, 0)).normalized()
 
 ## largeur et force d'une trace, selon la neige et l'appui
 static func _trait(piste: float, appui: float, deep: float) -> Vector2: return Vector2((0.09 + appui) * (1.7 - piste * 0.7) + 0.13 * deep, 1.0 - piste * 0.15 + 0.45 * deep)

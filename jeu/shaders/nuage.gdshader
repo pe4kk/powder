@@ -45,7 +45,7 @@ void fragment() {
 	float e = corps * 1.05 + (n - 0.5) * mix(1.45, 1.15, age) + (g - 0.5) * (0.10 + 0.22 * age) - mix(0.34 - 0.12 * blanc, 0.66 - 0.10 * blanc, age);      // s'use par les creux : des trous et des filaments, jamais un rond qui pâlit
 	float al = smoothstep(0.0, mix(0.45, 0.95, age), e) * smoothstep(0.0, 0.22, corps);
 	vec2 pn = ((a.rg - 0.5) * 1.5 + (b.rg - 0.5) * 0.9) * tour; float mince = 1.0 - al; vec3 N = normalize(vec3(p * 0.75 - pn * 1.5, 0.62));
-	float d = clamp(dot(N, v_sol) * 0.85 + 0.22 + (n - 0.5) * mix(0.85, 0.30, age) + v_back * 0.7 * mince, 0.0, 1.0);
+	float d = clamp(dot(N, v_sol) * 0.85 + 0.22 + (n - 0.5) * mix(0.85, 0.30, age) * (1.0 - 0.45 * blanc) + v_back * 0.7 * mince, 0.0, 1.0);
 	ALBEDO = mix(v_sombre, v_clair, d * d * (3.0 - 2.0 * d)) * (1.0 + v_back * (0.25 + 0.75 * mince));
 	// bouffées passées entre l'œil et le skieur : trouées autour de lui, intactes derrière et sur les côtés
 	vec3 rv = (VIEW_MATRIX * vec4(rider, 1.0)).xyz; float off = length(cross(normalize(VERTEX), rv));

@@ -37,15 +37,20 @@ vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
 }
 // Neige brassée (Ultra) : là où des gens sont passés, paquets aux bords francs, creux et vieilles traces croisées. b : 0 vierge, 1 labourée ; sens : la pente
 float cr_bosse(float x) { float t = clamp((x + 0.16) / 0.34, 0.0, 1.0); return t * (1.0 - t) * 4.0; }      // un bord : la pente se concentre là
-vec2 cr_brasse(vec2 p, float px, float b, inout float creux) {      // orientations fixes : suivre la pente locale faisait vibrer le dessin
-	vec3 t = cr_g(p / 5.0 + 90.0), m = cr_g(p / 13.0 + 71.0); b *= smoothstep(-0.60, 0.05, m.x + b * 0.5); vec2 q = p + t.yz * 0.45, s = vec2(0.0);
+const vec2 CR_E = vec2(0.17, 0.62);
+float cr_haut(vec2 q) {      // hauteur (m) de la neige brassée : sillons et paquets
+	float a = abs(cr_g(CR_V * q * CR_E + 12.0).x), d = abs(cr_g((q * CR_V).yx * CR_E + 57.0).x);
+	return -0.17 * max(1.0 - smoothstep(0.0, 0.22, a), 1.0 - smoothstep(0.0, 0.22, d)) + 0.13 * smoothstep(-0.16, 0.18, cr_g(q / 1.5 + 33.0).x) + 0.055 * smoothstep(-0.16, 0.18, cr_g(q / 0.58 + 7.0).x);
+}
+// soleil : le relief porte sa propre ombre (ombre : 0..1), cherchée en trois pas vers le soleil. Orientations fixes : suivre la pente locale faisait vibrer le dessin
+vec2 cr_brasse(vec2 p, float px, float b, vec3 soleil, inout float creux, out float ombre) {
+	ombre = 0.0; vec3 t = cr_g(p / 5.0 + 90.0), m = cr_g(p / 13.0 + 71.0); b *= smoothstep(-0.60, 0.05, m.x + b * 0.5); vec2 q = p + t.yz * 0.45, s = vec2(0.0);
 	float v = b * (1.0 - smoothstep(0.12, 1.2, px)); if (v < 0.01) return s;
-	vec2 e = vec2(0.17, 0.62); vec3 a = cr_g(CR_V * q * e + 12.0), d = cr_g((q * CR_V).yx * e + 57.0);      // vieux passages qui se croisent : sillons
-	float ra = 1.0 - smoothstep(0.0, 0.22, abs(a.x)), rd = 1.0 - smoothstep(0.0, 0.22, abs(d.x)); vec2 ga = (a.yz * e * sign(a.x)) * CR_V, gd = (d.yz * e * sign(d.x)).yx; gd = CR_V * gd;
-	s += (ga * ra * (1.0 - ra) * 4.0 + gd * rd * (1.0 - rd) * 4.0) * 0.62 * v; creux += (max(ra, rd) * 0.55 - 0.15) * v;
-	vec3 c = cr_g(q / 1.5 + 33.0); s += c.yz * cr_bosse(c.x) * 0.62 * v; creux -= (smoothstep(-0.16, 0.18, c.x) * 0.42 - 0.20) * v;
-	v = b * (1.0 - smoothstep(0.05, 0.45, px)); if (v > 0.01) { c = cr_g(q / 0.58 + s * 0.6 + 7.0); s += c.yz * cr_bosse(c.x + 0.05) * 0.56 * v; creux -= (smoothstep(-0.16, 0.18, c.x) * 0.34 - 0.16) * v; }
-	v = b * (1.0 - smoothstep(0.015, 0.14, px)); if (v > 0.01) { c = cr_g(q / 0.21 + s * 0.6); s += c.yz * cr_bosse(c.x) * 0.36 * v; creux -= c.x * 0.20 * v; }
+	float e = max(0.03, px), h = cr_haut(q); s = (vec2(cr_haut(q + vec2(e, 0.0)), cr_haut(q + vec2(0.0, e))) - h) / e * v; creux += (0.30 - h * 2.6) * v;
+	vec2 vers = soleil.xz / max(length(soleil.xz), 0.05); float monte = soleil.y / max(length(soleil.xz), 0.05);
+	for (int i = 0; i < 3; i++) { float l = 0.12 + 0.20 * float(i * i); ombre = max(ombre, smoothstep(0.0, 0.035 + 0.05 * l, cr_haut(q + vers * l) - h - l * monte)); }
+	ombre *= v * smoothstep(0.35, 0.85, b);      // aux lisières, une ombre isolée ferait une tache grise
+	v = b * (1.0 - smoothstep(0.015, 0.14, px)); if (v > 0.01) { vec3 c = cr_g(q / 0.21 + s * 0.6); s += c.yz * cr_bosse(c.x) * 0.34 * v; creux -= c.x * 0.20 * v; }
 	creux = clamp(creux, 0.0, 1.0); return s;
 }
 // pente p, vue du soleil : le relief fin ne creuse pas d'ombre franche dans une neige que le soleil frôle déjà (sinon, des taches bleues sans volume). nl : éclairement sans ce relief ; px : taille d'un pixel au sol. De loin en vue rasante, les creux restent pâles : ils ne bleuissent qu'en arrivant dessus, peu à peu

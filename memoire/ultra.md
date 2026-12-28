@@ -32,3 +32,7 @@ Essai complet : `--ultra=ombres,arbres,teinte,oeil,sol,gerbe`. Vues qui servent 
 Reste : la gerbe un peu rugueuse, à adoucir ; tout droit en forêt elle se voit à peine ; pied des troncs ; ombres anguleuses ; neige du pantalon ; nuit ; paquets qui tombent ; rochers.
 
 **Son avis (2026-12-28) sur la poudreuse brassée et la gerbe** : « y'a pas ou peu de différence, si ? ». Constat : vrai sur ces deux vues, seul le grain du sol change ; ciel, montagnes, arbres et lumière y sont identiques. Le gain net est en forêt. Ne plus empiler de petits détails : viser ce qui change toute l'image (vrai relief de la neige avec ses ombres, lumière, grande gerbe).
+
+**Troisième essai (2026-12-28 au soir), visible au premier coup d'œil** : lumière (`lumiere` : air limpide, ciel profond, contraste), neige brassée qui porte sa propre ombre (`cr_haut`, `cr_brasse`), grande gerbe (420 bouffées). « Ultra » est branchée dans Réglages → Qualité (cinquième choix, `opts.quality` = 3, jamais d'office), réglages dans `ULTRA` (`main.gd`). `menu`, `etats`, `souple` : 0 défaut.
+Sa demande : pousser le réalisme jusqu'à 93 % de sa limite hebdo (91 % affichés chez lui à 18 h 30), puis s'arrêter.
+**Avant de livrer** : taches grises isolées dans la neige brassée (vue `-780,2920`, en bas à droite), cause pas trouvée ; regarder forêt et poudreuse avec `lumiere` et `ombres` ensemble, crépuscule et nuit ; passage Ultra → Haute → Ultra ; `masquage`, `melange` (y ajouter la qualité 3) ; coût sur une vraie carte ; puis VERSION 0.2.0, journal, `main`, `en_ligne.sh`.

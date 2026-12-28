@@ -274,7 +274,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"volume": return roundi(opts.volume * 5.0)
 			"sens": return [0.75, 1.0, 1.3].find(snappedf(opts.sens, 0.01)) if [0.75, 1.0, 1.3].has(snappedf(opts.sens, 0.01)) else 1
 			"cap": return maxi(0, Aisance.CAPS.find(int(opts.get("cap", 0))))
-		return clampi(int(opts.quality) + 1, 0, 3)
+		return clampi(int(opts.quality) + 1, 0, 4)
 	var valeur := func() -> String: return str(names[idx.call()]) + (" modifiée" if key == "quality" and modifiee() else "")
 	var gauche := func() -> float: return b.size.x - bold.get_string_size(valeur.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x - 86.0      # où commence la valeur, flèche comprise
 	b.draw.connect(func():
