@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.2 : Haute plus légère sur l'Aspire
+
+- D'après son test détaillé, sur une puce intégrée seulement : quand « Rester fluide » s'est déclenché, le lissage 4X des contours (14 à 16 ms sur 55) laisse la place au filtre d'écran, sauf si le joueur a choisi ses contours ; le carré de neige qui se creuse (8 ms) a trois fois moins de sommets. Images comparées en 1920×1200 : presque identiques.
+- Contrôles à 0 défaut : `souple`, `vol_qualite`, `etats`, `menu`, `empreintes`. **Gain pas mesuré**, attendre « Tester la fluidité » sur l'Aspire. Ensuite, s'il en faut plus : ombres (10 à 14 ms), rochers et parois en poudreuse (9 ms).
+
 ## 2026-12-28 · 0.2.1 : plus de vol au-dessus de la neige, sol noir de l'Aspire
 
 - **« Je vole souvent »** (capture) : défaut de la 0.2.0. En Très légère (ou « Neige détaillée » sur Non), la matière du carré de neige fine ne compilait plus : il disparaissait et laissait un trou d'un mètre autour du skieur. Corrigé ; nouveau contrôle `vol_qualite` (toutes les qualités à la suite), qui retrouve bien la panne sur l'ancienne version.

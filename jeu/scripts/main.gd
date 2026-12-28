@@ -571,7 +571,7 @@ func _quality(q: Dictionary) -> void:
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
 	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.sol == 0, q.neige == 0, q.neige > 0); terrain.beau(q.sol > 0); parc.beau(q.sol > 0); if masquage != null: masquage.terrain(terrain)
-	vive.regle([6, 8, 8, 8][q.sol], q.ombres > 1)
+	vive.regle(6 if Arbres.un_passage() else [6, 8, 8, 8][q.sol], q.ombres > 1)      # puce intégrée : 8 ms pour ce seul carré, mesurées sur l'Aspire ; trois fois moins de sommets, le détail reste calculé au pixel
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
 	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.sol = q.sol; var full := RenderingServer.get_current_rendering_method() == "forward_plus"; aisance.fsr = int(q.get("fsr", 0)) if full and q.res > 1 else 0; aisance.setup(q.res); var vp := aisance.vue(); var f2: bool = aisance.fsr > 0
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if f2 else Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR; terrain.finesse(aisance.grain())
@@ -612,6 +612,9 @@ func _palier(n: int) -> void:
 	if _q.ombres > 1:
 		RenderingServer.directional_shadow_atlas_set_size(3072 if p[1] > 0 else 4096, true)
 		sun.directional_shadow_max_distance = ([320.0, 420.0][_q.ombres - 2]) * (0.75 if p[1] > 0 else 1.0)
+	if Arbres.un_passage() and full and aisance.fsr == 0 and _q.bords > 1:      # puce intégrée qui peine : le lissage 4X prend le quart de l'image (14 à 16 ms sur 55, mesurés sur l'Aspire) ; le filtre d'écran suffit, sauf si le joueur a choisi ses contours
+		var filtre: bool = n > 0 and int(menu.opts.get("d_bords", -1)) < 0 and not args.has("msaa")
+		vp.msaa_3d = Viewport.MSAA_DISABLED if filtre else Viewport.MSAA_2X if _q.bords == 2 else Viewport.MSAA_4X; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if filtre else Viewport.SCREEN_SPACE_AA_DISABLED
 	aisance.limit(aisance.cap)
 
 ## Très légère : la montagne native, aux contours natifs ou agrandie, selon ce que la carte supporte (aisance.gd) ; --facon=0..2 pour l'imposer
