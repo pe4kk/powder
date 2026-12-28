@@ -242,7 +242,11 @@ func _detail(key: String) -> Array: return Aisance.DETAILS.filter(func(d): retur
 ## version installée par Powder.exe (écrite par tools/publier.sh) ; rien quand on joue depuis Godot
 func _version() -> void:
 	var v := str(ProjectSettings.get_setting("application/config/version", "")); if v == "": return
-	var l := label("Version " + v, 27, Color(1, 1, 1, 0.9)); l.add_theme_constant_override("outline_size", 0); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if Nouveau.version != "": v += "  ·  %s disponible, relance Powder" % Nouveau.version
+	var l := label("Version " + v, 27, Color(1, 1, 1, 0.9)); l.add_theme_constant_override("outline_size", 0); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _ver = l
+var _ver: Label
+## apprise pendant que le menu est ouvert : seul le texte change, le choix en cours reste où il est
+func nouvelle() -> void: if is_instance_valid(_ver) and not _ver.is_queued_for_deletion(): _ver.text = "Version %s  ·  %s disponible, relance Powder" % [ProjectSettings.get_setting("application/config/version", ""), Nouveau.version]
 func _niveau(key: String) -> int: return Aisance.details(clampi(int(opts.quality) + 1, 0, 3), opts)[key.substr(2)]
 func modifiee() -> bool: return Aisance.DETAILS.any(func(d): return opts.has("d_" + d[0]))
 func _cycle(t: String, names: Array, key: String) -> Button:

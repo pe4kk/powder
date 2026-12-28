@@ -108,6 +108,9 @@ var _fig_t := 0.0
 var _ici := ""                           # piste ou lieu où l'on est ; vu à l'image d'avant ; dernier annoncé
 var _ici_vu := ""
 var _ici_dit := ""
+var nouveau: Nouveau
+var _nouv_t := 0.0      # pendant ce temps, le nom de la piste attend
+var _nouv := false      # une version vient de sortir : à dire une seule fois, dans un moment calme
 var _ici_t := 0.0
 var _piste_t := 0.0
 var hud_time: Label
@@ -182,6 +185,7 @@ func _ready() -> void:
 	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
 	tracks.mien = true; tracks._cur.set_instance_shader_parameter("mien", 1.0)
 	wake = Wake.new(core, tex.sun_core); add_child(wake); vive = NeigeVive.new(terrain, core); vive.sillage = wake; add_child(vive); boules = Boulettes.new(core, vive); add_child(boules);
+	nouveau = Nouveau.new(str(args.get("version", "")), str(args.get("liste", Nouveau.LISTE))); nouveau.trouve.connect(func(): menu.nouvelle(); _nouv = true); add_child(nouveau)
 	memoire = MemoireNeige.new(core, tracks.material, wake); memoire.actif = memoire.actif and monde.save and DisplayServer.get_name() != "headless"; wake.anciens = memoire; add_child(memoire)
 	bench = Bench.new(); bench.core = core; bench.depart = _depart; add_child(bench)
 	bench.finished.connect(func(t: String): _restart(true); menu.open("bench", {"text": t}))
@@ -2211,7 +2215,9 @@ func _update_hud(dt: float) -> void:
 		_ici = ("Hors-piste" + _area) if (mask.piste(foy.x, foy.z) if vu else skier.on_piste) < 0.3 else ""
 	# annoncé une fois, quand on y est depuis une demi-seconde ; les liaisons sans nom et le même lieu retrouvé ne redisent rien
 	_ici_t = _ici_t + dt if _ici == _ici_vu else 0.0; _ici_vu = _ici
-	if _ici_t > 0.5 and _ici != "" and _ici != _ici_dit: _ici_dit = _ici; hud_piste.text = _ici; _piste_t = 2.6
+	_nouv_t -= dt
+	if _ici_t > 0.5 and _ici != "" and _ici != _ici_dit and _nouv_t <= 0.0: _ici_dit = _ici; hud_piste.text = _ici; _piste_t = 2.6
+	if _nouv and _piste_t <= 0.0 and _ici_t > 3.0 and not hide and not vu and not menu.visible and skier.grounded and slalom.state == "off": _nouv = false; hud_piste.text = "Powder %s disponible" % Nouveau.version; _piste_t = 5.0; _nouv_t = 5.0
 	_piste_t -= dt; hud_piste.modulate.a = clampf(_piste_t * 2.0, 0.0, 1.0); hud_piste.visible = _piste_t > 0.0 and not hide
 	_fig_t -= dt; hud_fig.modulate.a = clampf(_fig_t * 2.0, 0.0, 1.0); hud_fig.visible = _fig_t > 0.0 and not hide; hud_sous.visible = hud_fig.visible; hud_sous.modulate.a = hud_fig.modulate.a
 	if hud_fig.visible:                  # arrive d'un petit bond, d'autant plus franc qu'elle est difficile

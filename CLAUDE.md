@@ -265,6 +265,7 @@ environ une minute, deux rendus en même temps au plus. Blender s'utilise par `p
 ### Powder.exe, le jeu qui se met à jour tout seul
 
 `lanceur/` (petit projet Godot à part) lit `version.json` sur la branche `telechargement`, ne prend que les morceaux changés, vérifie tout, puis démarre le jeu avec le bon rendu (`rendu()` : simplifié sur une puce sans carte graphique, complet si le joueur y a choisi Haute). `jeu/tools/publier.sh DOSSIER` prépare une version à partir du dernier commit et y ajoute logo et numéro de version, jamais dans `project.godot`. **En ligne depuis le 2026-12-28, avec son accord : créer la branche publique `telechargement` et y mettre Powder.exe et le jeu, « maintenant puis à chaque nouvelle version ».** Numéros de version (demandés le 2026-12-28) : fichier `VERSION` à la racine, affiché en bas du menu ; **0.1.0**, puis **0.1.1** pour une petite mise à jour et **0.2.0** pour une grosse ; l'augmenter dans le commit livré. Donc, après chaque livraison sur `main` : `jeu/tools/en_ligne.sh DOSSIER` (une seule session à la fois, jamais de push forcé). Lien à donner : https://github.com/pe4kk/powder/raw/telechargement/Powder.exe. Les « releases » GitHub sont refusées aux sessions cloud.
+Annonce d'une nouvelle version dans le jeu : `nouveau.gd` (contrôle `nouveau`) ; elle lit les 200 premiers octets de `version.json`, donc `version` doit y rester au début.
 Ne jamais passer au jeu d'argument après `--` : il se croirait en essai. Noms de fichiers publiés : ni espace ni accent.
 
 ### Envoyer le jeu à des amis (ancienne façon, en secours)

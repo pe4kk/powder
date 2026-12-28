@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.3 : le jeu dit quand une nouvelle version est sortie
+
+- Regardé au démarrage puis tous les quarts d'heure (200 octets, sur un autre fil) : « 0.2.4 disponible, relance Powder » à côté du numéro dans le menu, et une seule fois en skiant, cinq secondes près de la petite carte, jamais en slalom ni en l'air. Rien sans Internet. Les versions d'avant la 0.2.3 ne peuvent pas l'afficher.
+- Contrôles à 0 défaut : `nouveau` (nouveau, avec un petit serveur local), `menu`, `etats`, `melange`. Pas encore vu avec une vraie version suivante.
+
 ## 2026-12-28 · 0.2.2 : Haute plus légère sur l'Aspire
 
 - D'après son test détaillé, sur une puce intégrée seulement : quand « Rester fluide » s'est déclenché, le lissage 4X des contours (14 à 16 ms sur 55) laisse la place au filtre d'écran, sauf si le joueur a choisi ses contours ; le carré de neige qui se creuse (8 ms) a trois fois moins de sommets. Images comparées en 1920×1200 : presque identiques.
