@@ -18,7 +18,7 @@ void fragment() {
 		c = mix(c, vec3(1.0, 0.62, 0.86), 0.55 * smoothstep(0.7, 1.0, r2));
 		c = mix(c, vec3(1.0), 0.14);
 	}
-	float r = exp(-pow((x - (t - 0.25) * 1.5) / 0.09, 2.0));
-	if (aurore > 0.5) r = max(r, 0.8 * exp(-pow((x - (t - 2.3) * 1.2) / 0.11, 2.0)));
+	float r = exp(-((x - (t - 0.25) * 1.5) / 0.09) * ((x - (t - 0.25) * 1.5) / 0.09));
+	if (aurore > 0.5) r = max(r, 0.8 * exp(-((x - (t - 2.3) * 1.2) / 0.11) * ((x - (t - 2.3) * 1.2) / 0.11)));
 	COLOR.rgb = mix(COLOR.rgb, mix(c, vec3(1.0), r), lettre);
 }

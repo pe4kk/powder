@@ -181,7 +181,7 @@ func _ready() -> void:
 	for t in [traces_amis, traces_foule]: t.partage(tracks.material); add_child(t)
 	add_child(tracks); tracks.material.set_shader_parameter("sun_core", tex.sun_core)
 	tracks.mien = true; tracks._cur.set_instance_shader_parameter("mien", 1.0)
-	wake = Wake.new(core, tex.sun_core); add_child(wake); vive = NeigeVive.new(terrain, core); vive.sillage = wake; add_child(vive); boules = Boulettes.new(core, vive); add_child(boules); _ombre_gerbe = _make_ombre(); add_child(_ombre_gerbe)
+	wake = Wake.new(core, tex.sun_core); add_child(wake); vive = NeigeVive.new(terrain, core); vive.sillage = wake; add_child(vive); boules = Boulettes.new(core, vive); add_child(boules);
 	memoire = MemoireNeige.new(core, tracks.material, wake); memoire.actif = memoire.actif and monde.save and DisplayServer.get_name() != "headless"; wake.anciens = memoire; add_child(memoire)
 	bench = Bench.new(); bench.core = core; bench.depart = _depart; add_child(bench)
 	bench.finished.connect(func(t: String): _restart(true); menu.open("bench", {"text": t}))
@@ -1304,20 +1304,12 @@ func _make_cloud() -> GPUParticles3D:
 
 ## ombre légère du panache sur la neige : c'est elle qui le pose dans la pente. Une traînée en travées inégales, jamais un rond
 var boules: Boulettes
-var _ombre_gerbe: Decal
 var _ombre_f := 0.0
-func _make_ombre() -> Decal:
-	var d := Decal.new(); var im := Image.create(32, 64, false, Image.FORMAT_RGBA8); var b := FastNoiseLite.new(); b.frequency = 0.07; b.seed = 4
-	for j in 64:
-		for i in 32:
-			var x := absf(i - 15.5) / 15.5; var z := j / 63.0; var l := 0.45 + 0.5 * z + 0.45 * b.get_noise_2d(i * 0.6, j); im.set_pixel(i, j, Color(1, 1, 1, smoothstep(1.0, 0.0, x / maxf(l, 0.1)) * smoothstep(0.0, 0.18, z) * smoothstep(1.0, 0.45, z)))
-	im.generate_mipmaps(); d.texture_albedo = ImageTexture.create_from_image(im); d.cull_mask = Terrain.SOL; d.size = Vector3(2.4, 3.0, 5.5); d.upper_fade = 0.2; d.lower_fade = 0.2; d.visible = false; return d
 func _ombre_fx(f: float, ob: Basis, out: float, dt: float) -> void:
-	_ombre_f = lerpf(_ombre_f, f * _clear * (1.0 - _shade_k) if _q.effets > 1 else 0.0, minf(1.0, dt * 5.0)); _ombre_gerbe.visible = _ombre_f > 0.03
-	if not _ombre_gerbe.visible: return
-	var v := Vector3(skier.vel.x, 0, skier.vel.z); if v.length() < 1.0: return
+	_ombre_f = lerpf(_ombre_f, f * _clear * (1.0 - _shade_k) if _q.effets > 1 else 0.0, minf(1.0, dt * 5.0)); terrain.panache[1] = 0.0
+	var v := Vector3(skier.vel.x, 0, skier.vel.z); if _ombre_f < 0.03 or v.length() < 1.0: return
 	v = v.normalized(); var y := ob.y; var z := (v - y * v.dot(y)).normalized(); var s := sun.global_basis.z; var o := v_pos - z * 2.9 - ob.x * out * 0.75 - Vector3(s.x, 0, s.z) / maxf(s.y, 0.25) * 0.5
-	_ombre_gerbe.global_transform = Transform3D(Basis(y.cross(-z), y, -z), o); _ombre_gerbe.modulate = Color(0.52, 0.64, 0.80, 0.40 * _ombre_f)
+	terrain.panache = [Transform3D(Basis(y.cross(-z), y, -z), o), 0.40 * _ombre_f]
 
 ## jet de poudreuse : paquets denses, étirés dans le sens du vol, qui s'effilochent en retombant
 var _mat_jet: ShaderMaterial

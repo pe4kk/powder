@@ -15,10 +15,10 @@ varying vec2 v_sun;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 void vertex() {
-	float t = INSTANCE_CUSTOM.x, r = mix(0.028, 0.155, 1.0 - pow(1.0 - t, 1.8)) * (0.85 + 0.4 * INSTANCE_CUSTOM.y); vec3 o = MODEL_MATRIX[3].xyz; float a = INSTANCE_CUSTOM.y * 6.2832;
+	float t = INSTANCE_CUSTOM.x, r = mix(0.028, 0.155, 1.0 - pow(max(1.0 - t, 0.0), 1.8)) * (0.85 + 0.4 * INSTANCE_CUSTOM.y); vec3 o = MODEL_MATRIX[3].xyz; float a = INSTANCE_CUSTOM.y * 6.2832;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * r, INV_VIEW_MATRIX[1] * r, INV_VIEW_MATRIX[2] * r, MODEL_MATRIX[3]);
 	float z = -(MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).z;
-	v_k = vec3(INSTANCE_CUSTOM.z * smoothstep(0.0, 0.10, t) * pow(1.0 - t, 1.5) * smoothstep(0.5, 1.4, z), INSTANCE_CUSTOM.y * 40.0 + t * 0.9, smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)) * clair);
+	v_k = vec3(INSTANCE_CUSTOM.z * smoothstep(0.0, 0.10, t) * pow(max(1.0 - t, 0.0), 1.5) * smoothstep(0.5, 1.4, z), INSTANCE_CUSTOM.y * 40.0 + t * 0.9, smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)) * clair);
 	v_contre = pow(max(dot(normalize(o - CAMERA_POSITION_WORLD), g_sun), 0.0), 4.0); v_sun = normalize((VIEW_MATRIX * vec4(g_sun, 0.0)).xy + 1e-4);
 	if (v_k.x < 0.003) MODELVIEW_MATRIX = mat4(0.0);
 }

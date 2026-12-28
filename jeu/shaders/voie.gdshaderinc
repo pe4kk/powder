@@ -25,10 +25,10 @@ void vertex() {
 }
 void fragment() {
 	float x = abs(UV.x), px = max(fwidth(UV.x), 0.0005), a, c0 = 0.0;
-	if (genre == 0) a = (1.0 - smoothstep(0.55, 1.0, x)) * 0.78 + 0.34 * exp(-pow((x - 0.70) / 0.14, 2.0));      // à peine plus dense vers les bords : le passage se lit sans trait
+	if (genre == 0) a = (1.0 - smoothstep(0.55, 1.0, x)) * 0.78 + 0.34 * exp(-((x - 0.70) / 0.14) * ((x - 0.70) / 0.14));      // à peine plus dense vers les bords : le passage se lit sans trait
 	else if (genre == 1) {
 		float t = max(0.045, px * 0.7), q = (x - 0.84) / t;
-		a = exp(-q * q) * 0.045 / t * 1.25 + 0.42 * exp(-pow((x - 0.84) / 0.20, 2.0)) ;
+		a = exp(-q * q) * 0.045 / t * 1.25 + 0.42 * exp(-((x - 0.84) / 0.20) * ((x - 0.84) / 0.20)) ;
 		// entre les bords : une lueur. À l'ombre la neige est bleue, la teinter d'orange l'assombrirait en mauve : on y ajoute plutôt une lumière chaude
 		c0 = milieu * (1.0 - smoothstep(0.7, 1.0, x)); a += c0 * mix(0.25, 1.0, v_j);
 	} else {

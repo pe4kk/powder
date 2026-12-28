@@ -1,9 +1,9 @@
 #!/bin/bash
-# publier.sh DOSSIER [VERSION] : prépare la version que Powder.exe ira chercher (voir lanceur/README.md).
+# publier.sh DOSSIER : prépare la version que Powder.exe ira chercher (voir lanceur/README.md).
 # Part du dernier commit, pas des fichiers en cours. DOSSIER : copie de la branche « telechargement », ou un dossier vide. Ne met rien en ligne : c'est « git push » dans DOSSIER qui publie.
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd); GODOT=${GODOT:-godot}; mkdir -p "$1"; D=$(cd "$1" && pwd); T=$(mktemp -d); W=$T/w
-V=${2:-$(TZ=Europe/Paris date "+%d/%m · %Hh%M")}; trap 'git -C "$R" worktree remove --force "$W" 2>/dev/null; rm -rf "$T"' EXIT
+V=$(git -C "$R" show HEAD:VERSION | tr -d "[:space:]"); [[ $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Le fichier VERSION doit contenir trois nombres, comme 0.1.0"; exit 1; }; trap 'git -C "$R" worktree remove --force "$W" 2>/dev/null; rm -rf "$T"' EXIT
 git -C "$R" worktree add -q --detach "$W" HEAD; if [ -d "$R/jeu/.godot" ]; then cp -r "$R/jeu/.godot" "$W/jeu/"; fi
 cp "$R/lanceur/logo_grand.png" "$W/jeu/logo.png"
 # logo et numéro de version : seulement dans la version publiée, pour ne pas toucher au project.godot de l'utilisateur

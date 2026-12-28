@@ -66,7 +66,8 @@ func montre_tout() -> void:
 		if _caches[i] != 0: _caches[i] = 0; _objets[i].layers = 1
 	_t = 0.0
 
-## blocs du terrain : ils se recentrent sur la caméra ; un bloc caché qui bouge se montre aussitôt, jusqu'au calcul suivant
+## blocs du terrain : ils se recentrent sur la caméra ; un bloc caché qui bouge se montre aussitôt, jusqu'au calcul suivant.
+## Fait par Terrain.update lui-même (bouge), dans la même image : une image plus tard, le sol avait un trou qui clignotait (contrôle : tests/trous.gd)
 var _places := {}
 func _terrain_suit(lire: bool) -> void:
 	for b: MeshInstance3D in _places:
@@ -75,7 +76,7 @@ func _terrain_suit(lire: bool) -> void:
 			if lire: _places[b] = b.position; _boite(b, i)
 func terrain(t: Terrain) -> void:
 	for b in _places: retire(b)
-	_places = {}
+	_places = {}; t.bouge = _terrain_suit.bind(false)
 	for l in t.rings: for b in l: if ajoute(b[0]): _places[b[0]] = Vector3.INF
 func _boite(g: GeometryInstance3D, i: int) -> void:
 	var b := g.global_transform * boite(g); var c := b.get_center(); _boites[i * 6] = c.x; _boites[i * 6 + 1] = c.z; _boites[i * 6 + 2] = Vector2(b.size.x, b.size.z).length() * 0.5; _boites[i * 6 + 3] = b.position.y; _boites[i * 6 + 4] = b.end.y
@@ -105,6 +106,7 @@ func _applique() -> void:
 		var g: Variant = _vus[i]
 		if not is_instance_valid(g) or not _rang.has(g): continue
 		var k: int = _rang[g]; if _caches[k] != _res[i]: _caches[k] = _res[i]; g.layers = CACHE if _res[i] else 1
+	_terrain_suit(false)      # jugés à leur ancienne place : ceux qui ont bougé pendant le calcul restent visibles
 
 ## boites est une copie : le jeu en ajoute et en retire pendant ce temps
 func _calcule(e: Vector3, cap: float, boites: PackedFloat32Array, trier: bool, avant: PackedByteArray) -> void:

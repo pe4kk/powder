@@ -2,7 +2,6 @@
 ## centré sur la caméra ; le relief est lu dans le shader. Détail constant à l'écran, coût fixe.
 class_name Terrain
 extends Node3D
-const SOL := 1 << 10      # calque de la neige seule : l'ombre de contact des skis ne se pose que sur elle
 
 var LEVELS := 8           # assez pour couvrir toute la zone skiable depuis son bord ; au-delà, maille fixe (loin.gd)
 var N := 192              # mailles par côté et par niveau, multiple de 8 (moitié moins : quatre fois moins de triangles)
@@ -14,6 +13,7 @@ var Q := N / 4            # côté d'un bloc
 var vive := ShaderMaterial.new()          # même matière, pour le carré de neige fine autour du skieur (neige_vive.gd)
 var trou := Vector4.ZERO                  # ce carré : milieu et demi-côté ; le sol ordinaire y plonge
 var _trou := Vector4(1, 0, 0, 0)
+var bouge := Callable()                   # appelé dès que des blocs ont changé de place (masquage.gd)
 var mats: Array[ShaderMaterial] = []      # un matériau par niveau (voir _ordered), ou un seul pour tous
 var _tex := {}
 var _light := false
@@ -45,7 +45,7 @@ func setup(n: int, on: bool, fond := on, ombre := not on) -> void:
 	for k in PISTE: _tex[k] = null if on else load("res://data/%s.png" % k)
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	for r in rings: for b in r: b[0].queue_free()
-	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _rings(); _vive(); loin.regle(fond, n); mats.append_array(loin.mats); _dit()
+	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _co = [-1, null, null]; _rings(); _vive(); loin.regle(fond, n); mats.append_array(loin.mats); _dit()
 
 ## « Neige détaillée » sur Oui : relief fin, creux bleutés et cristaux, jusqu'au fond ; f : voir finesse (terrain.gdshader)
 var _fine := 1.0
@@ -92,7 +92,7 @@ func _rings() -> void:
 					# les blocs voisins du trou débordent de 3 mailles : l'anneau fin est recalé par pas de 2
 					if bj in [1, 2]: r = r.grow_side(SIDE_RIGHT, 3) if bi == 0 else r.grow_side(SIDE_LEFT, 3)
 					elif bi in [1, 2]: r = r.grow_side(SIDE_BOTTOM, 3) if bj == 0 else r.grow_side(SIDE_TOP, 3)
-				var mi := MeshInstance3D.new(); mi.layers = 1 | SOL
+				var mi := MeshInstance3D.new()
 				mi.mesh = _block(r); mi.material_override = mats[l % mats.size()]
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 2 and _ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
@@ -158,11 +158,29 @@ func _bounds(l: int, b: Array, s: float, c: Vector2) -> AABB:
 	var pad := minf(size.x * 0.22 + 4.0, 900.0); var deep := 400.0 if s > 100.0 else 0.0
 	return AABB(Vector3(r.position.x * s, lo - pad - deep, r.position.y * s), Vector3(size.x, hi - lo + 2.0 * pad + deep, size.y)).grow(s * 2.0)
 
+## ombres douces sous les skis et sous le panache (contact.gdshaderinc) : les huit skis les plus proches de l'œil, amis compris
+var panache := [Transform3D(), 0.0]      # place, force
+var _co := [0, PackedVector4Array(), PackedVector4Array()]
+func _ombres(cam: Vector3) -> void:
+	var l := []; var sk := PackedVector4Array(); var pa := PackedVector4Array()
+	for i in range(SkierBody.contacts.size() - 1, -1, -1):
+		var c: Variant = SkierBody.contacts[i]; if not is_instance_valid(c): SkierBody.contacts.remove_at(i); continue
+		if c.is_inside_tree() and c.is_visible_in_tree(): var d: float = c.global_position.distance_squared_to(cam); if d < 1500.0: l.append([d, c.global_transform])
+	if l.size() > 8: l.sort_custom(func(a, b): return a[0] < b[0]); l.resize(8)
+	for e in l: _axes(sk, e[1], 0.0)
+	_axes(pa, panache[0], panache[1]); sk.resize(24)
+	var n := [l.size(), sk, pa]; if n == _co: return
+	_co = n; for m: ShaderMaterial in ([vive] if mats.has(material) else [material, vive]) + mats: _dit_ombres(m)
+func _dit_ombres(m: ShaderMaterial) -> void: m.set_shader_parameter("co_nb", _co[0]); m.set_shader_parameter("co_ski", _co[1]); m.set_shader_parameter("co_panache", _co[2])
+static func _axes(o: PackedVector4Array, t: Transform3D, w: float) -> void:
+	var x := t.basis.x.normalized(); var z := t.basis.z.normalized(); o.append(Vector4(t.origin.x, t.origin.y, t.origin.z, w)); o.append(Vector4(x.x, x.y, x.z, 0.0)); o.append(Vector4(z.x, z.y, z.z, 0.0))
+
 ## recentre les anneaux sur la caméra (alignés sur la maille double de chaque niveau)
 func update(cam: Vector3) -> void:
+	_ombres(cam)
 	var prev_c := Vector2.ZERO
 	var prev_e := 0.0
-	var moved := false
+	var moved := false; var un := false
 	if trou != _trou:
 		_trou = trou; for b in rings[0]: b[0].set_instance_shader_parameter("inner_info", trou)
 	for l in LEVELS:
@@ -181,6 +199,7 @@ func update(cam: Vector3) -> void:
 					mi.custom_aabb = _bounds(l, b, s, c)
 				mi.set_instance_shader_parameter("inner_info", Vector4(prev_c.x, prev_c.y, prev_e, 0) if l > 0 else trou)
 		_last[l] = c
-		moved = me
+		moved = me; un = un or me
 		prev_c = c
 		prev_e = e
+	if un and bouge.is_valid(): bouge.call()

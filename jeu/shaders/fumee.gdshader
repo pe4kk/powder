@@ -18,6 +18,6 @@ void vertex() {
 void fragment() {
 	float t = v_p.y, r = abs(v_p.x), d = TIME * 0.42 + v_s * 60.0; vec2 q = vec2(v_p.x * (0.5 + t), t * 4.2);
 	float n = air_noise(q * 1.7 + vec2(v_s * 30.0, -d * 1.7)) * 0.62 + air_noise(q * 4.3 + vec2(-d * 0.3, -d * 4.3)) * 0.38;
-	float a = smoothstep(0.28, 0.80, n + 0.32 * (1.0 - t)) * (1.0 - smoothstep(0.25, 1.0, r + (n - 0.5) * 0.5)) * smoothstep(0.0, 0.05, t) * pow(1.0 - t, 1.3);
+	float a = smoothstep(0.28, 0.80, n + 0.32 * (1.0 - t)) * (1.0 - smoothstep(0.25, 1.0, r + (n - 0.5) * 0.5)) * smoothstep(0.0, 0.05, t) * pow(max(1.0 - t, 0.0), 1.3);
 	ALBEDO = v_c * (0.88 + 0.24 * n); ALPHA = clamp(a * 0.62 * v_a, 0.0, 1.0);
 }

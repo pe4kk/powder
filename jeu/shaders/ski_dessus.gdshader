@@ -29,7 +29,7 @@ void fragment() {
 		ALBEDO = mix(COLOR.rgb, semelle, s); ROUGHNESS = 0.4;
 	}
 	if (neige > 0.0) {
-		float q = neige * smoothstep(0.30, 0.85, haut) * (dessus > 0.5 ? 0.50 + 0.75 * exp(-pow((abs(v_p.z + 0.02) - 0.31) / 0.13, 2.0)) + 0.35 * smoothstep(0.55, 1.0, abs(UV.x - 0.5) * 2.0) - 0.30 * smoothstep(0.45, 0.85, v_p.z) : 0.8);
+		float q = neige * smoothstep(0.30, 0.85, haut) * (dessus > 0.5 ? 0.50 + 0.75 * exp(-((abs(v_p.z + 0.02) - 0.31) / 0.13) * ((abs(v_p.z + 0.02) - 0.31) / 0.13)) + 0.35 * smoothstep(0.55, 1.0, abs(UV.x - 0.5) * 2.0) - 0.30 * smoothstep(0.45, 0.85, v_p.z) : 0.8);
 		float g = givre(v_p.xz * vec2(1.0, 0.55), clamp(q, 0.0, 1.0), length(fwidth(v_p)) * 0.7).x; ALBEDO = mix(ALBEDO, vec3(0.86, 0.90, 0.96), g); ROUGHNESS = mix(ROUGHNESS, 0.92, g); CLEARCOAT *= 1.0 - g;
 	}
 }

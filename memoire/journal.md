@@ -3,6 +3,14 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.1.0 : le sol ne clignote plus en noir, FSR 2, numéros de version
+
+- **Sol noir par moments** (vidéo et photo de l'Aspire) : seul le sol qui recevait les « Decal » de Godot (ombre sous les skis, ombre du panache) noircissait. Reproduit à l'identique en abîmant exprès une de ces ombres ; côté jeu, tout était juste (1 500 images), la panne vient donc de Godot ou de la puce. Ces ombres sont maintenant calculées dans la neige (`contact.gdshaderinc`), même allure. **Pas revérifié sur l'Aspire.**
+- Trouvés en cherchant : un bloc de sol caché derrière une crête pouvait manquer une image en se déplaçant (`trous` : 91 cas, puis 0) ; quelques calculs de couleur indéfinis sur certaines cartes.
+- **FSR 2** : option dans les choix détaillés, Non au départ.
+- **Numéros de version** : fichier `VERSION`, 0.1.1 petite mise à jour, 0.2.0 grosse.
+- Contrôles à 0 défaut : `trous`, `masquage`, `etats`, `empreintes`, `menu`, `melange`, `amis`, `souple`, `rejeu`.
+
 ## 2026-12-28 · Powder.exe qui se met à jour tout seul, et logo
 
 - **`lanceur/`** : un seul fichier à télécharger ; il installe le jeu (240 Mo), puis ne prend que ce qui change (0,35 Mo d'hier à aujourd'hui), choisit le rendu selon le PC et démarre le jeu. Il sait aussi se remplacer lui-même.

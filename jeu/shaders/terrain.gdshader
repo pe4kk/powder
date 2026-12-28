@@ -63,6 +63,7 @@ vec3 bruit_d(vec2 p) {
 	vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f); float a = hash12(i), b = hash12(i + vec2(1, 0)), c = hash12(i + vec2(0, 1)), d = hash12(i + vec2(1, 1));
 	return vec3(a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y, du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx));
 }
+#include "res://shaders/contact.gdshaderinc"
 float core_reach(vec2 p) { p = abs(p - CORE_AT); return max(p.x, p.y); }
 float Hc(vec2 p) { return textureLod(core_h, core_uv(p), 0.0).r; }
 float H(vec2 p) {
@@ -287,6 +288,7 @@ void fragment() {
 	// vue de loin, la zone skiable prend les roches et les forêts des montagnes du fond ; relève des vrais sapins, qui s'arrêtent à 2 400 m dans cette version
 	float kl = smoothstep(2100.0, 2500.0, dist) * (1.0 - piste);
 	if (kl > 0.0) { vec3 ml, al = loin_teinte(p, texture(loin_sol, loin_uv(p.xz)).rgb, dist * 0.00115 * CR_ECHELLE * 2.0, normalize(g_sun.xz), 1.0, 0.0, nw, ml); alb = mix(alb, al, kl); rock = mix(rock, max(ml.x, ml.y), kl); }
+	if (dist < 40.0) alb = co_ombres(p, alb);
 	ALBEDO = alb; ROUGHNESS = 0.9; SPECULAR = 0.0; v_sheen = 0.0;
 	v_sunlit = smoothstep(0.31, 0.85, dot(vis, g_mood)) * (1.0 - 0.62 * bshade * mk) * (1.0 - 0.60 * bd.w); v_soft = 1.0 - rock;
 	FOG = g_cloud_low.a > 0.01 && p.y < g_cloud.w + 120.0 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief ; au-dessus d'elle, l'air suffit
@@ -486,6 +488,7 @@ void fragment() {
 		alb = mix(alb, al, kl); nw = normalize(mix(nw, nl_, kl)); rock = mix(rock, max(ml.x, ml.y), kl);
 	}
 
+	if (dist < 40.0) alb = co_ombres(p, alb);
 	ALBEDO = alb; EMISSION = vec3(0.30, 0.36, 0.48) * drift * 0.35 * (1.0 - rock);
 	ROUGHNESS = mix(rough, 0.95, rock); AO = 1.0 - v_couvert * (0.18 - 0.12 * piste);
 	SPECULAR = 0.0;

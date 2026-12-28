@@ -21,7 +21,7 @@ void fragment() {
 	if (pres > 0.0) { vec2 q = genre == 2 ? vec2(p.x + p.y * 0.045, p.y) : p + p.yx * 0.31; float r = smoothstep(0.80, 0.93, gv_n(q * (genre == 2 ? vec2(850.0, 7.0) : vec2(60.0, 640.0)))) * smoothstep(0.45, 0.75, gv_n(p * 14.0 + 3.0)) * pres; c = mix(c, c * 1.5 + 0.018, r * 0.6); rough = mix(rough, 0.62, r * 0.7); rough += (gv_n(p * 90.0) - 0.5) * 0.10 * pres; }
 	// neige posée : sur ce qui regarde le ciel, davantage autour des fixations et vers les bords du ski, comme elle y reste vraiment
 	float haut = smoothstep(0.30, 0.85, no.y), s = neige * colle * haut;
-	if (genre == 2) s *= 0.50 + 0.75 * exp(-pow((abs(v_p.z + 0.02) - 0.31) / 0.13, 2.0)) + 0.35 * smoothstep(0.55, 1.0, abs(UV.x - 0.5) * 2.0) - 0.30 * smoothstep(0.45, 0.85, v_p.z);
+	if (genre == 2) s *= 0.50 + 0.75 * exp(-((abs(v_p.z + 0.02) - 0.31) / 0.13) * ((abs(v_p.z + 0.02) - 0.31) / 0.13)) + 0.35 * smoothstep(0.55, 1.0, abs(UV.x - 0.5) * 2.0) - 0.30 * smoothstep(0.45, 0.85, v_p.z);
 	else s = s * 0.8 + neige * colle * 0.18;
 	vec2 g = s > 0.01 ? givre(p * vec2(1.0, genre == 2 ? 0.55 : 1.0), clamp(s, 0.0, 1.0), px) : vec2(0.0);
 	c = mix(c, vec3(0.86, 0.90, 0.96), g.x); rough = mix(clamp(rough, 0.12, 1.0), 0.92, g.x);
