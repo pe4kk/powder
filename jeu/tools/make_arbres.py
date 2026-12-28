@@ -208,9 +208,9 @@ def coussin(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h,ss,cols=(-1,-.5,0,.5,1),mini=.38)
 def pied(M,axe,ra,k):
     """Ultra : la neige qui remonte au pied du tronc, plus haut du côté du vent"""
     n=16 if k>5 else 9; G=[]
-    for i,(rr,z) in enumerate(((3.6,-.34),(2.3,-.04),(1.55,.20),(1.10,.46),(.80,.66))):
+    for i,(rr,z) in enumerate(((4.4,-.95),(2.7,-.10),(1.65,.18),(1.10,.46),(.80,.66))):
         row=[]
-        for j in range(n+1): f=j/n*2*math.pi; q=np.array([math.cos(f),math.sin(f),0]); v=max(0,q@np.array([-.86,.50,0])); b=1+.10*math.sin(3*f+1)+.07*math.sin(5*f); R=(ra*1.45+.02)*rr*(1+.35*v*(i<3)); m=q*.75+UP*(.95 if i<3 else .5); row.append((axe(0)*0+axe(max(z,0))*np.array([1,1,0])+q*R*b+UP*(z*(.62+.75*v)*b),(1,0),m/np.linalg.norm(m),(1,1,0,PAQUET)))
+        for j in range(n+1): f=j/n*2*math.pi; q=np.array([math.cos(f),math.sin(f),0]); v=max(0,q@np.array([-.86,.50,0])); b=1+.10*math.sin(3*f+1)+.07*math.sin(5*f); R=(ra*1.45+.02)*rr*(1+.35*v*(i<3)); m=q*.75+UP*(.95 if i<3 else .5); row.append((axe(0)*0+axe(max(z,0))*np.array([1,1,0])+q*R*b+UP*(z*(.62+.75*v)*b),((0,.42,1,1,1)[i],0),m/np.linalg.norm(m),(1,1,0,PAQUET)))
         G.append(row)
     M.grille(G)
 PAQUET=.30      # matière d'un paquet de neige (qualité Ultra) : voir arbre.gdshader
@@ -218,13 +218,14 @@ ULTRA=False
 def paquets(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h):
     """Ultra : la neige en paquets, posés là où l'image de la branche en montre, comme sur les vraies branches : une échine allongée qui se rejoint, des doigts plus petits sur les côtés, et du vert entre eux. UV.x : 0 au bord, 1 au sommet (le bord est rongé dans arbre.gdshader)"""
     r=random.Random(int(h*1e9)+int(L*1e4)); dh=np.array([math.cos(a),math.sin(a),0]); sd=np.array([-math.sin(a),math.cos(a),0]); env=E[cel]; q=NEIGES[cel]; F=lambda s:o+dh*L*s*math.cos(e0)*(1-.12*s*d)+UP*L*(math.sin(e0)*s-d*s*s+.42*d*s**3.4); K=8
-    pose=[]; n=max(2,round(L/.42))
-    for i in range(n): pose.append((.10+.88*(i+r.uniform(.2,.8))/n,r.uniform(-.10,.10),r.uniform(.30,.50),r.uniform(.13,.20),1.))      # l'échine
-    for i in range(round(L*w*env.max()*7)): v=r.uniform(.30,.92)*r.choice((-1,1)); pose.append((r.uniform(.16,.99),v,r.uniform(.12,.30),r.uniform(.055,.12),.62))      # les doigts
+    K=6; pose=[]; n=max(3,round(L/.25))
+    for i in range(n): pose.append((.10+.88*(i+r.uniform(.2,.8))/n,r.uniform(-.13,.13),r.uniform(.15,.30),r.uniform(.095,.165),1.))      # l'échine
+    for i in range(round(L*w*env.max()*13)): v=r.uniform(.30,.92)*r.choice((-1,1)); pose.append((r.uniform(.16,.99),v,r.uniform(.075,.20),r.uniform(.045,.090),.62))      # les doigts
     for s,v,lo,la,ht in pose:
         ev=env[int(s*32)]; u=.5+.5*v*ev; e=q[min(511,max(0,int((.994-.985*s)*512))),min(511,max(0,int(u*512)))]-SEUIL(max(.01,sn-.12*abs(v)-(.15 if s<.2 else 0)))
         if e<-.01: continue
         k=min(1.1,.60+e*1.4); lo*=k; la*=k*(1.15-.45*s); ep=la*r.uniform(.55,.85)*(.7+.5*sn)*(1 if ht==1 else .9); P=lambda s,v:F(s)+sd*w*v*ev*math.cos(plie)*.95-UP*w*ev*abs(v)**1.3*math.sin(plie)*(.55+.45*s); c=P(s,v)
+        if r.random()<.14: continue      # une partie de la neige est tombée : on voit les aiguilles
         t1=P(min(1.03,s+.05),v*1.0)-P(s-.05,v*(1.0 if ht==1 else .72)); t1/=np.linalg.norm(t1); nn=UP*1.0+sd*v*.55; nn-=t1*(nn@t1); nn/=np.linalg.norm(nn); t2=np.cross(nn,t1); b=len(M.P); oc=min(1,ao0+(1-ao0)*s**.6)
         ph=[r.uniform(0,6.28) for _ in range(3)]; lob=lambda f:1+.20*math.sin(2*f+ph[0])+.16*math.sin(3*f+ph[1])+.10*math.sin(5*f+ph[2]); der=(r.uniform(-.25,.25),r.uniform(-.2,.2))
         for hh,rr,z,bo in ((-.75,1.08,-.05,0.),(.22,.86,.45,.45),(.78,.50,.86,.8)):

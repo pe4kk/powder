@@ -510,12 +510,21 @@ func _secours(n: int) -> void:
 	if _q.sapins == 0: forest.reach([0.0, 26.0, 62.0, 220.0, 2000.0, 12.0] if n > 0 else SAPINS[0])      # un détail relevé exprès par le joueur reste comme il l'a choisi
 	if _q.monde == 0: crowd.few = 0.2 if n > 0 else 0.4
 	_fournies = 0.5 if n > 1 else 1.0
-## Ultra : l'œil s'habitue ; en forêt, où presque rien n'est au soleil, l'image s'éclaircit doucement
+## Ultra : l'œil s'habitue (mesuré sur de vraies photos de ski) : ombre plus sombre à côté du soleil, claire et bleutée quand tout est à l'ombre
 var _oeil_de := 0.0
 var _oeil := 0.0
+var _oeil_vu := 0.0
+var _oeil_t := 0.0
 func _habitue(dt: float) -> void:
 	if _oeil_de <= 0.0: return
-	var p := camera.position; var n := forest.around(Vector2(p.x, p.z), 14.0).size(); _oeil = lerpf(_oeil, smoothstep(1.0, 9.0, n), 1.0 - exp(-dt / 1.2)); env.tonemap_exposure = _oeil_de * (1.0 + 0.30 * _oeil)
+	_oeil_t -= dt
+	if _oeil_t <= 0.0:      # part de la neige à l'ombre devant la caméra : une montagne, ou les arbres
+		_oeil_t = 0.25; var p := camera.position; var f := -camera.global_basis.z; f.y = 0.0; f = f.normalized(); var d := sun.global_basis.z.normalized(); var s := 0.0
+		for q in [[4.0, 0.0], [10.0, -5.0], [10.0, 5.0], [22.0, -11.0], [22.0, 0.0], [22.0, 11.0], [45.0, -20.0], [45.0, 20.0]]:
+			var a: Vector3 = p + f * q[0] + f.cross(Vector3.UP) * q[1]; a.y = _ground(a.x, a.z) + 0.5; s += 1.0 - forest.sunlit(a, d) * (1.0 - _shade_k)
+		_oeil_vu = smoothstep(0.35, 1.0, s / 8.0)
+	_oeil = lerpf(_oeil, _oeil_vu, 1.0 - exp(-dt / 1.1)); env.tonemap_exposure = _oeil_de * lerpf(1.10, 1.60, _oeil)
+	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); for m in [terrain.material, terrain.vive]: m.set_shader_parameter("ombre_claire", t)
 ## Ultra : au-dessus de Haute, pour les grosses cartes (essai : --ultra=ombres,rebond,air,bords)
 func _ultra(quoi: String) -> void:
 	var u := quoi.split(","); var vp := aisance.vue()
@@ -531,7 +540,7 @@ func _ultra(quoi: String) -> void:
 	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0]); forest.ultra(true)
 	if "teinte" in u: env.ambient_light_energy *= float(args.get("clarte", 1.9)); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.95, 0.90, 0.88), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
 	for q in [terrain.material, terrain.vive]: q.set_shader_parameter("ombre_claire", Vector3(1.11, 1.14, 1.11) if "teinte" in u else Vector3.ONE)
-	_oeil_de = env.tonemap_exposure if "oeil" in u else 0.0
+	_oeil_de = env.tonemap_exposure if "oeil" in u and not Mood.M[_mood()].has("nuit") else 0.0; _oeil_t = 0.0
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:

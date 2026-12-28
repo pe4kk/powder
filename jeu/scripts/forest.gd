@@ -539,6 +539,7 @@ func ultra(on: bool) -> void:
 	else:
 		for i in 8: _arbres[12 + i] = _belles[i]
 		_belles = []
+	for m in [_mat, _fade, _plain, _near_mat[0], _near_mat[1], jeune]: m.set_shader_parameter("plaques", 0.0 if on else 1.0)
 	restyle(_famille)
 
 const BACK := 1400.0                # début du niveau « fond »

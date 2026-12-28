@@ -22,3 +22,7 @@ Essais dans `main.gd` `_ultra`, par `--ultra=ombres,arbres,teinte,rebond,air,bor
 **Son avis (2026-12-28)** sur le premier essai (paquets de neige seuls) : « c'est mieux mais je ne vois pas trop de différence ». Règle : Ultra doit se voir au premier coup d'œil ; juger chaque essai à côté d'une vraie photo.
 **Deuxième essai** (`--ultra=ombres,arbres,teinte,oeil`), envoyé avec la photo : ombre claire (`ombre_claire`, lumière ambiante), œil qui s'habitue en forêt (`_habitue`), neige sur les troncs et à leur pied (`pied`).
 Restes vus à l'image : bord net de la neige au pied du tronc sur la pente ; plaque grise plate tout près du skieur (branche basse) ; paquets trop gros et trop lisses, à casser en plus petits ; ombres des branches lointaines encore anguleuses ; neige au soleil un peu jaune à côté de la photo. Coût sur une vraie carte : pas mesuré.
+
+**Vraies photos de ski** (demandé le 2026-12-28 : « cherche des images au ski, pas juste dans la neige ») : Open Images (classe « Ski », `/m/071p9`), listes sur `storage.googleapis.com/openimages/v5/`, images sur `open-images-dataset.s3.amazonaws.com/validation|test/ID.jpg`. Jamais dans le dépôt.
+Mesures sur ces photos (0 à 255) : poudreuse au soleil 206/210/215 à 230/237/241 ; ombre à côté du soleil 158/174/193 à 181/198/216 ; **tout à l'ombre 180/204/248 à 200/215/244**, très clair et bleu. Le jeu en Haute, à l'ombre : 98/118/152.
+Règle de l'utilisateur : la clarté dépend de l'ombre ou du soleil. `_habitue` (main.gd) regarde donc la part de neige à l'ombre devant la caméra (montagne et arbres).

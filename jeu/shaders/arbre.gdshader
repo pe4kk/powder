@@ -8,7 +8,8 @@ render_mode cull_disabled, alpha_to_coverage;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 #include "res://shaders/arbre.gdshaderinc"
-global uniform vec3 g_mood;
+global uniform float plaques = 1.0;      // Ultra : 0, la neige est dans les paquets, plus sur les cartes
+uniform vec3 g_mood;
 global uniform vec3 g_eye;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform sampler2D t_col : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -104,7 +105,7 @@ void fragment() {
 			if (s > 0.0) { vec3 r = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 9.0); n = normalize(mix(n, normalize(vec3(n.x * 0.5, 1.0, n.z * 0.5) - vec3(r.y, 0.0, r.z) * 0.20), s)); }
 		} else {      // aiguilles : la neige est dans le coussin ; ici, il n'en reste que du givre, et de l'ombre sous elle
 			vec2 q = texture(t_nor, UV).rg * 2.0 - 1.0; n = normalize(n + (T * q.x - B * q.y) * sens * 0.75);
-			if (nu < 0.5) { float colle = 1.0 - smoothstep(1.8, 3.2, -VERTEX.z); a = max(a, 0.95 * s * colle); s *= mix(0.92 * smoothstep(-0.03, 0.10, t.g), 1.0, colle); a = max(a, 0.9 * s); creux = 1.0 - 0.20 * smoothstep(0.0, 0.5, e) * (1.0 - colle); } else a = max(a, s * 0.95 * smoothstep(0.02, 0.20, t.a));
+			if (nu < 0.5) { float colle = plaques * (1.0 - smoothstep(1.8, 3.2, -VERTEX.z)); a = max(a, 0.95 * s * colle); s *= mix(0.92 * smoothstep(-0.03, 0.10, t.g), 1.0, colle); a = max(a, 0.9 * s); creux = 1.0 - 0.20 * smoothstep(0.0, 0.5, e) * (1.0 - colle); } else a = max(a, s * 0.95 * smoothstep(0.02, 0.20, t.a));
 		}
 #else
 		a = max(a, s * mix(0.95, smoothstep(0.05, 0.4, t.a), max(nu, v_pin * 0.8))); n = normalize(mix(n, vec3(n.x * 0.5, 1.0, n.z * 0.5), s * 0.7)); creux = mix(1.0, mix(0.80, 1.0, smoothstep(0.0, 0.5, e)), s * (1.0 - v_pin));
