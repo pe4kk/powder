@@ -456,6 +456,7 @@ func _avance_heure(montee: float, coupe := false) -> void:
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
 const SOIR := 18.35
 func _lumiere(doux := false) -> void:
+	crowd.nuit = Mood.M[_mood()].has("nuit")
 	Mood.ombres(Mood.M[_mood()].get("jeu", Mood.JEU[mini(_mood(), 6)]), not doux)
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
 	for k in ["lit_top", "lit_low"]: for mj: ShaderMaterial in [_mat_jet, _mat_gerbe, buee.mat]: mj.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
@@ -465,7 +466,7 @@ func _apply_options() -> void:
 	_regle_heure(); _lumiere()
 	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
 	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti])
-	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); aisance.limit(int(menu.opts.get("cap", 0)))
+	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); _quality(d); aisance.nom = Aisance.NAMES[q] + ("" if d.values().all(func(v): return v == q) else " modifiée"); _souple(); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
 	skier.elan_libre = int(args.get("elan_libre", menu.opts.get("elan_libre", 0))) == 1; chrono.essai = skier.elan_libre; radar.essai = skier.elan_libre; slalom.essai = skier.elan_libre      # à l'essai : les records ne bougent pas
@@ -510,7 +511,9 @@ func _secours(n: int) -> void:
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
-		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.essaie = func(): return menu.visible and not map_view.visible; aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
+		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; aisance.allege = _secours; aisance.pose = _palier; aisance.occupe = _plan_ou_loupe
+		aisance.essaie = func(): return menu.visible and not map_view.visible
+		aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
@@ -540,6 +543,22 @@ func _quality(q: Dictionary) -> void:
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
 	if masquage != null: masquage.portees()
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
+
+## « Rester fluide » : en Moyenne et en Haute, réglage des Choix détaillés ; --palier=0..4 pour l'imposer (images, mesures)
+var _souple_de := []
+func _souple() -> void:
+	var on: bool = int(menu.opts.get("tenir", 1)) == 1 and not ["qualite", "shot", "perf", "sim"].any(func(a): return args.has(a)) or args.has("souple"); var de := [on, _q, get_window().size]
+	if args.has("palier"): aisance._au_palier(int(args.palier), false)
+	elif de != _souple_de: _souple_de = de; aisance.assouplis(on)
+func _plan_ou_loupe() -> bool: return map_view.visible or bench.loupe.on
+func _palier(n: int) -> void:
+	if _q.is_empty() or _q.res < 2: return
+	var p: Array = Aisance.PALIERS[n]; var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
+	aisance._fit(); vp.fsr_sharpness = 0.5 if n > 0 else 0.2; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if (n > 0 or _q.res == 2) and full else Viewport.SCALING_3D_MODE_BILINEAR
+	if _q.ombres > 1:
+		RenderingServer.directional_shadow_atlas_set_size(3072 if p[1] > 0 else 4096, true)
+		sun.directional_shadow_max_distance = ([320.0, 420.0][_q.ombres - 2]) * (0.75 if p[1] > 0 else 1.0)
+	aisance.limit(aisance.cap)
 
 ## Très légère : la montagne native, aux contours natifs ou agrandie, selon ce que la carte supporte (aisance.gd) ; --facon=0..2 pour l'imposer
 func _natif(on: bool) -> void:

@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · Moins de monde la nuit ; Haute qui reste fluide sur un PC moins puissant
+
+- **Nuit** : 3 ou 4 skieurs à moins de 250 m sur les pistes (15 à 28 le jour), et environ un tiers des gens devant les remontées. Quand la nuit tombe, ceux en trop rentrent un par un, hors de vue.
+- **« Rester fluide »** (Réglages → Choix détaillés, Oui au départ, Moyenne et Haute) : si la carte graphique ne tient pas 40 images/s, l'image est calculée un peu plus petite puis agrandie proprement, en quatre paliers ; elle remonte s'il y a de la marge. Au-dessus de 40, rien ne change.
+- Essayé et retiré : ombres au filtre plus simple (grain au bord), sapins simplifiés plus tôt (ils changent de forme), pour un gain nul.
+- Contrôles à 0 défaut : `foule` de nuit, `souple` (huit PC imaginaires en Haute), `menu`, `etats`, `masquage`, `melange`, `amis`, `passants`, `croisement`. **Pas mesuré sur une vraie carte** : sans carte, en 1080p, le dernier palier enlève 45 % du travail sur piste et 42 % en forêt (20 images/s deviendraient environ 35) ; une vraie carte dira.
+
 ## 2026-12-27 · Résolution native en Très légère, quand le PC la tient
 
 - **Automatique** : au premier lancement, le jeu mesure derrière le menu (environ deux secondes) ce que coûtent trois façons de peindre la montagne : native, contours natifs, agrandie (celle d'avant). En skiant, il prend la plus nette qui tient et revient en arrière si ça ralentit.

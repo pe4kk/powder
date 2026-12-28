@@ -36,4 +36,16 @@ func _initialize() -> void:
 			if a.facon != f0: ch += 1; f0 = a.facon
 			if t > 300.0: fin.append(1000.0 / ms); beau += ms / 300000.0 * float(a.facon < 2)
 		var im: float = fin.reduce(func(x, y): return x + y) / fin.size(); dit((cas[3] < 0 or a.facon == cas[3]) and im >= cas[4] and ch <= cas[5], "%s : %s, %.0f images/s, %d changements de façon, contours nets %d %% du temps, netteté %.2f" % [cas[0], Aisance.FACONS[a.facon], im, ch, roundi(beau * 100.0), a.k])
+	# Haute, « Rester fluide » : durée de la carte à l'image pleine, vrai prix des paliers (différent de l'estimation), palier attendu au moins et au plus
+	var vrai := [1.0, 0.78, 0.66, 0.55, 0.48]
+	for cas in [["PC habituel (Haute)", func(_t): return 7.4, 0, 0, 57.0, 0], ["46 images/s : rien ne change", func(_t): return 21.7, 0, 0, 44.0, 0], ["36 images/s", func(_t): return 27.5, 1, 2, 40.0, 2], ["26 images/s", func(_t): return 38.0, 2, 3, 40.0, 3], ["20 images/s", func(_t): return 48.0, 3, 4, 38.0, 3],
+			["12 images/s", func(_t): return 83.0, 4, 4, 23.0, 2], ["forêt puis piste, dix minutes", func(t): return 40.0 if fmod(t, 80.0) < 40.0 else 24.0, 0, 4, 40.0, 16], ["processeur trop lent (25)", func(_t): return 14.0, 0, 0, 24.0, 0]]:
+		for su in [true, false]:
+			var a := pc(su, 3); a.souple = true; var cpu := 40.0 if cas[0].begins_with("processeur") else 0.0; var t := 0.0; var ch := 0; var p0 := 0; var fin := []; var tot := 600.0
+			if cpu > 0.0 and not su: continue      # sans temps de la carte, impossible de le savoir
+			while t < tot:
+				a.gpu = cas[1].call(t) * vrai[a.palier]; var ms := maxf(maxf(16.67, cpu), a.gpu); a._process(ms / 1000.0); t += ms / 1000.0
+				if a.palier != p0: ch += 1; p0 = a.palier
+				if t > tot * 0.5: fin.append(ms)
+			var im: float = 1000.0 * fin.size() / fin.reduce(func(x, y): return x + y); dit(a.palier >= cas[2] and a.palier <= cas[3] and im >= cas[4] and ch <= cas[5], "%s : palier %d, %.0f images/s, %d changements%s" % [cas[0], a.palier, im, ch, "" if su else " (temps de la carte inconnu)"])
 	print("SOUPLE bilan : %d défauts" % mal); quit()

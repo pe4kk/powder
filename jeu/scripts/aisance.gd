@@ -54,7 +54,7 @@ var _size := Vector2i.ZERO
 
 ## niveau de qualité choisi (0 à 3)
 func setup(l: int) -> void:
-	level = l; _step = 0; k = 1.0; secours = 0; _shut.clear(); _wait = 3.0; _good = 0.0; _t = 0.0; _n = 0; _avant = 0.0; _sourd = 0.0; _petite(l == 0 or (l == 1 and RenderingServer.get_current_rendering_method() != "forward_plus")); _fit()      # en rendu complet, Légère garde son agrandissement FSR, plus net
+	_lent = 0; _bien = 0; _mur = 2.0; level = l; _step = 0; k = 1.0; secours = 0; _shut.clear(); _wait = 3.0; _good = 0.0; _t = 0.0; _n = 0; _avant = 0.0; _sourd = 0.0; _petite(l == 0 or (l == 1 and RenderingServer.get_current_rendering_method() != "forward_plus")); _fit()      # en rendu complet, Légère garde son agrandissement FSR, plus net
 
 ## Niveaux légers : la montagne est peinte dans une petite image à part, lissage et couleurs compris, puis agrandie d'un coup sous l'interface.
 ## Dans la vue ordinaire, ces dernières passes couvrent tout l'écran : quatre fois plus de pixels en 1080p, sept en QHD.
@@ -150,18 +150,70 @@ func _fit() -> void:
 	var w := get_window().size; _size = w; var e := clampf(minf(SCALE[level], sqrt(PIXELS[level] / maxf(1.0, float(w.x) * w.y))) * k, 0.25, 1.0) if facon != NATIVE or petite == null else 1.0
 	if petite != null: petite.size = Vector2i((Vector2(w) * e).round()).max(Vector2i(2, 2))
 	if contours != null: contours.taille = w
-	get_viewport().scaling_3d_scale = 1.0 if petite != null else e
+	get_viewport().scaling_3d_scale = 1.0 if petite != null else e * (PALIERS[palier][0] if level > 1 else 1.0)
+
+## Moyenne et Haute sur un PC trop juste : l'image s'allège par paliers, du moins visible au plus visible, seulement quand la carte ne tient plus TENIR images/s ; un PC à l'aise reste au palier 0, l'image pleine.
+## Chaque palier (posé par main.gd, _palier) : part de la définition de l'écran (agrandie par FSR), ombres (1 : un quart moins loin, image des ombres plus petite d'autant, donc aussi fines de près). Lissage des bords, douceur des ombres et sapins ne changent jamais (essayé : grain au bord des ombres, sapins qui changent de forme, pour presque rien) : l'image réduite reste propre, et la carte n'a aucun programme à refaire en route.
+const TENIR := 40.0
+const PALIERS := [[1.0, 0], [0.85, 0], [0.75, 1], [0.67, 1], [0.59, 1]]
+var prix := [1.0, 0.80, 0.65, 0.55, 0.47]      # part du travail de la carte à chaque palier : une estimation, corrigée par ce qu'on mesure en changeant
+var souple := false          # réglage « Rester fluide »
+var palier := 0
+var pose: Callable           # (n: int) : applique le palier n
+var occupe: Callable         # () -> bool : plan ouvert ou essai, on ne mesure pas
+var _lent := 0; var _bien := 0; var _mur := 0.0
+var _ferme := {}             # palier plus beau qui n'a pas tenu -> secondes avant de le réessayer
+var _echecs := 0
+var _venu := -1; var _venu_ms := 0.0      # palier d'avant et sa durée, pour corriger les prix
+const CLEF := "user://paliers.json"
+func assouplis(on: bool) -> void:
+	souple = on and level > 1; var n := 0
+	if souple and FileAccess.file_exists(CLEF): var d = JSON.parse_string(FileAccess.get_file_as_string(CLEF)); if d is Dictionary and d.get("clef") == _clef() and int(d.get("niveau", -1)) == loin: n = clampi(int(d.get("palier", 0)), 0, PALIERS.size() - 1)
+	_au_palier(n, false)
+func _au_palier(n: int, garde := true) -> void:
+	palier = n; _lent = 0; _bien = 0; _mur = 1.5; _t = 0.0; _n = 0; _g = 0.0
+	if pose.is_valid(): pose.call(n)
+	if garde: var o := FileAccess.open(CLEF, FileAccess.WRITE); if o != null: o.store_string(JSON.stringify({"clef": _clef(), "niveau": loin, "palier": n}))
+
+func _tiens(dt: float) -> void:
+	if get_window().size != _size: _fit()
+	if not souple or dt > 0.25 or (occupe.is_valid() and occupe.call()): _t = 0.0; _n = 0; _g = 0.0; return
+	for f in _ferme: _ferme[f] -= dt
+	if _mur > 0.0: _mur -= dt; return
+	if _n == 0: mesure(true)
+	_t += dt; _n += 1; _g += carte()
+	if _t < 1.5: return
+	var ms := 1000.0 * _t / _n; var gpu := _g / _n; _t = 0.0; _n = 0; _g = 0.0; juge(ms, gpu)
+
+## ms : durée d'une image ; gpu : part de la carte (0 : inconnue)
+func juge(ms: float, gpu: float) -> void:
+	var c := gpu if gpu > 0.0 else ms; var rate := DisplayServer.screen_get_refresh_rate(); var top := rate if rate > 1.0 else 60.0
+	if _venu >= 0: prix[palier] = clampf(lerpf(prix[palier], prix[_venu] * c / _venu_ms, 0.5), prix[palier] * 0.7, prix[palier] * 1.4); _venu = -1
+	if cap > 0: top = minf(top, cap)
+	var but := minf(TENIR, top * 0.9)
+	if ms > 1000.0 / but and (gpu <= 0.0 or gpu > ms * 0.55):
+		_bien = 0; _lent += 1
+		if _lent < 2 or palier == PALIERS.size() - 1: return
+		var n := palier + 1; while n < PALIERS.size() - 1 and c * prix[n] / prix[palier] > 930.0 / but: n += 1      # tout de suite le bon palier, sans passer par les autres
+		if _monte_de == palier + 1: _echecs += 1; _ferme[palier] = minf(60.0 * _echecs * _echecs, 1200.0)      # on venait d'essayer plus beau
+		_monte_de = -1; _venu = palier; _venu_ms = c; _au_palier(n); return
+	_lent = 0
+	if palier == 0 or _ferme.get(palier - 1, 0.0) > 0.0 or c * prix[palier - 1] / prix[palier] > 800.0 / but or ms > 1000.0 / but: _bien = 0; return
+	_bien += 1
+	if _bien >= 6: _monte_de = palier; _venu = palier; _venu_ms = c; _au_palier(palier - 1)
+var _monte_de := -1
 
 ## images par seconde : synchro de l'écran, valeur choisie, ou aucune limite
 func limit(c: int) -> void:
 	cap = c; Engine.max_fps = maxi(0, c)
 	# niveaux légers : synchro souple. Avec la synchro stricte, un PC qui rate de peu les 60 images/s de l'écran peut tomber d'un coup à 30
-	DisplayServer.window_set_vsync_mode((DisplayServer.VSYNC_ADAPTIVE if level < 2 else DisplayServer.VSYNC_ENABLED) if c == 0 else DisplayServer.VSYNC_DISABLED if c < 0 else DisplayServer.VSYNC_MAILBOX)
+	DisplayServer.window_set_vsync_mode((DisplayServer.VSYNC_ADAPTIVE if level < 2 or palier > 0 else DisplayServer.VSYNC_ENABLED) if c == 0 else DisplayServer.VSYNC_DISABLED if c < 0 else DisplayServer.VSYNC_MAILBOX)
 
 ## description pour le test de fluidité
 func label() -> String:
 	var w := Vector2(get_window().size) * echelle(); var meth := RenderingServer.get_current_rendering_method()
 	var t := "Qualité %s · 3D en %d × %d (%d %%) · rendu %s" % [nom, roundi(w.x), roundi(w.y), roundi(echelle() * 100.0), {"forward_plus": "complet", "mobile": "simplifié"}.get(meth, meth)]
+	if level > 1 and souple: t += " · palier %d / %d" % [palier, PALIERS.size() - 1]
 	if secours > 0: t += " · décor allégé %d / %d" % [secours, SECOURS]
 	if petite != null and level == 0: t += "\nMontagne " + FACONS[facon] + (" · essai : native %.1f ms, contours natifs %.1f, agrandie %.1f" % couts if couts.size() == 3 else "")
 	return t
@@ -171,11 +223,12 @@ func label() -> String:
 ## Entre 42 et 57 images/s, deux paliers doux seulement, et seulement s'ils servent : un PC à 50 images/s passe près de 60 pour une image à peine moins nette.
 ## Un palier qui n'a pas tenu n'est retenté qu'une minute plus tard (cinq pour le décor) : pas de va-et-vient. Rien ne baisse quand c'est le processeur qui peine.
 func _process(dt: float) -> void:
+	if level > 1: _tiens(dt); return
 	if get_window().size != _size: _fit(); if _libre and _vue: _vue = false; couts = []; _peins(AGRANDIE)      # autre taille d'écran, autre prix
 	if contours != null and contours.prete and _rect.texture != contours.image: _rect.texture = contours.image
 	if _libre and not _vue and dt < 0.25 and not _coupe and essaie.is_valid() and essaie.call(): _essaie(); return
 	if _essai >= 0: _essai = -1; _peins(CONTOURS if vaut() else AGRANDIE)      # menu refermé avant la fin : on recommencera au prochain
-	if level > 1 or dt > 0.25 or (hold.is_valid() and hold.call()): _t = 0.0; _n = 0; _g = 0.0; return
+	if dt > 0.25 or (hold.is_valid() and hold.call()): _t = 0.0; _n = 0; _g = 0.0; return
 	for s in _shut: _shut[s] -= dt
 	_sourd -= dt
 	for f in _pres: _pres[f] -= dt

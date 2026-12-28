@@ -46,6 +46,7 @@ func _essai(g: String, h) -> Callable:
 	if g.begins_with("roc"):      # roc0 à roc7 : une finesse de rochers (Rocks._groupes), roc8 : ombres des massifs de près
 		var l: Array = m.rocks._ombres_pres if g == "roc8" else m.rocks._groupes[int(g.right(1))]; l = l.filter(func(x): return x.visible); for x in l: x.visible = false
 		return func(): for x in l: x.visible = true
+	if g.begins_with("palier"): m.aisance._au_palier(int(g.right(1)), false); return func(): m.aisance._au_palier(0, false)      # palier0 à palier4 : « Rester fluide », en Haute
 	if g == "natif":      # la remise des contours à l'écran (contours.glsl) ; « msaa » : les quatre places de contour par point
 		var c = m.aisance.get("contours"); if c == null: return func(): pass
 		c.enabled = false; return func(): c.enabled = true
@@ -115,6 +116,12 @@ func _initialize() -> void:
 		for q in ["left", "right", "tuck", "brake"]: Input.action_release(q)
 		print("COUT %-10s %6.1f ms  mini %.0f milieu %.0f  script %.2f (pire %.1f)  image %d k tri %d appels, ombres %d k tri %d appels  pos %s v %.0f chute %s" % [p[0], c, im[0], im[n / 2], tri[tri.size() / 2], tri[-1], r[0] / 1000, r[1], r[2] / 1000, r[3], Vector2(s.pos.x, s.pos.z).round(), s.speed() * 3.6, s.crash_t > 0.0])
 		if m.args.has("image"): root.get_texture().get_image().save_png("%s_%s.png" % [m.args.image, p[0]])
+		if m.args.has("paliers"):      # --paliers=/tmp/x : la même vue à chaque palier de « Rester fluide »
+			for k in Aisance.PALIERS.size():
+				m.aisance._au_palier(k, false)
+				for i in 3: await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("%s_%s_%d.png" % [m.args.paliers, p[0], k])
+			m.aisance._au_palier(0, false)
 		var pa := m.find_children("*", "GPUParticles3D", true, false); if ["repos", "fige", "anime", "vivant"].any(func(k): return m.args.has(k)): for g in pa: g.speed_scale = 0.0      # la neige en l'air s'arrête aussi, sinon elle s'accumule d'une mesure à l'autre
 		if m.args.has("repos"):      # vue figée, dix fois quatre images, le minimum : la mesure la plus fine pour comparer deux versions
 			var b := INF; for i in 12: await process_frame

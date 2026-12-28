@@ -142,6 +142,7 @@ func open(p: String, data := {}) -> void:
 			label("Image", 92, Color.WHITE, bold); _gap(14); first = _cycle("Qualité générale", Aisance.NAMES, "quality"); _gap(22)
 			var dit := func(b: Button, t: String): b.focus_entered.connect(func(): _note.text = t)
 			dit.call(first, "Règle tout d'un coup. Les lignes du dessous permettent ensuite de choisir une par une.")
+			dit.call(_cycle("Rester fluide", ["Non", "Oui"], "tenir"), "Moyenne et Haute : si le jeu passe sous 40 images par seconde, l'image devient un peu moins fine, juste ce qu'il faut.")
 			for d in Aisance.DETAILS: dit.call(_cycle(d[1], d[2], "d_" + d[0]), d[4])
 			_gap(14); _note = label("", 30, Color(1, 1, 1, 0.92)); _note.custom_minimum_size = Vector2(760, 96); dit.call(_ligne("Retour", 38, 46, 58, "back"), "")
 			for c in _box.get_children(): if c is Button and c.text != "Retour": c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; c.custom_minimum_size.x = 804
@@ -259,6 +260,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"cam": return clampi(int(opts.get("cam", 0)), 0, 2)
 			"souris": return clampi(int(opts.get("souris", 0)), 0, 3)
 			"mood": return Mood.ORDRE.find(int(opts.mood))
+			"tenir": return clampi(int(opts.get("tenir", 1)), 0, 1)
 			"montre": return clampi(int(opts.get("montre", 1)), 0, 1)
 			"jour": return clampi(int(opts.get("jour", 1)), 0, 1)
 			"wear": return clampi(int(opts.get("wear", 0)), 0, Monde.WEAR.size() - 1)
@@ -295,6 +297,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"cam": opts.cam = i
 			"souris": opts.souris = i
 			"mood": opts.mood = Mood.ORDRE[i]
+			"tenir": opts.tenir = i
 			"montre": opts.montre = i
 			"jour": opts.jour = i
 			"trees": opts.trees = i

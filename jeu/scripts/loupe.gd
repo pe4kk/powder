@@ -19,13 +19,16 @@ var _val := []               # par lieu : médiane de chaque étape
 var _tri := []
 var _coupes := []            # [nom, fonction(coupé), longue]
 var _garde := {}
+var _palier := 0             # palier de « Rester fluide » avant le test
 
 func start(main) -> void:
-	m = main; _coupes = _liste(); _val = [[], []]; _tri = [Vector2i.ZERO, Vector2i.ZERO]; on = true; _lieu = 0; _va()
+	m = main; _palier = m.aisance.palier; if _palier > 0: m.aisance._au_palier(0, false)      # on mesure l'image pleine
+	_coupes = _liste(); _val = [[], []]; _tri = [Vector2i.ZERO, Vector2i.ZERO]; on = true; _lieu = 0; _va()
 func stop() -> void:
 	if not on: return
 	if _k >= 0 and _k % 2 == 1: _coupes[_k / 2][1].call(false)
-	on = false
+	on = false; _rends()
+func _rends() -> void: if _palier > 0: m.aisance._au_palier(_palier, false)
 func label() -> String: return "Test détaillé  %d %% · %s        Échap : arrêter" % [roundi(100.0 * (_lieu + maxf(0.0, _k) / (_coupes.size() * 2.0 + 1.0)) / LIEUX.size()), LIEUX[_lieu][0]]
 func input() -> Dictionary: return {"steer": 0.0, "tuck": 0.0, "push": 0.0, "brake": 1.0, "jump": false, "flip": 0.0}
 
@@ -49,7 +52,7 @@ func _process(dt: float) -> void:
 	elif _k > _coupes.size() * 2:
 		_lieu += 1
 		if _lieu < LIEUX.size(): _va()
-		else: _lieu = LIEUX.size() - 1; on = false; finished.emit(report())
+		else: _lieu = LIEUX.size() - 1; on = false; _rends(); finished.emit(report())
 
 func report() -> String:
 	var b := []; for v in _val: var p: Array = range(0, v.size(), 2).map(func(i): return v[i]); p.sort(); b.append(p[p.size() / 2])

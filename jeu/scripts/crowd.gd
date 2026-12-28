@@ -8,6 +8,8 @@ const COUNT := 24
 # skieurs en même temps autour du joueur, au plus, par couleur de piste : du monde sur les vertes et bleues, peu sur les rouges, presque personne sur les noires
 const MOST := {"novice": 24, "easy": 24, "intermediate": 8, "advanced": 2, "expert": 2, "freeride": 2}
 const SURF := {2: 1, 7: 2, 11: 1, 15: 1, 22: 2}      # numéro du skieur -> 1 regular (pied gauche devant), 2 goofy
+var nuit := false            # la nuit, presque personne : NUIT skieurs autour de nous, et un tiers des gens à pied (demandé le 2026-12-28)
+const NUIT := 4
 var few := 1.0              # part de ce monde-là (qualité)
 var hf: HeightField
 var paths: Array[Path] = []
@@ -277,10 +279,10 @@ func _parti(w: One) -> void: w.path = -1; w.fresh = false; w.wait = _rng.randf_r
 
 func _respawn(w: One, me: Vector3) -> void:
 	_parti(w); var idx := w.i; var q0 := Vector2(me.x, me.z)
-	if few < 1.0:                                            # qualités légères : pas plus de monde en route qu'il n'en faut
+	if few < 1.0 or nuit:                                    # qualités légères et nuit : pas plus de monde en route qu'il n'en faut
 		var n := 0
 		for o in who: if o.path >= 0: n += 1
-		if n >= int(who.size() * few) + 3: return
+		if n >= (mini(NUIT, int(who.size() * few) + 3) if nuit else int(who.size() * few) + 3): return
 	var bon := func(k: int, s: float) -> bool:      # ni trop près, ni sous ses yeux (très loin, un fondu suffit)
 		var q := _pt(paths[k], s); var d := q.distance_to(q0)
 		if d > 450.0 or d < (25.0 if _coupe else 60.0) or (quiet and paths[k].name == "Cachette"): return false
@@ -347,7 +349,18 @@ func update(dt: float, me: Vector3) -> void:
 		if off and full > 0.0 and w.path >= 0 and not w.fresh and w.pos.distance_squared_to(was) < 4.0 and w.n.position.distance_squared_to(at) < 1.0:
 			w.glide = (w.n.position + w.pos - was - at) / full; w.n.position = at
 		else: w.glide = Vector3.ZERO
-	passants.few = few; passants.update(dt, me, _coupe); _jette(me)
+	if nuit: _rentrent(dt)
+	passants.few = few * (0.35 if nuit else 1.0); passants.update(dt, me, _coupe); _jette(me)
+
+## la nuit vient de tomber : ceux qui sont en trop rentrent, un par un, quand personne ne les regarde
+var _rentre := 0.0
+func _rentrent(dt: float) -> void:
+	_rentre -= dt
+	if _rentre > 0.0 and not _coupe: return
+	_rentre = 0.25; var la := who.filter(func(w): return w.path >= 0); var trop := la.size() - NUIT
+	for w: One in la:
+		if trop <= 0: return
+		if _coupe or not vu(w.pos): _parti(w); trop -= 1
 
 ## petite gerbe sous la carre du snowboardeur le plus proche, à moins de 45 m : un seul lanceur pour tous, donné par main.gd ; aucun dans les qualités légères
 var gerbe: GPUParticles3D
