@@ -36,7 +36,7 @@ func _initialize() -> void:
 	while Time.get_ticks_msec() < fin:
 		var g: String = L.pick_random(); fil.append(g); gestes += 1
 		match g:
-			"qualité": m.menu.opts.quality = randi_range(-1, 2); fil[-1] = "qualité %d" % m.menu.opts.quality; m._apply_options()
+			"qualité": m.menu.opts.quality = randi_range(-1, 3); fil[-1] = "qualité %d" % m.menu.opts.quality; m._apply_options()
 			"rejeu":
 				await touche("revoir")
 				if m.rejeu.on():
@@ -44,7 +44,7 @@ func _initialize() -> void:
 					match x:
 						"menu": m.menu.open("pause"); await images(3); ok(not m.rejeu.on(), "menu ouvert, rejeu encore là"); m.menu.close()
 						"plan": await touche("map"); if m.map_view.visible: await touche("map")
-						"qualité": m.menu.opts.quality = randi_range(-1, 2); m._apply_options(); await images(3); m.rejeu.sort()
+						"qualité": m.menu.opts.quality = randi_range(-1, 3); m._apply_options(); await images(3); m.rejeu.sort()
 						"ambiance": m.menu.opts.mood = randi() % Mood.NAMES.size(); m._apply_options(); await images(3); m.rejeu.sort()
 						"caméra": await touche("camera"); await images(10); juge(); await touche("jump"); await images(10); m.rejeu.sort()
 						"fin": m.rejeu.t = m.rejeu.fin - 0.05; await images(12); ok(not m.rejeu.on(), "le rejeu ne finit pas"); if m.rejeu.on(): m.rejeu.sort()
@@ -67,7 +67,7 @@ func _initialize() -> void:
 				m.menu.opts.mood = randi() % Mood.NAMES.size(); m._apply_options(); m.spect.entre()
 				if m.spect.on():
 					await images(20); juge(); for q in ["revoir", "camera", "lift", "camera", "replace"]: await touche(q); await images(5); fil.append("en spectateur : " + q); juge()
-					m.menu.opts.quality = randi_range(-1, 2); m._apply_options(); await images(5); juge(); await touche(["quit", "map", "reset", "spectateur"].pick_random()); await images(2); if m.map_view.visible: await touche("map")
+					m.menu.opts.quality = randi_range(-1, 3); m._apply_options(); await images(5); juge(); await touche(["quit", "map", "reset", "spectateur"].pick_random()); await images(2); if m.map_view.visible: await touche("map")
 					ok(not m.spect.on(), "spectateur pas quitté"); if m.spect.on(): m.spect.sort()
 			"retrouve": s._lache(); s.place(ls.pos.x + 2.0, ls.pos.z + 2.0, ls.yaw); m._snap_view()
 			"remplace": await touche("replace")

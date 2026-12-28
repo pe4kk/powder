@@ -1,0 +1,26 @@
+extends SceneTree
+# ultra.gd : passer de Haute à Ultra et revenir, à chaque lumière : Haute doit se retrouver exactement, et répéter Ultra ne doit rien accumuler
+var m; var mal := 0
+func dit(ok: bool, t: String) -> void:
+	if not ok: mal += 1
+	print("ULTRA %s  %s" % ["ok    " if ok else "DÉFAUT", t])
+func photo() -> Dictionary:
+	var e: Environment = m.env; var o := {}; var n: ShaderMaterial = m.cloud.draw_pass_1.surface_get_material(0)
+	for k in ["ambient_light_energy", "ambient_light_color", "adjustment_contrast", "adjustment_saturation"]: o[k] = e.get(k)
+	for k in ["light_energy", "light_angular_distance", "shadow_blur", "directional_shadow_max_distance", "directional_shadow_split_1"]: o[k] = m.sun.get(k)
+	for k in ["zenith", "middle"]: o[k] = m.sky_mat.get_shader_parameter(k)
+	for q in [["ultra", 0.0], ["ombre_claire", Vector3.ONE]]: for t in [m.terrain.material, m.terrain.vive]: var v = t.get_shader_parameter(q[0]); o[q[0] + str(t == m.terrain.vive)] = v if v != null else q[1]
+	var b = n.get_shader_parameter("blanc"); o.blanc = b if b != null else 0.0; o.amount = m.cloud.amount; o.belles = m.forest._belles.is_empty(); o.expo = snappedf(e.tonemap_exposure, 0.0001); o.panache = m._panache; return o
+func ecart(a: Dictionary, b: Dictionary) -> Array: return a.keys().filter(func(k): return not (is_equal_approx(a[k], b[k]) if a[k] is float else a[k] == b[k])).map(func(k): return "%s : %s puis %s" % [k, a[k], b[k]])
+func regle(q: int) -> void:
+	m.menu.opts.quality = q; m._apply_options(); for i in 4: await process_frame
+func _initialize() -> void:
+	Relais.coupe = true; m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.opts.jour = 0
+	print("rendu : ", RenderingServer.get_current_rendering_method())
+	for l in Mood.ORDRE:
+		m.menu.opts.mood = l; await regle(2); var h := photo(); await regle(3); var u := photo(); dit(u.ultrafalse == 1.0 and not u.belles, "%s : Ultra allumée" % Mood.NAMES[l])
+		m._apply_options(); for i in 4: await process_frame
+		var u2 := photo(); for k in ["expo", "ombre_clairefalse", "ombre_clairetrue"]: u.erase(k)      # l'œil s'habitue peu à peu
+		dit(ecart(u, u2).is_empty(), "%s : Ultra deux fois %s" % [Mood.NAMES[l], ecart(u, u2)])
+		await regle(2); var h2 := photo(); dit(ecart(h, h2).is_empty(), "%s : retour en Haute %s" % [Mood.NAMES[l], ecart(h, h2)])
+	print("ULTRA bilan : %d défauts" % mal); quit()

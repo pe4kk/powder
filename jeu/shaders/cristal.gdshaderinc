@@ -56,7 +56,7 @@ vec2 cr_brasse(vec2 p, float px, float b, vec3 soleil, inout float creux, out fl
 	vec2 vers = soleil.xz / max(length(soleil.xz), 0.05); float monte = soleil.y / max(length(soleil.xz), 0.05);
 	for (int i = 0; i < 3; i++) { float l = 0.07 + 0.13 * float(i * i); ombre = max(ombre, smoothstep(0.0, 0.02 + 0.05 * l, cr_haut(q + vers * l, px) - h - l * monte)); }
 	ombre *= v * smoothstep(0.35, 0.85, b);
-	v = b * (1.0 - smoothstep(0.008, 0.06, px)); if (v > 0.01) { vec3 c = cr_g(q / 0.095 + s * 0.3); s += c.yz * 0.20 * v; }      // miettes
+	v = b * (1.0 - smoothstep(0.010, 0.09, px)); if (v > 0.01) { vec3 c = cr_g(q / 0.105 + s * 0.3), g = cr_g(q / 0.043 + 9.0); s += c.yz * (0.24 + 0.30 * smoothstep(-0.1, 0.3, c.x)) * v + g.yz * 0.26 * v * (1.0 - smoothstep(0.006, 0.035, px)); creux -= (c.x * 0.30 + g.x * 0.14) * v; }      // miettes et grain : sans eux, un papier froissé
 	creux = clamp(creux, 0.0, 1.0); return s;
 }
 // pente p, vue du soleil : le relief fin ne creuse pas d'ombre franche dans une neige que le soleil frôle déjà (sinon, des taches bleues sans volume). nl : éclairement sans ce relief ; px : taille d'un pixel au sol. De loin en vue rasante, les creux restent pâles : ils ne bleuissent qu'en arrivant dessus, peu à peu
