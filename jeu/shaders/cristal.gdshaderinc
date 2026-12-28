@@ -35,6 +35,19 @@ vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
 	v = 1.0 - smoothstep(0.003, 0.012, px); if (v > 0.01) s += (cr_g(p * 41.0).yz * 0.16 + cr_g(p * 23.0 + 5.0).yz * 0.10) * v;      // grain
 	creux = clamp(creux, 0.0, 1.0); return s + k * CR_V;
 }
+// Neige brassée (Ultra) : là où des gens sont passés, paquets aux bords francs, creux et vieilles traces croisées. b : 0 vierge, 1 labourée ; sens : la pente
+float cr_bosse(float x) { float t = clamp((x + 0.16) / 0.34, 0.0, 1.0); return t * (1.0 - t) * 4.0; }      // un bord : la pente se concentre là
+vec2 cr_brasse(vec2 p, float px, float b, inout float creux) {      // orientations fixes : suivre la pente locale faisait vibrer le dessin
+	vec3 t = cr_g(p / 5.0 + 90.0), m = cr_g(p / 13.0 + 71.0); b *= smoothstep(-0.60, 0.05, m.x + b * 0.5); vec2 q = p + t.yz * 0.45, s = vec2(0.0);
+	float v = b * (1.0 - smoothstep(0.12, 1.2, px)); if (v < 0.01) return s;
+	vec2 e = vec2(0.17, 0.62); vec3 a = cr_g(CR_V * q * e + 12.0), d = cr_g((q * CR_V).yx * e + 57.0);      // vieux passages qui se croisent : sillons
+	float ra = 1.0 - smoothstep(0.0, 0.22, abs(a.x)), rd = 1.0 - smoothstep(0.0, 0.22, abs(d.x)); vec2 ga = (a.yz * e * sign(a.x)) * CR_V, gd = (d.yz * e * sign(d.x)).yx; gd = CR_V * gd;
+	s += (ga * ra * (1.0 - ra) * 4.0 + gd * rd * (1.0 - rd) * 4.0) * 0.62 * v; creux += (max(ra, rd) * 0.55 - 0.15) * v;
+	vec3 c = cr_g(q / 1.5 + 33.0); s += c.yz * cr_bosse(c.x) * 0.62 * v; creux -= (smoothstep(-0.16, 0.18, c.x) * 0.42 - 0.20) * v;
+	v = b * (1.0 - smoothstep(0.05, 0.45, px)); if (v > 0.01) { c = cr_g(q / 0.58 + s * 0.6 + 7.0); s += c.yz * cr_bosse(c.x + 0.05) * 0.56 * v; creux -= (smoothstep(-0.16, 0.18, c.x) * 0.34 - 0.16) * v; }
+	v = b * (1.0 - smoothstep(0.015, 0.14, px)); if (v > 0.01) { c = cr_g(q / 0.21 + s * 0.6); s += c.yz * cr_bosse(c.x) * 0.36 * v; creux -= c.x * 0.20 * v; }
+	creux = clamp(creux, 0.0, 1.0); return s;
+}
 // pente p, vue du soleil : le relief fin ne creuse pas d'ombre franche dans une neige que le soleil frôle déjà (sinon, des taches bleues sans volume). nl : éclairement sans ce relief ; px : taille d'un pixel au sol. De loin en vue rasante, les creux restent pâles : ils ne bleuissent qu'en arrivant dessus, peu à peu
 vec2 cr_rase(vec2 p, float nl, vec3 soleil, float px) {
 	float c = length(soleil.xz), e = dot(p, soleil.xz) / c, l = max(nl, 0.06) * mix(0.24, 0.48, smoothstep(0.10, 0.42, nl)) * mix(1.0, 0.30, smoothstep(0.10, 0.42, px)) * (e > 0.0 ? 1.0 : 1.6) / c, d = max(abs(e) - l, 0.0); return p - soleil.xz / c * sign(e) * d * d / (l + d);      // des deux côtés : ni ombre franche, ni pastille claire

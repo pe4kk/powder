@@ -24,6 +24,8 @@ uniform sampler2D groom : filter_linear, repeat_disable;              // R dista
 #ifndef LEGER
 // neige des pistes vue de près (tools/make_piste.py) : deux images qui se répètent, posées selon le sens de la descente, et ce qui se passe à chaque endroit du domaine
 uniform sampler2D piste_amas : filter_linear_mipmap_anisotropic, repeat_enable;        // 26 m : neige brassée en petits tas. RG pente, B épaisseur
+uniform float ultra = 0.0;      // qualité Ultra
+uniform sampler2D brasse : filter_linear, repeat_disable;      // où des gens sont passés dans la poudreuse (tools/make_brasse.py)
 uniform sampler2D piste_etat : filter_linear, repeat_disable;                          // RG sens de la descente, B fréquentation, A piétiné
 varying vec2 v_sens;
 varying vec2 v_usage;      // tirage, neige brassée
@@ -427,7 +429,11 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - p);
 	if (neige_fine > 0.5 && !tout_loin) {
 		vec3 nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
-		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE * finesse) / max(abs(dot(n0, v)), 0.12); vec2 pe = cr_rase(cr_relief(p.xz, px, piste, v_ondes, creux), dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
+		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE * finesse) / max(abs(dot(n0, v)), 0.12); vec2 rf = cr_relief(p.xz, px, piste, v_ondes, creux);
+		if (ultra > 0.5 && in_core && piste < 0.99) {      // brassée là où des gens sont passés, plus lisse que d'ordinaire là où personne n'est allé
+			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); rf *= mix(1.0, mix(0.55, 0.8, br), 1.0 - piste); creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += cr_brasse(p.xz, px, br, creux);
+		}
+		vec2 pe = cr_rase(rf, dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
 		nw = normalize(nb - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
 		if (mog > 0.0) alb *= mix(vec3(1.0), vec3(0.80, 0.88, 0.98), bshade * mog);
 		// à l'ombre, la lumière du ciel est la même partout : c'est la teinte seule qui montre le relief, d'où un modelé plus appuyé ; la pente générale compte peu, sinon elle écrase le détail
