@@ -26,3 +26,7 @@ Restes vus à l'image : bord net de la neige au pied du tronc sur la pente ; pla
 **Vraies photos de ski** (demandé le 2026-12-28 : « cherche des images au ski, pas juste dans la neige ») : Open Images (classe « Ski », `/m/071p9`), listes sur `storage.googleapis.com/openimages/v5/`, images sur `open-images-dataset.s3.amazonaws.com/validation|test/ID.jpg`. Jamais dans le dépôt.
 Mesures sur ces photos (0 à 255) : poudreuse au soleil 206/210/215 à 230/237/241 ; ombre à côté du soleil 158/174/193 à 181/198/216 ; **tout à l'ombre 180/204/248 à 200/215/244**, très clair et bleu. Le jeu en Haute, à l'ombre : 98/118/152.
 Règle de l'utilisateur : la clarté dépend de l'ombre ou du soleil. `_habitue` (main.gd) regarde donc la part de neige à l'ombre devant la caméra (montagne et arbres).
+
+**Poudreuse** (sa règle : brassée si des gens sont passés, lisse sinon) : `sol` = `data/brasse.png` (`tools/make_brasse.py data`) et `cr_brasse` ; environ 10 % du hors-piste brassé, 85 % vierge. **Gerbe** : `gerbe` = nuage plus blanc et plus plein (`blanc`), présent aussi tout droit (`_panache`).
+Essai complet : `--ultra=ombres,arbres,teinte,oeil,sol,gerbe`. Vues qui servent : brassée `-1376,1928,-1.49`, virage `-780,2920,-2.16`, forêt vierge `154,-1345,0`.
+Reste : la gerbe un peu rugueuse, à adoucir ; tout droit en forêt elle se voit à peine ; pied des troncs ; ombres anguleuses ; neige du pantalon ; nuit ; paquets qui tombent ; rochers.

@@ -544,7 +544,9 @@ func _ultra(quoi: String) -> void:
 	for q in [terrain.material, terrain.vive]:
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0)
 		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png"))
-	_panache = 1.0 if "gerbe" in u else 0.0; cloud.amount = 280 if "gerbe" in u else 150
+	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 260 if "gerbe" in u else 150
+	if cloud.amount != nb: cloud.amount = nb      # même valeur ou non, le moteur relance le nuage à zéro
+	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("blanc", _panache)
 	_oeil_de = env.tonemap_exposure if "oeil" in u and not Mood.M[_mood()].has("nuit") else 0.0; _oeil_t = 0.0
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
@@ -1396,7 +1398,7 @@ func _powder_fx(on: bool, ob: Basis, out: float) -> void:
 	plume.amount_ratio = clampf(e * (0.22 + 0.78 * turn), 0.05, 1.0) * _fournies; cloud.amount_ratio = clampf(e * (0.22 + 0.33 * _panache + (0.78 - 0.33 * _panache) * turn), 0.1, 1.0) * _fournies
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("clear_sky", _clear)
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("rider", v_pos + Vector3(0, 0.95, 0))
-	_thick = lerpf(_thick, lerpf(0.4 + 0.6 * _panache, 1.45, smoothstep(0.1, 0.7, turn)), 0.08); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("thick", _thick)
+	_thick = lerpf(_thick, lerpf(0.4 + 0.7 * _panache, 1.45 + 0.9 * _panache, smoothstep(0.1, 0.7, turn)), 0.08); (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("thick", _thick)
 	var haut := turn * smoothstep(8.0, 20.0, sp) * float(_q.effets > 0)      # un grand virage lancé lève un mur de neige qui accompagne le skieur, un petit virage une simple volute
 	var o := v_pos - ob.x * out * 0.30 + Vector3(0, 0.10, 0)
 	plume.global_transform = Transform3D(ob, o + ob.z * 0.25); cloud.global_transform = Transform3D(ob, o - ob.z * (0.7 - 0.45 * haut + 1.6 * (1.0 - turn)) + Vector3(0, 0.25, 0))
