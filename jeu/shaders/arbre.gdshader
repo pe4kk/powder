@@ -1,5 +1,5 @@
 // Arbres réalistes de près (qualité Haute) : branches scannées sur cartes pliées, neige en coussins posés dessus (tools/make_arbres.py).
-// COLOR.a : 0 écorce, 0,5 mélèze, 0,8 coussin de neige (seulement de près ; 0,72 au bord de sa maille), 1 aiguilles.
+// COLOR.a : 0,3 paquet de neige (Ultra), 0 écorce, 0,5 mélèze, 0,8 coussin de neige (seulement de près ; 0,72 au bord de sa maille), 1 aiguilles.
 // Relève des niveaux, comme sapin.gdshader : branche par branche entre « près », « moyen » et « tuile » (r_in, r_out), étalée sur 10 m ; arbre par arbre, en fondu, vers les images de loin (r_loin).
 // Variantes choisies par Arbres.matieres : PRES (aiguilles en relief), FONDU (s'efface entre l'œil et le skieur), RELAIS (niveau « tuile »), SEUL (aucun arbre détaillé à côté).
 shader_type spatial;
@@ -58,7 +58,7 @@ void vertex() {
 	if (v_h >= v_show.x || v_h < v_show.y) VERTEX = vec3(0.0);
 #endif
 #ifdef PRES
-	if (IN_SHADOW_PASS && abs(COLOR.a - 0.76) < 0.1) VERTEX = vec3(0.0);      // coussin de neige : sa branche fait déjà l'ombre
+	if (IN_SHADOW_PASS && (abs(COLOR.a - 0.76) < 0.1 || abs(COLOR.a - 0.30) < 0.02)) VERTEX = vec3(0.0);      // coussin de neige : sa branche fait déjà l'ombre
 #endif
 #ifdef RELAIS
 	v_loin = arbre_relais(d, r_loin, t); if (v_loin >= 1.0) VERTEX = vec3(0.0);
@@ -76,6 +76,12 @@ void fragment() {
 	if (v_loin > arbre_grain(FRAGCOORD.xy)) discard;
 #endif
 	vec3 n = normalize(v_n), c, c0 = vec3(0.0); float s = 0.0, occ = COLOR.r, dessous = 0.0, creux = 1.0;
+#ifdef PRES
+	if (abs(COLOR.a - 0.30) < 0.02) {      // Ultra : paquet rond, posé sur les aiguilles
+		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float p1 = 1.0 - smoothstep(8.0, 22.0, -VERTEX.z), p2 = 1.0 - smoothstep(3.0, 9.0, -VERTEX.z); vec3 b1 = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 7.0), b2 = air_noise_d((w.xz + w.y * vec2(0.5, 0.7)) * 34.0);
+		n = normalize(n - vec3(b1.y, 0.0, b1.z) * 0.30 * p1 - vec3(b2.y, 0.0, b2.z) * 0.16 * p2); c = vec3(1.0); s = 1.0; creux = mix(0.60, 1.0, smoothstep(-0.35, 0.75, n.y)) * mix(0.90, 1.0, b1.x); ALPHA = 1.0;
+	} else
+#endif
 	if (COLOR.a > 0.25) {
 		vec3 g = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); float face = dot(g, VIEW); g *= sign(face); dessous = step(dot(g, (VIEW_MATRIX * vec4(n, 0.0)).xyz), -0.08) * step(0.001, COLOR.g) * (1.0 - v_pin) * 0.15;      // branche vue par-dessous : la neige est de l'autre côté, mais on la devine entre les aiguilles ; cachée tout à fait, le haut des sapins devenait noir
 		bool cou = abs(COLOR.a - 0.8) < 0.1; vec4 t = cou ? vec4(0.0, 0.0, 0.0, 1.0) : texture(t_col, UV); vec3 nei = COLOR.g < 0.001 ? vec3(0.0) : v_pin > 0.5 ? vec3(texture(t_nor, UV).b, 0.5, 0.5) : texture(t_nei, UV).arg;      // chaque triangle ne lit que ce qui lui sert

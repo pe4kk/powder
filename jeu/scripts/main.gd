@@ -522,6 +522,8 @@ func _ultra(quoi: String) -> void:
 	if "air" in u:
 		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.0035; env.volumetric_fog_albedo = Color(0.93, 0.96, 1.0); env.volumetric_fog_anisotropy = 0.72; env.volumetric_fog_length = 160.0; env.volumetric_fog_detail_spread = 2.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_sky_affect = 0.0; env.volumetric_fog_gi_inject = 0.0
 		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
+	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0]); forest.ultra(true)
+	if "teinte" in u: env.ambient_light_energy *= 1.28; env.ambient_light_color = env.ambient_light_color.lerp(Color(0.92, 0.90, 0.90), 0.45)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:

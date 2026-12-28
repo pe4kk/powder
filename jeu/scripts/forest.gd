@@ -531,6 +531,16 @@ func build(base: Material, meshes: Array) -> void:
 		var t: Dictionary = _tiles[k]; t.far = big[Vector3i(k.x >> 1, k.y >> 1, 1)]; t.back = big[Vector3i(k.x >> 2, k.y >> 2, 2)]
 		t.mi = _far_group(t.a, t.b, 0, SHOW0, 560.0 + SIDE); RenderingServer.instance_set_visibility_parent(t.mi.get_instance(), t.far.get_instance())
 
+## qualité Ultra : les épicéas proches portent leur neige en paquets ronds
+var _belles := []
+func ultra(on: bool) -> void:
+	if not vrai or on == not _belles.is_empty(): return
+	if on: _belles = _arbres.slice(12, 14); var u := Arbres.ultra(); for i in u.size(): _arbres[12 + i] = u[i]
+	else:
+		for i in 2: _arbres[12 + i] = _belles[i]
+		_belles = []
+	restyle(_famille)
+
 const BACK := 1400.0                # début du niveau « fond »
 const W_NEAR := Vector4(0.68, 0.74, 1.00, 0.60)      # largeur du niveau « loin » à 200 m, là où il relève la « tuile », plus ajourée
 const SIDE := 100.0                 # écart entre le centre d'un carré de 128 m et celui du carré de 256 m qui le remplace, avec de la marge

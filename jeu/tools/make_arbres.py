@@ -204,6 +204,27 @@ def coussin(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h,ss,cols=(-1,-.5,0,.5,1),mini=.38)
             u=.5+.5*v*ev; sm=max(.01,sn-.26*max(0,abs(v)-.5)*2-(.20 if i==0 else .12 if i==len(ss)-1 else 0)); b=bombe(cel,u,.994-.985*s,sm); haut=max(haut,b); p=F(s)+sd*w*v*ev*math.cos(plie)*.98-UP*w*ev*abs(v)**1.45*math.sin(plie)*(.55+.45*s)+UP*(T*max(b,0)+.028); nn=UP+dh*.22+sd*v*.40; row.append((p,((cx+u)/4,(cy+.994-.985*s)/2),nn/np.linalg.norm(nn),(min(1,ao0+(1-ao0)*s**.6),sm,h,.8 if 0<i<len(ss)-1 and abs(v)<1 else BORD)))
         G.append(row)
     if haut>mini: M.grille(G,cel)      # presque pas de neige : pas de nappe
+PAQUET=.30      # matière d'un paquet de neige (qualité Ultra) : voir arbre.gdshader
+ULTRA=False
+def paquets(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h):
+    """Ultra : la neige en paquets ronds et séparés, posés là où l'image de la branche en montre, comme sur les vraies branches ; du vert reste entre eux"""
+    r=random.Random(int(h*1e9)+int(L*1e4)); dh=np.array([math.cos(a),math.sin(a),0]); sd=np.array([-math.sin(a),math.cos(a),0]); env=E[cel]; q=NEIGES[cel]; F=lambda s:o+dh*L*s*math.cos(e0)*(1-.12*s*d)+UP*L*(math.sin(e0)*s-d*s*s+.42*d*s**3.4)
+    pas=max(.24,L*.13); n=max(2,round(L*.95/pas)); K=7
+    for i in range(n):
+        s=min(1,.10+.90*(i+r.uniform(.15,.85))/n); ev=env[int(s*32)]; lar=w*ev; m=max(1,round(1.7*lar/pas))
+        for j in range(m):
+            v=0 if m==1 else -1+2*(j+r.uniform(.2,.8))/m; v+=r.uniform(-.12,.12); u=.5+.5*max(-1,min(1,v))*ev
+            e=q[min(511,max(0,int((.994-.985*s)*512))),min(511,max(0,int(u*512)))]-SEUIL(max(.01,sn-.10*abs(v)-(.15 if s<.2 else 0)))
+            if e<-.02 or r.random()<.12: continue
+            k=min(1,.55+e*1.5)*r.uniform(.75,1.25); lo,la,ep=pas*.78*k*r.uniform(.9,1.35),pas*.62*k,pas*.52*k*(.7+.5*sn); c=F(s)+sd*w*v*ev*math.cos(plie)*.95-UP*w*ev*abs(v)**1.3*math.sin(plie)*(.55+.45*s)+UP*.02
+            t1=F(min(1.02,s+.04))-F(s-.04); t1/=np.linalg.norm(t1); t2=sd*math.cos(plie*abs(v))-UP*math.sin(plie)*v*.8; t2/=np.linalg.norm(t2); nn=np.cross(t1,t2); nn=nn if nn[2]>0 else -nn; nn=nn*.6+UP*.5; nn/=np.linalg.norm(nn); b=len(M.P); g=r.uniform(0,6.28); oc=min(1,ao0+(1-ao0)*s**.6)
+            for hh,rr,z in ((-.35,.80,-.25),(.28,1.0,.25),(.80,.66,.80)):
+                for x in range(K):
+                    f=g+(x+(.5 if hh>0 and hh<.5 else 0))*2*math.pi/K; q2=rr*r.uniform(.84,1.14); dd=t1*math.cos(f)*q2*lo+t2*math.sin(f)*q2*la; N=dd/max(np.linalg.norm(dd),1e-4)*math.sqrt(max(0,1-z*z))+nn*z; M.P.append(c+dd+nn*hh*ep*r.uniform(.9,1.1)-UP*.05*q2*q2*lo); M.N.append(N/np.linalg.norm(N)); M.U.append((0,0)); M.C.append((oc*(.62 if hh<0 else 1),sn,h,PAQUET))
+            M.P.append(c+nn*ep*1.02); M.N.append(nn); M.U.append((0,0)); M.C.append((oc,sn,h,PAQUET))
+            for y in range(2):
+                for x in range(K): A,B=b+y*K+x,b+y*K+(x+1)%K; C,D=A+K,B+K; M.I+=[A,B,D,A,D,C]
+            for x in range(K): M.I+=[b+2*K+x,b+2*K+(x+1)%K,b+3*K]
 def morts(M,E,axe,seed,niv,z0,z1,n,l):
     """branches mortes, nues, au bas des troncs"""
     r=random.Random(seed+77)
@@ -216,12 +237,13 @@ def sapin(E,niv,seed,large,par,etages,bas,tombe,neige):
         for i in range(k):
             r=random.Random(seed*100000+w*100+i); a=rot+2*math.pi*(i+r.uniform(-.22,.22))/k; z=H*(bas+(.955-bas)*f**.92); R=large*(1-f)**.80*(1-.18*max(0,1-f/.10))+.30; L=R*r.uniform(.74,1.16); e=-.10+.75*f**1.3+r.uniform(-.09,.09); d=tombe*(1-f*.55)*r.uniform(.75,1.3); o=axe(z+r.uniform(-.24,.24)); la=L*(.56+.12*f)*r.uniform(.9,1.15); cel=r.choice(('s1','s2','s3','s3')); sn=max(0,min(1,neige+r.uniform(-.30,.30))); plie=.80+r.uniform(-.15,.20); h=r.random(); ha=min(1.1,.12+L*.42)*r.uniform(.8,1.1); ro=r.uniform(-.35,.35); g=1.28 if niv==TUILE else 1
             if niv==OMBRE and w%2 or niv==TUILE and (i+w)%2: continue      # de loin, une branche sur deux, plus large, à tous les étages : sinon le tronc se voit entre deux plateaux
-            if niv==PRES: coussin(M,E,cel,o,a,L,la,e,d,plie,.20,sn,h,(.03,.27,.52,.77,1) if f<.6 else (.03,.45,1))
+            if niv==PRES and ULTRA: paquets(M,E,cel,o,a,L,la,e,d,plie,.20,sn,h)
+            elif niv==PRES: coussin(M,E,cel,o,a,L,la,e,d,plie,.20,sn,h,(.03,.27,.52,.77,1) if f<.6 else (.03,.45,1))
             carte(M,E,niv,cel,o,a,L*(1.04 if niv==TUILE else 1),la*g,e,d,plie,.20,sn,h,1,(4,2,1,1)[niv])
             if f<.95 and (niv<TUILE or (i//2+w)%2==0): carte(M,E,niv,'rid',o-UP*.05,a+.03,L*.92,ha*g,e,d,0,.14,0,h,1,(3,1,1,1)[niv],True,ro)
             if niv==PRES and f<.95:
                 for q in (-1,1) if sn<.62 else ((-1)**(w+i),):      # deux branches filles : le volume, vu de côté ; une seule sous une branche très chargée, qui les cache
-                    s=r.uniform(.22,.46); oo=o+np.array([math.cos(a),math.sin(a),0])*L*s*math.cos(e)*(1-.12*s*d)+UP*L*(math.sin(e)*s-d*s*s-.015); l2=L*(1-s)*r.uniform(.72,.98); c2=r.choice(('s1','s2')); a2=a+q*r.uniform(.42,.75); e2=e-.55*d*s-r.uniform(.0,.18); n2=max(0,sn+r.uniform(-.25,.15)); coussin(M,E,c2,oo,a2,l2,l2*.62,e2,d*.8,.75,.40,n2,h,(.04,.5,1),(-1,0,1) if f>.45 else (-1,-.4,.4,1),.70); carte(M,E,niv,c2,oo,a2,l2,l2*.62,e2,d*.8,.75,.40,n2,h,1,2)
+                    s=r.uniform(.22,.46); oo=o+np.array([math.cos(a),math.sin(a),0])*L*s*math.cos(e)*(1-.12*s*d)+UP*L*(math.sin(e)*s-d*s*s-.015); l2=L*(1-s)*r.uniform(.72,.98); c2=r.choice(('s1','s2')); a2=a+q*r.uniform(.42,.75); e2=e-.55*d*s-r.uniform(.0,.18); n2=max(0,sn+r.uniform(-.25,.15)); paquets(M,E,c2,oo,a2,l2,l2*.62,e2,d*.8,.75,.40,n2,(h+.37*q)%1) if ULTRA else coussin(M,E,c2,oo,a2,l2,l2*.62,e2,d*.8,.75,.40,n2,h,(.04,.5,1),(-1,0,1) if f>.45 else (-1,-.4,.4,1),.70); carte(M,E,niv,c2,oo,a2,l2,l2*.62,e2,d*.8,.75,.40,n2,h,1,2)
     for i in range((4,3,2,2)[niv]): carte(M,E,niv,'s2',axe(H*.93),i*6.2832/(4,3,2,2)[niv]+.4,.60,.26,.85,.10,.5,.7,neige*.8,.5,1,1)
     for i in range((2,2,1,1)[niv]): carte(M,E,niv,'rid',axe(H*.945),.3+1.6*i,.75,.17,1.50,0,.2,.8,0,.5,1,1)
     return M
@@ -272,10 +294,11 @@ def nu(E,niv,seed,large,neige):
             if niv<TUILE or (i//2+w)%2==0: carte(M,E,niv,'m2',o,a+.04,L*.96,L*.34*g,e,d,0,.6,0,h,.5,(3,1,1,1)[niv],True,r.uniform(-.4,.4))
     morts(M,E,axe,seed,niv,.8,1.9,4,1.0); return M
 def modeles():
-    global NEIGES; NEIGES=neiges(); E=contours(); out=open(J+'/data/arbres.bin','wb')
+    global NEIGES; NEIGES=neiges(); E=contours(); out=open(J+('/data/arbres_ultra.bin' if ULTRA else '/data/arbres.bin'),'wb')
     for nom,f in (('épicéa',lambda n:sapin(E,n,3,2.75,6,27,.045,.50,.60)),('épicéa chargé',lambda n:sapin(E,n,11,2.45,6,28,.03,.62,.86)),('pin cembro',lambda n:pin(E,n,7,2.75,.55)),('mélèze',lambda n:nu(E,n,9,2.9,.42))):
         t=[]
-        for n in range(4):
+        if ULTRA and nom[0]!='é': continue
+        for n in range(1 if ULTRA else 4):
             M=f(n); P,N,U,C=(np.array(q,np.float32) for q in (M.P,M.N,M.U,M.C)); s=1/(H*.58); P=np.stack([P[:,0]*s,P[:,2]/H,-P[:,1]*s],1); N=np.stack([N[:,0],N[:,2],-N[:,1]],1); I=np.array(M.I,np.int32); t.append(f'{NOMS[n]} {len(I)//3}'); assert P[:,1].max()<1.08 and np.abs(P[:,[0,2]]).max()<.56,(nom,n,P.max(0),np.abs(P).max(0))
             out.write(np.array([len(P),len(I)],np.int32).tobytes()); [out.write(np.ascontiguousarray(q).tobytes()) for q in (P,N,U,C,I)]
         print(nom,': triangles',', '.join(t))
@@ -294,3 +317,4 @@ if __name__=='__main__':
     if 'loin' in sys.argv: loin()
     if 'textures' in sys.argv or 'neige' in sys.argv: textures()
     if 'modeles' in sys.argv: modeles()
+    if 'ultra' in sys.argv: ULTRA=True; modeles()      # data/arbres_ultra.bin : épicéas vus de près, neige en paquets (qualité Ultra)
