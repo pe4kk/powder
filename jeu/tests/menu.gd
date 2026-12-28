@@ -22,6 +22,7 @@ func img(n: String) -> void:
 func _initialize() -> void:
 	Relais.coupe = true
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; root.disable_3d = true
+	if DisplayServer.get_name() == "headless": root.size = Vector2i(1920, 1080)      # le plus bas des écrans courants : sans cela la page a toute la place qu'elle veut (« Limite d'élan » était coupée, 0.2.6)
 	for i in 5: await process_frame
 	var vite: bool = not OS.get_cmdline_user_args().is_empty()      # avec images : seulement la souris et les vues, les listes sont vérifiées sans écran
 	for p in [] if vite else ["home", "pause", "options", "image", "skieur", "carnet", "figures", "amis"]:

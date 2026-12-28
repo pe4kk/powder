@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.7 : « Limite d'élan » de nouveau visible
+
+- Sur un écran 16/9, la page Réglages dépassait de 48 points en bas : « Limite d'élan » était hors de l'écran (photo de l'utilisateur). « Conduite » passe dans la colonne de droite, « Montagne et son » à gauche.
+- `tests/menu.gd` ne le voyait pas (fenêtre d'essai trop haute) : il se fait maintenant en 1920 × 1080, et signale bien l'ancienne page. `menu`, `essayage` : 0 défaut.
+
 ## 2026-12-28 · 0.2.6 : bosses sur Lanches, et le skieur visible dans les réglages
 
 - **Lanches** : non damée en vrai (plan des pistes envoyé par l'utilisateur, « Natur' »), elle était lisse dans le jeu. Champ de bosses d'un bord à l'autre, grosses puis hautes, interrompu aux trois vagues et au croisement. La carte nomme « Dou de l'Homme » un second tracé du haut de la piste : traité comme Lanches. Médailles : 77,8 / 84,0 / 91,8 s (47,3 / 51,1 / 55,8 avant). Robot au clavier : 80,2 s sans chute, une à deux chutes sinon, à l'entrée des bosses à pleine vitesse.
