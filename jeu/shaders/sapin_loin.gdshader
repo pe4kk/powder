@@ -14,6 +14,8 @@ global uniform vec3 g_eye;
 uniform vec4 w_near = vec4(1.0);          // par espèce : largeur à la relève du niveau « tuile », pour qu'on ne la voie pas
 uniform float large = 0.0;                // élargissement au plus loin
 uniform float r_tile = 200.0;             // portée du niveau « tuile »
+uniform vec4 blanc = vec4(0.0);           // par espèce : part de facettes enneigées en plus à la relève (Forest.BLANC), pour que l'arbre ne passe pas d'un coup du sombre au blanc ; de plus en plus rares ensuite, facette par facette
+global uniform vec3 g_soleil;             // voir cristal.gdshaderinc
 varying flat vec4 v_air;
 varying flat float v_sunlit;
 varying vec3 v_tint;
@@ -25,6 +27,7 @@ void vertex() {
 	float wide = mix(w_near[sp], 1.0, smoothstep(r_tile, r_tile + 260.0, d)) * (1.0 + large * smoothstep(250.0, 1900.0, d));
 	VERTEX = q0.xyz * vec3(wide, 1.0, wide) * grow; NORMAL = q1.xyz;
 	int c = int(q0.w + 0.5); COLOR = vec4(float(c & 255), float((c >> 8) & 255), float((c >> 16) & 255), 255.0) / 255.0;
+	if (!IN_SHADOW_PASS && add < 0.5 && VERTEX_ID > 8 && fract(float(VERTEX_ID / 3) * 0.6180 + dot(o.xz, vec2(0.731, 0.417))) < blanc[sp] * (1.0 - smoothstep(r_tile + 70.0, r_tile + 260.0, d))) COLOR.rgb = vec3(0.76, 0.80, 0.865);
 	float v = r - add * 2.0; v_tint = vec3(v, v * abs(INSTANCE_CUSTOM.a), v * 0.98);
 	if (VERTEX.y < 0.075) { vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y)); }      // seul le pied suit la pente
 	if (!IN_SHADOW_PASS) {
@@ -37,5 +40,5 @@ void fragment() {
 	SPECULAR = 0.0; FOG = v_air;
 }
 void light() {
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * v_sunlit * max(dot(NORMAL, LIGHT), 0.0) / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * mix(vec3(1.0), g_soleil, step(0.45, min(ALBEDO.r, ALBEDO.g))) * ATTENUATION * v_sunlit * max(dot(NORMAL, LIGHT), 0.0) / PI;
 }

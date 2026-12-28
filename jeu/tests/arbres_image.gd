@@ -22,7 +22,7 @@ func _initialize() -> void:
 	for essai in vues.size():
 		var e: Vector3 = vues[essai][0]; _oeil(m, f, e, vues[essai][1], hf); m.terrain.update(e); ma.maintenant()
 		for z in 3: await RenderingServer.frame_post_draw
-		var im := [photo[essai], root.get_texture().get_image()]; if out != "": im[0].save_png("%s_%d.png" % [out, essai])
+		var im := [photo[essai], root.get_texture().get_image()]; if out != "": im[0].save_png("%s_%d.png" % [out, essai]); im[1].save_png("%s_%d_sans.png" % [out, essai])      # la même vue sans forêt
 		var ec := Vector2(im[0].get_size()); var vr := Vector2(root.get_visible_rect().size)
 		for c in _autour(f, Vector2(e.x, e.z), 320.0):
 			var dd := Vector2(f.xs[c] - e.x, f.zs[c] - e.z).length(); if dd < 9.0: continue

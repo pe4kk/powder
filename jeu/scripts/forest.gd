@@ -131,7 +131,7 @@ func restyle(meshes: Array) -> void:
 	for l in 3:
 		if vrai: Arbres.carre(_far_mesh[l]); _far_mat[l].set_shader_parameter("large", LARGE[dense]); continue
 		_fuse(SapinLoin.models(l) if real else meshes.slice(SP * mini(l + 1, 2), SP * mini(l + 2, 3)), _far_mesh[l], _far_mat[l])
-		_far_mat[l].set_shader_parameter("w_near", W_NEAR if real else Vector4.ONE); _far_mat[l].set_shader_parameter("large", LARGE[dense])
+		_far_mat[l].set_shader_parameter("w_near", W_NEAR if real else Vector4.ONE); _far_mat[l].set_shader_parameter("blanc", BLANC if real else Vector4.ZERO); _far_mat[l].set_shader_parameter("large", LARGE[dense])
 	for t in _open.values():
 		for e in t.groups: e.mm.mesh = meshes[e.sp]
 	_detail = meshes.size() > SP * 3; solo = _nu and _detail; _cast_t = 0.0
@@ -543,7 +543,8 @@ func ultra(on: bool) -> void:
 	restyle(_famille)
 
 const BACK := 1400.0                # début du niveau « fond »
-const W_NEAR := Vector4(0.68, 0.74, 1.00, 0.60)      # largeur du niveau « loin » à 200 m, là où il relève la « tuile », plus ajourée
+const BLANC := Vector4(0.30, 0.62, 0.18, 0.08)      # neige ajoutée là où le niveau « loin » relève la « tuile » : mesuré de côté, 30, 59, 23 et 15 % de l'arbre est blanc de près, 12 à 15 % sur les modèles de loin
+const W_NEAR := Vector4(0.68, 0.74, 1.00, 0.36)      # largeur du niveau « loin » à 200 m, là où il relève la « tuile », plus ajourée
 const SIDE := 100.0                 # écart entre le centre d'un carré de 128 m et celui du carré de 256 m qui le remplace, avec de la marge
 ## distances des niveaux de détail, en mètres (qualité) : très détaillé, moyen, tuile, loin, très loin ; puis ombres simplifiées
 func reach(d: Array) -> void:

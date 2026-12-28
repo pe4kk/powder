@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.10 : sapins de loin enneigés, le changement d'allure se voit beaucoup moins
+
+- Accord de l'utilisateur. Là où un sapin « de loin » laisse la place au sapin détaillé (100 m en Très légère, 62 m si le PC peine), il porte maintenant la même quantité de neige, et le mélèze est plus fin. Cette neige se raréfie sur les 260 m suivants : la forêt du fond reste sombre.
+- Mesuré sur le même bois dessiné des deux façons : écart de clarté 0,066 avant, 0,009 après ; même surface couverte (à 1 % près). Coût : aucun écart mesurable en rendu logiciel, mêmes triangles, mêmes appels.
+- Touche aussi Légère et Moyenne (mêmes modèles, relève à 150 et 200 m) ; Haute et Ultra ont leurs propres arbres, inchangés. Places des arbres inchangées.
+- Contrôles : `arbres`, `masquage --qualite=0`, `arbres_absents`, `nouveau`, 0 défaut ; images rendues en Très légère, Légère et Moyenne. Le contour reste plus plein de loin que de près : on peut encore le deviner. **Pas vu sur un vrai PC lent, ni en mouvement.**
+
 ## 2026-12-28 · 0.2.9 : chrono de l'ami regardé, arbres qui n'apparaissent plus en retard
 
 - **Chrono de la personne qu'on regarde** : piste, temps, chutes, médaille à l'arrivée, à la place du nôtre (message `CHRONO` ; les deux joueurs doivent avoir la 0.2.9, l'hôte aussi). Contrôle `chrono_ami`, 0 défaut, avec trois joueurs.
