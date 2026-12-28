@@ -39,7 +39,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - En français, mots simples, sans jargon. Il dicte souvent : interpréter les mots mal transcrits.
 - Pour un choix visuel, montrer des images à comparer (côte à côte, étiquetées), pas seulement décrire.
 - Dire franchement ce qui n'a pas été testé ou ce qui marche moins bien.
-- Rappeler après chaque livraison : fermer Godot, **Pull origin**, rouvrir, **F5**.
+- Rappeler après chaque livraison : fermer Powder et le relancer, il se met à jour (tant qu'il n'a pas confirmé que Powder.exe marche chez lui, donner aussi l'ancienne façon : fermer Godot, **Pull origin**, rouvrir, **F5**).
   Si GitHub Desktop refuse (« Unable to pull when changes are present ») : son Godot 4.7 a réécrit `project.godot` et les `.import`. Godot fermé, menu Branch → **Discard all changes**, puis Pull. Éviter de toucher `project.godot` sans nécessité : c'est lui qui bloque.
 - Son PC : Windows, Godot 4.7, RTX 4060 Ti, écran QHD, clavier AZERTY, GitHub Desktop.
 
@@ -256,10 +256,10 @@ environ une minute, deux rendus en même temps au plus. Blender s'utilise par `p
 
 ### Powder.exe, le jeu qui se met à jour tout seul
 
-`lanceur/` (petit projet Godot à part) lit `version.json` sur la branche `telechargement`, ne prend que les morceaux changés, vérifie tout, puis démarre le jeu avec le bon rendu (`rendu()` : simplifié sur une puce sans carte graphique, complet si le joueur y a choisi Haute). `jeu/tools/publier.sh DOSSIER` prépare une version à partir du dernier commit et y ajoute logo et numéro de version, jamais dans `project.godot`. **Une fois la branche en ligne, chaque livraison doit aussi être publiée.** Ne jamais mettre en ligne sans l'accord de l'utilisateur la première fois. Les « releases » GitHub et les autres branches sont refusées aux sessions cloud sans permission explicite.
+`lanceur/` (petit projet Godot à part) lit `version.json` sur la branche `telechargement`, ne prend que les morceaux changés, vérifie tout, puis démarre le jeu avec le bon rendu (`rendu()` : simplifié sur une puce sans carte graphique, complet si le joueur y a choisi Haute). `jeu/tools/publier.sh DOSSIER` prépare une version à partir du dernier commit et y ajoute logo et numéro de version, jamais dans `project.godot`. **En ligne depuis le 2026-12-28, avec son accord : créer la branche publique `telechargement` et y mettre Powder.exe et le jeu, « maintenant puis à chaque nouvelle version ».** Donc, après chaque livraison sur `main` : `jeu/tools/en_ligne.sh DOSSIER` (une seule session à la fois, jamais de push forcé). Lien à donner : https://github.com/pe4kk/powder/raw/telechargement/Powder.exe. Les « releases » GitHub sont refusées aux sessions cloud.
 Ne jamais passer au jeu d'argument après `--` : il se croirait en essai. Noms de fichiers publiés : ni espace ni accent.
 
-### Envoyer le jeu à des amis (ancienne façon, tant que Powder.exe n'est pas en ligne)
+### Envoyer le jeu à des amis (ancienne façon, en secours)
 
 `tools/exporter.sh` fabrique deux zips, sans rien à installer :
 - `Powder-windows.zip` : PC avec carte graphique.

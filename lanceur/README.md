@@ -8,6 +8,8 @@ Un seul fichier à télécharger, une fois. À chaque lancement il regarde s'il 
 
 ## Publier une version
 
+En une commande, une fois le travail sur `main` : `jeu/tools/en_ligne.sh DOSSIER`. Ce qu'elle fait, à la main :
+
 ```bash
 godot --headless --path lanceur --import                                     # la première fois
 godot --headless --path lanceur --export-release Windows /tmp/x/Powder.exe   # seulement si le lanceur a changé

@@ -3,11 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2026-12-28 · Powder.exe qui se met à jour tout seul, et logo (pas encore en ligne)
+## 2026-12-28 · Powder.exe qui se met à jour tout seul, et logo
 
 - **`lanceur/`** : un seul fichier à télécharger ; il installe le jeu (240 Mo), puis ne prend que ce qui change (0,35 Mo d'hier à aujourd'hui), choisit le rendu selon le PC et démarre le jeu. Il sait aussi se remplacer lui-même.
 - **Logo** : la cime et les deux traces de ski ; icône, fenêtre du lanceur et écran de démarrage. Petit numéro de version en bas du menu.
-- Essayé avec la version Linux : première installation, mise à jour, rien de neuf, coupure et reprise, sans Internet, fichier abîmé (refusé), nom d'utilisateur avec accent, remplacement du lanceur, vrai démarrage jusqu'au menu. `menu` et `etats` à 0 défaut. **Jamais essayé sous Windows**, ni depuis GitHub.
+- Essayé avec la version Linux : première installation, mise à jour, rien de neuf, coupure et reprise, sans Internet, fichier abîmé (refusé), nom d'utilisateur avec accent, remplacement du lanceur, vrai démarrage jusqu'au menu. `menu` et `etats` à 0 défaut. **En ligne** (branche `telechargement`), installation complète depuis GitHub réussie. **Jamais essayé sous Windows.** Publier la suite : `jeu/tools/en_ligne.sh`.
 
 ## 2026-12-28 · « Neige détaillée », une option à part
 
