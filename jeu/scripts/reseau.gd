@@ -390,9 +390,9 @@ static func _v(b: PackedByteArray, v: Vector3) -> void:
 	var k := b.size(); b.resize(k + 6); b.encode_half(k, v.x); b.encode_half(k + 2, v.y); b.encode_half(k + 4, v.z)
 static func _dv(b: PackedByteArray, k: int) -> Vector3: return Vector3(b.decode_half(k), b.decode_half(k + 2), b.decode_half(k + 4))
 
-func ecrire_pose(b: PackedByteArray, c: SkierBody, vel: Vector3) -> void:
+func ecrire_pose(b: PackedByteArray, c: SkierBody, vel: Vector3, bas := 0.0) -> void:
 	_au_repos(c.sk); var n := c.sk.get_bone_count(); var g := c.global_transform; var k := b.size()
-	b.resize(k + 16); b.encode_float(k, _t); b.encode_float(k + 4, g.origin.x); b.encode_float(k + 8, g.origin.y); b.encode_float(k + 12, g.origin.z)
+	b.resize(k + 16); b.encode_float(k, _t); b.encode_float(k + 4, g.origin.x); b.encode_float(k + 8, g.origin.y + bas); b.encode_float(k + 12, g.origin.z)
 	_q(b, g.basis.get_rotation_quaternion()); _v(b, vel); b.append(n); var m := b.size(); b.resize(m + 2 * ((n + 7) / 8)); var h := (n + 7) / 8
 	for i in n:
 		var r := c.sk.get_bone_pose_rotation(i)
@@ -426,9 +426,10 @@ static func lire_pose(b: PackedByteArray, k: int) -> Dictionary:
 		p.mat.append(Transform3D(Basis(_dq(b, k + 6)), o)); k += 12
 	return p
 
+## bas : de combien le corps est couché dans le creux qu'il a fait ; ce creux n'existe que chez nous, on l'envoie donc posé sur la neige (sinon l'ami le voit enterré)
 ## envoie sa propre pose ; immobile (menu, pause), quatre fois par seconde suffisent
-func envoyer(dt: float, c: SkierBody, vel: Vector3) -> void:
+func envoyer(dt: float, c: SkierBody, vel: Vector3, bas := 0.0) -> void:
 	if not ensemble(): return
 	_envoi -= dt; if _envoi > 0.0: return
-	var b := _paquet(POSE, moi); ecrire_pose(b, c, vel); var fixe := b.slice(9) == _dernier; _dernier = b.slice(9)
+	var b := _paquet(POSE, moi); ecrire_pose(b, c, vel, bas); var fixe := b.slice(9) == _dernier; _dernier = b.slice(9)
 	_envoi = 0.25 if fixe else maxf(0.0, _envoi + CADENCE); _dire(b, 0, 0, false)

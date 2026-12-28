@@ -11,7 +11,6 @@ const JEUX := 229.299                       # km/h : l'or aux Jeux d'Albertville
 const TABLEAU := [80.0, 18.5]               # m après la deuxième ligne, m de côté (à droite, entre la piste et le talus : plus loin, il s'y enfonce) : à 140 km/h, deux secondes pour le lire
 const T := 1.6                              # et sa taille
 var record := 0.0
-var essai := false                          # élan sans limite : la vitesse s'affiche, le record ne bouge pas
 var save := true
 var _prev := Vector2.INF
 var _vrai := LONG                           # les cent mètres, mesurés le long de la pente : même vitesse qu'au compteur
@@ -74,7 +73,7 @@ func step(dt: float, sk: Skier) -> Dictionary:
 		if u >= 0.0:
 			var v := _vrai / maxf(0.01, _t + dt * u) * 3.6; _t = -1.0
 			if v >= 50.0:
-				var bat := v > record and not essai; o = {"v": v, "avant": record, "record": bat}
+				var bat := v > record; o = {"v": v, "avant": record, "record": bat}
 				if bat:
 					record = v
 					if save: GameMenu.ecrire(SAVE, {"record": snappedf(v, 0.01)})

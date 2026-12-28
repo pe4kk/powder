@@ -22,7 +22,6 @@ func _initialize() -> void:
 	var a := descend(0, 1.0, true); dit(a[0].size() == 1 and absf(a[0][0].v - a[1]) < 1.5 and a[0][0].v >= 140.0 and a[0][0].record, "groupé du haut : %s, vraie moyenne %.1f" % [a[0], a[1]]); var v1: float = r.record
 	a = descend(2, 8.0, true); dit(a[0].size() == 1 and not a[0][0].record and r.record == v1, "départ plus bas : %s" % [a[0]])
 	a = descend(0, 1.0, true, 1.25); dit(a[0].size() == 1 and a[0][0].v >= 165.0 and a[0][0].record, "avec 25 %% d'élan : %s" % [a[0]]); v1 = r.record
-	r.essai = true; a = descend(0, 1.0, true, 1.3); dit(a[0].size() == 1 and not a[0][0].record and r.record == v1, "élan libre, record non gardé : %s" % [a[0]]); r.essai = false
 	a = descend(2, 8.0, false); dit(a[0].is_empty(), "au pas de promenade : %s" % [a[0]])
 	a = descend(2, 8.0, true, 1.0, 45.0); dit(a[0].is_empty(), "45 m à côté : %s" % [a[0]])
 	a = descend(2, 8.0, true, 1.0, 0.0, true); dit(a[0].is_empty(), "chute entre les lignes : %s" % [a[0]])

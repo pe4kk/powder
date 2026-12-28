@@ -13,12 +13,13 @@ Deux robots donnent la référence de chaque parcours :
 Sur les pistes, la référence est le meilleur des deux ; en forêt et sur les itinéraires, « humain » seul (« rapide » y fonce dans les sapins).
   or     = référence - 5 % : plus vite que les robots, qui ne font pas de figures ; une figure posée donne de la vitesse pendant 15 s (Skier.part), et le bon robot avec 2 % de bonus en moyenne y est
            - 3 % seulement là où « humain » a battu « rapide » : ce sont les pistes à bosses, presque sans saut possible
-  argent = or + 8 %, bronze = or + 18 %                       (avant le 2026-12-24 : or = référence, puis + 10 % et + 25 %)
+  argent = or + 8 %, bronze = or + 18 % ; pistes à bosses : + 12 % et + 32 %                       (avant le 2026-12-24 : or = référence, puis + 10 % et + 25 %)
   forêt et itinéraires : or = référence - 2 %, argent + 12 %, bronze + 32 %       (avant : + 3 %, + 15 %, + 45 %)"""
-import json, sys, os, glob
+import json, sys, os, glob, re
 FAST = 1.04
 PISTE = (0.95, 1.08, 1.18)              # or (× référence), argent et bronze (× or)
-BOSSES = (0.97, 1.08, 1.18)
+BOSSES = (0.97, 1.12, 1.32)            # une bonne descente dans les bosses, sans rien de parfait, doit rapporter le bronze (Rouelles, 2026-12-28)
+CHAMPS = {n for n in re.findall(r'"([^"]+)": \[', re.search(r'^BOSSES = \{(.*?)^NEUVES', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make_asperites.py')).read(), re.S | re.M)[1])}      # pistes à bosses
 LIBRE = (0.98, 1.12, 1.32)
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WILD = {g['nom'] for g in json.load(open(f'{R}/data/itineraires.json'))}
@@ -28,6 +29,7 @@ def medals(name, human, fast=None):
     libre = name.startswith('Forêt ') or name in WILD
     ref = min([t for t in (human, None if libre and human else fast and fast * FAST) if t])
     k = LIBRE if libre else BOSSES if human and fast and human < fast * FAST else PISTE; g = round(ref * k[0], 1)
+    if name in CHAMPS: k = (k[0], *BOSSES[1:])
     return {'or': g, 'argent': round(g * k[1], 1), 'bronze': round(g * k[2], 1)}
 
 if __name__ == '__main__':

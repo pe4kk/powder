@@ -4,12 +4,12 @@ extends Node3D
 
 const SAVE := "user://chronos.json"
 const LEAVE := 34.0                     # au-delà de cette distance de l'axe pendant 2,5 s, on n'est plus sur la piste
+const HORS := 3.0                        # réserve de secondes à côté de la piste : au-delà, le chrono s'arrête (longer Rouelles dans la poudreuse évitait toutes les bosses) ; elle ne revient que lentement, en restant sur la piste
 const NO_RACE := ["Ski tranquille"]
 const APRES := {"Fond Blanc": "Bois de l'Ours"}      # ces chronos partent juste après le croisement avec l'autre piste
 var lines: Array = []                   # {name, diff, p: points tous les 6 m, s0, s1, a: [centre, sens, demi-largeur] du départ, b: idem de l'arrivée}
 var live: Array = []                    # chronos en cours (deux pistes peuvent se suivre ou se croiser) ; le dernier lancé est affiché
 var best := {}
-var essai := false                     # élan sans limite : les temps ne comptent pas
 var guide := {}                         # data/chronos.json : temps d'or, d'argent et de bronze, et course d'exemple (tests/chrono.gd --ecrire)
 var retry := {}                         # piste finie à l'instant : R la refait
 var _ghosts: Array = []                 # le record (bleu), la prochaine médaille (à sa couleur)
@@ -250,20 +250,23 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 			var d: float = l.p[k].distance_to(p)
 			if d < bd: bd = d; bk = k
 		r.k = bk; r.away = r.away + dt if bd > (26.0 if l.has("glade") else 90.0 if l.has("free") else LEAVE) or sk.pos.y > r.top + 8.0 else 0.0
+		if not l.has("glade") and not l.has("free") and sk.crash_t <= 0.0:
+			var axe: Vector2 = l.p[r.k]; var dehors: bool = sk.mask.piste(p.x, p.y) < 0.3 and sk.mask.piste(axe.x, axe.y) > 0.5
+			r.dehors = dehors; r.hors = r.hors + dt if dehors else maxf(0.0, r.hors - dt * 0.15)
 		var f: float = float(r.k - l.s0) / (l.s1 - l.s0)
 		if r.splits.size() < 3 and f >= 0.25 * (r.splits.size() + 1):
 			r.splits.append(r.time); var b: Dictionary = best.get(l.name, {}); var i: int = r.splits.size() - 1
 			if b.has("splits") and i < b.splits.size(): r.gap = r.time - float(b.splits[i]); r.gap_t = 3.0
 		r.gap_t = maxf(0.0, r.gap_t - dt); r.fall_t = maxf(0.0, r.fall_t - dt)
 		if r.time >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(-sk.lean if sk.switch else sk.lean, 0.01)])
-		if r.away > 2.5 or (r.k >= l.p.size() - 1 and bd > 25.0):
+		if r.away > 2.5 or r.hors > HORS or (r.k >= l.p.size() - 1 and bd > 25.0):
 			live.erase(r); _show_ends()
 			if live.is_empty() and r.time > 6.0: shown = {"title": l.name, "time": -1.0, "info": "Chrono arrêté : tu as quitté la piste", "k": -1.0, "diff": l.diff, "hot": 0}; _hold = 3.0
 	if p.distance_squared_to(_pres_de) > 3600.0: _pres_de = p; _pres = lines.filter(func(l): return absf(l.a[0].x - p.x) < 110.0 and absf(l.a[0].y - p.y) < 110.0)      # départs des environs seulement
 	for l in _pres:
 		if absf(l.a[0].x - p.x) > 40.0 or absf(l.a[0].y - p.y) > 40.0 or _cross(l.a, p) < 0.0: continue
 		live = live.filter(func(r): return r.line != l)
-		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
+		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "hors": 0.0, "dehors": false, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
 		_hold = 0.0; retry = {}; sounds.append("go"); _show_ends()
 	_prev = p; _ghost_step(p)
 	if _hold > 0.0: return
@@ -300,10 +303,10 @@ func _put_ghost(m: MeshInstance3D, g: Array, time: float, rate: float, col: Colo
 	m.basis = Basis(up.cross(fw), up, fw) * Basis(Vector3.BACK, lerpf(a[4], c[4], u) * 0.6)
 
 func _done(r: Dictionary, run: Dictionary) -> void:
-	var nm: String = r.line.name; var b: Dictionary = best.get(nm, {}); var old := float(b.get("time", 0.0)); var rec: bool = not essai and (old <= 0.0 or r.time < old)
-	var t := "Sans limite d'élan : temps non gardé" if essai else "Premier temps enregistré" if old <= 0.0 else (("Nouveau record !   %.1f s de mieux" % (old - r.time)) if rec else ("À %.1f s de ton record" % (r.time - old))).replace(".", ",")
+	var nm: String = r.line.name; var b: Dictionary = best.get(nm, {}); var old := float(b.get("time", 0.0)); var rec: bool = old <= 0.0 or r.time < old
+	var t := "Premier temps enregistré" if old <= 0.0 else (("Nouveau record !   %.1f s de mieux" % (old - r.time)) if rec else ("À %.1f s de ton record" % (r.time - old))).replace(".", ",")
 	var md := medal(nm, r.time)
-	if md != "" and not essai: t = "Médaille %s\n" % ("d'or" if md == "or" else "d'argent" if md == "argent" else "de bronze") + t
+	if md != "": t = "Médaille %s\n" % ("d'or" if md == "or" else "d'argent" if md == "argent" else "de bronze") + t
 	t += "\nmax %d km/h" % roundi(r.vmax)
 	if r.falls > 0: t += "   %d chute%s" % [r.falls, "s" if r.falls > 1 else ""]
 	var n: int = int(run.get("jumps", 0)) - int(r.jumps); var st: int = int(run.get("style", 0)) - int(r.style)

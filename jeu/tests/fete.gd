@@ -21,7 +21,7 @@ func _initialize() -> void:
 		_ok(m.hud_fig.text == e[0] and m._fig_n == e[5] and (son == att) and m.hud_fig.visible and ta >= tav, "%-17s niveau %d, lettres %d, « %s », accord %s" % [m.hud_fig.text, m._fig_n, ta, m.hud_sous.text, son if son != "" else "aucun"])
 		_ok(absf(m.hud_fig.position.x + m.hud_fig.size.x * 0.5 - m.ui.size.x * 0.5) < 3.0 and (e[4] == m.hud_sous.text.begins_with("Switch")), "    centré, largeur %d" % m.hud_fig.size.x); tav = ta if e[5] < 4 else 0
 	s.elans.clear(); _fig(0, 0, [1]); _ok(m.hud_fig.text == "Mute" and not m.hud_sous.text.contains("Mute"), "grab seul : « %s », « %s »" % [m.hud_fig.text, m.hud_sous.text])
-	s.elans.clear(); m.jauge.plein = 0.0; _fig(2, 1); _hud(1.0); var p1: float = m.jauge.plein; _fig(4, 2); _hud(1.0); _ok(m.jauge.visible and m.jauge.plein > p1 + 0.05 and absf(m.jauge.plein * Skier.ELAN_MAX - s.elan_total()) < 0.003, "la jauge monte : %.2f puis %.2f" % [p1, m.jauge.plein])
+	s.elans.clear(); m.jauge.plein = 0.0; _fig(2, 1); _hud(1.0); var p1: float = m.jauge.plein; _fig(4, 2); _hud(1.0); _ok(m.jauge.visible and m.jauge.plein > p1 + 0.05 and absf(m.jauge.plein * Skier.ELAN_PLEIN - s.elan_total()) < 0.003, "la jauge monte : %.2f puis %.2f" % [p1, m.jauge.plein])
 	for i in 120 * 9: s._elan_step(1.0 / 120.0)
 	_hud(0.1); _ok(m.jauge.parts.size() == 2 and absf(m.jauge.parts[1][1] - 0.55) < 0.02, "après 9 s, il reste %.2f du temps" % m.jauge.parts[1][1]); _fig(2, 0); _hud(0.1); _ok(m.jauge.parts.size() == 3 and m.jauge.parts[0][1] > 0.95 and absf(m.jauge.parts[2][1] - 0.545) < 0.02, "une figure de plus ne relance pas les autres")
 	for i in 120 * 12: s._elan_step(1.0 / 120.0)

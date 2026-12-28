@@ -986,15 +986,14 @@ func _marge(choc: float, t: Array) -> float:
 
 # --- élan : une figure posée fait aller un peu plus vite, un moment
 const ELAN_T := 20.0                  # secondes
-const ELAN_MAX := 0.30                # en tout, si plusieurs figures s'ajoutent
-var elan_libre := false               # Réglages → « Limite d'élan » : Non, à l'essai
+const ELAN_PLEIN := 0.30              # la jauge est pleine ; l'élan, lui, n'a pas de limite (décidé le 2026-12-28)
 var elans := []                       # [part de vitesse, secondes restantes] : chaque figure a son propre compte à rebours
 var elan_k := 1.0                     # ce qui s'applique : monte et redescend en douceur
 var _faites := []                     # figures récentes : [clef, instant]
 func elan_total() -> float:
 	var o := 0.0
 	for e in elans: o += e[0]
-	return o if elan_libre else minf(ELAN_MAX, o)
+	return o
 
 ## part de vitesse d'une figure selon sa difficulté : 360 → 1,4 %, Backflip → 2 %, Double Cork 720 → 6 %, Triple Cork 1440 → 10 % ; net = qualité de l'arrivée (0 à 1), qui multiplie par 1 à 1,5
 static func part(pts: float, net := 0.0) -> float: return 0.02 * pow(pts / 600.0, 0.75) * (1.0 + 0.5 * net)
@@ -1004,7 +1003,7 @@ func _bonus(j: Dictionary) -> void:
 	if k.pts <= 0 or (j.d < 3.0 and j.t < 1.2): return                         # sautiller sur place n'est pas une figure
 	var clef := "%d %d %s %s %s %s %s" % [k.deg, k.flips, k.back, k.switch, k.genre, k.rewind, k.late]; _faites = _faites.filter(func(q): return t - q[1] < 60.0); var n := _faites.filter(func(q): return q[0] == clef).size(); _faites.append([clef, t])
 	j.elan = part(k.pts, j.net) * clampf(maxf(j.d / 10.0, j.t / 1.2), 0.3, 1.0) / (1.0 + n)      # petit saut : moins ; la même refaite dans la minute : deux, puis trois fois moins
-	elans.append([j.elan, ELAN_T]); j["chaine"] = elans.size(); j["plein"] = elan_total() >= ELAN_MAX
+	elans.append([j.elan, ELAN_T]); j["chaine"] = elans.size(); j["plein"] = elan_total() >= ELAN_PLEIN
 
 func _elan_step(dt: float) -> void:
 	if elans.is_empty() and elan_k == 1.0: return

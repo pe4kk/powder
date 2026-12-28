@@ -135,7 +135,7 @@ func open(p: String, data := {}) -> void:
 					_gap(26); _titre("Montagne et son"); _cycle("Voir à travers les arbres", ["Non", "Oui"], "perce"); _cycle("Chemin des itinéraires", Voie.GENRES, "voie"); _cycle("Traces partagées", ["Non", "Oui"], "traces"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume")
 				else:
 					_titre("Skieur"); _pseudo(); _ligne("Tenue et matériel", 38, 38, 55, "skieur")
-					_gap(18); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Souris", ["Tourne la caméra", "Tourne doucement", "Avec le clic droit", "Ne fait rien"], "souris"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow"); _cycle("Limite d'élan", ["Non", "Oui"], "elan")
+					_gap(18); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Souris", ["Tourne la caméra", "Tourne doucement", "Avec le clic droit", "Ne fait rien"], "souris"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow")
 					_gap(18); _ligne("Tester la fluidité", 38, 46, 58, "bench"); _ligne("Retour", 38, 46, 58, "back")
 			_box = tout; _enchaine()
 		"image":      # la montagne reste visible à droite : chaque choix se voit tout de suite
@@ -266,7 +266,6 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"fps": return int(opts.fps)
 			"shake": return int(opts.shake)
 			"slow": return clampi(int(opts.get("slow", 1)), 0, 1)
-			"elan": return 0 if int(opts.get("elan_libre", 0)) == 1 else 1
 			"traces": return clampi(int(opts.get("traces", 1)), 0, 1)
 			"perce": return clampi(int(opts.get("perce", 1)), 0, 1)
 			"skis": return clampi(int(opts.get("skis", 0)), 0, Skis.LISTE.size() - 1)
@@ -304,7 +303,6 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"fps": opts.fps = i == 1
 			"shake": opts.shake = i == 1
 			"slow": opts.slow = i
-			"elan": opts.elan_libre = 1 - i
 			"perce": opts.perce = i
 			"traces": opts.traces = i
 			"skis": opts.skis = i

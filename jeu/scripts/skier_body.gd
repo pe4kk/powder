@@ -717,6 +717,15 @@ func _released(on: bool, doll: Ragdoll) -> void:
 		for s in 2: (skis[s].get_child(0) as Node3D).transform = Transform3D()
 	_off = on
 
+## où sont ses articulations dans le monde, dans l'ordre de Ragdoll : lu sur la pose affichée, pour un ami dont on ne reçoit que la pose
+func points() -> Array[Vector3]:
+	var l: Array[Vector3] = []; l.resize(Ragdoll.COUNT); var M := global_transform * m2s.affine_inverse(); l[Ragdoll.HEAD] = M * _gpose("head") * Vector3.ZERO + global_transform.basis * Vector3(0, 0.02, 0.03)
+	for s in 2:
+		var e := "_l" if s == 1 else "_r"; var k := global_transform * skis[s].transform
+		for q in [[Ragdoll.HIP, "thigh"], [Ragdoll.SHO, "upperarm"], [Ragdoll.ELB, "lowerarm"], [Ragdoll.WRI, "hand"], [Ragdoll.KNE, "calf"]]: l[q[0] + s] = M * _gpose(q[1] + e).origin
+		l[Ragdoll.ANK + s] = k * ANKLE; l[Ragdoll.TIP + s] = k * Vector3(0, 0.02, 0.9); l[Ragdoll.TAIL + s] = k * Vector3(0, 0.02, -0.75)
+	return l
+
 ## corps désarticulé ; w = 1 : entièrement livré à la chute, 0 : pose normale (appeler pose() juste avant)
 func pose_doll(doll: Ragdoll, u: float, w: float, skis_off: bool, dt: float) -> void:
 	var inv := global_transform.affine_inverse(); var m := m2s.affine_inverse()

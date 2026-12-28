@@ -3,6 +3,15 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.8 : élan sans limite, raccourcis, rochers au bord des pistes, ami tombé
+
+- **Limite d'élan retirée pour de bon** (« changement définitif ») : réglage supprimé, temps et records comptent toujours. Jauge pleine à 30 %, le chiffre continue.
+- **Médailles** : robot qui fait une figure à chaque belle occasion sur les 152 parcours (`humain figures` et `chaine`) ; même en imaginant la plus grosse figure tenable à chaque saut, l'élan reste sous 10 % sur les parcours chronométrés. La limite n'y servait donc pas : médailles inchangées, sauf **pistes à bosses**, où l'argent passe à or + 12 % et le bronze à or + 32 % (Rouelles : 124 et 146 s au lieu de 120 et 131 ; retour de son ami).
+- **Raccourci** (son ami longeait Rouelles dans la poudreuse) : sur une piste, plus de 3 s à côté arrêtent le chrono, après un « Reviens sur la piste ». La réserve ne revient que lentement. Forêt et itinéraires : rien ne change. Contrôle `raccourci`.
+- **Rochers** : 98 % de ceux à moins de 6 m du bord des pistes retirés, 86 % de 6 à 15 m, 46 % de 15 à 30 m, rien au-delà (`tools/degage_pistes.py`).
+- **Ami tombé enterré jusqu'aux épaules** chez celui qui le regarde (photo) : le corps est couché 24 cm plus bas dans le creux qu'il fait, et ce creux n'existait que chez lui. La pose part maintenant posée sur la neige, et en spectateur la neige se creuse sous l'ami. Contrôle `ami_tombe`.
+- Son ami trouve que certaines choses « passent » à tort dans Rouelles : rien changé à la glisse, il faut un exemple précis.
+
 ## 2026-12-28 · 0.2.7 : « Limite d'élan » de nouveau visible
 
 - Sur un écran 16/9, la page Réglages dépassait de 48 points en bas : « Limite d'élan » était hors de l'écran (photo de l'utilisateur). « Conduite » passe dans la colonne de droite, « Montagne et son » à gauche.

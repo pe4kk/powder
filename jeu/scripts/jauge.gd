@@ -2,7 +2,7 @@ class_name Jauge
 extends Control
 ## élan des figures, en haut à droite : combien de vitesse en plus, et combien de temps il reste. Rien quand il n'y a pas d'élan, et aucune explication (demande de l'utilisateur).
 
-const L := 260.0                       # longueur de la barre, pleine à Skier.ELAN_MAX
+const L := 260.0                       # longueur de la barre, pleine à Skier.ELAN_PLEIN
 var police: Font
 var gras: Font
 var plein := 0.0                       # ce qui est dessiné : rejoint le vrai élan en douceur
@@ -18,13 +18,13 @@ static func teinte(k: float) -> Color:
 	var x := clampf(k, 0.0, 1.0) * 4.0; var i := mini(int(x), 3); return Figures.TEINTES[i].lerp(Figures.TEINTES[i + 1], x - i)
 
 func suivre(s: Skier, dt: float) -> void:
-	var k := s.elan_total() / Skier.ELAN_MAX; var plus := maxf(Skier.ELAN_MAX, s.elan_total())      # sans limite : au-delà du maximum, la barre reste pleine et chacune y prend sa part
+	var k := s.elan_total() / Skier.ELAN_PLEIN; var plus := maxf(Skier.ELAN_PLEIN, s.elan_total())      # au-delà, la barre reste pleine et chacune y prend sa part ; le chiffre, lui, continue de monter
 	var on := s.elans.size() > 0
 	if s.elans.size() > _n: _eclat = 1.0
 	_n = s.elans.size(); _eclat = move_toward(_eclat, 0.0, dt * 1.4)
 	plein = lerpf(plein, k, 1.0 - exp(-dt * 7.0)) if absf(plein - k) > 0.001 else k
 	if on:
-		parts.clear(); var o := 0.0                          # au-delà du maximum, les plus anciennes ne comptent plus
+		parts.clear(); var o := 0.0                          
 		for i in range(_n - 1, -1, -1): var e: Array = s.elans[i]; var l := minf(e[0] / plus, 1.0 - o); o += l; parts.append([l, e[1] / Skier.ELAN_T])
 	_a = move_toward(_a, 1.0 if on else 0.0, dt * (6.0 if on else 2.0))
 	visible = _a > 0.0
@@ -41,7 +41,7 @@ func _barre(x0: float, x1: float, y: float, e: float, c: Color) -> void:      # 
 ## chaque figure est un morceau de la barre ; le trait dessous est le temps qui lui reste, puis le morceau s'en va
 func _draw() -> void:
 	var c := teinte(plein).lerp(Color.WHITE, _eclat * 0.7); c.a = _a; var blanc := Color(1, 1, 1, _a); var nuit := Color(0.08, 0.12, 0.27, 0.30 * _a)
-	_texte(Vector2(0, 40), "+ %d %%" % roundi(plein * Skier.ELAN_MAX * 100.0), gras, roundi(44 + 6 * _eclat), c); _texte(Vector2(-L + police.get_string_size("Élan", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, 38), "Élan", police, 30, blanc)
+	_texte(Vector2(0, 40), "+ %d %%" % roundi(plein * Skier.ELAN_PLEIN * 100.0), gras, roundi(44 + 6 * _eclat), c); _texte(Vector2(-L + police.get_string_size("Élan", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, 38), "Élan", police, 30, blanc)
 	_barre(-L - 4, 4, 62, 20, nuit); _barre(-L, 0, 62, 12, Color(1, 1, 1, 0.35 * _a))
 	var tot := 0.0; for p in parts: tot += p[0]
 	var x := -L; var f := minf(plein, 1.0) / maxf(tot, 0.0001)

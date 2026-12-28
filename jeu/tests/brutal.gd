@@ -47,7 +47,7 @@ func voir() -> void:
 		var gain := s.speed() - v0.length()
 		if gain > 7.5 and s.crash_t <= 0.0 and s.assis.is_empty(): faute("vitesse sortie de nulle part", "+%.0f km/h" % (gain * 3.6))
 	p0 = s.pos; v0 = s.vel; vmax = maxf(vmax, s.speed()); var haut: float = s.pos.y
-	if s.speed() > (75.0 if not par.has("libre") else 250.0): faute("vitesse impossible", "")
+	if s.speed() > 120.0: faute("vitesse impossible", "")
 	bas = bas + 1 if haut < g - 0.35 and s.crash_t <= 0.0 else 0
 	if bas == 20: faute("sous la neige", "%.1f m" % (g - haut))
 	if haut > g + 150.0: faute("beaucoup trop haut", "%.0f m" % (haut - g))
@@ -74,11 +74,9 @@ func _initialize() -> void:
 	for x in a: if x.begins_with("--"): var kv := x.trim_prefix("--").split("=", true, 1); par[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; s = m.skier; st = m.station; m.monde.save = false; m.figures.save = false; m.chrono.save = false; m.slalom.save = false; seed(g); m._menu("free"); await process_frame
 	var lieux: Array = par.get("ou", "gares,village,parc,bosses,bord,cables,sieges,rochers,foret").split(","); var i := 0; var suite := 0; var t0 := Time.get_ticks_msec(); var o0 := 0
-	if par.has("libre"): m.menu.opts.elan_libre = 1; m._apply_options()
 	while i < total:
 		if suite <= 0: suite = randi_range(2, 6); var l: String = lieux.pick_random(); ou(l); neuf = 3; ancre = s.pos; pousse = 0.0; chute = 0.0; hist = ["lieu %s %.1f,%.1f cap %.2f %d km/h" % [l, s.pos.x, s.pos.z, s.yaw, s.speed() * 3.6]]
-		if par.has("libre"): s.elans = [[randf_range(0.5, 2.5), 20.0]]
-		suite -= 1
+			suite -= 1
 		for q in randi_range(1, 3):
 			var k: String = T.pick_random()
 			if tenu.has(k): Input.action_release(k); tenu.erase(k)

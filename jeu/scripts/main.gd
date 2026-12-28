@@ -475,7 +475,6 @@ func _apply_options() -> void:
 	_quality(d); aisance.nom = Aisance.NAMES[q] + ("" if Aisance.changes(q, d) == "" else " modifiée (%s)" % Aisance.changes(q, d)); _souple(); aisance.limit(int(menu.opts.get("cap", 0)))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
-	skier.elan_libre = int(args.get("elan_libre", menu.opts.get("elan_libre", 0))) == 1; chrono.essai = skier.elan_libre; radar.essai = skier.elan_libre; slalom.essai = skier.elan_libre      # à l'essai : les records ne bougent pas
 	memoire.partage = int(menu.opts.get("traces", 1)) == 1; var part_traces: float = [0.3, 0.6, 1.0, 1.0][_q.neige]
 	if memoire.dense != part_traces: memoire.dense = part_traces; memoire.refais()
 	forest.perce = int(args.get("perce", menu.opts.get("perce", 1))) == 1
@@ -1144,11 +1143,12 @@ func _update_body(dt: float) -> void:
 		var turn := Basis(Vector3.UP.cross(hd3), salto) * Basis(hd3, _cork) * Basis(Vector3.UP.cross(hd3), -absf(_cork) * 0.55)
 		var c := body.global_transform.basis.y * body.com * (_pivot if _salto_reste != 0.0 else 1.0); var bt := body.global_transform
 		body.global_transform = Transform3D(turn * bt.basis, bt.origin + c - turn * c + bt.basis.y * maxf(0.0, 0.92 - body.com) * _air * 0.7)
+	_bas = 0.0
 	if skier.doll != null:            # chute : le corps suit Ragdoll ; relevé : il revient en douceur à la pose debout
 		var w := smoothstep(0.0, 0.10, skier.doll.t) if not skier.doll.renverse else 1.0
 		if skier.rising: w = smoothstep(0.12, 1.0, skier.crash_t / Skier.RISE)
 		body.pose_doll(skier.doll, _vu, w, skier.doll.released and not (skier.rising and skier.crash_t < 0.6 * Skier.RISE), dt)
-		var bas := 0.24 * w * (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - smoothstep(0.2, 0.9, v_pos.y - core.height(v_pos.x, v_pos.z))) if vive.actif else 0.0; body.global_position.y -= bas      # couché dans le creux qu'il fait (neige_vive.gd), pas posé dessus ; ni sur un toit ni en l'air
+		var bas := 0.24 * w * (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - smoothstep(0.2, 0.9, v_pos.y - core.height(v_pos.x, v_pos.z))) if vive.actif else 0.0; body.global_position.y -= bas; _bas = bas      # couché dans le creux qu'il fait (neige_vive.gd), pas posé dessus ; ni sur un toit ni en l'air
 		if body._off: for k in 2: (body.skis[k].get_child(0) as Node3D).global_position.y += bas * 0.95      # skis déchaussés : ils glissent presque en surface
 
 	if not rejeu.on(): _souffle(dt, body.visible and cam_mode != 2)
@@ -1486,6 +1486,20 @@ func _retiens() -> void:
 		var x := Vector2(body.global_basis.x.x, body.global_basis.x.z).normalized(); var e := (Vector2(a.origin.x - b.origin.x, a.origin.z - b.origin.z)).dot(x) * 0.5
 		memoire.note(o, x, e, -e, _trait(skier.on_piste, skier.skid * 0.40 + absf(skier.lean) * 0.05, skier.deep).x * 0.5, Vector3.ZERO, skier.deep)
 
+## l'ami qu'on regarde est tombé dans la poudreuse : la neige se creuse sous lui chez nous aussi, et il s'y couche
+var _bas := 0.0                        # de combien notre corps tombé est couché dans son creux
+var _ami_vu := 0
+var _ami_bas := 0.0
+func _neige_ami(pas: float) -> void:
+	var a := spect.ami(); if a == null or a.poses.is_empty(): return
+	if a.id != _ami_vu: _ami_vu = a.id; _ami_bas = 0.0; wake.cut(); vive.coupe()
+	var l := a.corps.points(); var h := (l[Ragdoll.HIP] + l[Ragdoll.HIP_L]) * 0.5; var t := l[Ragdoll.HEAD]; h.y -= core.height(h.x, h.z); t.y -= core.height(t.x, t.z)
+	var chute: bool = a.siege.is_empty() and h.y > -0.6 and h.y < 0.9 and (h.y < 0.36 or t.y < 0.6); var p := mask.piste(a.pos.x, a.pos.z); var prof := (1.0 - p) * (1.0 - core.bumpy(a.pos.x, a.pos.z))
+	vive.suit(a.pos, a.vel, [a.corps.skis[0].global_transform, a.corps.skis[1].global_transform], prof, 0.0, 0.0, 0.0, false, pas, chute)
+	if chute: vive.tombe(l, [[], []], prof, a.vel, pas)
+	else: wake.cut(); vive.coupe()
+	_ami_bas = lerpf(_ami_bas, 0.24 * (1.0 - p) * (1.0 - smoothstep(0.2, 0.9, a.pos.y - core.height(a.pos.x, a.pos.z))) if chute and vive.actif else 0.0, minf(1.0, pas * 8.0)); a.corps.global_position.y -= _ami_bas
+
 func _update_snow_fx() -> void:
 	var sp := skier.speed()
 	var on := skier.grounded and skier.crash_t <= 0.0 and sp > 0.5
@@ -1502,14 +1516,15 @@ func _update_snow_fx() -> void:
 		tracks.add(pts, side, (0.09 + skier.skid * 0.40 + absf(skier.lean) * 0.05) * (1.7 - skier.on_piste * 0.7) + 0.13 * skier.deep, 1.0 - skier.on_piste * 0.15 + 0.45 * skier.deep, 0, skier.deep)
 	else:
 		tracks.reset(); memoire.fini()
-		if skier.doll == null: wake.cut(); vive.coupe()
+		if skier.doll == null and not spect.on(): wake.cut(); vive.coupe()
 	var bank := clampf(skier.carve * 1.25 + skier.skid * 0.8 + skier.brake * 0.5, 0.0, 1.0); var throw := -signf(skier.lean) if absf(skier.lean) > 0.05 else 0.0
 	var tombe := skier.doll != null; var prof := skier.deep if not tombe else (1.0 - mask.piste(v_pos.x, v_pos.z)) * (1.0 - core.bumpy(v_pos.x, v_pos.z)); var pas := clampf(get_process_delta_time(), 0.004, 0.05)
-	vive.suit(v_pos, skier.vel, [body.skis[0].global_transform, body.skis[1].global_transform], prof, skier.sink, bank, throw, on and not tombe and not skier.riding, pas, tombe)
+	if spect.on(): _neige_ami(pas)
+	else: _ami_vu = 0; vive.suit(v_pos, skier.vel, [body.skis[0].global_transform, body.skis[1].global_transform], prof, skier.sink, bank, throw, on and not tombe and not skier.riding, pas, tombe)
 	if on: _retiens()
 	if memoire.ami_depuis == 0 and reseau.ensemble(): memoire.ami_depuis = MemoireNeige.maintenant()
 	memoire.suit(v_pos, pas)
-	if vive.actif: _marques(tombe, prof, pas)
+	if vive.actif and not spect.on(): _marques(tombe, prof, pas)
 	_carre_vif()
 	_laboure = lerpf(_laboure, prof * smoothstep(0.0, 5.0, skier.doll.down) if tombe and not skier.rising else 0.0, minf(1.0, pas * 14.0))      # un corps qui touche la neige la fait voler, un corps en l'air non
 	_gerbes(on, b)
@@ -1628,8 +1643,7 @@ func _build_ui() -> void:
 		var t := ""; var g := Slalom.next_goal(r.time, r.missed)
 		if r.medal != "": t = "Médaille d'or !" if r.medal == "OR" else "Médaille d'argent" if r.medal == "ARGENT" else "Médaille de bronze"
 		elif r.missed > Slalom.MAX_MISSED: t = "Pas de médaille : %d portes manquées" % r.missed
-		if skier.elan_libre: t = "Sans limite d'élan : temps non gardé"; g = ""
-		elif r.record: t += ("\n" if t != "" else "") + ("Nouveau record !" if r.old > 0.0 else "Premier temps enregistré")
+		if r.record: t += ("\n" if t != "" else "") + ("Nouveau record !" if r.old > 0.0 else "Premier temps enregistré")
 		else: t += ("\n" if t != "" else "") + "Record  " + GameMenu.fmt(r.best)
 		if g != "": t += "\n" + g
 		_slalom_end = {"title": "Slalom  ·  Cachette  ·  arrivée", "time": r.time, "info": t + "\nR : recommencer", "k": 1.0, "diff": "intermediate", "hot": 1 if r.record or r.medal != "" else 0}; _slalom_t = 14.0)
@@ -1776,7 +1790,7 @@ func _ensemble(dt: float) -> void:
 	if not reseau.ensemble():
 		if not map_view.amis.is_empty(): map_view.amis = []; mini_map.amis = []; map_view.voir_amis(); mini_map.queue_redraw()
 		return
-	if not bench.on: reseau.envoyer(dt, body, Vector3.ZERO if _attend and skier.assis.is_empty() else skier.vel)
+	if not bench.on: reseau.envoyer(dt, body, Vector3.ZERO if _attend and skier.assis.is_empty() else skier.vel, _bas)
 	reseau.montrer(spect.ami().pos if spect.on() else camera.global_position); _traces_amis()
 	var l := []
 	for a: Reseau.Ami in reseau.amis.values(): if not a.poses.is_empty(): l.append([Vector2(a.pos.x, a.pos.z), a.cap, a.nom])
@@ -1859,7 +1873,7 @@ func _feter(nm: String, pts: int, elan := 0.0, son := true, grabs := []) -> void
 	if nm.begins_with("Switch "): gros = nm.trim_prefix("Switch "); d.append("Switch")
 	var gr := " + ".join(PackedStringArray(grabs))
 	if gr != "" and gros.ends_with(" " + gr): gros = gros.trim_suffix(" " + gr); d.append(gr)      # un grab seul reste le nom de la figure
-	if elan >= 0.005: d.append(_pour_cent(elan if skier.elan_libre else minf(elan, Skier.ELAN_MAX)))
+	if elan >= 0.005: d.append(_pour_cent(elan))
 	_figure(gros, n, "    ".join(d))
 	if son and n > 0: audio.play("bravo_%d" % n, [0.0, 0.30, 0.38, 0.46, 0.56, 0.62][n])
 
@@ -2028,6 +2042,7 @@ func _track_run(dt: float) -> void:
 	run.last = skier.pos
 	var kl := radar.step(dt, skier); if not kl.is_empty(): _radar(kl)
 	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos, skier.vel); _lift_here(); _park_step(dt)
+	if not chrono.live.is_empty() and chrono.live[-1].dehors and chrono.live[-1].hors > 0.8: _message("Reviens sur la piste", 0.4)
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 and _at_lift < 0 and skier.assis.is_empty() else 0.0
 	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
@@ -2037,7 +2052,7 @@ func _track_run(dt: float) -> void:
 func _radar(k: Dictionary) -> void:
 	var fou: bool = k.v > Radar.JEUX; var bat: bool = k.record and k.avant > 0.0
 	_figure(Radar.nb(k.v) + " km/h", 5 if fou else 2 if bat else 0, "Plus vite qu'aux Jeux de 1992" if fou else "Record" if bat else "Record  " + Radar.nb(k.avant) if k.avant > 0.0 and not k.record else "")
-	audio.play("medal" if bat or fou else "gate", 0.4 if bat or fou else 0.3); _new_tricks(figures.vitesse(k.v if not radar.essai else 0.0))
+	audio.play("medal" if bat or fou else "gate", 0.4 if bat or fou else 0.3); _new_tricks(figures.vitesse(k.v))
 
 ## passage dans le snowpark : les points des figures s'additionnent de l'entrée à la sortie, record gardé
 var _park := {"on": false, "pts": 0, "n": 0, "out": 0.0}
