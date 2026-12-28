@@ -163,10 +163,12 @@ void vertex() {
 	// exactement les triangles d'un mètre que ce carré remplace, puis les creux
 	vec2 i = floor(w.xz), f = w.xz - i, k0, k1, k2; vec3 po; if (f.x + f.y < 1.0) { k0 = i; k1 = i + vec2(1, 0); k2 = i + vec2(0, 1); po = vec3(1.0 - f.x - f.y, f.x, f.y); } else { k0 = i + vec2(1, 1); k1 = i + vec2(0, 1); k2 = i + vec2(1, 0); po = vec3(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y); }
 	float m0, m1, m2, h = dot(po, vec3(sol(k0, cd, m0), sol(k1, cd, m1), sol(k2, cd, m2))), rem; v_mog = dot(po, vec3(m0, m1, m2)); h += vive_h(w.xz, maille * 0.55, rem);
+#ifndef LEGER
 	if (ultra > 0.5 && core_reach(w.xz) < core_half - 4.0) {      // Ultra : la neige brassée a un vrai volume autour du skieur ; ses traces l'effacent, et elle rejoint le sol ordinaire au bord du carré
 		vec2 ec = abs(w.xz - milieu); float br = cr_part(w.xz, textureLod(brasse, core_uv(w.xz), 0.0).r) * (1.0 - smoothstep(0.02, 0.40, textureLod(core_mask, core_uv(w.xz), 0.0).r)) * (1.0 - smoothstep(4.6, 6.6, max(ec.x, ec.y))) * (1.0 - clamp(rem, 0.0, 1.0));
 		if (br > 0.01) h += br * cr_haut(cr_ici(w.xz), maille * 0.6);
 	}
+#endif
 #else
 	float mo, h = sol(w.xz, cd, mo); v_mog = mo;
 	// l'anneau grossier déborde de trois mailles sous le fin : ces sommets-là plongent. Bord commun intact, donc aucune fente, et plus aucun « discard »,

@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.1 : plus de vol au-dessus de la neige, sol noir de l'Aspire
+
+- **« Je vole souvent »** (capture) : défaut de la 0.2.0. En Très légère (ou « Neige détaillée » sur Non), la matière du carré de neige fine ne compilait plus : il disparaissait et laissait un trou d'un mètre autour du skieur. Corrigé ; nouveau contrôle `vol_qualite` (toutes les qualités à la suite), qui retrouve bien la panne sur l'ancienne version.
+- **Sol noir**, vraie cause probable, vue image par image dans sa vidéo : Godot dessine d'abord la forme, puis les couleurs ; la puce Adreno X1-45 n'obtient pas la même hauteur les deux fois, et la neige passe derrière sa propre forme. Sur les puces intégrées, un seul passage (`Arbres.un_passage`), sapins au bord franc. Les « Decal » n'étaient sans doute pas la cause. **Pas reproductible ici, à confirmer sur l'Aspire.**
+- Contrôles à 0 défaut : `vol_qualite`, `etats`, `arbres`, `melange`. Test détaillé de l'Aspire noté dans `memoire/ultra.md`, pour alléger Haute.
+
 ## 2026-12-28 · 0.2.0 : qualité « Ultra »
 
 - **Réglages → Qualité → Ultra**, au-dessus de Haute, pour les grosses cartes ; jamais choisie d'office, rien ne change dans les autres qualités. Réglée sur de vraies photos de ski.

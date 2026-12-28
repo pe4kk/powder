@@ -566,6 +566,8 @@ func _quality(q: Dictionary) -> void:
 		aisance.essaie = func(): return menu.visible and not map_view.visible
 		aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
+	# Puce intégrée (Adreno de l'Aspire) : Godot dessine d'abord la forme de tout, puis les couleurs. Cette puce ne retrouve pas au bit près la même hauteur les deux fois : la neige passait « derrière » sa propre forme, d'où un sol noir par moments. Un seul passage, donc.
+	ProjectSettings.set_setting("rendering/driver/depth_prepass/enable", not Arbres.un_passage())
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
 	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.sol == 0, q.neige == 0, q.neige > 0); terrain.beau(q.sol > 0); parc.beau(q.sol > 0); if masquage != null: masquage.terrain(terrain)
