@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.0 : qualité « Ultra »
+
+- **Réglages → Qualité → Ultra**, au-dessus de Haute, pour les grosses cartes ; jamais choisie d'office, rien ne change dans les autres qualités. Réglée sur de vraies photos de ski.
+- **Neige** : poudreuse brassée là où des gens sont passés (`brasse.png`), en paquets, avec du volume autour du skieur ; lisse ailleurs. Grande gerbe blanche. **Lumière** : air limpide, ciel profond, ombres claires et bleues, l'œil s'habitue à l'ombre. **Sapins proches** : neige en paquets, troncs et pieds enneigés, ombres plus vraies.
+- Trouvé en route : revenir d'Ultra à Haute gardait les ombres d'Ultra (corrigé ; nouveau contrôle `ultra`).
+- Contrôles à 0 défaut : `ultra`, `menu`, `etats`, `melange`, `masquage`, `souple`, `arbres`, `empreintes`. **Coût jamais mesuré sur une vraie carte.** Reste : paquets de neige trop lisses le nez dans un sapin ; suite dans `memoire/ultra.md`.
+
 ## 2026-12-28 · 0.1.0 : le sol ne clignote plus en noir, FSR 2, numéros de version
 
 - **Sol noir par moments** (vidéo et photo de l'Aspire) : seul le sol qui recevait les « Decal » de Godot (ombre sous les skis, ombre du panache) noircissait. Reproduit à l'identique en abîmant exprès une de ces ombres ; côté jeu, tout était juste (1 500 images), la panne vient donc de Godot ou de la puce. Ces ombres sont maintenant calculées dans la neige (`contact.gdshaderinc`), même allure. **Pas revérifié sur l'Aspire.**
