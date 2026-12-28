@@ -14,7 +14,7 @@ const CADENCE := 0.05                  # une pose toutes les 50 ms
 const RETARD := 0.13                   # on montre les autres avec ce petit retard, pour toujours avoir deux poses entre lesquelles glisser
 const RETARD_RELAIS := 0.2            # par le relais, les poses arrivent deux par deux
 const LETTRES := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"      # ni 0, O, 1, I : 32 signes, 5 bits
-enum {SALUT, ACCUEIL, FICHE, POSE, PARTI, NOUVELLE, HEURE, REFUS, SIEGE, TOP, TOC}      # les trois derniers (2026-12-26) sont ignorés sans mal par une version plus ancienne : inutile de changer VERSION
+enum {SALUT, ACCUEIL, FICHE, POSE, PARTI, NOUVELLE, HEURE, REFUS, SIEGE, TOP, TOC, CHRONO}      # les quatre derniers sont ignorés sans mal par une version plus ancienne : inutile de changer VERSION
 
 class Ami:
 	var id := 0
@@ -31,6 +31,7 @@ class Ami:
 	var siege := {}                    # assis sur un télésiège : {v : sa place chez nous (Station.voisin), t, fin : de quand à quand, à son heure}
 	var tenu := 0.0                    # 0 : là où il dit être .. 1 : là où est son siège chez nous
 	var _tv := 0.0
+	var chrono := {}                   # son chrono : {title, time, info, hot, court (il tourne), recu (à notre heure)}
 
 var etat := "seul"                     # seul, ouvre, invite, rejoint, ami
 var nom := "Skieur"
@@ -285,6 +286,34 @@ func _lire(de: int, b: PackedByteArray) -> void:
 			if not amis.has(id) or b.size() != 13: return
 			_assoit(amis[id], b.decode_float(5), b[9], b.decode_u16(10), b[12])
 			if hote: b.encode_u32(1, id); _dire(b, 0, id)
+		CHRONO:
+			if not amis.has(id) or b.size() < 12 or b.size() > 700 or 12 + b[11] > b.size(): return
+			var temps := b.decode_float(7); var a: Ami = amis[id]
+			if is_finite(temps):
+				var avant := chrono_de(a); var c := {"title": b.slice(12, 12 + b[11]).get_string_from_utf8().left(60), "time": clampf(temps, -1.0, 36000.0), "info": b.slice(12 + b[11]).get_string_from_utf8().left(200), "hot": clampi(b[6], 0, 2) - 1, "court": b[5] == 1, "recu": _t}
+				if c.court and avant.get("court", false) and avant.title == c.title and absf(avant.time - c.time) < 0.3: c.time = lerpf(avant.time, c.time, 0.25)      # les messages n'arrivent pas tous aussi vite : les chiffres ne sautent pas
+				a.chrono = c if b[5] > 0 else {}
+			if hote: b.encode_u32(1, id); _dire(b, 0, id)
+
+## notre chrono, à chaque image, tel que le panneau l'affiche ({} : rien) : dit aux autres dès qu'il change, puis deux fois par seconde ; entre deux, ils comptent eux-mêmes
+var _ch := {}
+var _ch_t := 0.0
+var _ch_fige := 9.0                   # depuis quand le temps n'avance plus : pause, arrivée
+func chrono(dt: float, c: Dictionary) -> void:
+	if not ensemble(): _ch = {}; return
+	_ch_t -= dt; var temps := float(c.get("time", -1.0)); var d := temps - float(_ch.get("time", -1.0)); _ch_fige = 0.0 if d != 0.0 else _ch_fige + dt
+	var n := {"title": str(c.get("title", "")), "info": str(c.get("info", "")), "etat": 0 if c.is_empty() else 1 if temps >= 0.0 and _ch_fige < 0.25 else 2, "time": temps}
+	var dire: bool = d < 0.0 or ["title", "info", "etat"].any(func(k): return n[k] != _ch.get(k, 0 if k == "etat" else "")); _ch = n
+	if not dire and (n.etat == 0 or _ch_t > 0.0): return
+	_ch_t = 0.5 if n.etat == 1 else 2.0
+	var t: PackedByteArray = n.title.left(40).to_utf8_buffer(); var b := _paquet(CHRONO, moi); b.resize(12); b[5] = n.etat; b[6] = int(c.get("hot", 0)) + 1; b.encode_float(7, temps); b[11] = t.size(); b.append_array(t)
+	b.append_array(n.info.replace("\nR : recommencer", "").replace("ton record", "son record").replace("tu as quitté la piste", "sortie de piste").left(150).to_utf8_buffer()); _dire(b, 0)
+
+## celui d'un ami, maintenant ; vide s'il n'en a pas, ou s'il ne dit plus rien
+func chrono_de(a: Ami) -> Dictionary:
+	if a == null or a.chrono.is_empty() or _t - a.chrono.recu > 8.0: return {}
+	var c := a.chrono.duplicate(); if c.court and c.time >= 0.0: c.time += minf(_t - c.recu, 1.5)
+	return c
 
 ## notre siège, à chaque image ; dit aux autres dès qu'il change : [ligne, numéro du siège, numéro de la place], ou [] debout.
 ## Deux joueurs sur la même place au même instant : celui qui a le plus petit numéro la garde

@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.9 : chrono de l'ami regardé, arbres qui n'apparaissent plus en retard
+
+- **Chrono de la personne qu'on regarde** : piste, temps, chutes, médaille à l'arrivée, à la place du nôtre (message `CHRONO` ; les deux joueurs doivent avoir la 0.2.9, l'hôte aussi). Contrôle `chrono_ami`, 0 défaut, avec trois joueurs.
+- **Arbres qui apparaissaient trop près** : le calcul qui cache ce qui est derrière la montagne attendait derrière celui des traces de neige sur un PC à 4 cœurs, 0,6 à 2,6 s au lieu de 0,04. Sur 97 pistes à 145 km/h : 0 arbre manquant sans retard, 83 avec 1,4 s (au plus près 92 m), 255 avec 2,6 s (71 m), surtout après une cassure. Calcul rendu prioritaire, et tout ce qui est proche se montre s'il tarde. Mesuré avec la même charge : 0,04 s, au pire 0,08.
+- Vérifié à l'image (rendu simplifié, à pleine vitesse) : 0 arbre absent sur 2 800. **Pas mesuré sur un vrai PC lent.**
+- Reste : en Très légère, les sapins changent d'allure d'un coup à 100 m (62 m si le PC peine), cônes sombres puis sapins enneigés. Proposé à l'utilisateur, pas touché.
+
 ## 2026-12-28 · 0.2.8 : élan sans limite, raccourcis, rochers au bord des pistes, ami tombé
 
 - **Limite d'élan retirée pour de bon** (« changement définitif ») : réglage supprimé, temps et records comptent toujours. Jauge pleine à 30 %, le chiffre continue.

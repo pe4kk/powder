@@ -1791,7 +1791,7 @@ func _ensemble(dt: float) -> void:
 		if not map_view.amis.is_empty(): map_view.amis = []; mini_map.amis = []; map_view.voir_amis(); mini_map.queue_redraw()
 		return
 	if not bench.on: reseau.envoyer(dt, body, Vector3.ZERO if _attend and skier.assis.is_empty() else skier.vel, _bas)
-	reseau.montrer(spect.ami().pos if spect.on() else camera.global_position); _traces_amis()
+	reseau.chrono(dt, _panneau); reseau.montrer(spect.ami().pos if spect.on() else camera.global_position); _traces_amis()
 	var l := []
 	for a: Reseau.Ami in reseau.amis.values(): if not a.poses.is_empty(): l.append([Vector2(a.pos.x, a.pos.z), a.cap, a.nom])
 	map_view.amis = l; mini_map.amis = l
@@ -1834,6 +1834,7 @@ func _snap_view() -> void:
 ## le panneau du chrono garde son bord droit quand le texte change de longueur
 func _fit_panel() -> void: hud_panel.offset_left = -70.0; hud_panel.offset_right = -70.0; hud_panel.offset_top = 44.0; hud_panel.offset_bottom = 44.0
 
+var _panneau := {}                     # notre chrono, tel qu'affiché : ceux qui nous regardent le voient aussi
 var _slalom_end := {}                  # résultat du slalom, affiché dans le panneau pendant qu'on continue à skier
 var _slalom_t := 0.0
 var _steer := 0.0
@@ -2263,7 +2264,8 @@ func _update_hud(dt: float) -> void:
 	if slalom.state == "done": c = _slalom_end
 	elif racing: c = {"title": "Slalom  ·  Cachette", "time": slalom.total(), "k": float(slalom.next) / (slalom.gates.size() - 1), "diff": "intermediate", "hot": 0,
 		"info": "Porte %d / %d" % [mini(slalom.next, slalom.gates.size() - 1), slalom.gates.size() - 1] + ("" if slalom.best.is_empty() else "   Record " + GameMenu.fmt(slalom.best.time))}
-	hud_panel.visible = not c.is_empty() and not hide and not vu
+	_panneau = c; if vu: c = reseau.chrono_de(spect.ami())      # on regarde un ami : c'est son chrono qu'on lit
+	hud_panel.visible = not c.is_empty() and not hide
 	if hud_panel.visible:
 		var tt := str(c.title)
 		if hud_title.text != tt: hud_title.text = tt; _fit_panel()

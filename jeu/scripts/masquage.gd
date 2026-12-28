@@ -29,6 +29,11 @@ var _tri := 0                    # tous les 12 calculs, ou si la liste change : 
 var _proches := PackedInt32Array()
 var _avant := Vector3.INF
 var _neuf := false               # la liste a changé pendant le calcul
+const TARD := 9.0                # mètres parcourus depuis le calcul en service : au-delà, on ne s'y fie plus, tout ce qui est à moins de PROCHE se montre
+const PROCHE := 420.0
+var _oeil := Vector3.INF         # d'où a été fait le calcul en service
+var _oeil_job := Vector3.INF
+var _secouru := false
 
 func _init(hf: HeightField, cam: Camera3D) -> void: _hf = hf; _cam = cam; _cam.cull_mask &= ~CACHE
 
@@ -84,21 +89,33 @@ func _boite(g: GeometryInstance3D, i: int) -> void:
 ## tout de suite, sans attendre la tâche de fond (mesures et contrôles)
 func maintenant() -> void:
 	_terrain_suit(true); if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
-	_vus = _objets.duplicate(); _neuf = false; _perime = false; _calcule(_cam.global_position + Vector3(0.0, HAUT, 0.0), _cap(), _boites, true, _caches.duplicate()); _applique(); _avant = _cam.global_position
+	_vus = _objets.duplicate(); _neuf = false; _perime = false; _calcule(_cam.global_position + Vector3(0.0, HAUT, 0.0), _cap(), _boites, true, _caches.duplicate()); _applique(); _avant = _cam.global_position; _oeil = _avant; _secouru = false
 func _cap() -> float: var z := -_cam.global_basis.z; return atan2(z.x, z.z)
 
 func suit(dt: float, vitesse: Vector3) -> void:
 	_t -= dt; _terrain_suit(false)
-	if _job >= 0 and WorkerThreadPool.is_task_completed(_job): WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _applique()
+	if _job >= 0 and WorkerThreadPool.is_task_completed(_job):
+		WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+		if not _perime: _oeil = _oeil_job; _secouru = false
+		_applique()
 	var p := _cam.global_position
 	if not actif or p.distance_to(_avant) > 40.0:      # téléportation : tout se montre, puis on recalcule
 		if not actif and _avant == Vector3.INF: return
 		montre_tout(); _perime = _job >= 0
 		if not actif: _avant = Vector3.INF; return
 	_avant = p
+	if not _secouru and _oeil != Vector3.INF and p.distance_to(_oeil) > TARD + vitesse.length() * 0.22: _secours(p)      # le calcul tarde (PC chargé) : à 150 km/h, une seconde de retard cachait encore des sapins à 90 m, juste après une cassure
 	if _job >= 0 or _t > 0.0: return
 	_terrain_suit(true); _t = 0.1; _vus = _objets.duplicate() if _neuf or _vus.is_empty() else _vus; _tri = 0 if _neuf else (_tri + 1) % 12; _neuf = false
-	var e := p + vitesse * 0.12 + Vector3(0.0, HAUT + maxf(0.0, vitesse.y) * 0.3, 0.0); _job = WorkerThreadPool.add_task(_calcule.bind(e, _cap(), _boites.duplicate(), _tri == 0, _caches.duplicate()), false)
+	var e := p + vitesse * 0.12 + Vector3(0.0, HAUT + maxf(0.0, vitesse.y) * 0.3, 0.0); _job = WorkerThreadPool.add_task(_calcule.bind(e, _cap(), _boites.duplicate(), _tri == 0, _caches.duplicate()), true); _oeil_job = p      # prioritaire : sinon il attend derrière les traces de neige (memoire_neige.gd), 0,6 à 2,6 s au lieu de 0,04
+
+## montre ce qui est caché près de l'œil, en attendant le prochain calcul
+func _secours(p: Vector3) -> void:
+	_secouru = true
+	for i in _caches.size():
+		if _caches[i] == 0: continue
+		var l := PROCHE + _boites[i * 6 + 2]
+		if absf(_boites[i * 6] - p.x) < l and absf(_boites[i * 6 + 1] - p.z) < l: _caches[i] = 0; _objets[i].layers = 1
 
 func _applique() -> void:
 	if _perime: _perime = false; return
