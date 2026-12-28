@@ -24,7 +24,7 @@ func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; root.disable_3d = true
 	for i in 5: await process_frame
 	var vite: bool = not OS.get_cmdline_user_args().is_empty()      # avec images : seulement la souris et les vues, les listes sont vérifiées sans écran
-	for p in [] if vite else ["home", "pause", "options", "image", "carnet", "figures", "amis"]:
+	for p in [] if vite else ["home", "pause", "options", "image", "skieur", "carnet", "figures", "amis"]:
 		m._menu("home"); await process_frame
 		if p == "pause": m._menu("resume"); await process_frame; await key(KEY_ESCAPE)
 		elif p != "home": m._menu(p)

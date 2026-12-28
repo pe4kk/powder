@@ -487,6 +487,7 @@ func _apply_options() -> void:
 	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln if args.has("masque") or menu.lens_ok(ln) else 0)
 	var w := clampi(int(args.get("tenue", menu.opts.get("wear", 0))), 0, Monde.WEAR.size() - 1)
 	menu.stars = monde.total_stars().x; body.wear(w if args.has("tenue") or menu.wear_ok(w) else 0)
+	if essai != null: essai.habille()
 	if reseau != null and reseau.actif(): _se_presenter()      # nom et tenue changés en route : les amis le voient tout de suite
 
 ## qualité Haute embellie : modelé de la neige, cristaux, sapins nuancés (g_beau dans les shaders), lumière moins brûlée, ombres plus fines
@@ -689,7 +690,7 @@ func _process(dt: float) -> void:
 		elif spect.on() and not menu.visible and not map_view.visible and (Input.is_action_just_pressed("quit") or Input.is_action_just_pressed("ui_cancel")): spect.sort()
 		elif Input.is_action_just_pressed("quit") or ((menu.visible or map_view.visible) and Input.is_action_just_pressed("ui_cancel")):
 			if map_view.visible: _toggle_map(false)
-			elif menu.page in ["options", "image", "bench", "carnet", "figures", "exploits", "amis", "pseudo"]: _menu("back")
+			elif menu.page in ["options", "image", "skieur", "bench", "carnet", "figures", "exploits", "amis", "pseudo"]: _menu("back")
 			elif menu.page == "pause": _menu("resume")
 			elif not menu.visible: _open_pause()
 		if spect.on() and not menu.visible and not map_view.visible:
@@ -771,7 +772,7 @@ func _process(dt: float) -> void:
 			if not hold and not bench.on: rejeu.note(dt)
 			if spect.on(): station.update(dt, camera.position); _ensemble(vrai); _vu_par = true      # les sièges d'abord : l'ami y est assis
 			if spect.on(): spect.image(dt)
-			if not spect.on(): _update_camera(dt, false)
+			if not essai.image(dt) and not spect.on(): _update_camera(dt, false)
 		masquage.suit(dt, spect.ami().vel if spect.on() else skier.vel)
 		forest.see_through(camera.position, _foyer() + Vector3(0, 0.7, 0))
 		_update_snow_fx()
@@ -1720,7 +1721,7 @@ func _menu(id: String) -> void:
 			if home: _restart(true)                          # l'affiche avait tourné le skieur : plan refermé sans choisir, il part face à la pente
 			_toggle_map(true)
 		"options": menu.stars = monde.total_stars().x; menu.open("options")
-		"carnet", "figures", "exploits", "amis", "image": menu.open(id)
+		"carnet", "figures", "exploits", "amis", "image", "skieur": menu.open(id)
 		"inviter", "rejoindre", "separer": _amis(id)
 		"regarder": _regarder()
 		"pseudo": menu.open(id)
@@ -1730,7 +1731,7 @@ func _menu(id: String) -> void:
 			if id == "loupe": bench.detail(self)
 			else: bench.start()
 		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
-		"back": menu.open("options") if menu.page in ["bench", "image", "pseudo"] else menu.open("carnet") if menu.page in ["figures", "exploits"] else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
+		"back": menu.open("options") if menu.page in ["bench", "image", "pseudo", "skieur"] else menu.open("carnet") if menu.page in ["figures", "exploits"] else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
 		"apply": _apply_options()
 		"home": slalom.stop(); _restart(true); menu.open("home", {"best": slalom.best.get("time", 0.0)})
 		"quit": get_tree().quit()
@@ -1749,7 +1750,7 @@ func _brancher_reseau() -> void:
 	reseau.horloge = func(): return station._t
 	reseau.regle = func(h: float): station.regler(h)
 	reseau.gare = station; station.cache = func() -> bool: return menu.visible and menu.page != "home" or map_view.visible or _fade.color.a > 0.9
-	rejeu = Rejeu.new(); rejeu.m = self; add_child(rejeu)
+	rejeu = Rejeu.new(); rejeu.m = self; add_child(rejeu); essai = Essayage.new(); essai.m = self; add_child(essai)
 	spect = Spectateur.new(); spect.m = self; add_child(spect); spect.nom = _label(40, Color.WHITE, police); spect.nom.visible = false; ui.add_child(spect.nom)
 	reseau.annonce.connect(_nouvelle)
 	reseau.change.connect(func(): if menu.visible and menu.page == "amis" and not menu.ecrit(): menu.open("amis"))
@@ -1786,13 +1787,14 @@ func _ensemble(dt: float) -> void:
 ## regarder les amis skier, de leur point de vue (spectateur.gd)
 var spect: Spectateur
 var _vu_par := false                   # les amis viennent d'être placés, avant la caméra qui en suit un
-func _foyer() -> Vector3: return spect.ami().pos if spect.on() and spect.ami() != null else v_pos      # celui que la caméra suit
+func _foyer() -> Vector3: return essai.pied() if essai.on() else spect.ami().pos if spect.on() and spect.ami() != null else v_pos      # celui que la caméra suit
 func _regarder(i := 0) -> void:
 	if spect.entre(i): menu.close()
 	elif reseau.actif(): _tell("Aucun ami à regarder pour l'instant", 3.0)
 
 ## revoir son saut (rejeu.gd)
 var rejeu: Rejeu
+var essai: Essayage                     # le skieur montré dans les réglages, page « Tenue et matériel »
 ## sur un siège, on continue de monter pendant que le jeu attend (rejeu, menu à plusieurs) : le siège, lui, ne s'arrête pas
 var _attend := false                   # le joueur ne skie pas : menu, plan, spectateur, rejeu
 func _porte(dt: float) -> bool:

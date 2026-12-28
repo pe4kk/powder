@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Petites formes de neige des pistes, ajoutées à la planche des bosses (data/moguls.bin), à lancer après stitch.py et make_parc.py :
-  1. champs de bosses, un type par piste (BOSSES) : hautes, longues, serrées, en marches, sauvages… Les bosses d'origine ne disent plus que OÙ il y en a ; Crêtes et Tuffes : parties raides seulement ;
+  1. champs de bosses, un type par piste (BOSSES) : hautes, longues, serrées, en marches, sauvages… Les bosses d'origine ne disent plus que OÙ il y en a ; Crêtes, Tuffes et Lanches : parties raides seulement ;
   2. aspérités : roulis, ruptures et petits paquets de neige, espacés et irréguliers, un petit envol à partir de 50 km/h environ ;
   3. bords : le long de toutes les pistes, une marche de 27 à 57 cm vers la poudreuse, restée plus haute que la neige damée.
 Usage : make_asperites.py data/        Relançable sans empiler : les bosses d'origine sont gardées dans tools/bosses_base.bin
@@ -44,6 +44,8 @@ bord = lambda q: map_coordinates(sd, [np.atleast_2d(q)[:, 1] - LO, np.atleast_2d
 
 # ---- ce dont il faut rester loin : [arbre des points, rayon pour les aspérités, rayon pour les rebords]
 F = J("features.json"); LIGNES = [p for p in F["pistes"] if not p["area"] and len(p["pts"]) > 1]
+for p in LIGNES:
+    if p["id"] == "1150161332": p["name"] = "Lanches"      # la carte nomme « Dou de l'Homme » ce second tracé du haut de Lanches : une seule et même piste, un seul champ de bosses
 def fil(pts, pas=4.0): return np.concatenate([np.linspace(a, b, max(2, int(math.dist(a, b) / pas) + 1)) for a, b in zip(pts, pts[1:])])
 LOIN = []
 def loin(pts, ra, rb): LOIN.append((cKDTree(np.array(pts, float).reshape(-1, 2)), ra, rb))
@@ -95,8 +97,8 @@ TYPES = {"classiques": (.86, 6.0, 4.5, 3.9, 2.9, 2.6, .12), "hautes": (1.22, 7.0
          "serrées": (.74, 4.9, 3.8, 3.1, 2.3, 2.15, .10), "petites": (.50, 4.6, 3.6, 3.0, 2.4, 2.1, .15), "marches": (1.02, 7.4, 5.0, 5.4, 1.9, 2.9, .12), "dos ronds": (.66, 8.0, 6.2, 4.8, 4.4, 3.9, .18), "sauvages": (.92, 6.6, 5.0, 4.0, 2.8, 2.7, .60),
          "grosses": (1.15, 8.8, 6.0, 5.5, 3.9, 3.7, .15)}
 BOSSES = {"Bois de l'Ours": ["classiques"], "Rouelles": ["hautes"], "Comborcière": ["longues"], "Clair Blanc": ["petites"], "Fond Blanc": ["serrées"], "Muguet": ["dos ronds"], "Malgovert": ["sauvages"], "Droset": ["longues", "hautes"], "Dou de l'Homme": ["géantes"],
-          "Varet": ["serrées", "classiques"], "Robert Blanc": ["hautes", "marches"], "Bosses": ["petites", "classiques", "longues", "hautes"], "Crêtes": ["marches"], "Tuffes": ["grosses"]}      # plusieurs types : l'un après l'autre en descendant
-NEUVES = {"Crêtes": (.27, .36), "Tuffes": (.17, .27)}      # champs absents de la base : pente où ils commencent, pente où ils sont entiers
+          "Varet": ["serrées", "classiques"], "Robert Blanc": ["hautes", "marches"], "Bosses": ["petites", "classiques", "longues", "hautes"], "Crêtes": ["marches"], "Tuffes": ["grosses"], "Lanches": ["grosses", "hautes"]}      # plusieurs types : l'un après l'autre en descendant
+NEUVES = {"Crêtes": (.27, .36), "Tuffes": (.17, .27), "Lanches": (.22, .32)}      # champs absents de la base : pente où ils commencent, pente où ils sont entiers
 rng = RNG["bosses"]; faits = [np.zeros(2)]; cases = {}; autre = cKDTree(AX[~np.isin(NOMS[AN], list(NEUVES))]); saut = cKDTree(np.array([av(k, d) for k in K + S if k["lieu" if "lieu" in k else "x"] not in ("pente", "foret") for d in (-10, 0, 14)])); ligne = LOIN[0][0]
 def pres(a, r):      # une bosse déjà posée à moins de r mètres ?
     i, j = int(a[0] // 8), int(a[1] // 8); return any(math.dist(a, o) < r for x in (-1, 0, 1) for z in (-1, 0, 1) for o in cases.get((i + x, j + z), ()))

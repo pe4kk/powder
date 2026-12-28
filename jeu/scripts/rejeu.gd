@@ -121,14 +121,14 @@ func entre() -> bool:
 	var c: Camera3D = m.camera; _garde = {"cam": c.transform, "fov": c.fov, "near": c.near, "corps": m.body.visible, "ui": m.ui.visible, "look": m.look_off, "zoom": m.cam_zoom, "mains": m.hands.map(func(h): return h.visible)}
 	if acteur == null:
 		acteur = SkierBody.new(); m.add_child(acteur); ombre = Skier.new(m.core, m.mask, m.forest); ombre.rocks = m.rocks; ombre.station = m.station; ombre.solids = m.solids; ombre.parc = m.parc; _tas = Ragdoll.new(m.core, m.skier.pos, Basis(), Vector3.ZERO)
-	_habille(); acteur.visible = true; m.body.visible = false; m.ui.visible = false
+	habille(acteur); acteur.visible = true; m.body.visible = false; m.ui.visible = false
 	for h in m.hands: h.visible = false
 	_neiges(true); _trajet(); _cadre(vue); image(0.0); return true
 
 ## tenue, skis, casque, masque et sac du moment
-func _habille() -> void:
+func habille(a: SkierBody) -> void:
 	var o: Dictionary = m.menu.opts; var b: SkierBody = m.body
-	acteur.tissu(SkierBody._fin); acteur.leger(SkierBody.compact); acteur.wear(b.worn); acteur.set_bag(b.bag); acteur.casque(b.porte); Skis.poser(acteur.skis, int(m.args.get("skis", o.get("skis", 0)))); var ln := clampi(int(m.args.get("masque", o.get("lens", 0))), 0, SkierBody.LENS.size() - 1); acteur.lens(ln if m.args.has("masque") or m.menu.lens_ok(ln) else 0); acteur.set_first_person(false)
+	a.tissu(SkierBody._fin); a.leger(SkierBody.compact); a.wear(b.worn); a.set_bag(b.bag); a.casque(b.porte); Skis.poser(a.skis, int(m.args.get("skis", o.get("skis", 0)))); var ln := clampi(int(m.args.get("masque", o.get("lens", 0))), 0, SkierBody.LENS.size() - 1); a.lens(ln if m.args.has("masque") or m.menu.lens_ok(ln) else 0); a.set_first_person(false)
 
 func _neiges(vide: bool) -> void:
 	if vide: m.boules.efface(); m.buee.efface()

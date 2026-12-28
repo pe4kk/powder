@@ -14,6 +14,7 @@ var _box: VBoxContainer
 var _shade: ColorRect
 var _note: Label                        # à quoi sert le réglage choisi
 var _aide: Label                        # rappel des touches, à droite de la pause
+var ligne := ""                         # page « Tenue et matériel » : ligne choisie, le skieur se tourne en conséquence
 var stars := 0                          # étoiles déjà ramassées (tenues)
 var reseau: Reseau
 var carnet: Callable                    # () -> [[secteur, lieux, étoiles], …]
@@ -81,7 +82,7 @@ func _fleche(c: CanvasItem, p: Vector2, sens: float, r: float) -> void:
 ## toutes les lignes de la page, de haut en bas (essais automatiques)
 func boutons() -> Array: return _box.find_children("*", "Button", true, false)
 ## l'affiche : le skieur pose devant la vallée
-func affiche() -> bool: return page == "home" or (_from == "home" and page in ["options", "image"])
+func affiche() -> bool: return page == "home" or (_from == "home" and page in ["options", "image", "skieur"])
 
 func close() -> void:
 	visible = false; page = ""
@@ -91,7 +92,7 @@ func open(p: String, data := {}) -> void:
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
 	var first: Button; var liste := p in ["home", "pause"]
 	_box.add_theme_constant_override("separation", 0); _box.alignment = BoxContainer.ALIGNMENT_END if liste else BoxContainer.ALIGNMENT_BEGIN
-	(_shade.material as ShaderMaterial).set_shader_parameter("plein", 0.0 if p == "home" else 2.0 if p == "image" else 1.0); _aide.visible = p == "pause"
+	(_shade.material as ShaderMaterial).set_shader_parameter("plein", 0.0 if p == "home" else 2.0 if p in ["image", "skieur"] else 1.0); _aide.visible = p == "pause"
 	if is_instance_valid(_sheet): _sheet.queue_free()
 	match p:
 		"home":
@@ -133,8 +134,7 @@ func open(p: String, data := {}) -> void:
 					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.ORDRE.map(func(i): return "%s, %s" % [Mood.NAMES[i], Mood.en_clair(Mood.HEURES[i])]), "mood"); _cycle("Heure", ["Fixe", "Avance en montant"], "jour"); _cycle("Afficher l'heure", ["Non", "Oui"], "montre"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
 					_gap(26); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Souris", ["Tourne la caméra", "Tourne doucement", "Avec le clic droit", "Ne fait rien"], "souris"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow"); _cycle("Limite d'élan", ["Non", "Oui"], "elan")
 				else:
-					_titre("Skieur"); _pseudo(); _cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"); _cycle("Casque", Casques.LISTE.map(func(l): return l[0]), "casque"); _cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis")
-					_cycle("Masque", range(SkierBody.LENS.size()).map(func(i): return SkierBody.LENS[i][0] if lens_ok(i) else "%s (%s)" % [SkierBody.LENS[i][0], "%d réussites" % SkierBody.LENS[i][3] if SkierBody.LENS[i][3] > 0 else "rang " + str(Figures.RANKS[SkierBody.LENS[i][4]][0])]), "lens"); _cycle("Sac à dos", ["Non", "Oui"], "bag")
+					_titre("Skieur"); _pseudo(); _ligne("Tenue et matériel", 38, 38, 55, "skieur")
 					_gap(18); _titre("Montagne et son"); _cycle("Voir à travers les arbres", ["Non", "Oui"], "perce"); _cycle("Chemin des itinéraires", Voie.GENRES, "voie"); _cycle("Traces partagées", ["Non", "Oui"], "traces"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume")
 					_gap(18); _ligne("Tester la fluidité", 38, 46, 58, "bench"); _ligne("Retour", 38, 46, 58, "back")
 			_box = tout; _enchaine()
@@ -148,6 +148,14 @@ func open(p: String, data := {}) -> void:
 			_gap(14); _note = label("", 30, Color(1, 1, 1, 0.92)); _note.custom_minimum_size = Vector2(760, 96); dit.call(_ligne("Retour", 38, 46, 58, "back"), "")
 			for c in _box.get_children(): if c is Button and c.text != "Retour": c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; c.custom_minimum_size.x = 804
 			_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		"skieur":      # il se tient à droite (essayage.gd) : chaque choix se voit tout de suite
+			label("Skieur", 92, Color.WHITE, bold); _gap(26); var suit := func(b: Button, k: String) -> Button: b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.custom_minimum_size.x = 804; b.focus_entered.connect(func(): ligne = k); return b
+			first = suit.call(_cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"), "wear")
+			suit.call(_cycle("Casque", Casques.LISTE.map(func(l): return l[0]), "casque"), "casque")
+			suit.call(_cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis"), "skis")
+			suit.call(_cycle("Masque", range(SkierBody.LENS.size()).map(func(i): return SkierBody.LENS[i][0] if lens_ok(i) else "%s (%s)" % [SkierBody.LENS[i][0], "%d réussites" % SkierBody.LENS[i][3] if SkierBody.LENS[i][3] > 0 else "rang " + str(Figures.RANKS[SkierBody.LENS[i][4]][0])]), "lens"), "lens")
+			suit.call(_cycle("Sac à dos", ["Non", "Oui"], "bag"), "bag")
+			_gap(26); suit.call(_ligne("Retour", 38, 46, 58, "back"), "")
 		"amis": first = _page_amis()
 		"pseudo":
 			label("Pseudo", 92, Color.WHITE, bold); _gap(26); var e := _saisie("Affiché au-dessus de toi, sur le plan et avec tes figures, chez tes amis", "nom", "Skieur", 16, "pris"); _gap(40); button("Au hasard", "").pressed.connect(func(): opts.nom = au_hasard(); e.text = opts.nom; ecrire(OPTS, opts))

@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · 0.2.6 : bosses sur Lanches, et le skieur visible dans les réglages
+
+- **Lanches** : non damée en vrai (plan des pistes envoyé par l'utilisateur, « Natur' »), elle était lisse dans le jeu. Champ de bosses d'un bord à l'autre, grosses puis hautes, interrompu aux trois vagues et au croisement. La carte nomme « Dou de l'Homme » un second tracé du haut de la piste : traité comme Lanches. Médailles : 77,8 / 84,0 / 91,8 s (47,3 / 51,1 / 55,8 avant). Robot au clavier : 80,2 s sans chute, une à deux chutes sinon, à l'entrée des bosses à pleine vitesse.
+- **Réglages → « Tenue et matériel »** (demandé) : page à part, le skieur debout à droite, qui montre aussitôt chaque choix et se tourne selon la ligne (casque et masque de près, sac de dos). `essayage.gd`.
+- Aspire, « 50 images/s » en Très légère modifiée : résolution Native, FSR 2 Équilibré, et sans doute le rendu complet gardé depuis Haute (choisi au lancement). Rien changé dans le jeu.
+- Contrôles à 0 défaut : `essayage` (nouveau, 8 situations), `menu`, `etats`, `melange`, `rejeu`, `foule`.
+
 ## 2026-12-28 · 0.2.5 : forêt allégée sur l'Aspire, et un test de fluidité sans chute
 
 - **Test détaillé de l'Aspire** (0.2.4, avec FSR 2, 3D à 43 %, forêt 58,9 ms, poudreuse 50,1 ms) : remettre la « forme à part » ferait gagner 16,6 ms en forêt et 4,7 en poudreuse : c'était le prix de la correction du sol noir. Ensuite : ombres 13,6 | 9,7, sapins 20,6 | 4,4, sol 8,6 | 8,2, rochers 2,6 | 6,4. FSR 2 ne lui apporte rien : moins de points calculés et pourtant plus lent qu'en résolution basse sans lui.
