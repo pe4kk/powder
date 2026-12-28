@@ -76,7 +76,7 @@ void fragment() {
 	if (v_loin > arbre_grain(FRAGCOORD.xy)) discard;
 #endif
 	vec3 n = normalize(v_n), c, c0 = vec3(0.0); float s = 0.0, occ = COLOR.r, dessous = 0.0, creux = 1.0;
-#ifdef PRES
+#ifndef JEUNE
 	if (abs(COLOR.a - 0.30) < 0.02) {      // Ultra : paquet rond, posé sur les aiguilles
 		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float p1 = 1.0 - smoothstep(8.0, 22.0, -VERTEX.z), p2 = 1.0 - smoothstep(3.0, 9.0, -VERTEX.z); vec3 b1 = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 7.0), b2 = air_noise_d((w.xz + w.y * vec2(0.5, 0.7)) * 34.0);
 		n = normalize(n - vec3(b1.y, 0.0, b1.z) * 0.30 * p1 - vec3(b2.y, 0.0, b2.z) * 0.16 * p2); c = vec3(1.0); s = 1.0; float ronge = UV.x * 1.6 + (b1.x - 0.5) * 0.55 + (b2.x - 0.5) * 0.60 * p1; creux = mix(0.62, 1.0, smoothstep(-0.25, 0.80, n.y)) * mix(0.80, 1.0, smoothstep(0.10, 0.70, ronge)); ALPHA = smoothstep(0.12, 0.42, ronge);      // bord rongé par les aiguilles
@@ -123,7 +123,7 @@ void fragment() {
 		n = normalize(n - cote * q.x * 4.0 + vec3(0.0, q.y * 2.0, 0.0));
 #endif
 		c = c0 * 0.95 * mix(vec3(1.0), vec3(0.92, 1.12, 0.84), 0.6 * smoothstep(0.55, 0.72, bruit));      // lichens
-		s = max(0.85 * smoothstep(1.02, 1.22, au_vent * 0.62 + c0.g * 1.6 + bruit * 0.55), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
+		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;
 	ALBEDO = mix(c * mix(0.30, 1.0, occ), arbre_neige(occ), s) * creux; AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ * (1.0 - 0.5 * dessous);

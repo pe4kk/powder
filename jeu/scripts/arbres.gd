@@ -3,9 +3,11 @@ class_name Arbres
 extends RefCounted
 const FICHIER := "res://data/arbres.bin"
 
-## qualité Ultra : les deux épicéas vus de près, neige en paquets ronds (make_arbres.py ultra)
+## qualité Ultra : arbres de près puis à mi-distance, neige en paquets, sur les troncs et à leur pied (make_arbres.py ultra)
 static func ultra() -> Array:
-	var f := FileAccess.open("res://data/arbres_ultra.bin", FileAccess.READ); return [_modele(f), _modele(f)] if f != null else []
+	var f := FileAccess.open("res://data/arbres_ultra.bin", FileAccess.READ); var o := []; o.resize(8); if f == null: return []
+	for sp in 4: o[sp] = _modele(f); o[4 + sp] = _modele(f)
+	return o
 static func _modele(f: FileAccess) -> ArrayMesh:
 	var v := f.get_32(); var k := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = f.get_buffer(v * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(v * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = f.get_buffer(v * 8).to_vector2_array()
 	a[Mesh.ARRAY_COLOR] = f.get_buffer(v * 16).to_color_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(k * 4).to_int32_array(); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m

@@ -531,13 +531,13 @@ func build(base: Material, meshes: Array) -> void:
 		var t: Dictionary = _tiles[k]; t.far = big[Vector3i(k.x >> 1, k.y >> 1, 1)]; t.back = big[Vector3i(k.x >> 2, k.y >> 2, 2)]
 		t.mi = _far_group(t.a, t.b, 0, SHOW0, 560.0 + SIDE); RenderingServer.instance_set_visibility_parent(t.mi.get_instance(), t.far.get_instance())
 
-## qualité Ultra : les épicéas proches portent leur neige en paquets ronds
+## qualité Ultra : les arbres proches portent leur neige en paquets, sur le tronc et à leur pied
 var _belles := []
 func ultra(on: bool) -> void:
 	if not vrai or on == not _belles.is_empty(): return
-	if on: _belles = _arbres.slice(12, 14); var u := Arbres.ultra(); for i in u.size(): _arbres[12 + i] = u[i]
+	if on: _belles = _arbres.slice(12, 20); var u := Arbres.ultra(); for i in u.size(): _arbres[12 + i] = u[i]
 	else:
-		for i in 2: _arbres[12 + i] = _belles[i]
+		for i in 8: _arbres[12 + i] = _belles[i]
 		_belles = []
 	restyle(_famille)
 

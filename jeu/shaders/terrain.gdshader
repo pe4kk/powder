@@ -7,6 +7,7 @@ render_mode cull_back, depth_draw_opaque;
 #include "res://shaders/air.gdshaderinc"
 #include "res://shaders/cristal.gdshaderinc"
 uniform float finesse = 1.0;             // « Rester fluide » : image réduite, le grain de la neige se règle presque comme si elle ne l'était pas
+uniform vec3 ombre_claire = vec3(1.0);      // Ultra : à l'ombre, la neige est claire et gris-bleu (vraies photos) ; le soleil, lui, garde la même force (divisé dans light)
 uniform float neige_fine = 1.0;      // réglage « Neige détaillée » sur Oui (Terrain.beau)
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;    // ombres des montagnes, une ambiance par canal
@@ -489,7 +490,7 @@ void fragment() {
 	}
 
 	if (dist < 40.0) alb = co_ombres(p, alb);
-	ALBEDO = alb; EMISSION = vec3(0.30, 0.36, 0.48) * drift * 0.35 * (1.0 - rock);
+	ALBEDO = alb * mix(vec3(1.0), ombre_claire, 1.0 - rock); EMISSION = vec3(0.30, 0.36, 0.48) * drift * 0.35 * (1.0 - rock);
 	ROUGHNESS = mix(rough, 0.95, rock); AO = 1.0 - v_couvert * (0.18 - 0.12 * piste);
 	SPECULAR = 0.0;
 	v_sunlit = clair; v_soft = 1.0 - rock;
@@ -514,7 +515,7 @@ void light() {
 #ifdef LEGER
 	DIFFUSE_LIGHT += l * k / PI;
 #else
-	DIFFUSE_LIGHT += l * k * mix(vec3(1.0), vec3(0.86, 0.98, 1.16), v_soft * (1.0 - smoothstep(0.0, 0.5, nl))) / PI;      // la neige diffuse la lumière dans sa masse : le passage à l'ombre est un peu plus doux, et glacé
+	DIFFUSE_LIGHT += l / mix(vec3(1.0), ombre_claire, v_soft) * k * mix(vec3(1.0), vec3(0.86, 0.98, 1.16), v_soft * (1.0 - smoothstep(0.0, 0.5, nl))) / PI;      // la neige diffuse la lumière dans sa masse : le passage à l'ombre est un peu plus doux, et glacé
 	// chemin de lumière sous le soleil, rasants qui s'allument à contre-jour, cristaux
 	float f = 1.0 - max(dot(NORMAL, VIEW), 0.0), ct = max(dot(-VIEW, LIGHT), 0.0), nh = max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0);
 	SPECULAR_LIGHT += mix(l, LIGHT_COLOR * ATTENUATION * v_sunlit, 0.6) * v_soft * (k * (pow(nh, 14.0) * 0.12 * v_sheen) + f * f * ct * ct * ct * 0.26) + l * smoothstep(0.0, 0.15, nl) * v_eclat * 2.6;      // le reflet garde l'or du soleil que la neige, elle, ne prend pas

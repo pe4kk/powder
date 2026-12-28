@@ -510,6 +510,12 @@ func _secours(n: int) -> void:
 	if _q.sapins == 0: forest.reach([0.0, 26.0, 62.0, 220.0, 2000.0, 12.0] if n > 0 else SAPINS[0])      # un détail relevé exprès par le joueur reste comme il l'a choisi
 	if _q.monde == 0: crowd.few = 0.2 if n > 0 else 0.4
 	_fournies = 0.5 if n > 1 else 1.0
+## Ultra : l'œil s'habitue ; en forêt, où presque rien n'est au soleil, l'image s'éclaircit doucement
+var _oeil_de := 0.0
+var _oeil := 0.0
+func _habitue(dt: float) -> void:
+	if _oeil_de <= 0.0: return
+	var p := camera.position; var n := forest.around(Vector2(p.x, p.z), 14.0).size(); _oeil = lerpf(_oeil, smoothstep(1.0, 9.0, n), 1.0 - exp(-dt / 1.2)); env.tonemap_exposure = _oeil_de * (1.0 + 0.30 * _oeil)
 ## Ultra : au-dessus de Haute, pour les grosses cartes (essai : --ultra=ombres,rebond,air,bords)
 func _ultra(quoi: String) -> void:
 	var u := quoi.split(","); var vp := aisance.vue()
@@ -523,7 +529,9 @@ func _ultra(quoi: String) -> void:
 		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.0035; env.volumetric_fog_albedo = Color(0.93, 0.96, 1.0); env.volumetric_fog_anisotropy = 0.72; env.volumetric_fog_length = 160.0; env.volumetric_fog_detail_spread = 2.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_sky_affect = 0.0; env.volumetric_fog_gi_inject = 0.0
 		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
 	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0]); forest.ultra(true)
-	if "teinte" in u: env.ambient_light_energy *= 1.28; env.ambient_light_color = env.ambient_light_color.lerp(Color(0.92, 0.90, 0.90), 0.45)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
+	if "teinte" in u: env.ambient_light_energy *= float(args.get("clarte", 1.9)); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.95, 0.90, 0.88), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
+	for q in [terrain.material, terrain.vive]: q.set_shader_parameter("ombre_claire", Vector3(1.11, 1.14, 1.11) if "teinte" in u else Vector3.ONE)
+	_oeil_de = env.tonemap_exposure if "oeil" in u else 0.0
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
@@ -733,6 +741,7 @@ func _process(dt: float) -> void:
 	_shade(dt)
 	flakes.amount_ratio = 0.15 + 0.85 * fs
 	if not _vu_par: _ensemble(vrai)
+	_habitue(vrai)
 	_vu_par = false
 	var hi := roundf(smoothstep(2100.0, 3150.0, v_pos.y) * 24.0) / 24.0      # par paliers : le ciel n'est repeint que lorsqu'il change
 	if hi != _high: _high = hi; sky_mat.set_shader_parameter("high", hi)

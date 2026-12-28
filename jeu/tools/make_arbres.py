@@ -159,9 +159,10 @@ def tronc(M,axe,ra,k,zs,oc=.22):
     G=[]
     for z in zs:
         row=[]
-        for j in range(k+1): a=j/k*2*math.pi; n=np.array([math.cos(a),math.sin(a),0]); row.append((axe(z)+n*(ra*(1-z/H)**.8*(1+(.42+.14*math.cos(3*a+1))*math.exp(-max(z,0)/.4))+.012),(j/k,-z/2.2),n,(oc+(.77-oc)*max(0,1-z/1.6),0,.0,0)))
+        for j in range(k+1): a=j/k*2*math.pi; n=np.array([math.cos(a),math.sin(a),0]); row.append((axe(z)+n*(ra*(1-z/H)**.8*(1+(.42+.14*math.cos(3*a+1))*math.exp(-max(z,0)/.4))+.012),(j/k,-z/2.2),n,(oc+(.77-oc)*max(0,1-z/1.6),1 if ULTRA else 0,.0,0)))
         G.append(row)
     M.grille(G)
+    if ULTRA: pied(M,axe,ra,k)
 def carte(M,E,niv,cel,o,a,L,w,e0,d,plie,ao0,sn,h,mat,n,vert=False,roll=0.):
     """une branche : n pas en long, pliée en toit ; vert : rideau qui pend dessous"""
     dh=np.array([math.cos(a),math.sin(a),0]); sd=np.array([-math.sin(a),math.cos(a),0]); G=[]; cx,cy=CEL[cel]; env=E[cel]; F=lambda s:o+dh*L*s*math.cos(e0)*(1-.12*s*d)+UP*L*(math.sin(e0)*s-d*s*s+.42*d*s**3.4)
@@ -204,6 +205,14 @@ def coussin(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h,ss,cols=(-1,-.5,0,.5,1),mini=.38)
             u=.5+.5*v*ev; sm=max(.01,sn-.26*max(0,abs(v)-.5)*2-(.20 if i==0 else .12 if i==len(ss)-1 else 0)); b=bombe(cel,u,.994-.985*s,sm); haut=max(haut,b); p=F(s)+sd*w*v*ev*math.cos(plie)*.98-UP*w*ev*abs(v)**1.45*math.sin(plie)*(.55+.45*s)+UP*(T*max(b,0)+.028); nn=UP+dh*.22+sd*v*.40; row.append((p,((cx+u)/4,(cy+.994-.985*s)/2),nn/np.linalg.norm(nn),(min(1,ao0+(1-ao0)*s**.6),sm,h,.8 if 0<i<len(ss)-1 and abs(v)<1 else BORD)))
         G.append(row)
     if haut>mini: M.grille(G,cel)      # presque pas de neige : pas de nappe
+def pied(M,axe,ra,k):
+    """Ultra : la neige qui remonte au pied du tronc, plus haut du côté du vent"""
+    n=16 if k>5 else 9; G=[]
+    for i,(rr,z) in enumerate(((3.6,-.34),(2.3,-.04),(1.55,.20),(1.10,.46),(.80,.66))):
+        row=[]
+        for j in range(n+1): f=j/n*2*math.pi; q=np.array([math.cos(f),math.sin(f),0]); v=max(0,q@np.array([-.86,.50,0])); b=1+.10*math.sin(3*f+1)+.07*math.sin(5*f); R=(ra*1.45+.02)*rr*(1+.35*v*(i<3)); m=q*.75+UP*(.95 if i<3 else .5); row.append((axe(0)*0+axe(max(z,0))*np.array([1,1,0])+q*R*b+UP*(z*(.62+.75*v)*b),(1,0),m/np.linalg.norm(m),(1,1,0,PAQUET)))
+        G.append(row)
+    M.grille(G)
 PAQUET=.30      # matière d'un paquet de neige (qualité Ultra) : voir arbre.gdshader
 ULTRA=False
 def paquets(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h):
@@ -298,8 +307,7 @@ def modeles():
     global NEIGES; NEIGES=neiges(); E=contours(); out=open(J+('/data/arbres_ultra.bin' if ULTRA else '/data/arbres.bin'),'wb')
     for nom,f in (('épicéa',lambda n:sapin(E,n,3,2.75,6,27,.045,.50,.60)),('épicéa chargé',lambda n:sapin(E,n,11,2.45,6,28,.03,.62,.86)),('pin cembro',lambda n:pin(E,n,7,2.75,.55)),('mélèze',lambda n:nu(E,n,9,2.9,.42))):
         t=[]
-        if ULTRA and nom[0]!='é': continue
-        for n in range(1 if ULTRA else 4):
+        for n in range(2 if ULTRA else 4):
             M=f(n); P,N,U,C=(np.array(q,np.float32) for q in (M.P,M.N,M.U,M.C)); s=1/(H*.58); P=np.stack([P[:,0]*s,P[:,2]/H,-P[:,1]*s],1); N=np.stack([N[:,0],N[:,2],-N[:,1]],1); I=np.array(M.I,np.int32); t.append(f'{NOMS[n]} {len(I)//3}'); assert P[:,1].max()<1.08 and np.abs(P[:,[0,2]]).max()<.56,(nom,n,P.max(0),np.abs(P).max(0))
             out.write(np.array([len(P),len(I)],np.int32).tobytes()); [out.write(np.ascontiguousarray(q).tobytes()) for q in (P,N,U,C,I)]
         print(nom,': triangles',', '.join(t))
@@ -318,4 +326,4 @@ if __name__=='__main__':
     if 'loin' in sys.argv: loin()
     if 'textures' in sys.argv or 'neige' in sys.argv: textures()
     if 'modeles' in sys.argv: modeles()
-    if 'ultra' in sys.argv: ULTRA=True; modeles()      # data/arbres_ultra.bin : épicéas vus de près, neige en paquets (qualité Ultra)
+    if 'ultra' in sys.argv: ULTRA=True; modeles()      # data/arbres_ultra.bin : arbres vus de près et à mi-distance, neige en paquets, sur les troncs et à leur pied (qualité Ultra)
