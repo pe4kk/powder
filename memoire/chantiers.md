@@ -7,4 +7,4 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 |---|---|---|---|
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
 | 2026-12-24 | Progression : premier secteur et première légende | à définir (`monde.gd`, `chrono.gd`, `crowd.gd`, `menu.gd`) | accepté, prochain grand chantier |
-| 2026-12-28 | Powder.exe qui se met à jour tout seul, et logo | `lanceur/` (nouveau), `jeu/tools/publier.*` (nouveau), `jeu/icon.*`, `jeu/export_presets.cfg` | session principale |
+| 2026-12-28 | Powder.exe qui se met à jour tout seul, et logo | `lanceur/` (nouveau), `jeu/tools/publier.*` (nouveau), `menu.gd` | construit et essayé ; reste à mettre en ligne (branche `telechargement`), attend l'accord de l'utilisateur |

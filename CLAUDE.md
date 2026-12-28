@@ -155,6 +155,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
     `map_view.gd` et `plan.gd` (plan, pistes et noms selon le zoom), `figures.gd` (collection, exploits, points, rangs), `jauge.gd` (élan), `betes.gd` (animaux), `reseau.gd` (skier à plusieurs), `spectateur.gd` (regarder un ami) et `relais.gd` (par Internet), `skis.gd` (skis de couleurs), `casques.gd` (casques et bonnets, modèles faits par `tools/make_casques.py`), `voie.gd` (film coloré des itinéraires), `neige_vive.gd` (poudreuse qui se creuse sous les skis), `memoire_neige.gd` (traces gardées et partagées), `masquage.gd` (ne pas dessiner ce que la montagne cache), `aisance.gd` (qualités, résolution automatique, limite d'images), `menu.gd` (menus et réglages), `mood.gd` (lumières), `ski_audio.gd`, `bench.gd` (test de fluidité), `rejeu.gd` (revoir son saut), `radar.gd` (Kilomètre Lancé), `ambiances.gd` (sons de lieux), `vent.gd`, `buee.gd` (souffle), `decor.gd` (vie des villages), `boulettes.gd`, `parois.gd`.
   - `data/` : terrain et objets, produits par `tools/`. `tests/` : contrôles automatiques.
 - `prototype-web/` : tout premier prototype dans le navigateur (novembre 2026). Abandonné, gardé car `jeu/tools/prepare.py` lit ses données.
+- `lanceur/` : Powder.exe, qui met le jeu à jour et le démarre, et le logo (mode d'emploi dans son README).
 - `relais/` : petit programme en ligne par lequel passent les joueurs qui ne sont pas sur le même wifi (mode d'emploi dans son README).
 - `memoire/` : chantiers et journal.
 
@@ -253,7 +254,12 @@ L'environnement cloud **`powder`** (créé le 2026-12-23) installe au démarrage
 `export GODOT=/chemin/vers/Godot_v4.5.1-stable_linux.x86_64`. Pas de carte graphique dans le cloud : une image prend
 environ une minute, deux rendus en même temps au plus. Blender s'utilise par `pip install bpy`.
 
-### Envoyer le jeu à des amis
+### Powder.exe, le jeu qui se met à jour tout seul
+
+`lanceur/` (petit projet Godot à part) lit `version.json` sur la branche `telechargement`, ne prend que les morceaux changés, vérifie tout, puis démarre le jeu avec le bon rendu (`rendu()` : simplifié sur une puce sans carte graphique, complet si le joueur y a choisi Haute). `jeu/tools/publier.sh DOSSIER` prépare une version à partir du dernier commit et y ajoute logo et numéro de version, jamais dans `project.godot`. **Une fois la branche en ligne, chaque livraison doit aussi être publiée.** Ne jamais mettre en ligne sans l'accord de l'utilisateur la première fois. Les « releases » GitHub et les autres branches sont refusées aux sessions cloud sans permission explicite.
+Ne jamais passer au jeu d'argument après `--` : il se croirait en essai. Noms de fichiers publiés : ni espace ni accent.
+
+### Envoyer le jeu à des amis (ancienne façon, tant que Powder.exe n'est pas en ligne)
 
 `tools/exporter.sh` fabrique deux zips, sans rien à installer :
 - `Powder-windows.zip` : PC avec carte graphique.
