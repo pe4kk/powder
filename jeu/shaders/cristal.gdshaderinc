@@ -37,20 +37,26 @@ vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
 }
 // Neige brassée (Ultra) : là où des gens sont passés, paquets aux bords francs, creux et vieilles traces croisées. b : 0 vierge, 1 labourée ; sens : la pente
 float cr_bosse(float x) { float t = clamp((x + 0.16) / 0.34, 0.0, 1.0); return t * (1.0 - t) * 4.0; }      // un bord : la pente se concentre là
-const vec2 CR_E = vec2(0.17, 0.62);
-float cr_haut(vec2 q) {      // hauteur (m) de la neige brassée : sillons et paquets
-	float a = abs(cr_g(CR_V * q * CR_E + 12.0).x), d = abs(cr_g((q * CR_V).yx * CR_E + 57.0).x);
-	return -0.17 * max(1.0 - smoothstep(0.0, 0.22, a), 1.0 - smoothstep(0.0, 0.22, d)) + 0.13 * smoothstep(-0.16, 0.18, cr_g(q / 1.5 + 33.0).x) + 0.055 * smoothstep(-0.16, 0.18, cr_g(q / 0.58 + 7.0).x);
+const vec2 CR_E = vec2(0.24, 0.66);
+// hauteur (m, autour de 0) de la neige brassée : sillons interrompus, paquets et mottes aux bords cassés. px : taille d'un pixel au sol
+float cr_haut(vec2 q, float px) {
+	vec2 w = q + (px < 0.10 ? cr_g(q / 0.33 + 3.0).yz * 0.050 : vec2(0.0)); float fl = 1.0 + px * 6.0;      // bord mordu, adouci de loin
+	float a = abs(cr_g(CR_V * w * CR_E + 12.0).x), d = abs(cr_g((w * CR_V).yx * CR_E + 57.0).x), k = cr_g(q / 3.3 + 19.0).x;
+	float h = -0.17 * max((1.0 - smoothstep(0.02, 0.15 * fl, a)) * smoothstep(-0.10, 0.15, k), (1.0 - smoothstep(0.02, 0.15 * fl, d)) * smoothstep(0.10, -0.15, k));
+	float g = cr_g(w / 1.35 + 33.0).x, m = cr_g(w / 0.60 + 7.0).x; h += 0.12 * smoothstep(-0.05 * fl, 0.06 * fl, g) + g * 0.05 + 0.085 * smoothstep(0.02 - 0.05 * fl, 0.02 + 0.05 * fl, m) + m * 0.03;
+	if (px < 0.09) { float n = cr_g(w / 0.25 + 41.0).x; h += (0.050 * smoothstep(0.02, 0.12, n) + n * 0.014) * (1.0 - smoothstep(0.04, 0.09, px)); }
+	return h - 0.10;
 }
+vec2 cr_ici(vec2 p) { return p + cr_g(p / 5.0 + 90.0).yz * 0.45; }
+float cr_part(vec2 p, float b) { return b * smoothstep(-0.60, 0.05, cr_g(p / 13.0 + 71.0).x + b * 0.5); }
 // soleil : le relief porte sa propre ombre (ombre : 0..1), cherchée en trois pas vers le soleil. Orientations fixes : suivre la pente locale faisait vibrer le dessin
 vec2 cr_brasse(vec2 p, float px, float b, vec3 soleil, inout float creux, out float ombre) {
-	ombre = 0.0; vec3 t = cr_g(p / 5.0 + 90.0), m = cr_g(p / 13.0 + 71.0); b *= smoothstep(-0.60, 0.05, m.x + b * 0.5); vec2 q = p + t.yz * 0.45, s = vec2(0.0);
-	float v = b * (1.0 - smoothstep(0.12, 1.2, px)); if (v < 0.01) return s;
-	float e = max(0.03, px), h = cr_haut(q); s = (vec2(cr_haut(q + vec2(e, 0.0)), cr_haut(q + vec2(0.0, e))) - h) / e * v; creux += (0.30 - h * 2.6) * v;
+	ombre = 0.0; b = cr_part(p, b); vec2 q = cr_ici(p), s = vec2(0.0); float v = b * (1.0 - smoothstep(0.12, 1.2, px)); if (v < 0.01) return s;
+	float e = max(0.02, px), h = cr_haut(q, px); s = (vec2(cr_haut(q + vec2(e, 0.0), px), cr_haut(q + vec2(0.0, e), px)) - h) / e; s *= v * 1.25 / (1.0 + 0.35 * length(s)); creux += (0.16 - h * 2.2) * v;
 	vec2 vers = soleil.xz / max(length(soleil.xz), 0.05); float monte = soleil.y / max(length(soleil.xz), 0.05);
-	for (int i = 0; i < 3; i++) { float l = 0.12 + 0.20 * float(i * i); ombre = max(ombre, smoothstep(0.0, 0.035 + 0.05 * l, cr_haut(q + vers * l) - h - l * monte)); }
-	ombre *= v * smoothstep(0.35, 0.85, b);      // aux lisières, une ombre isolée ferait une tache grise
-	v = b * (1.0 - smoothstep(0.015, 0.14, px)); if (v > 0.01) { vec3 c = cr_g(q / 0.21 + s * 0.6); s += c.yz * cr_bosse(c.x) * 0.34 * v; creux -= c.x * 0.20 * v; }
+	for (int i = 0; i < 3; i++) { float l = 0.07 + 0.13 * float(i * i); ombre = max(ombre, smoothstep(0.0, 0.02 + 0.05 * l, cr_haut(q + vers * l, px) - h - l * monte)); }
+	ombre *= v * smoothstep(0.35, 0.85, b);
+	v = b * (1.0 - smoothstep(0.008, 0.06, px)); if (v > 0.01) { vec3 c = cr_g(q / 0.095 + s * 0.3); s += c.yz * 0.20 * v; }      // miettes
 	creux = clamp(creux, 0.0, 1.0); return s;
 }
 // pente p, vue du soleil : le relief fin ne creuse pas d'ombre franche dans une neige que le soleil frôle déjà (sinon, des taches bleues sans volume). nl : éclairement sans ce relief ; px : taille d'un pixel au sol. De loin en vue rasante, les creux restent pâles : ils ne bleuissent qu'en arrivant dessus, peu à peu
