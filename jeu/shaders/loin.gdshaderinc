@@ -1,5 +1,5 @@
 // Paysage lointain, partagé par les montagnes du fond (loin.gdshader) et par la zone skiable vue de loin (terrain.gdshader). Images écrites par tools/make_loin.py.
-// Il faut avoir inclus carte.gdshaderinc et cristal.gdshaderinc, et déclaré g_beau, snow_sun et snow_cool.
+// Il faut avoir inclus carte.gdshaderinc et cristal.gdshaderinc, et déclaré neige_fine, snow_sun et snow_cool.
 #ifdef LEGER
 #define LO_FILTRE filter_linear_mipmap
 #else
@@ -55,7 +55,7 @@ vec3 loin_teinte(vec3 p, vec3 s, float px, vec2 soleil, float clair, float bas, 
 	bois *= 1.0 - roche * 0.7;
 	// neige : la même que sous les skis, plus bleue au fond des couloirs
 	float mo = dot(n.xz, soleil) * 0.6; mo /= 0.75 + 0.5 * abs(mo); float creux = clamp(0.62 - 0.55 * s.b - 0.22 * d * net, 0.0, 1.0);
-	vec3 alb = g_beau > 0.5 ? cr_blanc(creux, 0.0) * mix(vec3(1.0 + 0.17 * mo) * vec3(1.0, 1.0 - 0.02 * mo, 1.0 - 0.06 * mo), cr_modele(mo), clair)
+	vec3 alb = neige_fine > 0.5 ? cr_blanc(creux, 0.0) * mix(vec3(1.0 + 0.17 * mo) * vec3(1.0, 1.0 - 0.02 * mo, 1.0 - 0.06 * mo), cr_modele(mo), clair)
 		: mix(snow_cool, snow_sun, 0.68) * mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(n.xz, soleil))) * vec3(0.77, 0.81, 0.845) * mix(vec3(1.04), vec3(0.82, 0.91, 1.0), creux);      // autres qualités : le blanc de terrain.gdshader
 	// vallée : la neige se fait rare, prés et terre par plaques
 	float terre = 0.0;

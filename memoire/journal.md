@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-28 · « Neige détaillée », une option à part
+
+- **Réglages → Choix détaillés → « Neige détaillée »** (Non / Oui), avec n'importe quelle qualité, même Très légère. « Neige et matières » devient « Pierre et façades ».
+- Oui d'office en Haute, Moyenne et Légère : ces deux dernières gagnent la belle neige, moins chère que leur ancienne neige intermédiaire, retirée. En Haute, Non n'allège que de 7 % ; en Très légère, Oui double le travail en poudreuse (rendu logiciel).
+- Quand « Rester fluide » réduit l'image, le grain de la neige reste plus fin qu'avant.
+- Contrôles à 0 défaut : `menu`, `etats`, `souple`, `melange`, `facons` ; images en Haute, Moyenne et Très légère.
+
 ## 2026-12-28 · Moins de monde la nuit ; Haute qui reste fluide sur un PC moins puissant
 
 - **Nuit** : 3 ou 4 skieurs à moins de 250 m sur les pistes (15 à 28 le jour), et environ un tiers des gens devant les remontées. Quand la nuit tombe, ceux en trop rentrent un par un, hors de vue.

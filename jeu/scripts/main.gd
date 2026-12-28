@@ -517,10 +517,10 @@ func _quality(q: Dictionary) -> void:
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
-	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.neige == 0); if masquage != null: masquage.terrain(terrain)
-	vive.regle([6, 8, 8, 8][q.neige], q.ombres > 1)
+	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.sol == 0, q.neige == 0, q.neige > 0); terrain.beau(q.sol > 0); parc.beau(q.sol > 0); if masquage != null: masquage.terrain(terrain)
+	vive.regle([6, 8, 8, 8][q.sol], q.ombres > 1)
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
-	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
+	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.sol = q.sol; aisance.setup(q.res); var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q.bords]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q.bords < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
@@ -529,7 +529,7 @@ func _quality(q: Dictionary) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q.ombres])
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q.ombres]
 	sun.directional_shadow_max_distance = [50.0, 180.0, 320.0, 420.0][q.ombres]
-	if q.neige == 0: terrain.sans_ombre(sun.directional_shadow_max_distance)
+	if q.sol == 0 and q.ombres == 0: terrain.sans_ombre(sun.directional_shadow_max_distance)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if q.effets == 0 else Environment.REFLECTION_SOURCE_SKY      # Très légère : le reflet du ciel était cherché pour chaque pixel de l'image, neige et sapins compris, qui n'en montrent rien (8 % de la vue de piste)
 	env.ssao_enabled = false      # un huitième de l'image, et invisible en jeu avec nos aplats
 	var fond: bool = q.ombres > 2; sun.directional_shadow_blend_splits = fond
@@ -554,7 +554,7 @@ func _plan_ou_loupe() -> bool: return map_view.visible or bench.loupe.on
 func _palier(n: int) -> void:
 	if _q.is_empty() or _q.res < 2: return
 	var p: Array = Aisance.PALIERS[n]; var vp := aisance.vue(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"
-	aisance._fit(); vp.fsr_sharpness = 0.5 if n > 0 else 0.2; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if (n > 0 or _q.res == 2) and full else Viewport.SCALING_3D_MODE_BILINEAR
+	terrain.finesse(pow(p[0], 0.8)); aisance._fit(); vp.fsr_sharpness = 0.5 if n > 0 else 0.2; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if (n > 0 or _q.res == 2) and full else Viewport.SCALING_3D_MODE_BILINEAR
 	if _q.ombres > 1:
 		RenderingServer.directional_shadow_atlas_set_size(3072 if p[1] > 0 else 4096, true)
 		sun.directional_shadow_max_distance = ([320.0, 420.0][_q.ombres - 2]) * (0.75 if p[1] > 0 else 1.0)

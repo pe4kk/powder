@@ -17,6 +17,8 @@ var _trou := Vector4(1, 0, 0, 0)
 var mats: Array[ShaderMaterial] = []      # un matériau par niveau (voir _ordered), ou un seul pour tous
 var _tex := {}
 var _light := false
+var _fond := false
+var _ombre := true
 const PISTE := ["piste_amas", "piste_etat"]      # neige des pistes vue de près (tools/make_piste.py) ; pas chargée en version légère
 const STRIP := 8
 var rings: Array = []     # par niveau : [[MeshInstance3D, Rect2i], …]
@@ -33,17 +35,24 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 	_h = [core, mid, far]; add_child(loin)
 	_rings(); _vive()
 
-## finesse du maillage (qualité) ; on : version légère, matériau allégé (LEGER dans terrain.gdshader) et aucune ombre portée par le terrain
-func setup(n: int, on: bool) -> void:
-	if on == _light and n == N: return
-	_light = on; N = n; Q = N / 4
+## finesse du maillage (qualité) ; on : version légère, matériau allégé (LEGER dans terrain.gdshader) ; fond : montagnes du fond allégées ; ombre : le terrain porte la sienne
+func setup(n: int, on: bool, fond := on, ombre := not on) -> void:
+	if on == _light and n == N and fond == _fond and ombre == _ombre: return
+	_light = on; _fond = fond; _ombre = ombre; N = n; Q = N / 4
 	var sh: Shader = load("res://shaders/terrain.gdshader")
 	if on: var l := Shader.new(); l.code = sh.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEGER"); sh = l
 	material.shader = sh; _tex.core_mask = _allege() if on else load("res://data/core_mask_low.png")
 	for k in PISTE: _tex[k] = null if on else load("res://data/%s.png" % k)
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	for r in rings: for b in r: b[0].queue_free()
-	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _rings(); _vive(); loin.regle(on, n); mats.append_array(loin.mats)
+	rings = []; _tiles = []; _last = []; _cache = {}; _trou.x = INF; _rings(); _vive(); loin.regle(fond, n); mats.append_array(loin.mats); _dit()
+
+## « Neige détaillée » sur Oui : relief fin, creux bleutés et cristaux, jusqu'au fond ; f : voir finesse (terrain.gdshader)
+var _fine := 1.0
+var _f := 1.0
+func beau(on: bool) -> void: _fine = 1.0 if on else 0.0; _dit()
+func finesse(f: float) -> void: _f = f; _dit()
+func _dit() -> void: for m in [material, vive] + mats + loin.mats: m.set_shader_parameter("neige_fine", _fine); m.set_shader_parameter("finesse", _f)
 
 ## les anneaux entièrement au-delà des ombres portées (portee, en mètres) ne les cherchent plus : même image, moins de calcul par pixel
 func sans_ombre(portee: float) -> void:
@@ -85,7 +94,7 @@ func _rings() -> void:
 					elif bi in [1, 2]: r = r.grow_side(SIDE_BOTTOM, 3) if bj == 0 else r.grow_side(SIDE_TOP, 3)
 				var mi := MeshInstance3D.new(); mi.layers = 1 | SOL
 				mi.mesh = _block(r); mi.material_override = mats[l % mats.size()]
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 2 and not _light else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 2 and _ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
 				blocks.append([mi, r, Rect2i(), Vector2.ZERO])
 		rings.append(blocks); _tiles.append({})

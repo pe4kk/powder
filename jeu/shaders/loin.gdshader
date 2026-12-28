@@ -5,7 +5,7 @@ render_mode cull_back, depth_draw_opaque, shadows_disabled;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 #include "res://shaders/cristal.gdshaderinc"
-global uniform float g_beau;          // 1 en qualité Haute
+uniform float neige_fine = 1.0;      // réglage « Neige détaillée » sur Oui (Terrain.beau)
 global uniform vec3 g_mood;
 uniform vec3 snow_sun : source_color = vec3(0.945, 0.95, 0.965);
 uniform vec3 snow_cool : source_color = vec3(0.86, 0.905, 0.965);

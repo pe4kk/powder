@@ -46,6 +46,7 @@ func _essai(g: String, h) -> Callable:
 	if g.begins_with("roc"):      # roc0 à roc7 : une finesse de rochers (Rocks._groupes), roc8 : ombres des massifs de près
 		var l: Array = m.rocks._ombres_pres if g == "roc8" else m.rocks._groupes[int(g.right(1))]; l = l.filter(func(x): return x.visible); for x in l: x.visible = false
 		return func(): for x in l: x.visible = true
+	if g.begins_with("sol"): var q: Dictionary = m._q.duplicate(); var q2 := q.duplicate(); q2.sol = int(g.right(1)); m._quality(q2); m.terrain.update(m.camera.position); return func(): m._quality(q); m.terrain.update(m.camera.position)      # sol0, sol1 : « Neige détaillée »
 	if g.begins_with("palier"): m.aisance._au_palier(int(g.right(1)), false); return func(): m.aisance._au_palier(0, false)      # palier0 à palier4 : « Rester fluide », en Haute
 	if g == "natif":      # la remise des contours à l'écran (contours.glsl) ; « msaa » : les quatre places de contour par point
 		var c = m.aisance.get("contours"); if c == null: return func(): pass
@@ -116,6 +117,13 @@ func _initialize() -> void:
 		for q in ["left", "right", "tuck", "brake"]: Input.action_release(q)
 		print("COUT %-10s %6.1f ms  mini %.0f milieu %.0f  script %.2f (pire %.1f)  image %d k tri %d appels, ombres %d k tri %d appels  pos %s v %.0f chute %s" % [p[0], c, im[0], im[n / 2], tri[tri.size() / 2], tri[-1], r[0] / 1000, r[1], r[2] / 1000, r[3], Vector2(s.pos.x, s.pos.z).round(), s.speed() * 3.6, s.crash_t > 0.0])
 		if m.args.has("image"): root.get_texture().get_image().save_png("%s_%s.png" % [m.args.image, p[0]])
+		if m.args.has("sols"):      # --sols=/tmp/x : la même vue, « Neige détaillée » sur Non, puis Oui
+			var q0: Dictionary = m._q.duplicate()
+			for k in [0, 1]:
+				var q2 := q0.duplicate(); q2.sol = k; m._quality(q2); m.terrain.update(m.camera.position)      # jeu figé : le sol refait doit être remis en place
+				for i in 5: await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("%s_%s_%d.png" % [m.args.sols, p[0], k])
+			m._quality(q0); m.terrain.update(m.camera.position)
 		if m.args.has("paliers"):      # --paliers=/tmp/x : la même vue à chaque palier de « Rester fluide »
 			for k in Aisance.PALIERS.size():
 				m.aisance._au_palier(k, false)

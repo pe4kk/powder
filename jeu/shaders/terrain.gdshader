@@ -6,7 +6,8 @@ render_mode cull_back, depth_draw_opaque;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 #include "res://shaders/cristal.gdshaderinc"
-global uniform float g_beau;          // 1 en qualité Haute
+uniform float finesse = 1.0;             // « Rester fluide » : image réduite, le grain de la neige se règle presque comme si elle ne l'était pas
+uniform float neige_fine = 1.0;      // réglage « Neige détaillée » sur Oui (Terrain.beau)
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;    // ombres des montagnes, une ambiance par canal
 
@@ -347,7 +348,7 @@ void fragment() {
 		vec3 nf = normalize(cross(t2, t1)); nf *= sign(nf.y);
 		vec2 tj = vec2(hash12(v0 * 1.37 + o * 5.3), hash12(v0 * 2.11 + o * 9.1 + 31.0)) - 0.5;      // chaque pan de neige penche un peu à sa façon
 		nf = normalize(nf + vec3(tj.x, 0.0, tj.y) * 0.20); pan = tj.x * fac;
-		n = normalize(mix(n, nf, mix(0.85, 0.45, g_beau) * fac));
+		n = normalize(mix(n, nf, mix(0.85, 0.45, neige_fine) * fac));
 		// de près : éclats plus petits dans la poudreuse vierge (aucune lecture de texture)
 		float fine = fac * (1.0 - smoothstep(45.0, 120.0, dist));
 		if (fine > 0.01) {
@@ -356,7 +357,7 @@ void fragment() {
 			n = normalize(n + vec3(tf.x, 0.0, tf.y) * 0.17 * fine); pan += tf.x * 0.8 * fine;
 		}
 	}
-	float teinte = mix(id, 0.5, 0.7 * g_beau);      // Haute : une nuance par facette, mais discrète (on voyait des pans de papier superposés)
+	float teinte = mix(id, 0.5, 0.7 * neige_fine);      // Haute : une nuance par facette, mais discrète (on voyait des pans de papier superposés)
 	float slope = 1.0 - n0.y; if (mog > 0.0) slope = min(slope, 0.2);      // une bosse n'est pas un rocher
 
 	// ombre portée des montagnes
@@ -371,11 +372,11 @@ void fragment() {
 	alb *= CR_ACCORD; vec3 alb0 = alb;
 	float rough = 0.72, drift = 0.0;
 	vec3 nw = n;
-	if (g_beau < 0.5) { vec2 on = v_ondes.xy * (1.0 - 0.62 * piste); nw = n = normalize(n - vec3(on.x, 0.0, on.y)); alb *= cr_modele(clamp(-dot(on, normalize(g_sun.xz)) * mix(4.5, 2.5, clair), -1.0, 1.0)); }      // grandes ondes, lisibles de loin
+	if (neige_fine < 0.5) { vec2 on = v_ondes.xy * (1.0 - 0.62 * piste); nw = n = normalize(n - vec3(on.x, 0.0, on.y)); alb *= cr_modele(clamp(-dot(on, normalize(g_sun.xz)) * mix(4.5, 2.5, clair), -1.0, 1.0)); }      // grandes ondes, lisibles de loin
 	// --- piste damée : bandes de dameuse et velours, bord net
 	alb *= mix(vec3(1.0), mix(vec3(1.03), vec3(0.74, 0.82, 0.95), bshade), mog * (1.0 - smoothstep(300.0, 420.0, dist)));
 	alb *= 1.0 + (clamp(brel.x * 1.5, -0.17, 0.06) - min(brel.y * 1.0, 0.10)) * vec3(1.2, 1.0, 0.6) * (1.0 - 0.35 * marche);      // aspérités et bords : flancs un peu bleutés, crête claire, à l'ombre aussi
-	if (g_beau < 0.5) alb *= teinte_bord(bd, bq.x, clair);
+	if (neige_fine < 0.5) alb *= teinte_bord(bd, bq.x, clair);
 	float dame = piste * (1.0 - smoothstep(0.1, 0.4, mog));          // pas de trace de dameuse dans les bosses
 	vec2 pg = vec2(0.0), dpx = dFdx(p.xz), dpy = dFdy(p.xz);      // pg : pente du relief de la piste (velours, bourrelets, traces, tas)
 	if (dame > 0.01) {
@@ -387,7 +388,7 @@ void fragment() {
 		// des passages dessinés d'avance, répétés tous les 20 m, ne menaient nulle part et couvraient le damage (retirés le 2026-12-26 à sa demande)
 		float couv = 0.0, rac = 0.0; vec3 am = vec3(0.0);
 		if (v_usage.y > 0.01) {
-			float br = v_usage.y * (1.0 - smoothstep(mix(45.0, 90.0, g_beau), mix(120.0, 240.0, g_beau), dist));
+			float br = v_usage.y * (1.0 - smoothstep(mix(45.0, 90.0, neige_fine), mix(120.0, 240.0, neige_fine), dist));
 			if (br > 0.0) { const mat2 RA = mat2(vec2(0.8480, 0.5299), vec2(-0.5299, 0.8480)); am = textureGrad(piste_amas, RA * p.xz / 26.0, RA * dpx / 26.0, RA * dpy / 26.0).rgb; pg += ((am.rg * 2.0 - 1.0) * 0.6 * RA) * br * 1.5; couv = br * smoothstep(0.02, 0.35, am.b); rac = br * (am.b * 0.9 - 0.30); }
 		}
 		// velours seulement où la distance à l'axe est régulière : ailleurs (croisements, virages) il faisait des chevrons
@@ -396,7 +397,7 @@ void fragment() {
 			float te = 4.0 / (2.0 * core_half); vec2 gu = core_uv(p.xz);
 			vec2 gd = vec2(textureLod(groom, gu + vec2(te, 0.0), 0.0).r - textureLod(groom, gu - vec2(te, 0.0), 0.0).r, textureLod(groom, gu + vec2(0.0, te), 0.0).r - textureLod(groom, gu - vec2(0.0, te), 0.0).r) / 8.0;
 			float net = mix(1.0, smoothstep(0.15, 0.45, length(gd)), step(0.25, g.g));
-			if (g_beau > 0.5) {      // Haute : vrai velours, un sillon étroit tous les 6 cm, plus ou moins marqué selon le passage de la machine
+			if (neige_fine > 0.5) {      // Haute : vrai velours, un sillon étroit tous les 6 cm, plus ou moins marqué selon le passage de la machine
 				float x = across / 0.062, f = abs(fract(x) - 0.5) * 2.0, aa = min(fw / 0.031, 1.0); net *= mix(smoothstep(0.80, 0.96, length(gd)) * smoothstep(1.35, 1.12, length(gd)), 1.0, step(g.g, 0.25)); cord = net * mix(0.70 - 1.7 * smoothstep(0.62 - aa * 0.5, 0.92 + aa * 0.3, f), 0.0, smoothstep(0.30, 0.66, aa));
 				cord *= (0.55 + 0.45 * smoothstep(0.25, 0.6, vnoise(p.xz / vec2(3.7, 2.9)))) * (0.8 + 0.4 * hash12(vec2(floor(x), 5.0))); vel = net * sin(fract(x) * 6.2832) * (1.0 - smoothstep(0.26, 0.62, aa));
 			} else cord = net * cos(across * 42.0) * (1.0 - smoothstep(0.015, 0.05, fw)) * (1.0 - smoothstep(12.0, 34.0, dist));
@@ -406,24 +407,24 @@ void fragment() {
 		float ax = across + (v_usage.x - 0.5) * 0.9, ls = (fract(ax / 5.2) - 0.5) * 5.2, lb = max(0.10, fw * 0.9), eb = exp(-ls * ls / (lb * lb)), seam = eb * reg * (1.0 - 0.8 * couv) * (1.0 - smoothstep(0.4, 1.6, fw)), band = step(0.5, fract(across / 10.4)) * (1.0 - smoothstep(2.0, 7.0, fw)) * reg;
 		pg += cote * (-2.0 * ls / (lb * lb) * 0.030 * seam * (1.0 - 0.7 * am.b));
 		cord *= reg * (1.0 - couv); vel *= reg * (1.0 - couv); band *= 1.0 - 0.45 * couv;
-		alb *= mix(vec3(1.0), (0.99 - 0.095 * band + 0.02 * seam + (0.060 + 0.015 * g_beau) * cord) * (1.0 + max(rac, 0.0) * 0.07 - max(-rac, 0.0) * vec3(0.13, 0.095, 0.05)), dame);
-		pg = (pg + cote * mix(cord * 0.10, vel * 0.16, g_beau) * max(0.45, smoothstep(0.08, 0.45, g_sun.y))) * dame;
-		if (g_beau < 0.5) { nw = normalize(n - vec3(pg.x, 0.0, pg.y)); alb *= cr_modele(clamp(-dot(pg, normalize(g_sun.xz)) * mix(2.4, 1.2, clair), -1.0, 1.0)); }
-	} else if (g_beau < 0.5) {
+		alb *= mix(vec3(1.0), (0.99 - 0.095 * band + 0.02 * seam + (0.060 + 0.015 * neige_fine) * cord) * (1.0 + max(rac, 0.0) * 0.07 - max(-rac, 0.0) * vec3(0.13, 0.095, 0.05)), dame);
+		pg = (pg + cote * mix(cord * 0.10, vel * 0.16, neige_fine) * max(0.45, smoothstep(0.08, 0.45, g_sun.y))) * dame;
+		if (neige_fine < 0.5) { nw = normalize(n - vec3(pg.x, 0.0, pg.y)); alb *= cr_modele(clamp(-dot(pg, normalize(g_sun.xz)) * mix(2.4, 1.2, clair), -1.0, 1.0)); }
+	} else if (neige_fine < 0.5) {
 		// neige travaillée par le vent hors piste : crêtes fines couchées dans le même sens, puis grain, de près seulement
 		float k = 1.0 - smoothstep(14.0, 80.0, dist);
 		if (k > 0.0) {
 			vec2 wq = vec2(p.x * 0.86 + p.z * 0.50, p.z * 0.86 - p.x * 0.50); wq += (vnoise(p.xz / 5.0) - 0.5) * vec2(1.0, 2.6);
 			vec2 r0 = wq * vec2(0.42, 1.9); float w0 = vnoise(r0), w1 = vnoise(r0 + vec2(0.0, 0.30)), zone = smoothstep(0.35, 0.65, vnoise(p.xz / 14.0 + 21.0)), rg = 1.0 - abs(2.0 * w0 - 1.0);
-			nw = normalize(n + vec3(-0.50, 0.0, 0.86) * (w0 - w1) * (0.10 + 0.34 * zone) * (1.0 + 0.7 * g_beau) * k);
+			nw = normalize(n + vec3(-0.50, 0.0, 0.86) * (w0 - w1) * (0.10 + 0.34 * zone) * (1.0 + 0.7 * neige_fine) * k);
 			alb *= 1.0 + (0.045 * smoothstep(0.80, 0.93, rg) - 0.05 * smoothstep(0.55, 0.30, w0)) * zone * k;
 		}
 	}
 	// Haute : relief fin de la neige (coussins, rides de vent, grain) ; des traces de la dameuse et des skis on ne garde que la marque, pas la teinte
 	vec3 v = normalize(CAMERA_POSITION_WORLD - p);
-	if (g_beau > 0.5 && !tout_loin) {
+	if (neige_fine > 0.5 && !tout_loin) {
 		vec3 nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
-		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE) / max(abs(dot(n0, v)), 0.12); vec2 pe = cr_rase(cr_relief(p.xz, px, piste, v_ondes, creux), dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
+		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE * finesse) / max(abs(dot(n0, v)), 0.12); vec2 pe = cr_rase(cr_relief(p.xz, px, piste, v_ondes, creux), dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
 		nw = normalize(nb - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
 		if (mog > 0.0) alb *= mix(vec3(1.0), vec3(0.80, 0.88, 0.98), bshade * mog);
 		// à l'ombre, la lumière du ciel est la même partout : c'est la teinte seule qui montre le relief, d'où un modelé plus appuyé ; la pente générale compte peu, sinon elle écrase le détail
@@ -457,7 +458,7 @@ void fragment() {
 		drift = gust * snake * gale * (1.0 - smoothstep(0.35, 0.60, slope));
 		alb = mix(alb, vec3(0.93, 0.96, 1.0), drift * 0.45); nw = normalize(mix(nw, vec3(0.0, 1.0, 0.0), drift * 0.6));
 	}
-	if (dist < 16.0 && g_beau < 0.5) alb *= 1.0 + (vnoise(p.xz * 23.0) * 0.6 + hash12(floor(p.xz * 90.0)) * 0.4 - 0.5) * 0.075 * (1.0 - smoothstep(4.0, 16.0, dist));      // grain
+	if (dist < 16.0 && neige_fine < 0.5) alb *= 1.0 + (vnoise(p.xz * 23.0) * 0.6 + hash12(floor(p.xz * 90.0)) * 0.4 - 0.5) * 0.075 * (1.0 - smoothstep(4.0, 16.0, dist));      // grain
 	// bord du damage : bourrelet de neige repoussée par la dameuse, arête franche
 	if (in_core && m.r > 0.10 && m.r < 0.52 && dist > 110.0 && dist < 400.0) {      // de loin seulement (de près, la vraie marche de neige) ; le bourrelet n'existe qu'entre ces deux valeurs
 		vec2 cu = core_uv(p.xz); float ts = 1.2 / (2.0 * core_half);
@@ -500,7 +501,7 @@ void fragment() {
 		EMISSION += mix(vec3(1.0, 0.36, 0.07), vec3(1.0, 0.56, 0.24), g_mood.x) * alb * 3.2 * texture(glow_map, core_uv(p.xz)).r * (1.0 - 0.75 * v_sunlit) * (1.0 - 0.90 * g_mood.x);
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
-	v_eclat = rock < 0.5 && drift < 0.3 && in_core ? cr_eclats(p, v, nw, dist, mix(60.0, 200.0, g_beau), g_sun, dpx, dpy, CR_ECHELLE) * (1.0 - 0.45 * piste) : vec3(0.0);
+	v_eclat = rock < 0.5 && drift < 0.3 && in_core ? cr_eclats(p, v, nw, dist, mix(60.0, 200.0, neige_fine), g_sun, dpx, dpy, CR_ECHELLE) * (1.0 - 0.45 * piste) : vec3(0.0);
 }
 #endif
 

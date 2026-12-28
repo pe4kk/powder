@@ -71,6 +71,7 @@ func _liste() -> Array:
 	o.append(["Ombres deux fois moins loin", _valeur.bind(sun, "directional_shadow_max_distance", sun.directional_shadow_max_distance * 0.5), false])
 	for e in [["Ombres des sapins", m.forest], ["Ombres des rochers", m.rocks], ["Ombres du village", m.station]]: o.append([e[0], _sans_ombre.bind(e[1]), true])
 	if m.rayons != null: o.append(["Rayons de soleil", _valeur.bind(m.camera, "compositor", null), false])      # en Très légère, ce sont les contours natifs qui passent par là : sans eux, image figée
+	o.append(["Neige détaillée", func(coupe: bool): m.terrain.beau(not coupe and m._q.sol > 0), true])
 	o.append(["Lueur", _valeur.bind(env, "glow_enabled", false), false]); o.append(["Ciel", _valeur.bind(env, "background_mode", Environment.BG_COLOR), false])
 	for e in [["Sapins", [m.forest]], ["Rochers et parois", [m.rocks]], ["Relief des parois", [m.rocks.parois]], ["Sol et fond", [m.terrain]], ["Montagnes du fond", [m.terrain.loin]], ["Neige qui se creuse", [m.vive]], ["Village et remontées", [m.station]],
 		["Skieur", [m.body]], ["Autres skieurs", [m.crowd]], ["Traces", [m.tracks, m.traces_amis, m.traces_foule, m.memoire, m.wake]], ["Flocons, vent, gerbes", [m.vent, m.poussiere, m.flakes, m.spray, m.plume, m.cloud, m.jet]]]: o.append([e[0], _cache.bind(e[1]), false])

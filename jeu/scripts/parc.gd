@@ -112,8 +112,10 @@ static func rail_y(r: Dictionary, u: float) -> float:
 static func rail_at(r: Dictionary, u: float) -> Vector3: var q: Vector2 = r.o + r.f * u; return Vector3(q.x, rail_y(r, u), q.y)
 
 # ------------------------------------------------------------------ image
+var _neige := ShaderMaterial.new()
+func beau(on: bool) -> void: _neige.set_shader_parameter("neige_fine", 1.0 if on else 0.0)
 func build(tex: Dictionary, station: Station) -> void:
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/parc.gdshader"); sm.set_shader_parameter("sun_core", tex.sun_core)
+	var sm := _neige; sm.shader = load("res://shaders/parc.gdshader"); sm.set_shader_parameter("sun_core", tex.sun_core)
 	for e in mods:
 		var mi := MeshInstance3D.new(); mi.mesh = _forme(e); mi.material_override = sm; mi.visibility_range_end = 2600.0; add_child(mi)
 		var c: Color = TON[e.ligne]; mi.set_instance_shader_parameter("teinte", Vector3(c.r, c.g, c.b)); mi.set_instance_shader_parameter("cotes", Vector4(e.gap, e.u0, 1.0 if e.kind == "table" else {"doux": -1.0, "forme": 0.25}.get(e.kind, 0.0), e.wk))

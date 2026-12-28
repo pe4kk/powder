@@ -7,7 +7,8 @@ const NAMES := ["Très légère", "Légère", "Moyenne", "Haute"]
 const DETAILS := [
 	["res", "Résolution", ["Automatique", "Basse", "Bonne", "Native"], [0, 1, 2, 3], "Automatique : la plus nette que ton PC tient sans saccader. Native : toujours celle de l'écran, plus belle mais plus lourde."],
 	["bords", "Contours", ["Simples", "Lissés", "Très lissés"], [1, 2, 3], "Adoucit les bords en escalier."],
-	["neige", "Neige et matières", ["Simples", "Normales", "Détaillées", "Très belles"], [0, 1, 2, 3], "Le grain de la neige, de la pierre et des façades, et la lumière."],
+	["sol", "Neige détaillée", ["Non", "Oui"], [0, 1], "La belle neige : relief fin, creux bleutés et cristaux qui scintillent. Lourde pour un PC sans carte graphique."],
+	["neige", "Pierre et façades", ["Simples", "Normales", "Détaillées", "Très belles"], [0, 1, 2, 3], "Le grain de la pierre, du bois et des façades, et la lumière."],
 	["ombres", "Ombres", ["Très courtes", "Courtes", "Longues", "Très longues"], [0, 1, 2, 3], "Jusqu'où l'on voit les ombres, et leur finesse."],
 	["sapins", "Sapins", ["Simples", "Légers", "Détaillés", "Très détaillés"], [0, 1, 2, 3], "Jusqu'où les sapins gardent toutes leurs branches."],
 	["decor", "Décor au loin", ["Proche", "Moyen", "Lointain"], [0, 1, 3], "Jusqu'où l'on voit les maisons, les rochers et les remontées."],
@@ -82,7 +83,8 @@ func natif(on: bool, env: Environment) -> void:
 	_env = env; _libre = on and level == 0 and petite != null and _oeil != null; _essai = -1; couts = []
 	if _libre and FileAccess.file_exists(TIENS): var d = JSON.parse_string(FileAccess.get_file_as_string(TIENS)); if d is Dictionary and d.get("clef") == _clef() and d.get("couts") is Array and d.couts.size() == 3: couts = d.couts; _vue = true      # déjà mesuré sur ce PC : pas d'essai à chaque lancement
 	_peins(CONTOURS if vaut() else AGRANDIE)
-func _clef() -> String: return "%s %s 1" % [RenderingServer.get_video_adapter_name(), get_window().size]
+var sol := 0                 # niveau de « Neige détaillée » : il change le prix de l'image, donc ce qui a été mesuré
+func _clef() -> String: return "%s %s %d" % [RenderingServer.get_video_adapter_name(), get_window().size, 1 + mini(sol, 1)]
 ## les contours natifs valent-ils leur prix ici ? Bien moins chers que le natif, et pas beaucoup plus que l'image agrandie
 func vaut() -> bool: return couts.size() == 3 and couts[CONTOURS] < couts[NATIVE] * 0.85 and couts[CONTOURS] < couts[AGRANDIE] * 1.6
 
