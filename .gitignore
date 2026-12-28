@@ -3,3 +3,6 @@ __pycache__/
 
 # copies de travail temporaires des sous-agents
 .claude/worktrees/
+
+# caches de Godot
+lanceur/.godot/

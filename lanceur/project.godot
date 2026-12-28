@@ -1,0 +1,25 @@
+; Le lanceur : Powder.exe, qui met le jeu à jour puis le démarre (voir README.md)
+config_version=5
+
+[application]
+
+config/name="Powder"
+run/main_scene="res://lanceur.tscn"
+config/features=PackedStringArray("4.5", "Mobile")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Powder"
+config/icon="res://logo.png"
+config/windows_native_icon="res://logo.ico"
+boot_splash/bg_color=Color(0.0706, 0.1569, 0.2902, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=300
+window/size/resizable=false
+window/size/borderless=true
+
+[rendering]
+
+renderer/rendering_method="mobile"

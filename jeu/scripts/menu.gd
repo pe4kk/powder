@@ -97,7 +97,7 @@ func open(p: String, data := {}) -> void:
 		"home":
 			_from = p
 			var tl := label("Powder", 120, Color.WHITE, bold); tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; var vide := Control.new(); vide.size_flags_vertical = Control.SIZE_EXPAND_FILL; vide.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box.add_child(vide)
-			first = button("Skier", "arc1600"); button("Choisir un départ", "map"); button("Slalom", "slalom"); button("Avec des amis", "amis"); button("Carnet", "carnet"); button("Réglages", "options"); button("Quitter", "quit")
+			first = button("Skier", "arc1600"); button("Choisir un départ", "map"); button("Slalom", "slalom"); button("Avec des amis", "amis"); button("Carnet", "carnet"); button("Réglages", "options"); button("Quitter", "quit"); _version()
 		"pause":
 			_from = p; var sl: bool = data.get("slalom", false)
 			label("Pause", 92, Color.WHITE, bold); var vide := Control.new(); vide.size_flags_vertical = Control.SIZE_EXPAND_FILL; vide.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box.add_child(vide)
@@ -238,6 +238,10 @@ func _gap(h: int) -> void:
 ## un réglage : son nom à gauche, sa valeur à droite. Dessus : deux flèches autour de la valeur ; ← et → (ou un clic sur une flèche) la changent, Entrée passe à la suivante
 var _sens := 1
 func _detail(key: String) -> Array: return Aisance.DETAILS.filter(func(d): return "d_" + d[0] == key)[0]
+## version installée par Powder.exe (écrite par tools/publier.sh) ; rien quand on joue depuis Godot
+func _version() -> void:
+	var v := str(ProjectSettings.get_setting("application/config/version", "")); if v == "": return
+	var l := label("Version " + v, 27, Color(1, 1, 1, 0.9)); l.add_theme_constant_override("outline_size", 0); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 func _niveau(key: String) -> int: return Aisance.details(clampi(int(opts.quality) + 1, 0, 3), opts)[key.substr(2)]
 func modifiee() -> bool: return Aisance.DETAILS.any(func(d): return opts.has("d_" + d[0]))
 func _cycle(t: String, names: Array, key: String) -> Button:
