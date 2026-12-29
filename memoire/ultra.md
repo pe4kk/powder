@@ -46,3 +46,15 @@ Sa demande : pousser le réalisme jusqu'à 93 % de sa limite hebdo (91 % affich�
 ## Aspire 14 AI (puce Adreno X1-45, 1920×1200), test détaillé en Haute du 2026-12-28 au soir
 
 Image entière : forêt 54 ms, poudreuse 58 ms (19 à 27 images/s avec la 3D à 52 %, « Rester fluide » déjà au plus bas). Gain sans chaque partie, forêt | poudreuse : contours 2X 6 | 8, contours sans 14 | 16 ; toutes les ombres 14 | 10 (sapins 6) ; neige qui se creuse 8 | 8,5 (même en forêt : suspect) ; sol 5 | 9 ; rochers et parois 4 | 9 ; neige détaillée 0 | 5 ; village 2 | 4 ; sapins 2 | 4. Passer la 3D à 70 % coûte 17 ms. But : 25 ms. À remesurer après la 0.2.1, qui ne dessine plus la forme à part sur cette puce.
+
+## Photos des Arcs prises par l'utilisateur (2026-12-29, 15 photos, grand beau, peu de neige)
+
+Jamais dans le dépôt (des gens y sont reconnaissables). À exploiter seulement quand il le dira : il n'avait plus de limite ce jour-là. Si les fichiers ont disparu avec la session, les lui redemander.
+
+- **Neige au soleil** : gris clair, pas blanc pur ; à l'ombre, bleu franc et soutenu. Limite d'ombre nette, longues ombres d'arbres qui épousent les creux.
+- **Piste** : damage à peine visible par endroits ; surtout des rayures fines dans tous les sens près des remontées et des croisements, des grains et petites boules, des plaques lisses entre. Plus chargé que la règle actuelle (« peu de traces, damage visible d'abord ») : lui demander avant de changer.
+- **Poudreuse** : très lisse, grain fin, rides de vent en plumes par endroits. Trace : deux sillons nets, bords en miettes plus blancs que la neige autour. Bord de piste : bourrelet de mottes.
+- **Arbres** : sans neige ces jours-là. Épicéas vert olive sombre, mélèzes nus bruns et dorés, très nombreux, fins rameaux tombants, troncs à écorce rousse et crevassée, lichen ; creux au pied. Le jeu les montre enneigés : choix à lui demander.
+- **Roche** : brune à gris-brun, en bancs inclinés, neige posée en bandes sur les replats ; éboulis de petits cailloux dessous ; herbe rousse qui perce sur les bosses soufflées. Aiguille calcaire claire au-dessus de Fond Blanc.
+- **Ciel** : bleu profond, presque marine en haut, clair à l'horizon, sans nuage ; lune de jour. Fond de vallée brun, sans neige.
+- **Objets** : canons à neige (perche claire inclinée, socle rouge rembourré), filets rouges, jalons, disque de piste (nom en arc, numéro au centre, secteur dessous : Comborcière 4 Arc 1600, Refuge 7 Arc 2000, Fond Blanc 8 Arc 1600), poteau de bois à flèches, gare en dôme gris et portique « Marmottes 32 ».
