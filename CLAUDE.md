@@ -15,6 +15,7 @@ Quatre fichiers, quatre rôles :
 | `memoire/journal.md` | une entrée courte par travail terminé, la plus récente en haut | dans le **même commit** que le travail |
 
 1. **Au début** : lire ces fichiers dans leur version de `origin/main` (un script de démarrage affiche les deux derniers).
+   Tant que `memoire/reprise.md` existe, le lire aussi : programme en cours, questions en attente, ce qui n'est pas dans le dépôt (Powder passe dans un projet Claude, 2026-12-30).
 2. **Avant de coder** : inscrire son chantier dans `memoire/chantiers.md`, avec les fichiers touchés, et pousser tout de suite.
    Si un autre chantier touche les mêmes fichiers, le dire à l'utilisateur avant de commencer.
 3. **À chaque demande ou remarque de l'utilisateur** qui vaut pour la suite : l'écrire ici aussitôt, sous forme de règle.
