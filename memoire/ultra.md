@@ -49,7 +49,7 @@ Image entière : forêt 54 ms, poudreuse 58 ms (19 à 27 images/s avec la 3D à 
 
 ## Photos des Arcs prises par l'utilisateur (2026-12-29, 15 photos, grand beau, peu de neige)
 
-Jamais dans le dépôt (des gens y sont reconnaissables). À exploiter seulement quand il le dira : il n'avait plus de limite ce jour-là. Si les fichiers ont disparu avec la session, les lui redemander.
+Jamais dans le dépôt (des gens y sont reconnaissables). À exploiter seulement quand il le dira : il n'avait plus de limite ce jour-là. Gardées dans la page privée « Powder : photos de référence » de son compte.
 
 - **Neige au soleil** : gris clair, pas blanc pur ; à l'ombre, bleu franc et soutenu. Limite d'ombre nette, longues ombres d'arbres qui épousent les creux.
 - **Piste** : damage à peine visible par endroits ; surtout des rayures fines dans tous les sens près des remontées et des croisements, des grains et petites boules, des plaques lisses entre. Plus chargé que la règle actuelle (« peu de traces, damage visible d'abord ») : lui demander avant de changer.

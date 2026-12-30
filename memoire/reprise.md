@@ -27,7 +27,7 @@ Les points 1 à 7 peuvent partir en ligne avant les bosses.
 
 ## Ce qui n'est pas dans le dépôt
 
-- Ses 15 photos des Arcs, sa photo du trait dans la neige et sa vidéo de virages : seulement dans l'ancienne conversation, et chez lui. Jamais dans le dépôt, qui est public. Relevés écrits dans `memoire/ultra.md` (photos) et `CLAUDE.md` (vidéo) ; les lui redemander si besoin.
+- Ses 15 photos des Arcs, sa photo du trait dans la neige, sa vidéo de virages (sans le son) et deux captures du rendu qui lui plaît : rangées le 2026-12-30, à sa demande, dans une page privée de son compte claude.ai, « Powder : photos de référence » (la retrouver avec `list_artifacts`, puis `list_files` et `read_file`). Photos d'origine dans `p/`, petites dans `v/`, `virages.mp4`. Jamais dans le dépôt, qui est public ; ne jamais partager cette page, des gens y sont reconnaissables. Relevés : `memoire/ultra.md` (photos) et `CLAUDE.md` (vidéo).
 - Vidéos de bosses : demandées le 2026-12-30 (vue de côté surtout), pas encore reçues. YouTube est bloqué dans le cloud ; recherche de Wikimedia Commons saturée ce jour-là, à réessayer.
 - L'environnement cloud `powder` (Godot, sites autorisés, clé du relais) : une nouvelle conversation doit le choisir.
 
