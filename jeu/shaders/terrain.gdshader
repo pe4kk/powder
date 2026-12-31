@@ -283,7 +283,7 @@ void fragment() {
 		}
 		slope = mog > 0.0 ? min(1.0 - n.y, 0.2) : 1.0 - n.y;
 		if (fac > 0.01) {
-			vec3 nf = facette(p.xz, v_big.zw, 8.0, true, nid); vec2 tj = vec2(hash12(nid), hash12(nid * 1.7 + 31.0)) - 0.5;
+			vec3 nf = facette(p.xz, v_big.zw, 8.0, true, nid); vec2 tj = vec2(hash12(nid), hash12(nid * 1.7 + 31.0)) - 0.5; fac *= mix(0.25, 1.0, smoothstep(50.0, 260.0, dist));      // les pans s'effacent en approchant : de près, leurs limites faisaient de grandes lignes sur la neige (sa capture du 2026-12-31)
 			nf = normalize(nf + vec3(tj.x, 0.0, tj.y) * 0.20); pan = tj.x * fac; n = normalize(mix(n, nf, 0.85 * fac));
 			float fine = fac * (1.0 - smoothstep(35.0, 90.0, dist));
 			if (fine > 0.01) {      // éclats de près

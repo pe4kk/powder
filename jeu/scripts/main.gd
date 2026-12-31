@@ -543,7 +543,7 @@ func _ultra(quoi: String) -> void:
 	_etait_u = plein; forest.ultra("arbres" in u); rocks.en_ultra("roche" in u)
 	if "lumiere" in u and not Mood.M[_mood()].has("nuit") and not Mood.M[_mood()].has("frais"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
 		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.50, 0.68, 0.96), 0.55 * j), o.dens * lerpf(0.80, 0.70, j)))
-		sky_mat.set_shader_parameter("pur", j); sky_mat.set_shader_parameter("nues", Color(minf(o.nues.r, 0.1667), o.nues.g * 0.35, 0.0, o.nues.a))
+		sky_mat.set_shader_parameter("pur", j); sky_mat.set_shader_parameter("nues", Color(minf(o.nues.r, 0.1667), o.nues.g * 0.7, 0.0, o.nues.a))
 		sky_mat.set_shader_parameter("zenith", Mood._v3((o.zenith as Color).darkened(0.24 * j))); sky_mat.set_shader_parameter("middle", Mood._v3((o.middle as Color).darkened(0.16 * j)))      # grand ciel bleu, celui qu'on espère au ski
 		sun.light_energy *= 0.98; env.adjustment_contrast = 1.14; env.adjustment_saturation *= 1.08
 	if "ombres" in u:      # ombre nette, qui garde la forme de l'arbre ; un soleil large (0,32 degré) la réduisait à une traînée floue, et coûtait plus. Sans les 90 m de « pancake », le haut des arbres était rabattu à 20 m et des pans entiers de sol passaient à tort au soleil, en grands polygones. 4096 points suffisent : en 8192, la forêt coûtait presque le double
