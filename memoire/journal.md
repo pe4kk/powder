@@ -8,6 +8,12 @@ Le détail est dans git (`git log`).
 - Demandé : « ajoute jusqu'à 8 », puis « pas de limite atteignable ». Quintuple, Sextuple, Septuple et Octuple Cork au carnet (115 figures), avec leur vrai nom à l'écran (tout s'appelait « Quintuple » à partir de cinq). Au-delà, le nom continue (Nonuple, Décuple, 11x…) et le carnet ouvre toujours la suivante, aussi pour les rotations et les saltos simples. Ni la glisse ni les points ne changent.
 - Posés par le robot (`figures_geantes`) : cinq et six saltos sans élan, sept à partir de + 90 %, huit de + 120 %, neuf de + 190 %, sur les plus grandes falaises seulement. Dix : jamais posé jusqu'à + 190 %. Jamais essayé par un vrai joueur.
 - Contrôles à 0 défaut : `sans_fin` (nouveau), `fete`, `collection`, `menu`, `sauvegardes`. Reste : le dernier rang, « Légende des Arcs » (2 500 000 points), est encore un plafond ; proposé.
+## 2026-12-31 · 0.5.6 · Grand ciel bleu partout, soleil sans pastille, neige sans grandes lignes
+
+- D'après sa capture (rendu léger). **Soleil** : en rendu simplifié aucune couleur ne dépasse 2, le disque y plafonnait en pastille grise et plate, étirée au bord de l'écran ; l'éclat monte maintenant sans bord (`sky.gdshader`, toutes les qualités sauf Haute et Ultra, qui avaient déjà le leur).
+- **Nuages** : trois dix-huitièmes des cumulus au plus, voiles d'altitude réduits de moitié, moutons retirés, dans toutes les qualités (`nues` dans `Mood.M`) ; « Il vient de neiger » inchangé, Ultra identique.
+- **Neige détaillée sur Non** (et Très légère) : les pans de 8 m s'effacent aux trois quarts à moins de 50 m et reviennent jusqu'à 260 m (`terrain.gdshader`, version LEGER).
+- Contrôles : `vol_qualite`, `ultra`, `jour` à 0 défaut ; images avant/après en Légère, rendu simplifié. Coût non mesuré : aucun calcul lourd ajouté. Haute non regardée en image.
 
 ## 2026-12-31 · 0.5.5 · L'élan d'une grosse figure arrive en deux secondes
 
