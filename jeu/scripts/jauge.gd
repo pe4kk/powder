@@ -1,6 +1,6 @@
 class_name Jauge
 extends Control
-## élan des figures, en haut à droite : la vitesse en plus à cet instant (elle met du temps à venir, 10 points par seconde, puis à partir : jamais le total promis, 2026-12-31), et combien de temps il reste. Rien quand il n'y a pas d'élan, et aucune explication (demande de l'utilisateur).
+## élan des figures, en haut à droite : la vitesse en plus à cet instant (elle met deux secondes à venir, puis plus à partir : jamais le total promis, 2026-12-31), et combien de temps il reste. Rien quand il n'y a pas d'élan, et aucune explication (demande de l'utilisateur).
 
 const L := 260.0                       # longueur de la barre, pleine à Skier.ELAN_PLEIN
 var police: Font

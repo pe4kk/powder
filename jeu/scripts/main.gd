@@ -533,7 +533,7 @@ func _habitue(dt: float) -> void:
 			var a: Vector3 = p + f * q[0] + f.cross(Vector3.UP) * q[1]; a.y = _ground(a.x, a.z) + 0.5; s += 1.0 - forest.sunlit(a, d) * (1.0 - _shade_k)
 		_oeil_vu = smoothstep(0.35, 1.0, s / 8.0)
 	_oeil = lerpf(_oeil, _oeil_vu, 1.0 - exp(-dt / 1.1)); env.tonemap_exposure = _oeil_de * lerpf(0.98, 1.60, _oeil)
-	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); for m in [terrain.material, terrain.vive] + terrain.mats: m.set_shader_parameter("ombre_claire", t)
+	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); for m in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: m.set_shader_parameter("ombre_claire", t)
 ## Ultra : au-dessus de Haute, pour les grosses cartes (Réglages → Qualité ; essai d'une partie : --ultra=ombres,arbres…)
 const ULTRA := "ombres,arbres,teinte,oeil,sol,gerbe,lumiere,roche,creux"
 func _ultra(quoi: String) -> void:
@@ -549,8 +549,6 @@ func _ultra(quoi: String) -> void:
 	if "ombres" in u:      # ombre nette, qui garde la forme de l'arbre ; un soleil large (0,32 degré) la réduisait à une traînée floue, et coûtait plus. Sans les 90 m de « pancake », le haut des arbres était rabattu à 20 m et des pans entiers de sol passaient à tort au soleil, en grands polygones. 4096 points suffisent : en 8192, la forêt coûtait presque le double
 		sun.light_angular_distance = 0.0; sun.shadow_blur = 0.6; sun.directional_shadow_pancake_size = 90.0; RenderingServer.directional_shadow_atlas_set_size(4096, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH); sun.directional_shadow_max_distance = 500.0
 		sun.directional_shadow_split_1 = 0.028; sun.directional_shadow_split_2 = 0.10; sun.directional_shadow_split_3 = 0.34
-	if "creux" in u:      # pénombre sous les branches, au pied des arbres et des rochers
-		env.ssao_enabled = true; env.ssao_radius = 2.4; env.ssao_intensity = 3.4; env.ssao_power = 1.2; env.ssao_detail = 0.0; env.ssao_light_affect = 0.0; RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 90.0, 260.0)
 	if "rebond" in u:
 		env.ssil_enabled = true; env.ssil_radius = 6.0; env.ssil_intensity = 1.1; env.ssil_sharpness = 0.98; env.ssao_enabled = true; env.ssao_radius = 2.2; env.ssao_intensity = 3.0; env.ssao_power = 1.4; env.ssao_light_affect = 0.0
 		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, false, 0.5, 3, 120.0, 400.0); RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, false, 0.5, 4, 120.0, 400.0)
@@ -560,9 +558,11 @@ func _ultra(quoi: String) -> void:
 	tracks.material.set_shader_parameter("bleu", 0.45 if "sol" in u else 1.0)
 	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0])
 	if "teinte" in u: env.ambient_light_energy *= 1.40; env.ambient_light_color = env.ambient_light_color.lerp(Color(0.90, 0.90, 0.92), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
-	for q in [terrain.material, terrain.vive] + terrain.mats: q.set_shader_parameter("ombre_claire", Vector3(1.22, 1.13, 1.07) if "teinte" in u else Vector3.ONE)
+	if "roche" in u: for q in rocks.mats: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
+	for q in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: q.set_shader_parameter("ombre_claire", Vector3(1.22, 1.13, 1.07) if "teinte" in u else Vector3.ONE)
 	for q in [terrain.material, terrain.vive] + terrain.mats:
-		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0)
+		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0); q.set_shader_parameter("penombre", 1.0 if "creux" in u else 0.0)
+		if "creux" in u: q.set_shader_parameter("ombrage", load("res://data/ombrage.png"))      # pénombre sous les branches (make_ombrage.py)
 		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png")); q.set_shader_parameter("paquets", load("res://data/paquets.png")); q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 420 if "gerbe" in u else 150
 	if cloud.amount != nb: cloud.amount = nb      # même valeur ou non, le moteur relance le nuage à zéro

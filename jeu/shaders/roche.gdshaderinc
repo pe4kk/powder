@@ -21,17 +21,40 @@ float ro_affiche(vec2 p, float h) {
 // Pente de la neige du sol, au pied des rochers
 vec3 ro_sol(vec2 p) { const float o = 2.0; return normalize(vec3(ro_h(p - vec2(o, 0.0)) - ro_h(p + vec2(o, 0.0)), 2.0 * o, ro_h(p - vec2(0.0, o)) - ro_h(p + vec2(0.0, o)))); }
 // La neige des rochers est celle du sol : mêmes couleurs, même relief fin (terrain.gdshader). n : normale lisse ; rend la couleur, et la normale à éclairer dans nw.
-vec3 ro_neige(vec3 p, vec3 n, vec3 v, float dist, float ech, out vec3 nw) {
+#ifdef ULTRA
+uniform sampler2D t_grain : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 ombre_claire = vec3(1.0);      // la même que celle du sol : à l'ombre, neige claire et gris-bleu
+const vec2 RO_PLAT = vec2(0.20, 0.60);
+#else
+const vec2 RO_PLAT = vec2(0.40, 0.80);
+#endif
+vec3 ro_neige(vec3 p, vec3 n, vec3 v, float dist, float ech, float clair, out vec3 nw) {
 	vec2 so = normalize(g_sun.xz);
 	if (g_beau > 0.5) {
-		float creux = 0.0, plat = smoothstep(0.40, 0.80, n.y); vec2 pe = vec2(0.0);      // relief lu à plat : sur un pan raide, il s'étirerait en rayures ; rien à calculer là
-		if (plat > 0.0) { pe = plat * cr_relief(p.xz, dist * (0.0004 + 0.0009 * ech) / max(abs(dot(n, v)), 0.12), 0.0, cr_ondes(p.xz, dist), creux); creux *= plat; }
-		nw = normalize(n - vec3(pe.x, 0.0, pe.y)); return cr_blanc(creux, 0.0) * cr_modele(clamp(dot(nw.xz - n.xz * 0.5, so) * 1.5, -1.0, 1.0));
+		float creux = 0.0, plat = smoothstep(RO_PLAT.x, RO_PLAT.y, n.y); vec2 pe = vec2(0.0);      // relief lu à plat : sur un pan raide, il s'étirerait en rayures ; rien à calculer là
+		if (plat > 0.0) { pe = plat * cr_relief(p.xz, dist * (0.0004 + 0.0009 * ech) / max(abs(dot(n, v)), 0.12), 0.0, cr_ondes(p.xz, dist), creux); creux *= plat;
+#ifdef ULTRA
+			if (dist < 160.0) {      // Ultra : mêmes ondulations et mêmes grains que la neige du sol (terrain.gdshader), sinon le coussin paraît lisse comme un ballon
+				float lo = 1.0 - smoothstep(60.0, 160.0, dist); pe = pe * 0.8 + plat * lo * (cr_g(p.xz / 3.1 + 17.0).yz * 0.13 + cr_g(p.xz / 1.15 + 5.0).yz * 0.10 * (1.0 - smoothstep(25.0, 60.0, dist)));
+				float gk = plat * (1.0 - smoothstep(9.0, 26.0, dist)); if (gk > 0.01) { const mat2 GR = mat2(vec2(0.31, -0.13), vec2(0.13, 0.31)); vec4 gn = texture(t_grain, GR * p.xz); pe += ((gn.rg * 2.0 - 1.0) * GR) * 3.0 * 0.42 * gk; creux = clamp(creux - (gn.b - 0.5) * gk * 0.25, 0.0, 1.0); }
+			}
+#endif
+		}
+		nw = normalize(n - vec3(pe.x, 0.0, pe.y));
+#ifdef ULTRA
+		float mo = dot(n.xz, so) * 0.6 - dot(pe, so) * mix(3.2, 1.7, clair); mo /= 0.75 + 0.5 * abs(mo);      // à l'ombre, c'est la teinte qui montre le relief : même règle que le sol
+		return ombre_claire * cr_blanc(creux, 0.0) * mix(vec3(1.0 + 0.17 * mo) * vec3(1.0, 1.0 - 0.02 * mo, 1.0 - 0.06 * mo), cr_modele(mo), clair);
+#else
+		return cr_blanc(creux, 0.0) * cr_modele(clamp(dot(nw.xz - n.xz * 0.5, so) * 1.5, -1.0, 1.0));
+#endif
 	}
 	nw = n; return mix(snow_cool, snow_sun, 0.55) * vec3(0.761, 0.799, 0.832) * mix(vec3(0.86, 0.90, 0.965), vec3(1.05), smoothstep(-0.35, 0.80, dot(n.xz, so)));
 }
 // lumière du soleil : l = couleur × ombre, neige = part de neige
 vec3 ro_lumiere(vec3 l, float nl, float neige) {
+#ifdef ULTRA
+	l /= mix(vec3(1.0), ombre_claire, neige);
+#endif
 	float w = 0.10 * neige; return l * mix(vec3(1.0), g_soleil, neige) * max(0.0, (nl + w) / (1.0 + w)) * mix(vec3(1.0), vec3(0.86, 0.98, 1.16), neige * (1.0 - smoothstep(0.0, 0.5, nl))) / PI;
 }
 // Bloc trop petit pour être dessiné sans scintiller, ou au bout de sa distance d'affichage : 1 plein, 0 disparu. px : rayon en points d'écran

@@ -9,6 +9,18 @@ Le détail est dans git (`git log`).
 - **Nuages** : trois dix-huitièmes des cumulus au plus, voiles d'altitude réduits de moitié, moutons retirés, dans toutes les qualités (`nues` dans `Mood.M`) ; « Il vient de neiger » inchangé, Ultra identique.
 - **Neige détaillée sur Non** (et Très légère) : les pans de 8 m s'effacent aux trois quarts à moins de 50 m et reviennent jusqu'à 260 m (`terrain.gdshader`, version LEGER).
 - Contrôles : `vol_qualite`, `ultra`, `jour` à 0 défaut ; images avant/après en Légère, rendu simplifié. Coût non mesuré : aucun calcul lourd ajouté. Haute non regardée en image.
+## 2026-12-31 · 0.5.5 · L'élan d'une grosse figure arrive en deux secondes
+
+- Choisi par l'utilisateur. Avant, 10 points par seconde : huit secondes pour + 75 %. Maintenant tout est là en deux secondes, quel que soit le total (`ELAN_VIENT`, `_elan_v`). Les petits gains (moins de 20 % d'un coup) arrivaient déjà plus vite : rien ne change pour eux.
+- Mesuré : `elan_vrai`, + 38 % après une seconde et + 75 % après deux, sur piste et en poudreuse. `sauts_payants` sur quatre pistes : temps identiques avant et après, les robots ne font que de petites figures ; médailles inchangées. Le gain de temps d'un gros enchaînement n'est pas mesuré.
+- Contrôles à 0 défaut : `fete`, `gain`, `figures_cables`, `melange`.
+
+## 2026-12-31 · 0.5.4 : Ultra, neige des gros rochers et pénombre (installé avec son accord sur images)
+
+- Gros rochers : plus de plaques blanches ni de « ballons » de neige ; le manteau est arrondi (`Rocks._manteau`), troué sur les faces trop raides pour montrer la vraie roche, et son pied s'évase dans la pente. Même grain et mêmes ombres que la neige du sol.
+- Défaut de la 0.5.1 corrigé : bande sombre en haut de l'écran sur pente très raide (SSAO). La pénombre sous les arbres est calculée d'avance (`make_ombrage.py`, `ombrage.png`).
+- Vérifié : `ultra` (étendu), `roches`, `cailloux`, `pose_roche`, `tri_rochers`, `menu`, `etats`, `masquage`, `souple`, `arbres`, `feuillage`, `vol_qualite`, `melange`. Dessin 14 à 19 % moins cher que la 0.5.1 (rendu logiciel, pas une vraie carte).
+- Reste : sur les faces très raides, on touche encore l'ancien manteau, jusqu'à 40 cm avant la roche qu'on voit. Attendre son avis en jeu et sa fluidité sur son gros PC. Sa capture de 17 h 19 (« je voyais pas trop la diff ») était en rendu léger, pas en Ultra.
 
 ## 2026-12-31 · 0.5.3 · La jauge d'élan dit le vrai gain du moment
 

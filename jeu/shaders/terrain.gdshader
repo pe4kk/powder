@@ -26,6 +26,7 @@ uniform sampler2D groom : filter_linear, repeat_disable;              // R dista
 uniform sampler2D piste_amas : filter_linear_mipmap_anisotropic, repeat_enable;        // 26 m : neige brassée en petits tas. RG pente, B épaisseur
 uniform float ultra = 0.0;      // qualité Ultra
 uniform sampler2D brasse : filter_linear, repeat_disable;      // où des gens sont passés dans la poudreuse (tools/make_brasse.py)
+uniform float penombre = 0.0; uniform sampler2D ombrage : filter_linear, repeat_disable;      // Ultra : part du ciel cachée par les branches basses et les gros rochers
 #ifndef LEGER
 // Neige brassée (Ultra) : là où des gens sont passés, mottes, miettes et vieilles traces. Relief calculé à l'avance (tools/make_paquets.py : 12 m de côté, hauteur sur 0,36 m, pente sur 1,6),
 // lu dans deux sens et à deux tailles, mélangés par plages : la répétition ne se voit pas
@@ -542,6 +543,7 @@ void fragment() {
 	if (dist < 40.0) alb = co_ombres(p, alb);
 	ALBEDO = alb * mix(vec3(1.0), ombre_claire, 1.0 - rock); EMISSION = vec3(0.30, 0.36, 0.48) * drift * 0.35 * (1.0 - rock);
 	ROUGHNESS = mix(rough, 0.95, rock); AO = 1.0 - v_couvert * (0.18 - 0.12 * piste);
+	if (penombre > 0.0 && in_core && dist < 260.0) AO *= 1.0 - 0.78 * penombre * texture(ombrage, core_uv(p.xz)).r * (1.0 - smoothstep(140.0, 260.0, dist)) * (1.0 - piste);
 	SPECULAR = 0.0;
 	v_sunlit = clair; v_soft = 1.0 - rock;
 	v_sunlit *= 1.0 - 0.80 * porte;

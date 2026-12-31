@@ -127,17 +127,17 @@ var _regle := []
 var cailloux: Cailloux
 var _fins := []      # modèles de près, découpés plus fin : les bancs y avancent pour de vrai (fe_avance)
 ## même forme, mailles plus petites : chaque arête plus longue que « pas » est coupée en deux, des deux côtés à la fois (pas de fente)
-func _finement(a: Array, pas: float) -> Array:
+func _finement(a: Array, pas: float, pas_n: float) -> Array:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	for tour in 6:
-		var mil := {}; var o := PackedInt32Array(); var p2 := pas * pas
+		var mil := {}; var o := PackedInt32Array()
 		for t in range(0, ix.size(), 3):
 			var s := [ix[t], ix[t + 1], ix[t + 2]]; var h := [-1, -1, -1]; var nb := 0
-			if c[s[0]].g < 0.5:      # le manteau de neige reste comme il est
-				for e in 3:
-					var i: int = s[e]; var j: int = s[(e + 1) % 3]; if v[i].distance_squared_to(v[j]) <= p2: continue
-					var cle := Vector2i(mini(i, j), maxi(i, j)); if not mil.has(cle): mil[cle] = v.size(); v.append((v[i] + v[j]) * 0.5); n.append((n[i] + n[j]).normalized()); c.append(c[i].lerp(c[j], 0.5))
-					h[e] = mil[cle]; nb += 1
+			var p2 := pas * pas if c[s[0]].g < 0.5 else pas_n * pas_n
+			for e in 3:
+				var i: int = s[e]; var j: int = s[(e + 1) % 3]; if v[i].distance_squared_to(v[j]) <= p2: continue
+				var cle := Vector2i(mini(i, j), maxi(i, j)); if not mil.has(cle): mil[cle] = v.size(); v.append((v[i] + v[j]) * 0.5); n.append((n[i] + n[j]).normalized()); c.append(c[i].lerp(c[j], 0.5))
+				h[e] = mil[cle]; nb += 1
 			if nb == 0: o.append_array([s[0], s[1], s[2]]); continue
 			if nb == 3: o.append_array([s[0], h[0], h[2], h[0], s[1], h[1], h[2], h[1], s[2], h[0], h[1], h[2]]); continue
 			while h[0] < 0 or (nb == 2 and h[1] < 0): s = [s[1], s[2], s[0]]; h = [h[1], h[2], h[0]]
@@ -146,6 +146,46 @@ func _finement(a: Array, pas: float) -> Array:
 		if o.size() == ix.size(): break
 		ix = o
 	a[Mesh.ARRAY_TANGENT] = null; a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; return a
+## Ultra : le manteau de neige des rochers, découpé fin, perd ses coins (chaque sommet va vers la moyenne de ses voisins) ; CUSTOM0 dit où est le dehors et la distance au bord, en rayons : rocher.gdshader y met l'épaisseur, le bourrelet et le bord irrégulier, en vrais mètres
+const REBORD := 0.5
+func _manteau(a: Array) -> Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var cu := PackedFloat32Array(); cu.resize(v.size() * 4); var de := {}; var qui := PackedInt32Array(); qui.resize(v.size()); qui.fill(-1); var p := PackedVector3Array(); var tri := PackedInt32Array(); var arete := {}
+	for t in range(0, ix.size(), 3):
+		if c[ix[t]].g < 0.5: continue
+		for e in 3:
+			var i := ix[t + e]; var k := Vector3i((v[i] * 2000.0).round()); if not de.has(k): de[k] = p.size(); p.append(v[i])
+			qui[i] = de[k]; tri.append(qui[i])
+	var nb := p.size(); if nb == 0: a[Mesh.ARRAY_CUSTOM0] = cu; return a
+	for t in range(0, tri.size(), 3): for e in 3:
+		var i := tri[t + e]; var j := tri[t + (e + 1) % 3]; var k := Vector2i(mini(i, j), maxi(i, j)); arete[k] = [arete[k][0] + 1, tri[t + (e + 2) % 3]] if arete.has(k) else [1, tri[t + (e + 2) % 3]]
+	var d := PackedFloat32Array(); d.resize(nb); d.fill(REBORD); var ou := PackedVector3Array(); ou.resize(nb); var libre := {}
+	for k: Vector2i in arete: if arete[k][0] == 1: libre[k] = true; d[k.x] = 0.0; d[k.y] = 0.0
+	for tour in 5:
+		var so := PackedVector3Array(); so.resize(nb); var po := PackedFloat32Array(); po.resize(nb)
+		for k: Vector2i in arete:
+			if d[k.x] > 0.0 or libre.has(k): so[k.x] += p[k.y]; po[k.x] += 1.0      # au bord, seulement les voisins du bord : le contour s'arrondit sans rentrer
+			if d[k.y] > 0.0 or libre.has(k): so[k.y] += p[k.x]; po[k.y] += 1.0
+		for i in nb: if po[i] > 1.0: p[i] = p[i].lerp(so[i] / po[i], 0.55)
+	for k: Vector2i in libre: var m := (p[k.x] + p[k.y]) * 0.5; var x := (p[k.y] - p[k.x]).normalized(); var h := m - p[arete[k][1]]; h = (h - x * h.dot(x)).normalized(); ou[k.x] += h; ou[k.y] += h
+	for i in nb: ou[i] = ou[i].normalized()
+	for tour in 24:
+		var fini := true
+		for k: Vector2i in arete:
+			var l := p[k.x].distance_to(p[k.y])
+			if d[k.x] + l < d[k.y] - 1e-5: d[k.y] = d[k.x] + l; ou[k.y] = ou[k.x]; fini = false
+			elif d[k.y] + l < d[k.x] - 1e-5: d[k.x] = d[k.y] + l; ou[k.x] = ou[k.y]; fini = false
+		if fini: break
+	for tour in 3:
+		var so := ou.duplicate(); for k: Vector2i in arete: so[k.x] += ou[k.y]; so[k.y] += ou[k.x]
+		for i in nb: ou[i] = so[i].normalized()
+	var no := PackedVector3Array(); no.resize(nb)
+	for t in range(0, tri.size(), 3): var f := (p[tri[t + 2]] - p[tri[t]]).cross(p[tri[t + 1]] - p[tri[t]]); for e in 3: no[tri[t + e]] += f
+	for i in v.size():
+		var q := qui[i]; if q < 0: continue
+		var m := no[q].normalized(); if m.dot(n[i]) < 0.0: m = -m
+		v[i] = p[q]; n[i] = m; cu[i * 4] = ou[q].x; cu[i * 4 + 1] = ou[q].y; cu[i * 4 + 2] = ou[q].z; cu[i * 4 + 3] = d[q]
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_CUSTOM0] = cu; return a
 ## la pierre tout près du manteau de neige est notée (COLOR.a sous 1) : la neige y déborde d'un bord irrégulier (rocher.gdshader), au lieu de s'arrêter en triangles déchirés
 func _poudre(a: Array) -> Array:
 	const R := 0.17
@@ -164,8 +204,8 @@ func en_ultra(on: bool) -> void:
 	if on == ultra: return
 	ultra = on; if on and _fins.is_empty():
 		var t := []; t.resize(16); var src := range(16).map(func(q): return (_modeles[q >> 3][q & 7] as ArrayMesh).surface_get_arrays(0))
-		var g := WorkerThreadPool.add_group_task(func(q: int): t[q] = _finement(_poudre(src[q]), 1e3 if q > 7 else 0.24 if q < 4 else 0.07), 16, -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
-		for a in t: var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); _fins.append(m)
+		var g := WorkerThreadPool.add_group_task(func(q: int): t[q] = _manteau(_finement(_poudre(src[q]), 1e3 if q > 7 else 0.24 if q < 4 else 0.07, (0.12 if q & 7 < 4 else 0.045) * (2.0 if q > 7 else 1.0))), 16, -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
+		for a in t: var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); _fins.append(m); if OS.get_cmdline_user_args().has("--compte"): print("ROCHER ", a[Mesh.ARRAY_VERTEX].size(), " ", a[Mesh.ARRAY_INDEX].size() / 3)
 	if on and cailloux == null: cailloux = Cailloux.new(self); add_child(cailloux)
 	if cailloux != null: cailloux.regle(on)
 	if not _regle.is_empty(): accorde.callv(_regle)
