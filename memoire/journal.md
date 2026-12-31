@@ -3,12 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2026-12-31 · Grand ciel bleu partout, soleil sans pastille, neige sans grandes lignes
+## 2026-12-31 · 0.5.6 · Grand ciel bleu partout, soleil sans pastille, neige sans grandes lignes
 
 - D'après sa capture (rendu léger). **Soleil** : en rendu simplifié aucune couleur ne dépasse 2, le disque y plafonnait en pastille grise et plate, étirée au bord de l'écran ; l'éclat monte maintenant sans bord (`sky.gdshader`, toutes les qualités sauf Haute et Ultra, qui avaient déjà le leur).
 - **Nuages** : trois dix-huitièmes des cumulus au plus, voiles d'altitude réduits de moitié, moutons retirés, dans toutes les qualités (`nues` dans `Mood.M`) ; « Il vient de neiger » inchangé, Ultra identique.
 - **Neige détaillée sur Non** (et Très légère) : les pans de 8 m s'effacent aux trois quarts à moins de 50 m et reviennent jusqu'à 260 m (`terrain.gdshader`, version LEGER).
 - Contrôles : `vol_qualite`, `ultra`, `jour` à 0 défaut ; images avant/après en Légère, rendu simplifié. Coût non mesuré : aucun calcul lourd ajouté. Haute non regardée en image.
+
 ## 2026-12-31 · 0.5.5 · L'élan d'une grosse figure arrive en deux secondes
 
 - Choisi par l'utilisateur. Avant, 10 points par seconde : huit secondes pour + 75 %. Maintenant tout est là en deux secondes, quel que soit le total (`ELAN_VIENT`, `_elan_v`). Les petits gains (moins de 20 % d'un coup) arrivaient déjà plus vite : rien ne change pour eux.
