@@ -40,6 +40,9 @@ uniform sampler2D dalle : filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
 varying flat float v_teinte;
 varying float v_neige;
+#ifdef ULTRA
+varying float v_marge;      // manteau de neige : distance à son bord, en mètres ; 9 ailleurs
+#endif
 // TRAIT : force du relief photographié ; SOMBRE, CLAIR : la pierre ; TIENT : pente où la neige tient ; LISSE : effacement des triangles des parois
 const float TRAIT = 0.75, TIENT = 0.61, LISSE = 0.45; const vec3 SOMBRE = vec3(0.036, 0.041, 0.055), CLAIR = vec3(0.125, 0.136, 0.158);
 #ifdef PAROI
@@ -67,6 +70,9 @@ float ta_haut(vec2 p) {
 	return mix(0.24, 0.42, ab) * (0.9 + 0.16 * sin(a * 4.0 + 2.0)) * pow(1.0 - t, 1.6) * smoothstep(0.0, 0.22, t);
 }
 #endif
+#endif
+#if defined(ULTRA) && !defined(PAROI) && !defined(TALUS)
+float ma_bosse(vec3 q) { return air_noise(q.xz * 0.95 + q.y * 0.5) * 0.7 + air_noise(q.xz * 2.6 - q.y * 1.4) * 0.3; }      // creux et bosses d'un manteau de neige
 #endif
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
@@ -120,6 +126,16 @@ void vertex() {
 		v_w = (MODEL_MATRIX * vec4(VERTEX * taille, 1.0)).xyz + vec3(0.0, e, 0.0);
 #ifdef ULTRA
 		if (plage.x == 0.0 && COLOR.g < 0.5 && r > 1.2 && !IN_SHADOW_PASS) v_w += normalize((v_w - o) * vec3(1.0, 0.3, 1.0) + vec3(1e-4)) * fe_avance(v_w - vec3(0.0, e, 0.0)) * smoothstep(1.2, 3.0, r);      // vers le dehors du bloc, pas le long des faces : les mailles restent jointes
+		v_marge = 9.0;
+		if (COLOR.g > 0.5 && COLOR.b > 0.5 && CUSTOM0.w + dot(CUSTOM0.xyz, CUSTOM0.xyz) > 0.0 && r > 0.5) {      // manteau de neige (Rocks._manteau) : dessus bombé, gros bord rond et inégal qui déborde sur la pierre
+			vec3 q = v_w - vec3(0.0, e, 0.0), ou = normalize(mat3(MODEL_MATRIX) * CUSTOM0.xyz), no = normalize(mat3(MODEL_MATRIX) * NORMAL), t1 = normalize(cross(no, vec3(0.31, 0.12, 0.94))), t2 = cross(no, t1); float gros = min(r / 3.0, 1.0), m = CUSTOM0.w * r / gros;
+			float x = clamp(m / 0.55, 0.0, 1.0), y = clamp(m / 1.7, 0.0, 1.0), b0 = ma_bosse(q), dome = sqrt(1.0 - (1.0 - x) * (1.0 - x)); const float pa = 0.22; v_marge = m;
+			float lobe = (air_noise(q.xz * 0.42 + q.y * 0.3) - 0.5) * 2.6 + (air_noise(q.xz * 1.25 - q.y * 0.7) - 0.5) * 1.1 + (air_noise(q.xz * 3.3 + q.y * 1.9) - 0.5) * 0.35;      // le contour avance et recule d'un bon demi-mètre
+			vec2 pb = (vec2(ma_bosse(q + t1 * pa), ma_bosse(q + t2 * pa)) - b0) / pa;
+			v_w += gros * (ou * (1.0 - y) * (1.0 - y) * clamp(lobe, -0.8, 0.22) + no * (dome * 0.09 + (b0 - 0.5) * 0.24 * x) - vec3(0.0, 0.07, 0.0) * (1.0 - x));
+			float so = v_w.y - ro_h(v_w.xz) - v_corr; if (so > 0.0 && so < 0.6) v_w.y -= so * (1.0 - smoothstep(0.0, 0.6, so)) * 0.8;      // le pied du manteau s'évase dans la neige du sol au lieu de la couper
+			NORMAL = normalize(no + ou * (1.0 - x) * 1.3 - (t1 * pb.x + t2 * pb.y) * 0.24 * x) * mat3(MODEL_MATRIX) / r;
+		}
 #endif
 		v_teinte = INSTANCE_CUSTOM.r; v_r = r; v_ta = vec3(o.xz, INSTANCE_CUSTOM.b * min(r, 4.0) * (1.0 - smoothstep(280.0, 420.0, d)));
 #endif
@@ -133,7 +149,7 @@ void vertex() {
 void fragment() {
 	vec3 vue = CAMERA_POSITION_WORLD - v_w, nw; float dist = length(vue); vue /= dist; ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air;
 #ifdef TALUS
-	ALBEDO = ro_neige(v_w, normalize(v_n), vue, dist, CR_ECHELLE, nw); NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	ALBEDO = ro_neige(v_w, normalize(v_n), vue, dist, CR_ECHELLE, v_sunlit, nw); NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 #else
 	vec3 n = NORMAL;
 #ifndef PAROI
@@ -148,6 +164,10 @@ void fragment() {
 	n = normalize(mix(n, normalize(v_lisse), LISSE)); nr = n;
 #else
 	float ao = COLOR.r, s = step(0.5, COLOR.g), plein = v_plein;
+#ifdef ULTRA
+	float tient = 1.0;      // le modèle penche avec la pente : son manteau finit parfois sur une face où la neige ne tient pas ; là, il est troué, et l'on voit la vraie roche dessous
+	if (s > 0.5 && v_r > 0.5) { vec3 q = v_w - vec3(0.0, v_ecart, 0.0); float u = dot(q, FE_PENTE); tient = n.y - 0.56 + (air_noise(vec2(u * 1.7, (q.x - q.z) * 0.33)) - 0.5) * 0.52 + (air_noise(q.xz * 2.3 + q.y * 1.7) - 0.5) * 0.24 + (air_noise(q.xz * 7.0 - q.y * 5.0) - 0.5) * 0.10 - 0.22 * (1.0 - smoothstep(0.0, 0.7, v_marge)) * (1.0 - smoothstep(0.75, 0.92, n.y)); }
+#endif
 #endif
 	// la photo est posée à plat sur la face : quatre orientations de murs, ou le dessus ; les bancs penchent tous du même côté
 #ifdef BANCS
@@ -232,6 +252,9 @@ void fragment() {
 		nr = normalize(nr);
 		c = mix(SOMBRE, CLAIR, smoothstep(0.15, 1.9, l)) * (0.80 + 0.40 * teinte) * mix(vec3(1.0), vec3(1.08, 1.0, 0.92), smoothstep(0.35, 0.75, g.b)) * mix(0.40, 1.0, ao) * rouille;
 #ifdef ULTRA
+#ifndef PAROI
+		ao *= mix(0.45, 1.0, smoothstep(0.0, 0.9, COLOR.a));      // pierre à l'abri du manteau
+#endif
 		c *= fec * 1.45 * mix(0.45, 1.0, clamp(ao, 0.0, 1.0));
 #endif
 		c *= mix(vec3(1.0), vec3(1.22, 1.08, 0.94), 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot(n, g_sun)));      // à l'ombre, un gris moins bleu
@@ -268,9 +291,16 @@ void fragment() {
 #else
 		if (haut < 0.9 || plein < 1.0) ns = normalize(mix(ns, ro_sol(v_w.xz), max(1.0 - plein, 1.0 - smoothstep(0.1, 0.9, haut))));
 #endif
-		vec3 sn = ro_neige(v_w, ns, vue, dist, CR_ECHELLE, nw); c = mix(c, sn, s); nr = normalize(mix(nr, nw, s));
+		vec3 sn = ro_neige(v_w, ns, vue, dist, CR_ECHELLE, v_sunlit, nw); 
+#if defined(ULTRA) && !defined(PAROI)
+		if (v_marge < 1.0 || tient < 0.2) sn *= mix(vec3(0.66, 0.75, 0.87), vec3(1.0), min(smoothstep(-0.05, 0.30, v_marge), smoothstep(-0.02, 0.10, tient)));      // sous le bourrelet, moins de ciel
+#endif
+		c = mix(c, sn, s); nr = normalize(mix(nr, nw, s));
 	}
 	ALBEDO = c; v_neige = s; NORMAL = normalize((VIEW_MATRIX * vec4(nr, 0.0)).xyz);
+#if defined(ULTRA) && !defined(PAROI)
+	if (tient < 0.0) discard;
+#endif
 #endif
 	// au bout seulement : un point retiré plus tôt fausse les pentes et les photos de ses voisins, la roche pâlissait pendant le fondu
 #ifdef CARREAU
