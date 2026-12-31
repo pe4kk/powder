@@ -47,7 +47,7 @@ func _init(features: Dictionary, h: HeightField, f: Font) -> void:
 		if q.size() < 2: continue
 		var cut := _inside(q); if cut.is_empty(): continue
 		q = cut[-1]; if _h(q[0]) > _h(q[-1]): q.reverse()
-		var t: Array = LIFT.get(l["type"], ["Remontée", ""]); cables.append({"n": str(l["name"]), "full": Langue.dit("%s %s" % [t[0], l["name"]]), "short": ("%s %s" % [t[1], l["name"]]).strip_edges(), "p": q, "b": q[-1]})
+		var t: Array = LIFT.get(l["type"], ["Remontée", ""]); cables.append({"n": str(l["name"]), "full": "%s %s" % [t[0], l["name"]], "short": ("%s %s" % [t[1], l["name"]]).strip_edges(), "p": q, "b": q[-1]})
 	for t in features.get("places", []):
 		var at := Vector2(t.p[0], t.p[1])
 		if hf.inside(at.x, at.y): towns.append([at, str(t.name)])
@@ -118,6 +118,11 @@ func prepare() -> void:
 		for i in [6, 7, 5, 8, 9, 10, 4, 3, 2, 1, 0]:                            # la petite carte et l'ouverture d'abord
 			if _stop: return
 			_publish.call_deferred(i, _layout(ZOOMS[i])))
+## la langue a changé : les noms du plan sont recalculés, les anciens restent en attendant
+var _langue := Langue.on
+func relangue() -> void:
+	if _langue == Langue.on: return
+	_langue = Langue.on; stop(); _stop = false; _found_n = -1; prepare()
 func _publish(i: int, d: Dictionary) -> void: _done[i] = d; ready_.emit(i)
 func wait() -> void: if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 func stop() -> void: _stop = true; wait()
@@ -292,7 +297,7 @@ func _along(c: Dictionary, fs: int, where: float, reach: float) -> int:      # 0
 func _cable(c: Dictionary) -> void:
 	var p := PackedVector2Array(); var cv := Curve2D.new(); for q in c.p: cv.add_point(q)
 	for i in int(cv.get_baked_length() / 6.0) + 1: p.append(cv.sample_baked(i * 6.0))
-	if p.size() > 2: _along({"n": c.full, "col": COL.remontee, "p": p, "kind": "cable"}, 18, 0.5, 0.5)
+	if p.size() > 2: _along({"n": Langue.dit(c.full), "col": COL.remontee, "p": p, "kind": "cable"}, 18, 0.5, 0.5)
 
 # ---------------------------------------------------------------- dessin
 ## taille des pictogrammes : plus petits de loin, pour laisser la place aux noms

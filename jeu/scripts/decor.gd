@@ -82,7 +82,7 @@ func _init(st: Station) -> void:
 
 ## nom du métier sur le bandeau de bois
 func _mot(t: String, tr: Transform3D) -> void:
-	var l := Label3D.new(); l.text = t; l.font = _st.font; l.font_size = 64; l.pixel_size = minf(0.0046, 3.6 / maxf(1.0, _st.font.get_string_size(Langue.dit(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)); l.outline_size = 0; l.modulate = Color(0.93, 0.86, 0.70); l.shaded = true; l.double_sided = false
+	var l := Label3D.new(); l.text = t; l.font = _st.font; l.font_size = 64; l.pixel_size = minf(0.0046, 3.6 / maxf(1.0, Langue.large(_st.font, t, 64))); l.outline_size = 0; l.modulate = Color(0.93, 0.86, 0.70); l.shaded = true; l.double_sided = false
 	l.transform = tr * Transform3D(Basis(), Vector3(-0.3, 2.60, 0.262)); l.visibility_range_end = 110.0; add_child(l); _mots.append(l)
 
 ## fumée des cheminées : un ruban vertical par foyer, tourné vers l'œil (fumee.gdshader)

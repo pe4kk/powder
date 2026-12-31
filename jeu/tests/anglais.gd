@@ -59,10 +59,18 @@ func _initialize() -> void:
 		"Qualité Haute modifiée (Ombres : longues) · 3D en 1920 × 1080 (100 %) · rendu complet · FSR 2 · palier 1 / 4 · décor allégé 1 / 3\nMontagne contours natifs · essai : native 3.1 ms, contours natifs 2.2, agrandie 1.0", "Forêt : 62 images/s, au pire 41 (carte 3.1, processeur 4.0, en 23 -45)\n   carte 9.0 ms · jeu 2.0 ms · préparation du dessin 1.0 ms · pic 40 ms · 3D à 100 %", "Test de fluidité  1 / 5 · Forêt        Échap : arrêter", "Test détaillé  12 % · Poudreuse        Échap : arrêter", "Carte graphique, image entière : forêt 3.1 ms, poudreuse 2.0 ms\nTriangles (millions, vue + ombres) : forêt 1.00 + 2.00, poudreuse 1.00 + 2.00\nTemps gagné sans chaque partie, en ms : forêt | poudreuse\n\nCiel : 1.0 | 2.0        Lueur : 0.1 | 0.2"], "phrases composées")
 	if m.bench.loupe.m == null: m.bench.loupe.m = m
 	vois(m.bench.loupe._liste().map(func(x): return x[0] + " : 1.0 | 2.0"), "test détaillé")
-	for e in [["12 500 points", "12,500 points"], ["100 000 000 points", "100,000,000 points"], ["9 saltos et au moins un tour", "9 flips and at least one spin"], ["Grand bleu, 15 h 30", "Bluebird, 15:30"], ["RECORD  181,2", "RECORD  181.2"], ["Joshua : Toit à toit", "Joshua: Roof to roof"], ["Télésiège Vagère", "Vagère chairlift"], ["Médaille d'or !", "Gold medal!"], ["Élan", Anglais.ELAN], ["40 %", "40%"], ["2 h 05", "2:05"]]: ok(Langue.dit(e[0]) == e[1], "%s → %s" % [e[0], Langue.dit(e[0])])
+	for e in [["12 500 points", "12,500 points"], ["100 000 000 points", "100,000,000 points"], ["9 saltos et au moins un tour", "9 flips and at least one spin"], ["Grand bleu, 15 h 30", "Bluebird, 15:30"], ["RECORD  181,2", "RECORD  181.2"], ["Joshua : Toit à toit", "Joshua: Roof to roof"], ["Télésiège Vagère", "Vagère chairlift"], ["Médaille d'or !", "Gold medal!"], ["Flow", Anglais.ELAN], ["40 %", "40%"], ["2 h 05", "2:05"]]: ok(Langue.dit(e[0]) == e[1], "%s → %s" % [e[0], Langue.dit(e[0])])
 	var mal := []; for c in root.find_children("*", "Label", true, false): if c.is_inside_tree() and c.text != "" and not c.text.contains("\n") and c.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED and c.get_total_character_count() != Langue.dit(c.text).length(): mal.append(c.text)
 	ok(mal.is_empty() and m.hud.get_total_character_count() < m.hud.text.length() - 10, "les textes posés avant le menu sont traduits aussi %s" % [mal])
 	# le code continue de se reconnaître en français
 	m.menu.open("home"); await process_frame; m._menu("options"); await process_frame; m._menu("back"); await process_frame; await process_frame; ok(root.gui_get_focus_owner() != null and root.gui_get_focus_owner().text == "Réglages", "retour sur la ligne d'où l'on était parti")
 	Langue.choisit(false); ok(Langue.dit("Réglages") == "Réglages" and m.menu.boutons()[0].atr("Skier") == "Skier", "retour au français possible"); Langue.choisit(true); ok(m.menu.boutons()[0].atr("Réglages") == "Settings", "les textes affichés passent bien par la table")
+	# le réglage : vraie ligne du menu, plan compris
+	m.menu.open("options"); await process_frame; var b: Button = m.menu.boutons().filter(func(x): return x.text == "Langue / Language")[0]; var noms_plan := func() -> String:
+		var p: Plan = m.map_view.plan
+		while p._task >= 0 and not WorkerThreadPool.is_task_completed(p._task): await process_frame
+		for i in 3: await process_frame
+		return str(p._done)
+	b.pressed.emit(); var fr: String = await noms_plan.call(); ok(not Langue.on and int(m.menu.opts.langue) == 0 and fr.contains("Télésiège") and not fr.contains("chairlift") and b.atr(b.text) == b.text, "réglage sur Français : menu et plan en français")
+	b.pressed.emit(); var en: String = await noms_plan.call(); ok(Langue.on and int(GameMenu.lire(GameMenu.OPTS).langue) == 1 and en.contains("chairlift") and not en.contains("Télésiège"), "réglage sur English : menu et plan en anglais, choix enregistré")
 	print("ANGLAIS bilan : %d défauts" % bad); quit()
