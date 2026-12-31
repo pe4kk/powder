@@ -104,7 +104,7 @@ le nombre de fois. Du 180 au **2880**, jusqu'à l'**Octuple Cork**, et sans fin 
 
 Une figure n'entre dans la liste (`LIST`, dans `scripts/figures.gd`) que si un robot l'a posée : `DUREE=1500 tests/banc.sh figures_dures i/6` (`--extremes` : seulement les plus dures, environ 10 min ; `--clefs=2160,qcork1800` pour n'afficher que celles-là).
 
-Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** ; certains rangs débloquent un masque
+Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** (2,5 millions), puis dix rangs de plus jusqu'à **Mythe des neiges** (100 millions) ; certains rangs débloquent un masque
 (`RANKS`, dans `scripts/figures.gd`). Répéter la même figure, ou sauter sur place, rapporte de moins en moins. Contrôle : `tests/banc.sh collection`.
 
 ## Plan

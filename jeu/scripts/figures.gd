@@ -9,7 +9,9 @@ const FAMILIES := ["Rotations", "Saltos", "Corks", "Grabs", "En arrière", "Rail
 const EXPLOIT_FAMILIES := ["Grands sauts", "Montagne", "Snowpark", "Toits", "Remontées", "Enchaînements"]
 # rang, points à réunir, ce qu'il débloque (Monde.WEAR, à la même place). Rythme mesuré : un snowpark sans faute rapporte 8 000 à 10 000 points, une balade avec quelques figures 500 à 1 000 par minute
 const RANKS := [["Débutant", 0, ""], ["Flocon", 2000, "tenue « Ardoise »"], ["Étoile de bronze", 12000, ""], ["Étoile d'argent", 40000, "tenue « Bordeaux »"], ["Étoile d'or", 100000, ""],
-	["Chamois", 220000, "tenue « Chamois »"], ["Freerider", 450000, "tenue « Crépuscule »"], ["Pisteur", 850000, "tenue « Pisteur »"], ["Guide", 1500000, ""], ["Légende des Arcs", 2500000, "tenue « Légende »"]]
+	["Chamois", 220000, "tenue « Chamois »"], ["Freerider", 450000, "tenue « Crépuscule »"], ["Pisteur", 850000, "tenue « Pisteur »"], ["Guide", 1500000, ""], ["Légende des Arcs", 2500000, "tenue « Légende »"],
+	["Légende de Tarentaise", 4000000, ""], ["Légende de Savoie", 6500000, ""], ["Légende des Alpes", 10000000, ""], ["Aiguille Rouge", 15000000, ""], ["Mont Pourri", 22000000, ""], ["Grande Casse", 32000000, ""],
+	["Mont Blanc", 45000000, ""], ["Everest", 60000000, ""], ["Yéti", 80000000, ""], ["Mythe des neiges", 100000000, ""]]      # ajouter seulement à la fin : les tenues retiennent le numéro du rang
 # clef, famille, difficulté, nom, comment faire. Chaque figure en l'air a été posée par un robot : tests/figures_dures.gd (cinq saltos et plus : figures_geantes.gd)
 const LIST := [
 	["180", 0, 0, "180", "un demi-tour en l'air"], ["360", 0, 0, "360", "un tour complet"], ["360net", 0, 1, "360 posé net", "un tour, reçu bien dans l'axe"],

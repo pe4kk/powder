@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.5.8 · Des rangs jusqu'à 100 millions de points
+
+- Demandé : des rangs après « Légende des Arcs », « jusqu'à 100 m points ». Dix de plus : Légende de Tarentaise (4 millions), de Savoie, des Alpes, Aiguille Rouge, Mont Pourri, Grande Casse, Mont Blanc, Everest, Yéti, Mythe des neiges (100 millions). Les anciens et les tenues ne changent pas ; les points montent encore après le dernier.
+- Contrôles à 0 défaut : `sans_fin` (tous les rangs), `menu`, `collection`. Noms à valider par lui.
+
 ## 2026-12-31 · 0.5.7 · Corks de cinq à huit saltos, et plus jamais de limite
 
 - Demandé : « ajoute jusqu'à 8 », puis « pas de limite atteignable ». Quintuple, Sextuple, Septuple et Octuple Cork au carnet (115 figures), avec leur vrai nom à l'écran (tout s'appelait « Quintuple » à partir de cinq). Au-delà, le nom continue (Nonuple, Décuple, 11x…) et le carnet ouvre toujours la suivante, aussi pour les rotations et les saltos simples. Ni la glisse ni les points ne changent.
