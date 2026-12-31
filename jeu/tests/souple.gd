@@ -32,7 +32,8 @@ func _initialize() -> void:
 		for su in [true, false]:
 			var a := pc(su); a.net = true; var t := 0.0; var ch := 0; var n0 := a.nette; var fin := []
 			while t < 300.0:
-				a.gpu = cas[1][0] + cas[1][1] * a.nette * a.nette; var ms := maxf(16.67, a.gpu); a._process(ms / 1000.0); t += ms / 1000.0
+				a.gpu = cas[1][0] + cas[1][1] * a.nette * a.nette; var ms := maxf(16.67, a.gpu); if su and fmod(t, 6.0) < 0.3: ms = 180.0      # des à-coups, comme sur un vrai PC
+				a._process(ms / 1000.0); t += ms / 1000.0
 				if a.nette != n0: ch += 1; n0 = a.nette
 				if t > 150.0: fin.append(1000.0 / ms)
 			var im: float = fin.reduce(func(x, y): return x + y) / fin.size(); dit(a.nette >= cas[2] and im >= cas[3] and ch <= 14, "%s, netteté d'abord : %d %% de l'écran, %.0f images/s, %d changements%s" % [cas[0], roundi(a.nette * 100.0), im, ch, "" if su else " (temps de la carte inconnu)"])

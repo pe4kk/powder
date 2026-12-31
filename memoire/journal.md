@@ -3,31 +3,50 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2026-12-31 · Ultra, troisième essai : détail de près, damage net, ciel bleu (branche à part, pas encore sur `main`)
+## 2026-12-31 · Ultra, troisième essai : détail de près, damage net, ciel bleu (installé avec son accord)
 
-- Son avis sur le deuxième : une piste bien damée est plus agréable, ciel bleu, encore plus de détail. Fait : rayures plus nettes, neige remuée hors-piste seulement, un petit nuage au plus, ciel profond ; aiguilles une par une (`make_aiguilles.py`), écorce visible, neige bosselée sur les troncs, grain de la neige (`make_grain.py`). Images envoyées ; sapins de près : « c'est mieux ». **Pas encore d'accord pour installer.**
-- Réuni avec la 0.3.2 (`air_frais()` gardé partout). Peinture face à l'Ultra en ligne (rendu logiciel) : piste 1 585 → 1 299 ms, forêt 7 167 → 4 745 ms. Jamais mesuré sur une vraie carte.
+- Son avis sur le deuxième : une piste bien damée est plus agréable, ciel bleu, encore plus de détail. Fait : rayures plus nettes, neige remuée hors-piste seulement, un petit nuage au plus, ciel profond ; aiguilles une par une (`make_aiguilles.py`), écorce visible, neige bosselée sur les troncs, grain de la neige (`make_grain.py`). Images envoyées ; sapins de près : « c'est mieux ». Accepté : « vas-y met l'ultra ».
+- Réuni avec la 0.4.1 et la roche d'Ultra (`air_frais()` gardé partout). Peinture face à l'Ultra en ligne (rendu logiciel) : piste 1 585 → 1 299 ms, forêt 7 167 → 4 745 ms. Jamais mesuré sur une vraie carte.
 - Piège : `cout_leger.gd --qualite=3` mesure **Haute** ; pour Ultra, ajouter `--ultra=ombres,arbres,teinte,oeil,sol,gerbe,lumiere`.
 - Forêt plus serrée autour de Rhodos (`--serre=-950,3530,420,5.6`, essai seulement) : + 45 % de calcul sur la piste, + 75 % sous les arbres, sous-bois presque infranchissable. Déconseillé.
 
-## 2026-12-31 · Ultra, deuxième essai : ciel, lumière, neige de piste (branche à part, pas encore sur `main`)
+## 2026-12-31 · Ultra, deuxième essai : ciel, lumière, neige de piste (installé avec son accord)
 
 - Le premier essai ne se voyait pas assez (son avis). Comparé à ses photos : vrais nuages et bleu moins sombre, contraste baissé (1,19 → 1,06), piste remuée par plaques jusqu'au loin, aiguilles plus claires, arbres lointains de la même couleur que les proches.
 - Peinture en rendu logiciel, face à l'Ultra en ligne avant ce chantier : piste 1 789 → 1 457 ms, forêt 7 599 → 4 323 ms (une partie du gain de la piste vient du fil Moyenne et Légère). **Jamais mesuré sur une vraie carte.**
 - 0 défaut : `arbres`, `feuillage`, `ultra`, `souple`, `masquage`, `menu`, `etats`, `melange`, `arbres_absents`, `vol_qualite`. Reste : forêt trop clairsemée à côté de ses photos (vrais arbres à ajouter, donc parcours et médailles : à décider avec lui).
 
-## 2026-12-31 · Ultra : sapins, neige brassée, ombres (branche à part, pas encore sur `main`)
+## 2026-12-31 · Ultra : sapins, neige brassée, ombres (installé avec son accord)
 
 - **Sapins** plus grands dans toutes les qualités (médiane 19 → 24 m), modèles d'Ultra refaits à quatre distances, neige qui suit les aiguilles, mélèzes givrés. **Neige brassée** en mottes (`paquets.png`). **Gerbe** bleutée à l'ombre.
 - **Ombres** : les grandes formes anguleuses venaient d'un réglage de Godot (`pancake`), corrigé.
 - Coût de peinture en forêt, rendu logiciel : Ultra 7 105 → 4 089 ms (- 42 %), Haute + 7 % (sapins plus grands), Très légère inchangée. **Jamais mesuré sur une vraie carte.**
 - 0 défaut : `arbres`, `feuillage`, `masquage`, `arbres_absents`, `ultra`, `vol_qualite`, `menu`, `etats`, `souple`, `melange` ; `camera_foret` : comme avant. Restent 60 sapins qui touchent un câble (54 avant), et un sous-bois plus uniformément à l'ombre.
 ## 2026-12-31 · Changer de qualité ne fige plus Powder ; Légère nette d'office sur l'Aspire
+## 2026-12-31 · Ultra : roche en couches, cailloux et herbe givrée
+
+- Accepté sur images. En Ultra seulement : la roche est en bancs, avec la neige dans les marches et des teintes grises, vertes et rouille ; petits cailloux et herbe givrée sur les falaises et les pentes très raides, presque rien ailleurs, rien sur les pistes. Ils ne gênent pas les skis.
+- La neige déchirée au bord des gros rochers se voit bien moins (Ultra), sans avoir tout à fait disparu.
+- Contrôles à 0 défaut : `ultra` (retour en Haute exact), `vol_qualite`, `etats`, `menu`, `masquage`, `tri_rochers`, `roches`, `cailloux`. Coût devant une paroi, en rendu logiciel : environ 6 % de plus (mesure bruitée), triangles + 42 %, ombres + 8 %. **Rien mesuré sur une vraie carte graphique.**
+
+## 2026-12-31 · 0.4.1 · Légère : la netteté remonte (Aspire)
+
+- **Aspire en 0.3.3**, Légère : Cachette 68 images/s, poudreuse 50, forêt 62, forêt dense 67, station 73, mais 3D bloquée à 60 % avec 13 à 19 ms de carte. Explication la plus probable : la netteté était jugée sur la durée de l'image, donc un à-coup la faisait tomber au plancher, où elle restait une minute.
+- Elle est jugée sur le temps de la carte et va droit à la valeur prévue (`Aisance._nettete`, `_nette`). Contrôles à 0 défaut : `souple` (à-coups ajoutés), `menu`, `etats`, `fige`. **À confirmer sur l'Aspire.**
+
+## 2026-12-31 · 0.4.0 : nouveaux menus (dessin D)
+
+- Choisi sur maquettes (A onglets, B deux colonnes, C en bas, D mélange). **Réglages** en cinq onglets : Image, Montagne, Skieur, Conduite et son, Touches ; chaque réglage est expliqué en bas, flèches alignées, montagne nette à droite pour voir l'effet. « Rester fluide » et « FSR 2 » sont passés des choix détaillés à l'onglet Image.
+- **Carnet** en trois onglets : Le domaine, Figures, Exploits. Figures écrites bien plus gros, familles et avancement toujours visibles, liste qui défile.
+- Accueil et pause : voile plus sombre à gauche, montagne nette ; les touches ont leur page (aussi ouverte depuis la pause). Tab, ou LB et RB, change d'onglet ; Échap revient sur la ligne d'où l'on venait.
+- Contrôles à 0 défaut : `menu` (onglets, manette et listes ajoutés), `essayage`, `amis`, `regard`, `hasard`, `sauvegardes`. Images en 16/9 et 16/10. **Pas essayé avec une vraie manette ni sur une vraie carte graphique.**
+## 2026-12-31 · 0.3.3 · Changer de qualité ne fige plus Powder ; Légère nette d'office sur l'Aspire
 
 - **« Powder ne répond pas »** (deux fois sur l'Aspire, en passant en Moyenne, 0.3.1) : reproduit. La carte prépare 80 à 160 programmes neufs dans la même image. `prepare.gd` cache la montagne et la remontre sorte par sorte, une image à la fois, avec « Préparation de l'image … % ». Rendu logiciel, sans cache : blocage le plus long 62 s avant (Légère), 5 à 9 s après ; la durée totale ne baisse pas. L'image finale est identique au pixel près. **Pas mesuré sur l'Aspire.** Le lancement du jeu n'est pas concerné.
 - **Aspire en 0.3.1**, Légère (3D à 57 %) : Cachette 62 images/s, poudreuse 54, forêt 66, forêt dense 73, station 78. Moyenne (3D à 50 %, palier 4 / 4) : 49, 38, 40, 47, 50. La correction de la 0.3.1 n'agissait pas : choisir « Légère » remet la résolution « Basse ».
 - Légère sur une puce intégrée : résolution « Automatique » d'office, la plus nette qui tienne 45 images/s (`Aisance._nettete`, de 60 à 100 % de l'écran). Très légère et les PC à carte graphique ne changent pas. Moyenne reste floue sur l'Aspire : elle est trop lourde pour lui.
 - Contrôles à 0 défaut : `fige` (nouveau), `souple` (cinq puces ajoutées), `menu`, `etats`, `vol_qualite`, `ultra`, `masquage`.
+
 ## 2026-12-31 · 0.3.2 : nouveaux virages, et « Il vient de neiger »
 
 - **Virages** (« vas-y, mets les virages, on les retravaillera plus tard ») : d'après sa vidéo, jambes bien penchées, buste presque droit, redressement entre deux virages, mains devant ; bâtons calculés pour raser la neige sans entrer dans la chaussure. Affichage seulement.

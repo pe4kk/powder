@@ -50,6 +50,7 @@ Menu → Réglages → Sapins : six choix (« Variés » par défaut : quatre es
 | Couper / remettre le son | N | |
 | Plein écran / fenêtre | F11 | |
 | Menu | Échap | Start |
+| Dans les réglages et le carnet : onglet suivant | Tab (Maj + Tab : précédent) | RB (LB) |
 
 En l'air : ← → pour tourner, ↑ salto avant, ↓ salto arrière, Espace ou V pour un grab (chaque nouvel appui en change). La rotation dépend de l'élan : à l'arrêt, un petit 180 au plus ;
 un 360 demande environ 30 km/h et un saut préparé ; un salto demande un tremplin, une bosse, une rupture de pente, ou une vraie pente à bonne vitesse.
@@ -85,7 +86,7 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 
 ## Figures, points et rangs
 
-Menu → Carnet de découvertes → **Collection de figures** : 111 figures à réussir, en huit familles (rotations, saltos, corks, grabs, en arrière, rails et box, Misty et Rodeo, Rewind et Late) et cinq difficultés, avec ton meilleur score et
+Menu → Carnet → **Figures** : 111 figures à réussir, en huit familles (rotations, saltos, corks, grabs, en arrière, rails et box, Misty et Rodeo, Rewind et Late) et cinq difficultés, avec ton meilleur score et
 le nombre de fois. Du 180 au **2880**, jusqu'aux quadruples corks. Une nouvelle s'annonce d'une ligne en haut de l'écran.
 **Misty** : salto avant et vrille ensemble. **Rodeo** : salto arrière d'abord, la vrille lancée la tête en bas (sinon, c'est un Cork). **Rewind** : tourner d'un côté, puis de l'autre. **Late** : ne rien faire pendant la première moitié du saut. **V** : quatre autres grabs (Japan, Nose, Blunt, Octograb). Preuve que chacune est possible : `figures_dures`, `figures_neuves` et `figures_rails` (`tests/`).
 

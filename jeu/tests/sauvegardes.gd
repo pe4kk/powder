@@ -30,8 +30,9 @@ func _initialize() -> void:
 		if m.figures.points != 2500 or m.figures.count().x != 1: mal.append("points perdus")
 		if m.radar.record != 151.25: mal.append("record du radar perdu")
 	elif cas == "vieux" and m.chrono.best.get("Cachette", {}).get("time", 0.0) != 80.5: mal.append("ancien record perdu")
-	m.menu.open("options"); await process_frame
-	for b in m.menu.boutons(): if b is Button and not b.text.begins_with("Retour") and not b.text.begins_with("Tester"): b.pressed.emit()      # chaque réglage tourné d'un cran, et enregistré
+	for pg in ["options", "image", "montagne", "skieur", "conduite"]:
+		m.menu.open(pg); await process_frame
+		for b in m.menu.boutons(): if not b.text in ["Tester la fluidité", "Choix détaillés", "Pseudo"]: b.pressed.emit()      # chaque réglage tourné d'un cran, et enregistré
 	m.menu.open("carnet"); await process_frame; m.menu.open("figures"); await process_frame; m.menu.open("pause", {"feats": m._feats()}); await process_frame; m.menu.close(); m._toggle_map(true); await process_frame; m._toggle_map(false)
 	m._start_race(m.chrono.lines.filter(func(l): return l.name == "Cachette")[0])
 	for i in 400: await process_frame

@@ -261,7 +261,7 @@ func _process(dt: float) -> void:
 	if dt > 0.25 or (hold.is_valid() and hold.call()): _t = 0.0; _n = 0; _g = 0.0; return
 	for s in _shut: _shut[s] -= dt
 	_sourd -= dt
-	for s in _net_non: _net_non[s] -= dt
+	_net_non -= dt
 	for f in _pres: _pres[f] -= dt
 	if _wait > 0.0: _wait -= dt; return
 	if _n == 0: mesure(true)
@@ -303,21 +303,22 @@ func _change(f: int) -> void: _aise = 0; _step = 0; k = 1.0; _good = 0.0; _avant
 ## Automatique sur une puce intégrée, au-dessus de Très légère : la plus nette qui tienne NET_IMAGES images/s, jusqu'à la taille de l'écran, au lieu de viser 60 avec une image floue (choix du joueur sur l'Aspire, 2026-12-31).
 const NET_IMAGES := 45.0
 const NET_BAS := 0.6
-const NET_PAS := 0.08
 var net := false
 var nette := 0.84                      # part de la définition de l'écran
-var _net_non := {}                     # netteté (en pas) qui n'a pas tenu -> secondes avant de la réessayer
-var _net_bien := 0
+var _net_non := 0.0                    # secondes pendant lesquelles elle ne remonte pas : elle vient de baisser
+## Jugée sur le temps de la carte, pas sur la durée de l'image : un à-coup (chargement, programme neuf) faisait tomber la netteté au plancher, et elle y restait une minute (0.3.3 sur l'Aspire : 60 % avec 14 ms de carte).
 func _nettete(ms: float, gpu: float, but: float) -> void:
-	var c := gpu if gpu > 0.0 else ms; var n := roundi(nette / NET_PAS)
-	if ms > 1030.0 / but:
-		_net_bien = 0
-		if nette > NET_BAS and (gpu <= 0.0 or gpu > ms * 0.55): _net_non[n] = 60.0; nette = maxf(NET_BAS, nette - NET_PAS * (2.0 if ms > 1300.0 / but else 1.0)); _wait = 0.6; _fit()
+	var c := gpu if gpu > 0.0 else ms; var large := 1000.0 / but
+	if c > large * 1.03:
+		if nette > NET_BAS: _net_non = 8.0; _nette(c, large * 0.97)
 		return
-	var plus := minf(1.0, nette + NET_PAS); var prevu := c * (0.35 + 0.65 * plus * plus / (nette * nette))      # au pire, les deux tiers du travail suivent les pixels
-	if nette >= 1.0 or _net_non.get(roundi(plus / NET_PAS), 0.0) > 0.0 or prevu > 960.0 / but: _net_bien = 0; return
-	_net_bien += 1
-	if _net_bien >= 2: _net_bien = 0; nette = plus; _wait = 0.6; _fit()
+	if nette >= 1.0 or _net_non > 0.0 or ms > large * 1.1: return
+	_nette(c, large * 0.95)
+## la netteté qui tient dans cible (ms), d'après ce que coûte celle d'à présent ; les deux tiers du travail suivent les pixels (compté large : 40 à 60 % mesurés sur l'Aspire)
+func _nette(c: float, cible: float) -> void:
+	var e := clampf(nette * sqrt(maxf(0.0, (cible / c - 0.35) / 0.65)), nette - 0.16, nette + 0.16); e = clampf(floorf(e / 0.04 + 0.01) * 0.04, NET_BAS, 1.0)
+	if absf(e - nette) < 0.039: return
+	nette = e; _wait = 0.8; _fit()
 
 func _move(s: int) -> void:
 	_step = s; k = pow(0.92, mini(-s, _plancher())); _wait = 0.6; var n := maxi(0, -s - _plancher())
