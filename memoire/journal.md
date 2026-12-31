@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.5.1 : Ultra, quatrième essai, « comme dans la vraie vie » (installé avec son accord)
+
+- Ultra seulement : ombres nettes en forme de sapin, ciel en un seul dégradé, pénombre sous les branches (`creux`), neige des branches en paquets, aiguilles plus vertes, troncs plantés dans la neige sans monticule, ombre moins bleue, traces sur piste moins bleues, hors-piste ondulé. Détails et pièges : `memoire/ultra.md`.
+- Contrôles à 0 défaut : `ultra`, `menu`, `souple`, `arbres`, `masquage`, `etats`, `feuillage`, `melange`, `vol_qualite`. Peinture en rendu logiciel face à la 0.5.0 : piste + 1 à 3 %, forêt + 10 % environ. Jamais mesuré sur une vraie carte : attendre son « Tester la fluidité » (but 90 images/s).
+- Reste : calottes de neige plates et congère lisse des gros massifs, neige des pins cembro de tout près.
+
 ## 2026-12-31 · 0.5.0 : nouvel Ultra, avec les rochers en couches
 
 - Réunit les entrées ci-dessous (trois essais d'Ultra, roche en couches, cailloux, herbe givrée), acceptées par l'utilisateur ; « continue à travailler dessus ».

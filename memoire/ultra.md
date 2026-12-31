@@ -65,7 +65,7 @@ Fait : sapins refaits, neige brassée en mottes, ombres sans formes anguleuses, 
 
 **Troisième essai du 2026-12-31** (branche `claude/project-thread-gzq5xv`) : `t_aig` (aiguilles, près de 15 m) et `t_grain` (grain de la neige, près de 26 m) lus en Ultra seulement ; `aiguilles.png` et `grain.png` par `tools/make_aiguilles.py` et `tools/make_grain.py`, puis import. Grain : garder peu de grosses bosses dans la tuile, sinon la neige à l'ombre se couvre de taches bleues. Ciel : ne pas l'éclaircir, à côté de la version en ligne il paraît terne. Reste : mesure sur sa RTX 4060 Ti (but 90 images/s), rameaux des mélèzes un peu en masse, pins sombres.
 
-**Quatrième essai du 2026-12-31** (branche `claude/project-thread-gzq5xv`, images envoyées, **pas installé sans son accord**), pour « un rendu splendide, comme dans la vraie vie » :
+**Quatrième essai du 2026-12-31** (branche `claude/project-thread-gzq5xv`, installé avec son accord dans la 0.5.1), pour « un rendu splendide, comme dans la vraie vie » :
 - ombres nettes (`light_angular_distance` à 0, `shadow_blur` 0,6) : elles reprennent la forme des sapins ; le soleil large les effaçait presque ;
 - ciel : `pur` dans `sky.gdshader`, un seul dégradé jusqu'à l'horizon, plus de bande blanche ;
 - `creux` dans `ULTRA` : pénombre d'écran sous les branches ; ne pas dépasser 3,4 ni mettre de détail fin, sinon trait noir dans les traces ;
