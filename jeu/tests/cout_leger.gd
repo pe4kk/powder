@@ -70,6 +70,16 @@ func _essai(g: String, h) -> Callable:
 			if not _uni.has(x[1]): var c: String = x[1].code; var i := c.find("void fragment() {"); var j := c.find("\n}\n", i); var n := Shader.new(); n.code = c.substr(0, i) + "void fragment() { ALBEDO = vec3(0.8); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air; v_sunlit = 1.0; v_sheen = 0.0; v_soft = 1.0; " + c.substr(j); _uni[x[1]] = n
 			x[0].shader = _uni[x[1]]
 		return func(): for x in l: x[0].shader = x[1]
+	if g.begins_with("rs"):      # rs20 : ombre au modèle fin jusqu'à 20 m
+		var f = m.forest; var rs: float = f.RS; var pose := func(r: float): f.RS = r; f._last_eye = Vector3(1e6, 0, 0); f._more = true; f.see_through(m.camera.position, m.v_pos); for q in f._near_mat: q.set_shader_parameter("r_ombre", r)
+		pose.call(float(g.substr(2))); return func(): pose.call(rs)
+	if g == "doubles":      # petits sapins, porte-skis et lampadaires : chacun porte de nouveau sa propre ombre
+		var l: Array = m.station.find_children("*", "MultiMeshInstance3D", true, false).filter(func(x): return x.multimesh != null and x.multimesh.has_meta("ombre") and x.cast_shadow == 0); var o: Array = m.station.find_children("*", "MultiMeshInstance3D", true, false).filter(func(x): return x.material_override == Station._noir and x.visible)
+		for x in l: x.cast_shadow = 1
+		for x in o: x.visible = false
+		return func():
+			for x in l: x.cast_shadow = 0
+			for x in o: x.visible = true
 	if g.begins_with("ombres_avant"):      # Moyenne et Légère : ombre des sapins par les modèles de l'image, comme avant le 2026-12-31 ; ombres_avant34 : modèle fin jusqu'à 34 m
 		var f = m.forest; var p0: float = f.portee_ombres; var rs: float = f.RS; var pose := func(p: float, r: float): f.ombres(p); f.RS = r; for q in f._near_mat: q.set_shader_parameter("r_ombre", r)
 		var suis := func(): f._last_eye = Vector3(1e6, 0, 0); f._more = true; f.see_through(m.camera.position, m.v_pos); f.see_through(m.camera.position, m.v_pos)

@@ -552,6 +552,11 @@ func ultra(on: bool) -> void:
 	for m in [_mat, _fade, _plain, _near_mat[0], _near_mat[1], jeune]: m.set_shader_parameter("plaques", 0.0 if on else 1.0)
 	restyle(_famille)
 
+## les quatre silhouettes de loin, à la largeur du sapin vu de près, pour porter l'ombre des petits sapins du bord des pistes
+func silhouettes() -> Array:
+	return assortis(range(SP).map(func(i):
+		var a: Array = SapinLoin.models(0)[i].surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; for k in v.size(): v[k] *= Vector3(W_NEAR[i], 1.0, W_NEAR[i])
+		a[Mesh.ARRAY_VERTEX] = v; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m))
 ## Moyenne et Légère : au-delà du modèle de près, l'ombre d'un sapin vient de sa silhouette de loin (119 triangles au lieu de 520 à 1 770), les quatre essences d'un morceau de carré en un seul appel de dessin.
 ## Même place, même largeur qu'à la relève du niveau « loin » (W_NEAR), donc la même ombre au sol ; seulement jusqu'à la portée des ombres (OMBRE_LOIN lit la table de sapin_loin.gdshader).
 const OMBRE_LOIN := """shader_type spatial;

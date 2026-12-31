@@ -82,7 +82,35 @@ func _many(name_: String, items: Array, far: float, parent: Node3D = self, shado
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	for i in items.size(): props.add(name_, mm, i, items[i][0], mi); _hard(name_, items[i][0], mi)
+	if shadow and (name_ == "Ratelier" or name_ == "Lampadaire"): _double(mi, silhouette(name_, kit[name_]))
 	return mi
+
+## petit objet répété dans tout un quartier : la carte redessine le groupe entier à chaque étage d'ombre. Son ombre vient d'un double de quelques triangles, posé au même endroit ; à l'écran, la même
+func _double(mi: MultiMeshInstance3D, forme: Mesh) -> MultiMeshInstance3D:
+	var o := MultiMeshInstance3D.new(); o.multimesh = MultiMesh.new(); o.multimesh.transform_format = MultiMesh.TRANSFORM_3D; o.multimesh.use_custom_data = true; o.multimesh.mesh = forme; o.multimesh.instance_count = mi.multimesh.instance_count
+	for i in mi.multimesh.instance_count: o.multimesh.set_instance_transform(i, mi.multimesh.get_instance_transform(i))
+	if _noir == null: _noir = StandardMaterial3D.new(); _noir.cull_mode = BaseMaterial3D.CULL_DISABLED
+	o.material_override = _noir; o.position = mi.position; o.visibility_range_end = mi.visibility_range_end; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; mi.get_parent().add_child(o)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.multimesh.set_meta("ombre", o.multimesh); return o
+static var _noir: StandardMaterial3D
+static var _formes := {}
+## porte-skis : une planche par paire de skis, là où le modèle en a une (3 236 triangles -> 52) ; lampadaire : mât, bras et lanterne (240 -> 36)
+static func silhouette(nm: String, modele: Mesh) -> Mesh:
+	if _formes.has(nm): return _formes[nm]
+	var v := PackedVector3Array(); var boite := func(a: Vector3, b: Vector3):
+		var c := BoxMesh.new(); c.size = (b - a).abs(); var w := c.get_mesh_arrays(); for i in w[Mesh.ARRAY_INDEX]: v.append(w[Mesh.ARRAY_VERTEX][i] + (a + b) * 0.5)
+	if nm == "Lampadaire": boite.call(Vector3(-0.05, 0, -0.05), Vector3(0.05, 3.75, 0.05)); boite.call(Vector3(-0.03, 3.62, 0), Vector3(0.03, 3.80, 0.62)); boite.call(Vector3(-0.17, 3.43, 0.45), Vector3(0.17, 3.92, 0.79))
+	else:
+		var p: PackedVector3Array = modele.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i in 9:
+			var x := -1.21 + i * 0.302; var lo := Vector3(INF, INF, INF); var hi := -lo
+			for q in p: if absf(q.x - x) < 0.12 and q.y > 1.27: lo = lo.min(q); hi = hi.max(q)
+			if hi.y < 1.3: continue
+			var z := (lo.z + hi.z) * 0.5; var m := (lo.x + hi.x) * 0.5; var a := Vector3(m - 0.06, hi.y, z); var b := Vector3(m + 0.06, hi.y, z); var c := Vector3(m - 0.06, 0.0, 0.215); var d := Vector3(m + 0.06, 0.0, 0.215)
+			v.append_array([a, b, c, b, d, c]); var g := Vector3(m, hi.y, z); var h := Vector3(m, 0.0, 0.215); var u := Vector3(0, 0, 0.05); v.append_array([g - u, g + u, h - u, g + u, h + u, h - u])
+		boite.call(Vector3(-1.53, 0.95, -0.16), Vector3(1.53, 1.13, -0.04))
+		for x in [-1.48, 1.48]: for e in [[0.40, -0.06], [-0.52, -0.14]]: var a := Vector3(x, 0.0, e[0]); var b := Vector3(x, 1.1, e[1]); var w := Vector3(0.045, 0, 0); var u := Vector3(0, 0, 0.045); v.append_array([a - w, a + w, b, a - u, a + u, b])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); _formes[nm] = o; return o
 
 func _text(t: String, pos: Vector3, yaw: float, px: float, far: float, col := Color(0.08, 0.09, 0.12)) -> void:
 	var l := Label3D.new()
@@ -1046,8 +1074,15 @@ func _paint(built: Array) -> void:
 
 ## jeunes sapins le long des pistes : le bord défile, on sent la vitesse (trop petits pour gêner, pas de collision)
 var _young := []
-func restyle(meshes: Array, m: Material) -> void:
-	for e in _young: e[0].mesh = meshes[e[1]]; e[2].material_override = m
+## formes : silhouettes qui portent leur ombre (sapins à facettes) ; vide : chaque arbre porte la sienne
+func restyle(meshes: Array, m: Material, formes := []) -> void:
+	for e in _young:
+		e[0].mesh = meshes[e[1]]; e[2].material_override = m
+		if formes.is_empty():
+			if e[0].has_meta("ombre"): e[3].visible = false; e[2].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			continue
+		if e.size() < 4: e.append(_double(e[2], formes[e[1]]))
+		e[0].get_meta("ombre").mesh = formes[e[1]]; e[3].visible = true; e[2].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func saplings(meshes: Array, m: Material) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 11
