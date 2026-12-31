@@ -9,6 +9,9 @@ shader_type spatial;
 #include "res://shaders/paroi.gdshaderinc"
 #define BANCS
 #endif
+#ifdef ULTRA
+#include "res://shaders/feuillets.gdshaderinc"
+#endif
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 varying flat float v_sunlit;
@@ -50,6 +53,7 @@ const float PA_RELAIS = 0.80;            // chaque finesse commence à se fondre
 varying vec3 v_bord;       // distance aux trois côtés libres du triangle, en mètres / 31,9 (tools/make_bords_parois.py)
 varying vec3 v_lisse;       // pente du relief, sans les triangles
 #else
+uniform float souffle = 0.0;             // Ultra, cailloux : pierres soufflées, presque sans neige
 uniform float serre = 1.0;               // modèle rétréci, pour les ombres
 varying flat float v_plein; // 0 : bloc fondu dans la neige du fond
 varying flat float v_r;
@@ -114,6 +118,9 @@ void vertex() {
 		v_w.y = ro_h(v_w.xz) + v_corr + r * q * mix(-0.06, VERTEX.y, f); v_n = normalize(vec3(s.x / s.y + g.x / g.y * f * q, 1.0, s.z / s.y + g.z / g.y * f * q));
 #else
 		v_w = (MODEL_MATRIX * vec4(VERTEX * taille, 1.0)).xyz + vec3(0.0, e, 0.0);
+#ifdef ULTRA
+		if (plage.x == 0.0 && COLOR.g < 0.5 && r > 1.2 && !IN_SHADOW_PASS) v_w += normalize((v_w - o) * vec3(1.0, 0.3, 1.0) + vec3(1e-4)) * fe_avance(v_w - vec3(0.0, e, 0.0)) * smoothstep(1.2, 3.0, r);      // vers le dehors du bloc, pas le long des faces : les mailles restent jointes
+#endif
 		v_teinte = INSTANCE_CUSTOM.r; v_r = r; v_ta = vec3(o.xz, INSTANCE_CUSTOM.b * min(r, 4.0) * (1.0 - smoothstep(280.0, 420.0, d)));
 #endif
 		VERTEX = transpose(mat3(MODEL_MATRIX)) * (v_w - o) / (r * r); POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(v_w, 1.0);
@@ -192,6 +199,9 @@ void fragment() {
 #else
 		vec3 g = texture(bancs, p / 27.0 + 0.37).rgb, m = texture(dalle, p / 3.6, 0.7).rgb; float teinte = v_teinte;
 #endif
+#ifdef ULTRA
+		vec3 fet, fec, fed = fe_roche(q0, n, length(fwidth(q0)) * 0.7, fet, fec);
+#endif
 		vec2 d = (g.xy - 0.5) * 1.5 + (m.xy - 0.5) * 1.9; float l = m.b * 2.0 * mix(1.0, g.b * 2.0, 0.65);
 #ifndef PAROI
 		// grand bloc : ses faces font un ou deux mètres ; les bancs et les fissures plus fins sont dans la lumière
@@ -216,8 +226,14 @@ void fragment() {
 #ifdef PAROI
 		nr += vec3(-pg.x * (1.0 - v_sur.x), pg.y, -pg.x * v_sur.x);
 #endif
+#ifdef ULTRA
+		nr += fed; l *= fet.x; ao *= fet.z;
+#endif
 		nr = normalize(nr);
 		c = mix(SOMBRE, CLAIR, smoothstep(0.15, 1.9, l)) * (0.80 + 0.40 * teinte) * mix(vec3(1.0), vec3(1.08, 1.0, 0.92), smoothstep(0.35, 0.75, g.b)) * mix(0.40, 1.0, ao) * rouille;
+#ifdef ULTRA
+		c *= fec * 1.45 * mix(0.45, 1.0, clamp(ao, 0.0, 1.0));
+#endif
 		c *= mix(vec3(1.0), vec3(1.22, 1.08, 0.94), 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot(n, g_sun)));      // à l'ombre, un gris moins bleu
 		// neige sur les replats, vrais et photographiés : elle suit les bancs ; loin, le bord s'adoucit au lieu de scintiller
 #ifdef PAROI
@@ -231,6 +247,13 @@ void fragment() {
 		float e = mix(n.y, normalize(nb).y, 0.62) - TIENT + (air_noise(v_w.xz / 17.0) - 0.5) * 0.16;
 #ifndef PAROI
 		e -= 0.10;
+#endif
+#ifdef ULTRA
+		float parse = air_noise(q0.xz * 0.8 + q0.y * 0.5) * 0.6 + air_noise(vec2(q0.x + q0.z, q0.y) * 4.5) * 0.4;      // soufflée : des marches pleines, d'autres nues
+		e += fet.y * (0.55 * smoothstep(0.30, 0.55, parse)) + (parse - 0.5) * 0.22 - (1.0 - fet.z) * 0.25;
+#ifndef PAROI
+		e -= souffle;
+#endif
 #endif
 		float w = max(0.035 + 0.14 * smoothstep(30.0, 160.0, dist) + 0.06 * smoothstep(200.0, 900.0, dist), 1.6 * fwidth(e)); s = smoothstep(-w, w, e); ns = normalize(mix(nr, vec3(0.0, 1.0, 0.0), 0.35));
 	}

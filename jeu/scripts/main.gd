@@ -533,7 +533,7 @@ func _ultra(quoi: String) -> void:
 	var u := quoi.split(","); var vp := aisance.vue()
 	var plein := quoi != ""; sun.light_angular_distance = 0.0
 	if not plein and not _etait_u: return
-	_etait_u = plein; forest.ultra("arbres" in u)
+	_etait_u = plein; forest.ultra("arbres" in u); rocks.en_ultra("roche" in u)
 	if "lumiere" in u and not Mood.M[_mood()].has("nuit"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
 		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.62, 0.76, 0.95), 0.55 * j), o.dens * lerpf(0.70, 0.42, j)))
 		sky_mat.set_shader_parameter("zenith", Mood._v3((o.zenith as Color).darkened(0.34 * j))); sky_mat.set_shader_parameter("middle", Mood._v3((o.middle as Color).darkened(0.22 * j)))

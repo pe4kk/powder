@@ -57,6 +57,7 @@ func ombres_courtes(on: bool) -> void:      # Très légère : les ombres s'arr�
 
 func suit(oeil: Vector3) -> void:
 	if parois != null: parois.suit(oeil)
+	if ultra and cailloux != null: cailloux.suit(oeil)
 	RenderingServer.global_shader_parameter_set("g_eye", oeil)      # le sol affiché dépend de la caméra ; les rochers s'y posent (roche.gdshaderinc)
 	var p := Vector2(oeil.x, oeil.z)
 	if _job >= 0: return
@@ -121,9 +122,39 @@ func _matieres() -> void:
 ## après chaque changement de qualité. n : finesse du sol (Terrain.N) ; neige : son niveau, 0 dessin allégé (LEGER), 3 complet (FIN) ; leger : modèles d'un cran plus simples. Un carré apparaît d'un bloc : ses rochers doivent tous être effacés avant.
 var parois: Parois
 var _dessin := "?"
+var ultra := false      # Ultra : roche en feuillets (feuillets.gdshaderinc), cailloux et herbe givrée (cailloux.gd)
+var _regle := []
+var cailloux: Cailloux
+var _fins := []      # modèles de près, découpés plus fin : les bancs y avancent pour de vrai (fe_avance)
+## même forme, mailles plus petites : chaque arête plus longue que « pas » est coupée en deux, des deux côtés à la fois (pas de fente)
+func _finement(m: ArrayMesh, pas: float) -> ArrayMesh:
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for tour in 6:
+		var mil := {}; var o := PackedInt32Array(); var p2 := pas * pas
+		for t in range(0, ix.size(), 3):
+			var s := [ix[t], ix[t + 1], ix[t + 2]]; var h := [-1, -1, -1]; var nb := 0
+			if c[s[0]].g < 0.5:      # le manteau de neige reste comme il est
+				for e in 3:
+					var i: int = s[e]; var j: int = s[(e + 1) % 3]; if v[i].distance_squared_to(v[j]) <= p2: continue
+					var cle := Vector2i(mini(i, j), maxi(i, j)); if not mil.has(cle): mil[cle] = v.size(); v.append((v[i] + v[j]) * 0.5); n.append((n[i] + n[j]).normalized()); c.append(c[i].lerp(c[j], 0.5))
+					h[e] = mil[cle]; nb += 1
+			if nb == 0: o.append_array([s[0], s[1], s[2]]); continue
+			if nb == 3: o.append_array([s[0], h[0], h[2], h[0], s[1], h[1], h[2], h[1], s[2], h[0], h[1], h[2]]); continue
+			while h[0] < 0 or (nb == 2 and h[1] < 0): s = [s[1], s[2], s[0]]; h = [h[1], h[2], h[0]]
+			if nb == 1: o.append_array([s[0], h[0], s[2], h[0], s[1], s[2]])
+			else: o.append_array([s[0], h[0], s[2], h[0], s[1], h[1], h[0], h[1], s[2]])
+		if o.size() == ix.size(): break
+		ix = o
+	a[Mesh.ARRAY_TANGENT] = null; a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; var r := ArrayMesh.new(); r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return r
+func en_ultra(on: bool) -> void:
+	if on == ultra: return
+	ultra = on; if on and _fins.is_empty(): for k in 8: _fins.append(_finement(_modeles[0][k], 0.13 if k < 4 else 0.07))
+	if on and cailloux == null: cailloux = Cailloux.new(self); add_child(cailloux)
+	if cailloux != null: cailloux.regle(on)
+	if not _regle.is_empty(): accorde.callv(_regle)
 func accorde(n: int, neige: int, leger: bool) -> void:
-	_simple = neige == 0
-	var dessin: String = ["\n#define LEGER", "", "", "\n#define FIN"][neige]
+	_simple = neige == 0; _regle = [n, neige, leger]
+	var dessin: String = ["\n#define LEGER", "", "", "\n#define FIN"][neige] + ("\n#define ULTRA" if ultra and neige > 0 else "")
 	if dessin != _dessin:
 		_dessin = dessin; var code: String = load("res://shaders/rocher.gdshader").code; var sh := []
 		for t in ["", "\n#define TALUS", "\n#define PAROI", "\nrender_mode skip_vertex_transform;\n#define PAROI\n#define CARREAU"]: var s := Shader.new(); s.code = code.replace("shader_type spatial;", "shader_type spatial;" + t + dessin); sh.append(s)
@@ -148,6 +179,7 @@ func accorde(n: int, neige: int, leger: bool) -> void:
 		for e in _groupes[M_MOYEN + q]: if int(e.get_meta("k")) > 8: e.visible = _bords[q].x < 0.0 and not (_meles and e.has_meta("mele"))
 		for j in PARTS * 4: var e: MultiMeshInstance3D = _relais[q][j]; e.multimesh.mesh = _modeles[1 + q + d][4 + j % 4]; e.visible = e.visible and _bords[q].x >= 0.0
 	for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); g.multimesh.mesh = _modeles[d + (0 if k < 4 or (k > 8 and _simple) else 1 if k < 8 else d)][_modele(k)]      # les massifs ont quatre fois plus de faces : un cran de moins sur les petites machines
+	if ultra and not leger and not _simple: for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); if k < 4 or k > 8: g.multimesh.mesh = _fins[_modele(k)]
 	for e in [[M_MOYEN, 1 + d], [M_OMBRE, 2 + d], [M_LOIN, 2 + d]]: for g in _groupes[e[0]]: g.multimesh.mesh = _modeles[3 if e[0] == M_OMBRE and int(g.get_meta("k")) > 8 else e[1]][_modele(g.get_meta("k"))]      # l'ombre d'un massif au-delà de 36 m : le modèle le plus simple, elle est redessinée à chaque passe
 	for j in PARTS * 4: _ombres_pres[j].multimesh.mesh = _modeles[1 + d][4 + j % 4]
 	_groupes[M_TALUS_PRES][0].multimesh.mesh = _talus[d]
