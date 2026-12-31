@@ -47,6 +47,8 @@ void vertex() {
 #ifndef PRES
 	v_tas -= 0.10 * (1.0 - plaques);      // Ultra : autant de neige à mi-distance que de près
 #endif
+	float frais = air_frais(); v_tas -= 0.30 * frais;
+	if (abs(COLOR.a - 0.76) < 0.1) VERTEX.y += 0.05 * frais / length(MODEL_MATRIX[1].xyz);      // coussins plus épais
 	v_sol = VERTEX.y * length(MODEL_MATRIX[1].xyz) - 0.4;
 #ifdef CUISSON
 	v_sol = VERTEX.y * 16.0 - 0.4;
@@ -106,13 +108,13 @@ void fragment() {
 #ifdef PRES
 		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; if (cou) { loupe = 1.0 - smoothstep(9.0, 16.0, -VERTEX.z); if (loupe > 0.0) bosse = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 6.0); }      // de tout près, le coussin a des creux et des bosses : sans eux, une plaque lisse
 #endif
-		float bord = cou ? max(0.8 - COLOR.a, 0.0) * 12.5 : 0.0, e = (nei.r - v_tas + 0.13 * v_pin * (1.0 - plaques) - 0.15 * nu - 0.9 * bord * bord * bord + (bosse.x - 0.5) * 0.34 * loupe) * step(0.001, COLOR.g) * step(0.08, nei.r); s = smoothstep(0.0, 0.10 + 0.06 * v_pin, e); e = clamp(e / (cou ? 0.42 : 0.30), 0.0, 1.0);
+		float bord = cou ? max(0.8 - COLOR.a, 0.0) * 12.5 : 0.0, e = (nei.r - v_tas + 0.13 * v_pin * (1.0 - plaques) - 0.15 * nu - 0.9 * bord * bord * bord + (bosse.x - 0.5) * (0.34 + 0.40 * air_frais()) * loupe) * step(0.001, COLOR.g) * step(0.08, nei.r); s = smoothstep(0.0, 0.10 + 0.06 * v_pin, e); e = clamp(e / (cou ? 0.42 : 0.30), 0.0, 1.0);
 #ifdef PRES
 		vec3 dx = dFdx(w), dy = dFdy(w), T = normalize(dx * uy.y - dy * ux.y + 1e-6), B = normalize(dy * ux.x - dx * uy.x + 1e-6); float sens = sign(ux.x * uy.y - ux.y * uy.x);
 		vec2 pente = (nei.gb - 0.5) * (cou ? 5.0 : 5.5) * (1.0 - e) / sqrt(e * (2.0 - e) + 0.04);      // coussin arrondi : la pente de son épaisseur
 		if (cou) {
 			a = s * smoothstep(0.03, 0.16, abs(face)) * smoothstep(1.8, 3.2, -VERTEX.z); s = 1.0; creux = mix(0.74, 1.0, smoothstep(0.0, 0.55, e)) * (1.0 - 1.5 * dessous); dessous = 0.0;
-			vec2 r = bosse.yz * 0.8 * loupe; if (a > 0.05 && VERTEX.z > -8.0) r += air_noise_d((w.xz * 1.3 + w.y * vec2(0.5, 0.7)) * 31.0).yz * 0.22 * (1.0 - smoothstep(4.0, 8.0, -VERTEX.z));
+			vec2 r = bosse.yz * (0.8 + 0.5 * air_frais()) * loupe; if (a > 0.05 && VERTEX.z > -8.0) r += air_noise_d((w.xz * 1.3 + w.y * vec2(0.5, 0.7)) * 31.0).yz * 0.22 * (1.0 - smoothstep(4.0, 8.0, -VERTEX.z));
 			n = normalize(n - (T * pente.x + B * pente.y) * sens - vec3(r.x, 0.0, r.y)); creux *= mix(0.62, 1.0, smoothstep(-0.05, 0.92, n.y));      // un flanc voit moins de ciel que le dessus : le coussin garde son volume à l'ombre
 		} else if (v_pin > 0.5) {
 			vec2 q = (texture(t_nor, UV).rg * 2.0 - 1.0) * (1.0 - 0.75 * s); n = normalize(n + (T * q.x - B * q.y) * sens * 0.75); a = max(a, s * mix(0.95, smoothstep(0.05, 0.4, t.a), 0.8));
@@ -132,6 +134,7 @@ void fragment() {
 		a *= smoothstep(0.04, 0.26, abs(face));      // carte vue par la tranche : effacée
 		ALPHA = min(a, 1.0);      // jamais plus de 1 : l'adoucissement compare au point voisin, un écart trop grand perçait la neige de points noirs ; bords adoucis par le lissage de l'image (4 points par pixel en Haute)
 		c0 = t.rgb; s = max(s, nu * (1.0 - plaques) * 0.62 * smoothstep(-0.5, 0.5, n.y)); c = nu < 0.5 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + v_pin * mix(0.45, 0.8, plaques)) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
+		s = max(s, nu * air_frais() * 0.85 * smoothstep(-0.7, 0.25, n.y));      // mélèzes : chaque rameau est blanc
 		c = mix(c, mix(c * 0.85, vec3(0.16, 0.20, 0.27), s * (1.0 - t.a)), dessous); s *= 1.0 - dessous; n = normalize(n * mix(1.0, -0.35, dessous) + vec3(0.0, 0.001, 0.0));
 	} else {      // tronc : écorce en relief, neige plaquée du côté du vent et amassée au pied
 		ALPHA = 1.0; c0 = texture(t_eco, UV).rgb; float bruit = air_noise(vec2(UV.x * 9.0, v_sol * 3.0)) * 0.6 + air_noise(vec2(UV.x * 26.0, v_sol * 11.0)) * 0.4, au_vent = dot(normalize(n.xz + 1e-4), VENTE);
@@ -143,7 +146,7 @@ void fragment() {
 		n = normalize(n - cote * q.x * 4.0 + vec3(0.0, q.y * 2.0, 0.0));
 #endif
 		c = c0 * 0.95 * mix(vec3(1.0), vec3(0.92, 1.12, 0.84), 0.6 * smoothstep(0.55, 0.72, bruit));      // lichens
-		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle - (1.0 - plaques) * (1.45 - 1.0 * air_noise(vec2(UV.x * 5.0, v_sol * 0.9)))), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
+		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle - (1.0 - plaques) * (1.45 - 1.0 * air_noise(vec2(UV.x * 5.0, v_sol * 0.9))) + 0.22 * air_frais()), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
 #ifdef PRES
 		if (plaques < 0.5 && s > 0.0) { vec3 b = air_noise_d(vec2(UV.x * 16.0, v_sol * 5.0)), b2 = air_noise_d(vec2(UV.x * 60.0, v_sol * 22.0)); creux = mix(1.0, 0.66 + 0.30 * b.x + 0.16 * b2.x, s); n = normalize(n - (cote * b.y + vec3(0.0, b.z, 0.0)) * 0.35 * s - (cote * b2.y + vec3(0.0, b2.z, 0.0)) * 0.12 * s); }      // neige collée au tronc : bosselée, jamais une plaque lisse
 #endif

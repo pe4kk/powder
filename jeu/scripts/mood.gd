@@ -1,8 +1,8 @@
 ## Ambiances de lumière : soleil, ciel, brume, neige et étalonnage changent ensemble pour rester accordés.
 class_name Mood
-const NAMES := ["Grand bleu", "Heure dorée", "Crépuscule", "Mer de nuages", "Matin", "Midi", "Nuit"]      # l'ordre des réglages déjà enregistrés : en ajouter à la fin
-const ORDRE := [4, 5, 0, 1, 2, 6, 3]                       # l'ordre du menu : celui de la journée
-const HEURES := [15.5, 16.75, 17.75, 16.75, 9.5, 12.0, 21.0]      # en mars, d'après la hauteur du soleil
+const NAMES := ["Grand bleu", "Heure dorée", "Crépuscule", "Mer de nuages", "Matin", "Midi", "Nuit", "Il vient de neiger"]      # l'ordre des réglages déjà enregistrés : en ajouter à la fin
+const ORDRE := [4, 5, 0, 1, 2, 6, 3, 7]                       # l'ordre du menu : celui de la journée
+const HEURES := [15.5, 16.75, 17.75, 16.75, 9.5, 12.0, 21.0, 11.0]      # en mars, d'après la hauteur du soleil
 const SUITE := [4, 5, 0, 1, 2]                             # ce que traverse une journée qui avance ; la nuit et la mer de nuages se choisissent
 ## az = d'où vient le soleil, el = sa hauteur (les ombres des montagnes sont précalculées : tools/bake_sun.py) ; nues = part des cumulus, force des cirrus, des moutons, heure de leur lumière (sky.gdshader, tools/make_ciel.py)
 static var M := [
@@ -41,8 +41,15 @@ static var M := [
 	"zenith": Color(0.030, 0.055, 0.13), "middle": Color(0.07, 0.115, 0.23), "streak": Color(0.20, 0.24, 0.34), "nues": Color(0.1667, 0.16, 0.0, 0.0),
 	"haze": Color(0.10, 0.16, 0.30), "dens": 0.00008, "far": Color(0.15, 0.22, 0.37), "halo": 0.25, "glow": Color(0.36, 0.44, 0.60),
 	"cloud": Color(0.40, 0.46, 0.58), "cloud_low": Color(0.12, 0.17, 0.30), "snow_sun": Color(0.90, 0.93, 0.965), "snow_cool": Color(0.77, 0.875, 1.0),
-	"lo": Color(0.012, 0.018, 0.045), "hi": Color(1.0, 0.995, 0.985), "sat": 1.05, "nuit": 1.0, "ombres": Vector3(1.0, 0.0, 1.0)}, {}]      # la dernière place : MELE, le moment entre deux ambiances quand la journée avance
-const MELE := 7
+	"lo": Color(0.012, 0.018, 0.045), "hi": Color(1.0, 0.995, 0.985), "sat": 1.05, "nuit": 1.0, "ombres": Vector3(1.0, 0.0, 1.0)},
+
+	# il vient de neiger (demandé le 2026-12-31, d'après ses photos) : « frais » charge les arbres, couvre les pistes d'une fine couche, accroche des nuages aux versants (air_frais dans air.gdshaderinc, par le signe de g_cloud_low.a)
+	{"az": 230.0, "el": 28.0, "sun": Color(0.93, 0.96, 1.0), "frais": 1.0, "power": 0.50, "amb": Color(0.93, 0.95, 1.0), "amb_e": 1.12, "expo": 0.90,
+	"zenith": Color(0.66, 0.71, 0.78), "middle": Color(0.80, 0.85, 0.91), "streak": Color(1.02, 1.05, 1.10), "nues": Color(0.95, 0.9, 1.2, 0.0),
+	"haze": Color(0.64, 0.73, 0.84), "dens": 0.0002, "far": Color(0.79, 0.86, 0.94), "halo": 0.0, "glow": Color(0.90, 0.93, 0.98),
+	"cloud": Color(0.86, 0.88, 0.91), "cloud_low": Color(0.62, 0.67, 0.74), "snow_sun": Color(0.90, 0.93, 0.965), "snow_cool": Color(0.80, 0.88, 0.97),
+	"lo": Color(0.03, 0.035, 0.05), "hi": Color(1.0, 1.0, 1.0), "sat": 0.98, "ombres": Vector3(1.0, 0.0, 0.0)}, {}]      # la dernière place : MELE, le moment entre deux ambiances quand la journée avance
+const MELE := 8
 const CLOUD_TOP := 1290.0
 
 ## heure h (15.5 : 15 h 30) entre deux ambiances de la journée : tout est fondu, soleil et ombres des montagnes compris ; rend la place à utiliser
@@ -59,7 +66,7 @@ static func en_clair(h: float) -> String: var m := int(h * 60.0 + 0.01); return 
 ## Ombres des montagnes : trois heures par jeu d'images (une par couleur), un seul jeu en mémoire. 0 matin (R matin, G midi), 1 après-midi (R grand bleu, G midi), 2 soir (R grand bleu, G doré, B crépuscule).
 ## Le contenu des images change en place, tous les shaders suivent ; deux jeux voisins ont une heure commune à la même place, donc rien ne se voit quand la journée passe de l'un à l'autre.
 const OMBRES := ["res://data/sun_core.png", "res://data/sun_mid.png", "res://data/sun_far.png", "res://data/loin_soleil.jpg"]
-const JEU := [2, 2, 2, 2, 0, 0, 1]
+const JEU := [2, 2, 2, 2, 0, 0, 1, 2]
 static var jeu := 2
 static var _origine := []      # images du soir, gardées dès qu'on les a remplacées
 static var _tache := -1
@@ -103,7 +110,7 @@ static func apply(i: int, env: Environment, sky: ShaderMaterial, sun: Directiona
 	rs.global_shader_parameter_set("g_sun", d)
 	rs.global_shader_parameter_set("g_haze", _v(m.haze, m.dens)); rs.global_shader_parameter_set("g_far", _v(m.far, m.halo))
 	rs.global_shader_parameter_set("g_glow", _v3(m.glow))
-	rs.global_shader_parameter_set("g_cloud", _v(m.cloud, CLOUD_TOP)); rs.global_shader_parameter_set("g_cloud_low", _v(m.cloud_low, m.get("sea", 0.0)))
+	rs.global_shader_parameter_set("g_cloud", _v(m.cloud, CLOUD_TOP)); rs.global_shader_parameter_set("g_cloud_low", _v(m.cloud_low, m.get("sea", -m.get("frais", 0.0))))
 	rs.global_shader_parameter_set("g_mood", m.get("ombres", _part(m.get("map", i))))      # soleil précalculé utilisé
 	sky.set_shader_parameter("zenith", _v3(m.zenith)); sky.set_shader_parameter("middle", _v3(m.middle)); sky.set_shader_parameter("streak", _v3(m.streak)); sky.set_shader_parameter("nues", m.nues); sky.set_shader_parameter("nuit", m.get("nuit", 0.0)); sky.set_shader_parameter("tour", minf(m.az - 230.0, 0.0) / 360.0); _nuages(m, sky, m.sun)
 	sun.light_color = m.sun; sun.light_energy = m.power; sun.look_at_from_position(Vector3.ZERO, -d, Vector3.UP)
@@ -121,11 +128,12 @@ static func apply(i: int, env: Environment, sky: ShaderMaterial, sun: Directiona
 ## lumière sur les nuages : le soleil du moment, et dans leurs creux le ciel, adouci par la neige
 static func _nuages(m: Dictionary, sky: ShaderMaterial, soleil: Color) -> void:
 	sky.set_shader_parameter("clair", _v3(soleil) * m.power * 0.55); sky.set_shader_parameter("sombre", _v3((m.middle as Color).lerp(Color(0.74, 0.79, 0.88), 0.62)) * lerpf(0.75, 1.0, smoothstep(6.0, 24.0, m.el)))
+	if m.has("frais"): sky.set_shader_parameter("clair", _v3(Color(0.90, 0.93, 0.98))); sky.set_shader_parameter("sombre", _v3(Color(0.64, 0.70, 0.79)))
 
 ## lumière plus vraie (qualité Haute, avec les arbres réalistes). Part de chaque ambiance, pour qu'elles restent différentes ; VRAIE : de combien on s'en éloigne.
 ## L'ambiance vient surtout du ciel peint, donc de sa direction : bleue par-dessus, claire par-dessous, où la neige renvoie le soleil (sol). L'air s'allume vers le soleil (ECLAT : force de cette clarté).
-static var VRAIE := [0.6, 1.0, 0.45, 1.0, 0.55, 0.6, 0.0, 1.0]
-static var ECLAT := [1.35, 1.9, 1.6, 1.9, 1.6, 1.25, 0.6, 1.9]
+static var VRAIE := [0.6, 1.0, 0.45, 1.0, 0.55, 0.6, 0.0, 0.0, 1.0]
+static var ECLAT := [1.35, 1.9, 1.6, 1.9, 1.6, 1.25, 0.6, 0.5, 1.9]
 static func vraie(i: int, env: Environment, sky: ShaderMaterial, sun: DirectionalLight3D) -> void:
 	var m: Dictionary = M[i]; var k: float = VRAIE[i]; var rs := RenderingServer; var c: Color = (m.sun as Color).lerp(Color.WHITE, 0.30 * k); sun.light_color = c; sun.light_energy = m.power * 0.96; sun.shadow_blur = 1.5
 	var s := _v3(c); rs.global_shader_parameter_set("g_soleil", Vector3.ONE.lerp(Vector3(0.99, 1.0, 1.03) * s.dot(Vector3(0.30, 0.55, 0.15)) / s, lerpf(0.80, 0.58, k)))
@@ -136,5 +144,5 @@ static func vraie(i: int, env: Environment, sky: ShaderMaterial, sun: Directiona
 	sky.set_shader_parameter("zenith", _v3((m.zenith as Color).lerp(Color(0.17, 0.37, 0.66), 0.7 * k))); sky.set_shader_parameter("middle", _v3((m.middle as Color).lerp(Color(0.46, 0.67, 0.90), 0.7 * k))); sky.set_shader_parameter("streak", _v3((m.streak as Color).lerp(Color.WHITE, 0.7 * k)))
 	_nuages(m, sky, c); env.adjustment_saturation = lerpf(env.adjustment_saturation, 1.0, k); env.adjustment_contrast = 1.10
 ## couleur des rayons de soleil (rayons.gd) : toujours claire, comme de l'air éclairé ; une teinte franche salirait les sapins. Moins forte soleil haut, et au crépuscule, où le ciel sombre la fait ressortir
-static var RAYON := [Vector3(0.78, 0.78, 0.76), Vector3(1.0, 0.95, 0.88), Vector3(0.84, 0.63, 0.50), Vector3(0.95, 0.91, 0.85), Vector3(0.92, 0.89, 0.83), Vector3(0.70, 0.71, 0.70), Vector3(0.10, 0.13, 0.19), Vector3.ONE]
+static var RAYON := [Vector3(0.78, 0.78, 0.76), Vector3(1.0, 0.95, 0.88), Vector3(0.84, 0.63, 0.50), Vector3(0.95, 0.91, 0.85), Vector3(0.92, 0.89, 0.83), Vector3(0.70, 0.71, 0.70), Vector3(0.10, 0.13, 0.19), Vector3.ZERO, Vector3.ONE]
 static func rayon(i: int) -> Vector3: return RAYON[i]

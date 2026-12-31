@@ -15,8 +15,22 @@ Le détail est dans git (`git log`).
 - **Ombres** : les grandes formes anguleuses venaient d'un réglage de Godot (`pancake`), corrigé.
 - Coût de peinture en forêt, rendu logiciel : Ultra 7 105 → 4 089 ms (- 42 %), Haute + 7 % (sapins plus grands), Très légère inchangée. **Jamais mesuré sur une vraie carte.**
 - 0 défaut : `arbres`, `feuillage`, `masquage`, `arbres_absents`, `ultra`, `vol_qualite`, `menu`, `etats`, `souple`, `melange` ; `camera_foret` : comme avant. Restent 60 sapins qui touchent un câble (54 avant), et un sous-bois plus uniformément à l'ombre.
+## 2026-12-31 · Changer de qualité ne fige plus Powder ; Légère nette d'office sur l'Aspire
+
+- **« Powder ne répond pas »** (deux fois sur l'Aspire, en passant en Moyenne, 0.3.1) : reproduit. La carte prépare 80 à 160 programmes neufs dans la même image. `prepare.gd` cache la montagne et la remontre sorte par sorte, une image à la fois, avec « Préparation de l'image … % ». Rendu logiciel, sans cache : blocage le plus long 62 s avant (Légère), 5 à 9 s après ; la durée totale ne baisse pas. L'image finale est identique au pixel près. **Pas mesuré sur l'Aspire.** Le lancement du jeu n'est pas concerné.
+- **Aspire en 0.3.1**, Légère (3D à 57 %) : Cachette 62 images/s, poudreuse 54, forêt 66, forêt dense 73, station 78. Moyenne (3D à 50 %, palier 4 / 4) : 49, 38, 40, 47, 50. La correction de la 0.3.1 n'agissait pas : choisir « Légère » remet la résolution « Basse ».
+- Légère sur une puce intégrée : résolution « Automatique » d'office, la plus nette qui tienne 45 images/s (`Aisance._nettete`, de 60 à 100 % de l'écran). Très légère et les PC à carte graphique ne changent pas. Moyenne reste floue sur l'Aspire : elle est trop lourde pour lui.
+- Contrôles à 0 défaut : `fige` (nouveau), `souple` (cinq puces ajoutées), `menu`, `etats`, `vol_qualite`, `ultra`, `masquage`.
+## 2026-12-31 · 0.3.2 : nouveaux virages, et « Il vient de neiger »
+
+- **Virages** (« vas-y, mets les virages, on les retravaillera plus tard ») : d'après sa vidéo, jambes bien penchées, buste presque droit, redressement entre deux virages, mains devant ; bâtons calculés pour raser la neige sans entrer dans la chaussure. Affichage seulement.
+- **« Il vient de neiger »**, choix de plus dans les lumières : ciel couvert, flocons, nuages accrochés aux pentes, neige fraîche sur les pistes, arbres chargés dans toutes les qualités, neige qui tombe des branches frôlées. Glisse et chronos identiques.
+- Coût (rendu logiciel) : rien de mesurable en Très légère, 1 à 2 % en Ultra ; pas mesuré en Haute. Contrôles à 0 défaut : `jour`, `vol_qualite`, `menu`, `etats`, `melange`, `ultra`, `batons`.
+- Reste : virages très rapides, le haut d'un bâton frôle le menton un instant, et le coude a un peu plus d'à-coups qu'avant (22 % contre 19). **Rien vu sur une vraie carte graphique.**
+
 ## 2026-12-31 · 0.3.1 · Résolution Automatique : bien plus nette sur l'Aspire
 
+- **Test à refaire** : le texte reçu n'a pas la mention « Powder x.y.z » (présente depuis la 0.2.4), il vient donc d'une copie ancienne ou lancée sans Powder.exe ; les chiffres ci-dessous ne valent pas pour la 0.3.x.
 - Test reçu de l'Aspire (Légère, Résolution Automatique) : Cachette 85 images/s (au pire 51), poudreuse 66 (46), forêt 65 (38), forêt dense 81 (53), station 87 (47) ; carte 10,6 à 14,3 ms, mais 3D à 40 % : image floue, et l'utilisateur ne supporte pas une image floue.
 - Sur cette puce les pixels ne coûtent presque rien (native 10,2 ms, agrandie 6,5). `Aisance.legers()` le reconnaît : la montagne est alors native tant qu'elle tient 42 images/s, au lieu de viser 60. Prévu, pas mesuré : 56 images/s en poudreuse et en forêt, environ 75 ailleurs. Les PC où les pixels coûtent cher ne changent pas de règle.
 - Test de fluidité : la netteté pouvait baisser mais jamais remonter (synchro coupée), corrigé.
