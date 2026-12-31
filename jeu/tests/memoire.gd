@@ -67,6 +67,21 @@ func _initialize() -> void:
 	for i in 600: modele.encode_u16(12 + i * 14, 5000 + i * 90); modele.encode_u16(14 + i * 14, 30000 + (i % 60) * 20); modele[12 + i * 14 + 8] = 20; modele[12 + i * 14 + 9] = 255; modele[12 + i * 14 + 10] = 60
 	for i in 40: var b := modele.duplicate(); b.encode_u32(0, i + 1); p._ajoute(500, b)
 	ok(p._sect[500].taille <= MemoireNeige.PLEIN and p._sect[500].ids.has(40) and not p._sect[500].ids.has(1), "secteur plein : les plus vieilles s'effacent")
+	# rien ne s'efface : douze passages côte à côte sur une piste, qualité la plus basse ; chacun se voit d'un bout à l'autre
+	var q := _neuve(); q.actif = false; q.dense = 0.3; var nb := 12
+	for i in nb:
+		var b := PackedByteArray(); b.resize(12 + 14 * 100); b.encode_u32(0, i + 1); b.encode_u32(4, i); b.encode_u16(8, 100)
+		for j in 100: var z := 12 + j * 14; b.encode_u16(z, 20000 + i * 150); b.encode_u16(z + 2, 5000 + j * 500); b.encode_s8(z + 6, 12); b.encode_s8(z + 7, -12); b[z + 8] = 20
+		q._ajoute(501, b)
+	q._lance(501); WorkerThreadPool.wait_for_task_completion(q._tache); q._tache = -1; var vu := 0; var pale := 1.0
+	while not q._pret.is_empty(): q._montre()
+	for n in q._vus[501].n: vu += (n.mesh as ArrayMesh).surface_get_array_index_len(0) / 6; for u in (n.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]: pale = minf(pale, u.y)
+	ok(vu == nb * 99 * 2 and pale > 0.8, "piste fréquentée, Très légère : %d morceaux de trace montrés sur %d, force %.2f au moins" % [vu, nb * 99 * 2, pale]); q.queue_free()
+	# un vieux passage relu sur le relais ne chasse pas un plus récent
+	var r := _neuve(); r.actif = false
+	for i in 40: var b := modele.duplicate(); b.encode_u32(0, i + 1); b.encode_u32(4, 100 + i); r._ajoute(500, b)
+	var vieux := modele.duplicate(); vieux.encode_u32(0, 999); vieux.encode_u32(4, 1); var avant: int = r._sect[500].p.size()
+	ok(not r._ajoute(500, vieux) and r._sect[500].p.size() == avant and r._sect[500].ids.has(40), "secteur plein : un vieux passage relu n'en chasse aucun"); r.queue_free()
 	var t1 := Time.get_ticks_msec(); p._lance(500); WorkerThreadPool.wait_for_task_completion(p._tache); p._tache = -1; var t2 := 0; var tri := 0
 	while not p._pret.is_empty(): var t3 := Time.get_ticks_usec(); p._montre(); t2 = maxi(t2, Time.get_ticks_usec() - t3)
 	for n in p._vus[500].n: tri += (n.mesh as ArrayMesh).surface_get_array_index_len(0) / 3

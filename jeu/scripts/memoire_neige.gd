@@ -12,21 +12,23 @@ const MARGE := 32.0                    # les places vont un peu au-delà du sect
 const TETE := 12                       # octets d'en-tête d'un passage : numéro u32, minutes depuis 2026 u32, points u16, 0
 const PT := 14                         # octets par point
 const MAX_PTS := 600
-const PLEIN := 96 * 1024               # octets par secteur : au-delà, les plus vieux passages s'effacent
+const PLEIN := 256 * 1024              # octets par secteur sur ce PC : au-delà, les plus vieux passages s'effacent
+const RELAIS := 96 * 1024              # et sur le relais (relais/neige.js), qui en garde donc moins que nous
 const LONG := 2.6                      # écart entre deux points, en ligne droite
 const VOIR := 420.0
-const ALLEE := 8.0                     # sur piste : largeur d'une allée (m), et passages gardés dans chacune
-const PASSES := 2
+const COUVERT := 8                     # passages plus récents au même endroit (50 cm) à partir desquels un ancien n'est plus dessiné : il est dessous
 const DOUX := 0.75                     # force des passages d'avance
+const RUBAN := 80.0                    # côté d'un morceau de traces plates
 const LAME := 64.0                     # côté d'un morceau de sillons
 const DOSSIER := "user://neige/"
 const PASSAGES := "res://data/passages.bin"      # quelques descentes entières sur chaque piste, reliées entre elles (tools/make_passages.py) : elles étaient là avant nous
+const RESTE := [1.0, 0.7, 0.5, 0.35, 0.25, 0.18, 0.12, 0.1, 0.0]      # force d'un passage selon le nombre de plus récents posés exactement dessus
 static var coupe := false              # essais automatiques : rien n'est lu ni gardé
 
 var _livre: FileAccess
 var actif := true                      # lit et garde sur le disque
 var partage := true                    # Réglages → « Traces partagées »
-var dense := 1.0                       # part des passages montrés (qualité)
+var dense := 1.0                       # part des passages d'avance montrés (qualité) ; les vrais passages le sont toujours tous
 var ami_depuis := 0                    # en partie à plusieurs : les traces plus récentes sont déjà dessinées en direct
 var _core: HeightField
 var _mt: Material
@@ -114,7 +116,10 @@ func _range() -> void:
 func _ajoute(s: int, b: PackedByteArray) -> bool:
 	var e := _lis(s); var id := b.decode_u32(0)
 	if e.ids.has(id): return false
-	e.p.append(b); e.ids[id] = true; e.taille += b.size(); e.sale = true
+	var k: int = e.p.size(); var t := b.decode_u32(4)
+	while k > 0 and e.p[k - 1].decode_u32(4) > t: k -= 1               # à sa date : un vieux passage relu sur le relais ne doit pas en chasser un plus récent
+	if k == 0 and e.taille + b.size() > PLEIN: return false
+	e.p.insert(k, b); e.ids[id] = true; e.taille += b.size(); e.sale = true
 	while e.taille > PLEIN: var v: PackedByteArray = e.p.pop_front(); e.taille -= v.size(); e.ids.erase(v.decode_u32(0))
 	return true
 
@@ -132,6 +137,7 @@ func _lis(s: int) -> Dictionary:
 	var e := {"p": [], "ids": {}, "taille": 0, "sale": false}; _sect[s] = e; var f := DOSSIER + "%d.bin" % s
 	if actif and FileAccess.file_exists(f):
 		for b in passages(FileAccess.get_file_as_bytes(f)): if not e.ids.has(b.decode_u32(0)): e.p.append(b); e.ids[b.decode_u32(0)] = true; e.taille += b.size()
+		e.p.sort_custom(func(a, b): return a.decode_u32(4) < b.decode_u32(4))
 	return e
 
 ## les passages d'avance d'un secteur : lus au moment de les dessiner, jamais gardés ni partagés
@@ -190,43 +196,42 @@ func _lance(s: int) -> void:
 		var id := b.decode_u32(0)
 		if ami_depuis > 0 and b.decode_u32(4) >= ami_depuis: continue
 		l.append([b, not _fraiche.has(id), not _fraiche.has(id) or _fraiche[id] < mini_id])      # à dessiner sur piste ; en poudreuse : la mémoire du jour (wake.gd) est courte
-	if dense < 1.0: l = l.slice(int(l.size() * (1.0 - dense)))
 	var base := _avance(s).map(func(b): return [b, true, false, true]); if dense < 0.9: base = base.filter(func(e): return e[0].decode_u32(0) % 2 == 0)
 	l = base + l
 	if l.is_empty(): _pret = {"s": s, "l": []}; _montre(); return
 	_pret = {"s": s}; _tache = WorkerThreadPool.add_task(_calcule.bind(_pret, l, _core), false, "traces")
 
-## sur un autre fil : du plus récent au plus ancien ; là où l'on est déjà passé plusieurs fois, les anciens s'estompent, sinon la neige virerait au noir
+## sur un autre fil : du plus récent au plus ancien. Un passage gardé se voit toujours en entier, sur piste comme en poudreuse (demandé le 2026-12-31) ; il ne s'arrête que là où COUVERT autres sont passés exactement au même endroit, sinon la neige virerait au noir
 static func _calcule(o: Dictionary, l: Array, core: HeightField) -> void:
 	var s: int = o.s; var a := Vector2(OX + (s % NB) * COTE - MARGE, OX + int(s / float(NB)) * COTE - MARGE); var ech := (COTE + MARGE * 2.0) / 65535.0; var cote := int((COTE + MARGE * 2.0) * 2.0); var foule := PackedByteArray(); foule.resize(cote * cote)
-	var tv := PackedVector3Array(); var tu := PackedVector2Array(); var td := PackedVector2Array(); var tix := PackedInt32Array(); var lames := {}
-	var cotd := int((COTE + MARGE * 2.0) / ALLEE) + 1; var dame := PackedByteArray(); dame.resize(cotd * cotd)
+	var rubans := {}; var lames := {}
 	for z in range(l.size() - 1, -1, -1):
 		var b: PackedByteArray = l[z][0]; var n := b.decode_u16(8); var bords := []; var avant := {}; var cases := {}
-		# sur piste, la dameuse passe : il ne reste que les PASSES derniers passages d'une même allée. Un passage est montré en entier ou pas du tout : une trace ne commence ni ne finit au milieu de la neige
-		var allees := {}; var sur := 0; var plein := 0; var avance: bool = l[z].size() > 3
-		for i in 0 if avance else n:
-			var k := TETE + i * PT; if b[k + 9] > 60: continue
-			var c := int(b.decode_u16(k + 2) * ech / ALLEE) * cotd + int(b.decode_u16(k) * ech / ALLEE); allees[c] = true; sur += 1; plein += int(dame[c] >= PASSES)
-		var efface := plein > sur * 0.34
-		if not efface: for c in allees: dame[c] = mini(dame[c] + 1, 200)
+		var avance: bool = l[z].size() > 3; var pv := Vector2.ZERO; var cache := false; var ou := Vector2i(-99, -99)
 		for i in n:
 			var k := TETE + i * PT; var p := a + Vector2(b.decode_u16(k), b.decode_u16(k + 2)) * ech; var g := b.decode_u16(k + 4) / 65535.0 * TAU; var x := Vector2(sin(g), cos(g)); var e := [b.decode_s8(k + 6) * 0.012, b.decode_s8(k + 7) * 0.012]; var la := b[k + 8] / 250.0; var deep := b[k + 9] / 255.0
-			var c := int((p.y - a.y) * 2.0) * cote + int((p.x - a.x) * 2.0); c = clampi(c, 0, foule.size() - 1); var deja := foule[c]; cases[c] = true
-			var force: float = [1.0, 0.85, 0.65, 0.5, 0.35, 0.22, 0.12][mini(deja, 6)] * (0.85 + 0.6 * deep) if deja < 7 else 0.0
-			if deep < 0.24: force = 0.0 if efface else 0.85
+			var couvre := COUVERT; var nb := 1 if i == 0 else clampi(ceili(p.distance_to(pv) * 2.0), 1, 14)
+			for j in nb:                                               # tout ce que ce morceau traverse, pas seulement ses bouts
+				var m := p if i == 0 else pv.lerp(p, float(j + 1) / nb); var c := clampi(int((m.y - a.y) * 2.0) * cote + int((m.x - a.x) * 2.0), 0, foule.size() - 1); cases[c] = true; couvre = mini(couvre, foule[c])
+			pv = p; cache = couvre >= COUVERT                          # caché seulement s'il l'est d'un bout à l'autre
+			var force: float = RESTE[mini(couvre, COUVERT)] * (0.85 if deep < 0.24 else 0.85 + 0.6 * deep)      # posé sur d'autres d'un bout à l'autre : il ne fait que les creuser un peu ; simplement croisé : rien ne change
 			if avance: force = DOUX * (1.0 - smoothstep(0.05, 0.4, core.bumpy(p.x, p.y)))      # un peu effacée ; dans les bosses, rien
-			var neuf := []
-			for w in 2:
-				var m: Vector2 = p + x * e[w]; var y0 := m - x * la; var y1 := m + x * la
-				neuf.append(tv.size()); var lon := x * (1.0 + deep)
-				if l[z][1]:
-					tv.append(Vector3(y0.x, core.height(y0.x, y0.y) + 0.03, y0.y)); tv.append(Vector3(y1.x, core.height(y1.x, y1.y) + 0.03, y1.y)); tu.append(Vector2(-1, force)); tu.append(Vector2(1, force)); td.append(lon); td.append(lon)
-					if i > 0 and force > 0.0: var q: int = bords[w]; var r: int = neuf[w]; tix.append_array(PackedInt32Array([q, q + 1, r, q + 1, r + 1, r]))
-			bords = neuf
+			if l[z][1]:                                                # rubans, par carrés de RUBAN m : la carte ne traite que ceux qui sont devant nous
+				var pt := [PackedVector3Array(), PackedVector2Array(), PackedVector2Array()]; var lon := x * (1.0 + deep)
+				for w in 2:
+					var m: Vector2 = p + x * e[w]; var y0 := m - x * la; var y1 := m + x * la
+					pt[0].append(Vector3(y0.x, core.height(y0.x, y0.y) + 0.03, y0.y)); pt[0].append(Vector3(y1.x, core.height(y1.x, y1.y) + 0.03, y1.y)); pt[1].append(Vector2(-1, force)); pt[1].append(Vector2(1, force)); pt[2].append(lon); pt[2].append(lon)
+				if i > 0 and force > 0.0 and not cache:
+					var cle := Vector2i(((p - a) / RUBAN).floor()); if not rubans.has(cle): rubans[cle] = [PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedInt32Array()]
+					var ru: Array = rubans[cle]
+					if cle != ou: for g2 in 3: ru[g2].append_array(bords[g2])
+					var q: int = ru[0].size() - 4; for g2 in 3: ru[g2].append_array(pt[g2])
+					ru[3].append_array(PackedInt32Array([q, q + 1, q + 4, q + 1, q + 5, q + 4, q + 2, q + 3, q + 6, q + 3, q + 7, q + 6])); ou = cle
+				else: ou = Vector2i(-99, -99)
+				bords = pt
 			# sillon dans la poudreuse : les tranches de wake.gd
 			var t := {}
-			if l[z][2] and deep > 0.03 and deja < 3:
+			if l[z][2] and deep > 0.03 and not cache:
 				t = {"p": p, "x": x, "s": Vector4(e[0], la, e[1], la), "k": Vector3(b[k + 10] / 400.0, b[k + 11] / 500.0, b[k + 12] / 500.0)}
 				if t.k.x < 0.005: t = {}
 			if not t.is_empty() and not avant.is_empty():
@@ -237,7 +242,7 @@ static func _calcule(o: Dictionary, l: Array, core: HeightField) -> void:
 			avant = t
 		for c in cases: foule[c] = mini(foule[c] + 1, 200)
 	var pretes := []                                                   # tout est rangé ici : l'image n'a plus qu'à envoyer un morceau à la fois
-	if tix.size() > 0: var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = tv; arr[Mesh.ARRAY_TEX_UV] = tu; arr[Mesh.ARRAY_TEX_UV2] = td; arr[Mesh.ARRAY_INDEX] = tix; pretes.append([false, arr])
+	for ru in rubans.values(): var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ru[0]; arr[Mesh.ARRAY_TEX_UV] = ru[1]; arr[Mesh.ARRAY_TEX_UV2] = ru[2]; arr[Mesh.ARRAY_INDEX] = ru[3]; pretes.append([false, arr])
 	for e in lames.values():
 		if e[2].is_empty(): continue
 		var nv: int = e[0].size(); var u := PackedVector2Array(); var c0 := PackedFloat32Array(); var c1 := PackedFloat32Array(); u.resize(nv); c0.resize(nv * 4); c1.resize(nv * 4); var q: PackedFloat32Array = e[1]
@@ -316,7 +321,7 @@ func _recu(res: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> vo
 	var k := 0
 	while k + 6 <= b.size():
 		var s := b.decode_u16(k); var l := b.decode_u32(k + 2); k += 6
-		if s >= NB * NB or l > PLEIN + 20000 or k + l > b.size(): return
+		if s >= NB * NB or l > RELAIS + 20000 or k + l > b.size(): return
 		var neuf := false
 		for e in passages(b.slice(k, k + l)): neuf = _ajoute(s, e) or neuf
 		if neuf and _vus.has(s): _vus[s]["vieux"] = true
