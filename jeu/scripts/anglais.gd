@@ -973,4 +973,16 @@ const TEXTES := [
 		"{} sur rail + {}": "{} on rail + {}",
 		"{} sur box + {}": "{} on box + {}",
 	},
+	{      # au-delà de la liste (Figures.au_dela) et rangs de légende
+		"Décuple {}": "Decuple {}",
+		"Légende de Tarentaise": "Tarentaise legend",
+		"Légende de Savoie": "Savoie legend",
+		"Légende des Alpes": "Alps legend",
+		"Yéti": "Yeti",
+		"Mythe des neiges": "Snow myth",
+		"au moins {}": "at least {}",
+		"six saltos et au moins un tour : la plus grande falaise du domaine": "six flips and at least one spin: off the biggest cliff in the resort",
+		"sept saltos et au moins un tour : arriver avec beaucoup d'élan": "seven flips and at least one spin: come in with plenty of {élan}",
+		"huit saltos et au moins un tour : élan énorme et immense falaise": "eight flips and at least one spin: huge {élan} and a gigantic cliff",
+	},
 ]

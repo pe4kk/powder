@@ -125,7 +125,10 @@ var args := {}
 var frames := 0
 
 const _LUES := ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]
+func _exit_tree() -> void: Langue.fin()
+
 func _ready() -> void:
+	Langue.choisit(Langue.depart())
 	var _t0 := Time.get_ticks_msec(); (func(): _boot = (Time.get_ticks_msec() - _t0) / 1000.0).call_deferred()
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)

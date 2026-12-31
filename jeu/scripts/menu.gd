@@ -26,7 +26,7 @@ var _from := "home"
 const OPTS := "user://options.json"
 
 func _init(font: Font, font_bold: Font) -> void:
-	bold = font_bold; Langue.choisit(Langue.depart())
+	bold = font_bold
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var th := Theme.new(); th.default_font = font; th.default_font_size = 40; var vide := StyleBoxEmpty.new()
 	for st in ["normal", "hover", "focus", "pressed", "disabled", "hover_pressed"]: th.set_stylebox(st, "Button", vide)
@@ -54,8 +54,6 @@ func _init(font: Font, font_bold: Font) -> void:
 	if int(opts.trees_v) < 1: opts.trees_v = 1; opts.trees = 0      # les arbres variés remplacent une fois l'ancien choix
 	if int(opts.trees_v) < 2: opts.trees_v = 2; if int(opts.trees) > 2: opts.trees = 1      # « Cônes nets », « Élancés » et « Étoilés », d'anciens dessins, ont disparu : des épicéas
 	visible = false
-
-func _exit_tree() -> void: Langue.fin()
 
 func label(t: String, size: int, col := Color.WHITE, f: Font = null) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", col)

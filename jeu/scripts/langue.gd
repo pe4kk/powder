@@ -25,6 +25,7 @@ static func choisit(anglais: bool) -> void:
 	on = anglais; TranslationServer.remove_translation(_moi)
 	if on: TranslationServer.add_translation(_moi)
 	TranslationServer.set_locale("en" if on else "fr")
+	var l := Engine.get_main_loop() as SceneTree; if l != null and l.root != null: l.root.propagate_notification(MainLoop.NOTIFICATION_TRANSLATION_CHANGED)      # Godot ne prévient les textes déjà posés que si la langue du PC change
 
 ## en quittant : Godot libère ses traductions après les scripts, et planterait en appelant celle-ci
 static func fin() -> void: choisit(false); _moi = null; _exact.clear(); _modeles.clear(); _vus.clear()
@@ -32,7 +33,7 @@ static func fin() -> void: choisit(false); _moi = null; _exact.clear(); _modeles
 func _get_message(src: StringName, _ctx: StringName) -> StringName: return dit(String(src))
 
 static func _prepare() -> void:
-	_re = {"mille": RegEx.create_from_string("(?<![\\d.,])(\\d{1,3}) (\\d{3})(?!\\d)"), "virgule": RegEx.create_from_string("(\\d),(\\d)"), "heure": RegEx.create_from_string("\\b(\\d{1,2}) h (\\d\\d)\\b"), "pour": RegEx.create_from_string("(\\d) %"),
+	_re = {"mille": RegEx.create_from_string("(?<![\\d.,])\\d{1,3}( \\d{3})+(?!\\d)"), "virgule": RegEx.create_from_string("(\\d),(\\d)"), "heure": RegEx.create_from_string("\\b(\\d{1,2}) h (\\d\\d)\\b"), "pour": RegEx.create_from_string("(\\d) %"),
 		"coupe": RegEx.create_from_string("\\n|\\s+·\\s+|\\s{3,}")}
 	for d in Anglais.TEXTES:
 		for k: String in d:
@@ -54,7 +55,9 @@ static func dit(t: String) -> String:
 ## 12 500 → 12,500 ; 3,5 → 3.5 ; 15 h 30 → 15:30 ; 40 % → 40%
 static func _nombres(t: String) -> String:
 	if t.contains(","): t = _re.virgule.sub(t, "$1.$2", true)
-	if t.contains(" "): t = _re.mille.sub(t, "$1,$2", true); t = _re.heure.sub(t, "$1:$2", true); t = _re.pour.sub(t, "$1%", true)
+	if t.contains(" "):
+		for m: RegExMatch in _re.mille.search_all(t): t = t.replace(m.get_string(), m.get_string().replace(" ", ","))
+		t = _re.heure.sub(t, "$1:$2", true); t = _re.pour.sub(t, "$1%", true)
 	return t
 
 ## le texte entier s'il est connu, sinon morceau par morceau (lignes, « · », grands espaces)

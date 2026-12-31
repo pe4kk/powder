@@ -47,7 +47,7 @@ func _init(features: Dictionary, h: HeightField, f: Font) -> void:
 		if q.size() < 2: continue
 		var cut := _inside(q); if cut.is_empty(): continue
 		q = cut[-1]; if _h(q[0]) > _h(q[-1]): q.reverse()
-		var t: Array = LIFT.get(l["type"], ["Remontée", ""]); cables.append({"n": str(l["name"]), "full": "%s %s" % [t[0], l["name"]], "short": ("%s %s" % [t[1], l["name"]]).strip_edges(), "p": q, "b": q[-1]})
+		var t: Array = LIFT.get(l["type"], ["Remontée", ""]); cables.append({"n": str(l["name"]), "full": Langue.dit("%s %s" % [t[0], l["name"]]), "short": ("%s %s" % [t[1], l["name"]]).strip_edges(), "p": q, "b": q[-1]})
 	for t in features.get("places", []):
 		var at := Vector2(t.p[0], t.p[1])
 		if hf.inside(at.x, at.y): towns.append([at, str(t.name)])

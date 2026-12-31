@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.6.0 · Le jeu en anglais, et l'élan devient « Flow »
+
+- Demandé : « traduit tout le jeu en anglais (sauf le nom des pistes et des télésièges) », et un autre nom pour l'élan : il a choisi **Flow**. Menus, réglages, figures, exploits, rangs, messages, chutes, plan, panneaux et vitrines sont traduits ; heures et nombres aussi (16:45, 12,500, 1.8 km).
+- Comment : les textes restent en français dans le code et sont traduits à l'affichage (`langue.gd`, 936 lignes dans `anglais.gd`) ; sauvegardes, réglages et échanges entre amis ne changent pas. Un ami en ancienne version continue de lire en français.
+- Contrôles à 0 défaut : `anglais` (nouveau), `menu` et `fete` dans les deux langues, `sans_fin`, `chrono_ami`, `nouveau`, `sauvegardes`, `essayage`. Vu en images : menus, jeu, plan. Pas essayé sous Windows.
+- Reste : le lanceur en anglais n'est pas publié (voir `CLAUDE.md`) ; français en option s'il le veut ; « TS » et « TK » sur le plan sont gardés.
+
 ## 2026-12-31 · 0.5.8 · Des rangs jusqu'à 100 millions de points
 
 - Demandé : des rangs après « Légende des Arcs », « jusqu'à 100 m points ». Dix de plus : Légende de Tarentaise (4 millions), de Savoie, des Alpes, Aiguille Rouge, Mont Pourri, Grande Casse, Mont Blanc, Everest, Yéti, Mythe des neiges (100 millions). Les anciens et les tenues ne changent pas ; les points montent encore après le dernier.
