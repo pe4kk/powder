@@ -59,11 +59,11 @@ Jamais dans le dépôt (des gens y sont reconnaissables). À exploiter seulement
 - **Ciel** : bleu profond, presque marine en haut, clair à l'horizon, sans nuage ; lune de jour. Fond de vallée brun, sans neige.
 - **Objets** : canons à neige (perche claire inclinée, socle rouge rembourré), filets rouges, jalons, disque de piste (nom en arc, numéro au centre, secteur dessous : Comborcière 4 Arc 1600, Refuge 7 Arc 2000, Fond Blanc 8 Arc 1600), poteau de bois à flèches, gare en dôme gris et portique « Marmottes 32 ».
 
-## Rochers et cailloux (2026-12-31, essai, pas installé)
+## Rochers et cailloux (2026-12-31, installés avec son accord)
 
-Demandé d'après sa photo dans le vent. Branche `claude/project-thread-rbmnus`, option `--ultra=…,roche` (absente de `ULTRA` : rien ne change tant qu'il n'a pas dit oui).
+D'après sa photo dans le vent ; partie `roche` de `ULTRA`.
 - `feuillets.gdshaderinc` : bancs de schiste calculés dans le monde (quatre épaisseurs), neige sur les marches, teintes grises, vertes, rouille ; `fe_avance` fait avancer les bancs pour de vrai de près (`Rocks._finement`). Collisions inchangées.
-- `cailloux.gd`, `herbe.gdshader` : cailloux de moins de 30 cm et herbe givrée, affichage seulement, à plus de 8 m des pistes, sur les bosses soufflées et au pied des barres.
+- `cailloux.gd`, `herbe.gdshader` : cailloux de moins de 20 cm de rayon et herbe givrée, affichage seulement, à plus de 8 m des pistes. Sa règle : **petits, nombreux sur les falaises et pentes très raides (plein au-delà de 42 degrés), très rares sur le hors-piste peu pentu (presque rien sous 33), aucun sur les pistes** (`Cailloux.dose`).
+- Neige déchirée au bord des massifs : la neige déborde sur la pierre proche du manteau (`_poudre`, COLOR.a) et sur la roche à fleur de pente (`suit` dans `rocher.gdshader`). Bien moins visible, pas entièrement disparue.
 - Essayé et corrigé : couleurs trop vives, cassures d'aplomb (on voyait un mur de briques).
-- Reste : piliers lisses vus à 2 m ; chapeaux de neige déchirés sur certains massifs (déjà là avant) ; `_case` prend 2 à 5 ms, à mettre sur un autre cœur ; contrôle `ultra` à passer avec `roche` ; coût sur une vraie carte.
-- Son avis (2026-12-31) : roche « bien », « pas mal » ; cailloux **plus petits**, **nombreux sur les falaises et pentes très raides, très rares sur les pistes et le hors-piste peu pentu** (« c'est hyper rare que ça soit comme ça »). Fait dans `Cailloux.dose` : plein au-delà de 42 degrés, presque rien sous 33.
+- Reste : grandes faces lisses vues à 2 m ; coût sur une vraie carte.

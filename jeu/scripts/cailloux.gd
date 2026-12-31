@@ -46,10 +46,11 @@ func suit(oeil: Vector3) -> void:
 		for k in _faites.keys(): if Vector2(k - c).length() > n + 1.5: _vide(k); _faites.erase(k)
 		for i in range(-n, n + 1): for j in range(-n, n + 1):
 			var k := c + Vector2i(i, j); if Vector2(i, j).length() <= n and not _faites.has(k): _attente.append(k)
+		for k in _faites: _ombre(k)
 		_attente.sort_custom(func(a, b): return (a - c).length_squared() > (b - c).length_squared())
 	if _job >= 0:
 		if not WorkerThreadPool.is_task_completed(_job): return
-		_fini(); for k in _prets: if not _faites.has(k) and Vector2(k - c).length() <= PORTEE / COTE + 3.5: _faites[k] = _place(_prets[k])
+		_fini(); for k in _prets: if not _faites.has(k) and Vector2(k - c).length() <= PORTEE / COTE + 3.5: _faites[k] = _place(_prets[k]); _ombre(k)
 	if _attente.is_empty(): return
 	var l: Array[Vector2i] = []; while l.size() < 12 and not _attente.is_empty(): var k: Vector2i = _attente.pop_back(); if not _faites.has(k): l.append(k)
 	_prets = {}; _job = WorkerThreadPool.add_task(func(): for k in l: _prets[k] = _case(k), true)      # sur un autre cœur : une case demande 2 à 5 ms
@@ -58,6 +59,9 @@ var _job := -1
 var _prets := {}
 func _fini() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+## ombres de près seulement : chaque passe les redessine, et à 30 m celle d'un caillou ne fait plus que deux points
+func _ombre(k: Vector2i) -> void:
+	for n in _faites[k]: if n.material_override == _mat: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (k - _ici).length_squared() < 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func _exit_tree() -> void: _fini()
 
 ## Combien de cailloux ici, de 0 à 1. Sa règle (2026-12-31) : nombreux sur les falaises et les pentes très raides, très rares ailleurs en hors-piste, aucun sur les pistes

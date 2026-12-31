@@ -253,6 +253,7 @@ void fragment() {
 		e += fet.y * (0.55 * smoothstep(0.30, 0.55, parse)) + (parse - 0.5) * 0.22 - (1.0 - fet.z) * 0.25;
 #ifndef PAROI
 		e += 0.62 * smoothstep(0.0, 0.85, 1.0 - COLOR.a + (parse - 0.5) * 0.5) - souffle;
+		if (souffle == 0.0) { float suit = dot(n, ro_sol(v_w.xz)); e += max(0.75 * smoothstep(0.05, 0.55, suit) * (1.0 - smoothstep(0.35, 1.7, haut + (parse - 0.5) * 1.2)), 0.62 * smoothstep(0.55, 0.82, suit + (parse - 0.5) * 0.15) * (1.0 - smoothstep(1.2, 3.6, haut))); }      // roche à fleur de pente : la neige la recouvre, sinon il en sort des triangles déchirés
 #endif
 #endif
 		float w = max(0.035 + 0.14 * smoothstep(30.0, 160.0, dist) + 0.06 * smoothstep(200.0, 900.0, dist), 1.6 * fwidth(e)); s = smoothstep(-w, w, e); ns = normalize(mix(nr, vec3(0.0, 1.0, 0.0), 0.35));

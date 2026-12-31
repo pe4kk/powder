@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · Ultra : roche en couches, cailloux et herbe givrée
+
+- Accepté sur images. En Ultra seulement : la roche est en bancs, avec la neige dans les marches et des teintes grises, vertes et rouille ; petits cailloux et herbe givrée sur les falaises et les pentes très raides, presque rien ailleurs, rien sur les pistes. Ils ne gênent pas les skis.
+- La neige déchirée au bord des gros rochers se voit bien moins (Ultra), sans avoir tout à fait disparu.
+- Contrôles à 0 défaut : `ultra` (retour en Haute exact), `vol_qualite`, `etats`, `menu`, `masquage`, `tri_rochers`, `roches`, `cailloux`. Coût devant une paroi, en rendu logiciel : environ 6 % de plus (mesure bruitée), triangles + 42 %, ombres + 8 %. **Rien mesuré sur une vraie carte graphique.**
+
 ## 2026-12-31 · 0.4.1 · Légère : la netteté remonte (Aspire)
 
 - **Aspire en 0.3.3**, Légère : Cachette 68 images/s, poudreuse 50, forêt 62, forêt dense 67, station 73, mais 3D bloquée à 60 % avec 13 à 19 ms de carte. Explication la plus probable : la netteté était jugée sur la durée de l'image, donc un à-coup la faisait tomber au plancher, où elle restait une minute.

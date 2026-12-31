@@ -164,7 +164,7 @@ func en_ultra(on: bool) -> void:
 	if on == ultra: return
 	ultra = on; if on and _fins.is_empty():
 		var t := []; t.resize(16); var src := range(16).map(func(q): return (_modeles[q >> 3][q & 7] as ArrayMesh).surface_get_arrays(0))
-		var g := WorkerThreadPool.add_group_task(func(q: int): t[q] = _finement(_poudre(src[q]), 1e3 if q > 7 else 0.17 if q < 4 else 0.07), 16, -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
+		var g := WorkerThreadPool.add_group_task(func(q: int): t[q] = _finement(_poudre(src[q]), 1e3 if q > 7 else 0.24 if q < 4 else 0.07), 16, -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
 		for a in t: var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); _fins.append(m)
 	if on and cailloux == null: cailloux = Cailloux.new(self); add_child(cailloux)
 	if cailloux != null: cailloux.regle(on)
