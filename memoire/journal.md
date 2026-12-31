@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.6.3 · Les traces de ski gardées ne s'effacent plus
+
+- Signalé : les traces des parties passées s'estompent sans raison. Trois causes, mesurées sur les vraies traces du relais (277 km) : la qualité retirait les plus vieilles (36 % en Légère, 66 % en Très légère) ; sur piste, dès que deux passages plus récents avaient pris la même allée de 8 m, l'ancien disparaissait, secteur par secteur, donc coupé net (41 km sur 113) ; un vieux passage relu sur le relais passait pour neuf et chassait les récents d'un secteur plein.
+- Maintenant tout passage gardé se voit en entier dans toutes les qualités ; il ne pâlit que là où d'autres sont exactement dessus. Place chez le joueur : 256 ko par secteur au lieu de 96 ; le relais n'a pas changé. Anciens fichiers gardés, même format. Traces plates découpées en carrés de 80 m.
+- `memoire` (deux contrôles de plus, qui échouaient avant), `traces`, `empreintes`, `arbres_absents --charge=1` : 0 défaut ; images avant/après en Légère. Coût en Très légère, rendu logiciel, aux trois endroits les plus tracés du domaine : 5 à 11 % pour toutes les traces, contre 1 à 2 % avant. Pas mesuré sur une vraie carte.
+
 ## 2026-12-31 · 0.6.2 · L'anglais devient une option, français au départ
 
 - Demandé : « tu peux pas juste mettre l'anglais en option dans les paramètres ? ». Réglages → Image → « Langue / Language » : Français (au départ, aussi pour ceux qui ont eu la 0.6.0 en anglais) ou English. Le changement est immédiat, plan compris, et gardé d'une partie à l'autre.
