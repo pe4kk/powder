@@ -176,7 +176,7 @@ func _ready() -> void:
 	for g in JSON.parse_string(FileAccess.get_file_as_string("res://data/itineraires.json")):
 		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
 		wild.append([str(g.nom), gl]); for i in gl.size() - 1: _wild.append([gl[i], gl[i + 1], str(g.nom)])
-	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades, wild); add_child(chrono); chrono.save = not args.has("sim"); radar = Radar.new(core, station, font_bold); add_child(radar); radar.save = chrono.save
+	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades, wild); add_child(chrono); chrono.refait = _refait; chrono.save = not args.has("sim"); radar = Radar.new(core, station, font_bold); add_child(radar); radar.save = chrono.save
 	voie = Voie.new(core, mask, chrono.lines, tex.sun_core); add_child(voie)
 	home_spot = _first_spot()
 	skier.place(spawn.x, spawn.z, spawn_yaw)
@@ -718,7 +718,7 @@ func _process(dt: float) -> void:
 		var inp := {
 			"steer": _steer_axis(dt), "tuck": Input.get_action_strength("tuck"),
 			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"), "grab2": Input.is_action_pressed("grab2"),
-			"flip": (Input.get_action_strength("tuck") - Input.get_action_strength("brake")) if slalom.state == "off" else 0.0,
+			"flip": _salto_axis() if slalom.state == "off" else 0.0,
 		}
 		if bench.on: inp = bench.input()
 		if not args.has("shot") and not hold:
@@ -1879,6 +1879,24 @@ func _steer_axis(dt: float) -> float:
 	_steer = move_toward(_steer, want, rate * dt)
 	return _steer
 
+## saltos : ↑ et ↓ tenus ensemble, le dernier appuyé l'emporte (avant, ils s'annulaient : ↓ ne faisait rien tant que ↑ n'était pas lâché)
+var _haut_t := -1.0                    # instant de l'appui, -1 : pas appuyé
+var _bas_t := -1.0
+var _muet := 0.0                       # touche tenue depuis avant le saut, une fois l'autre utilisée : elle ne compte plus avant d'être lâchée
+func _salto_axis() -> float:
+	var h := Input.get_action_strength("tuck"); var b := Input.get_action_strength("brake")
+	if h < 0.3: _haut_t = -1.0
+	elif _haut_t < 0.0: _haut_t = skier.t
+	if b < 0.3: _bas_t = -1.0
+	elif _bas_t < 0.0: _bas_t = skier.t
+	if skier.grounded or _muet > 0.0 and _haut_t < 0.0 or _muet < 0.0 and _bas_t < 0.0: _muet = 0.0
+	if _haut_t >= 0.0 and _bas_t >= 0.0:
+		var bas := _bas_t >= _haut_t
+		if not skier.grounded and minf(_haut_t, _bas_t) < skier.t - skier.air_time: _muet = 1.0 if bas else -1.0
+		return -b if bas else h
+	if _muet > 0.0 and h >= 0.3 or _muet < 0.0 and b >= 0.3: return 0.0
+	return h - b
+
 func _toggle_map(on: bool) -> void:
 	map_view.visible = on; aisance.coupe(on)      # le plan couvre tout l'écran : inutile de calculer la montagne derrière
 	if not on and run.is_empty() and slalom.state == "off" and not args.has("plan"): _restart()
@@ -1913,12 +1931,17 @@ func _message(t: String, dur: float) -> void:
 
 func _restart(quiet := false) -> void:
 	if slalom.state != "off": _start_slalom(); return
-	if not quiet and not chrono.live.is_empty(): _start_race(chrono.live[-1].line); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
-	if not quiet and not chrono.retry.is_empty(): _start_race(chrono.retry); return
+	var l: Dictionary = chrono.live[-1].line if not chrono.live.is_empty() else chrono.retry
+	if not quiet and not l.is_empty() and _refait(l): _start_race(l); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
 	_hint_t = 0.0
 	if quiet: _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
 	_depart(home_spot[0], home_spot[1])
 	_message("D" + String(home_spot[3]).substr(1), 4.0)
+
+## R refait-il cette piste ? Oui si on l'a choisie comme départ, ou si le départ choisi est plus bas qu'elle (monté en télésiège). Une piste croisée en descendant, elle, ne remplace jamais le départ choisi (contrôle : tests/retour.gd)
+func _refait(l: Dictionary) -> bool:
+	var d: Vector2 = l.p[maxi(0, l.s0 - 4)]; var h := Vector2(home_spot[0].x, home_spot[0].z)
+	return h.distance_to(d) < 2.0 or core.height(h.x, h.y) < core.height(d.x, d.y)
 
 ## départ juste au-dessus de la ligne d'une piste chronométrée
 func _start_race(l: Dictionary) -> void:

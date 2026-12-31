@@ -132,7 +132,7 @@ func open(p: String, data := {}) -> void:
 		"options":
 			first = _cycle("Qualité", Aisance.NAMES, "quality"); _cycle("Rester fluide", ["Non", "Oui"], "tenir"); _cycle("FSR 2", ["Non", "Qualité", "Équilibré", "Rapide"], "fsr")
 			_cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps")
-			var det := _lien("Choix détaillés", "image"); var flu := _lien("Tester la fluidité", "bench"); _reglages()
+			var det := _lien("Choix détaillés", "image"); var flu := _lien("Tester la fluidité", "bench"); _cycle("Langue / Language", ["Français", "English"], "langue"); _reglages()
 			if avant == "image": first = det
 			if avant == "bench": first = flu
 		"image":      # la montagne reste visible à droite : chaque choix se voit tout de suite
@@ -250,7 +250,7 @@ func _famille(t: String, n: String) -> Button:
 # à quoi sert chaque réglage (les choix détaillés ont leur phrase dans Aisance.DETAILS)
 const NOTES := {"quality": "Règle toute l'image d'un coup, de la plus rapide à la plus belle.", "tenir": "Moyenne et Haute : si le jeu passe sous 40 images par seconde, l'image devient un peu moins fine, juste ce qu'il faut.",
 	"fsr": "Moyenne et Haute : l'image est calculée plus petite, puis reconstruite. Plus d'images par seconde ; Rapide est le moins net.", "cap": "Le plus d'images par seconde que le jeu a le droit d'afficher. Écran : autant que ton écran.", "fps": "Affiche en haut à gauche combien d'images par seconde fait le jeu.",
-	"image": "Régler un par un les ombres, les sapins, la neige, le décor…", "bench": "Mesure la fluidité sur ton PC. Le skieur descend tout seul pendant le test.", "pseudo": "Le nom que tes amis voient au-dessus de toi.",
+	"langue": "Les noms des pistes et des remontées restent les mêmes.", "image": "Régler un par un les ombres, les sapins, la neige, le décor…", "bench": "Mesure la fluidité sur ton PC. Le skieur descend tout seul pendant le test.", "pseudo": "Le nom que tes amis voient au-dessus de toi.",
 	"mood": "L'heure de la journée. La montagne change tout de suite, à droite.", "jour": "L'heure peut avancer pendant que tu montes sur les remontées.", "montre": "L'heure en petit, au-dessus de la carte.", "trees": "L'essence des sapins de toute la forêt.", "perce": "Les arbres s'effacent quand ils cachent le skieur.",
 	"voie": "Comment le chemin des itinéraires se dessine sur la neige.", "traces": "Voir sur la neige les traces des autres joueurs, et leur laisser les tiennes.",
 	"cam": "À quelle distance la caméra suit le skieur.", "souris": "Ce que fait la souris pendant que tu skies.", "sens": "À quelle vitesse le skieur répond quand tu tournes.", "shake": "L'image tremble un peu à grande vitesse et aux réceptions.", "slow": "Un léger ralenti sur les grosses figures du snowpark.", "volume": "Le volume de tous les sons du jeu."}
@@ -368,6 +368,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 		if key.begins_with("d_"): var p := _detail(key); return maxi(0, p[3].rfind(p[3].filter(func(v): return v <= maxi(_niveau(key), p[3][0]))[-1]))
 		match key:
 			"fps": return int(opts.fps)
+			"langue": return int(Langue.on)
 			"shake": return int(opts.shake)
 			"slow": return clampi(int(opts.get("slow", 1)), 0, 1)
 			"traces": return clampi(int(opts.get("traces", 1)), 0, 1)
@@ -391,7 +392,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"cap": return maxi(0, Aisance.CAPS.find(int(opts.get("cap", 0))))
 		return clampi(int(opts.quality) + 1, 0, 4)
 	var valeur := func() -> String: return Langue.dit(str(names[idx.call()]) + (" modifiée" if key == "quality" and modifiee() else ""))
-	for v in names: _large = maxf(_large, bold.get_string_size(Langue.dit(str(v) + (" modifiée" if key == "quality" else "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x)      # place de la plus longue valeur : les flèches ne bougent pas quand elle change, et sont alignées dans toute la page
+	for v in names: _large = maxf(_large, Langue.large(bold, str(v) + (" modifiée" if key == "quality" else ""), 38))      # place de la plus longue valeur : les flèches ne bougent pas quand elle change, et sont alignées dans toute la page
 	var gauche := func() -> float: return b.size.x - _large - 96.0 if DESSIN > 0 else b.size.x - bold.get_string_size(valeur.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x - 86.0      # où commence la valeur, flèche comprise
 	b.draw.connect(func():
 		if DESSIN > 0: _valeur(b, names, idx.call(), valeur.call(), _large); return
@@ -407,6 +408,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			var p := _detail(key); var n: int = p[3][i]; opts.erase(key); if p[3].filter(func(v): return v <= maxi(_niveau(key), p[3][0]))[-1] != n: opts[key] = n
 		else: match key:
 			"fps": opts.fps = i == 1
+			"langue": opts.langue = i; Langue.choisit(i == 1)
 			"shake": opts.shake = i == 1
 			"slow": opts.slow = i
 			"perce": opts.perce = i

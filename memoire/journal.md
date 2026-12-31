@@ -3,6 +3,31 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.6.4 · Le backflip part à chaque appui sur S
+
+- Signalé : « parfois j'appuie sur S et le backflip ne se lance pas ». Ce n'était pas son clavier. Trois cas mesurés sur 212 sauts : S appuyé un peu avant de quitter le sol (0 salto lancé), S appuyé pendant que Z est encore tenu (rien tant que Z n'est pas lâché, et parfois un salto avant non voulu, avec chute), appui très bref (rien, ou un salto commencé puis annulé).
+- Maintenant : ↓ compte jusqu'à 0,3 s avant le décollage d'un saut préparé (0,1 s pour ↑ et sans Espace) ; la dernière touche appuyée l'emporte (`_salto_axis` dans `main.gd`) ; un appui bref fait le tour entier si le saut dure au moins une seconde environ. Z ou S tenus depuis longtemps ne lancent toujours rien.
+- Contrôles : `salto_touche` (nouveau) 208 à 212 sur 212 partout, 0 chute ; `figures_cables`, `melange`, `defauts`, `elan_vrai` comme avant. Reste : sur un tout petit saut, le salto est toujours refusé, faute de temps.
+
+## 2026-12-31 · 0.6.3 · Les traces de ski gardées ne s'effacent plus
+
+- Signalé : les traces des parties passées s'estompent sans raison. Trois causes, mesurées sur les vraies traces du relais (277 km) : la qualité retirait les plus vieilles (36 % en Légère, 66 % en Très légère) ; sur piste, dès que deux passages plus récents avaient pris la même allée de 8 m, l'ancien disparaissait, secteur par secteur, donc coupé net (41 km sur 113) ; un vieux passage relu sur le relais passait pour neuf et chassait les récents d'un secteur plein.
+- Maintenant tout passage gardé se voit en entier dans toutes les qualités ; il ne pâlit que là où d'autres sont exactement dessus. Place chez le joueur : 256 ko par secteur au lieu de 96 ; le relais n'a pas changé. Anciens fichiers gardés, même format. Traces plates découpées en carrés de 80 m.
+- `memoire` (deux contrôles de plus, qui échouaient avant), `traces`, `empreintes`, `arbres_absents --charge=1` : 0 défaut ; images avant/après en Légère. Coût en Très légère, rendu logiciel, aux trois endroits les plus tracés du domaine : 5 à 11 % pour toutes les traces, contre 1 à 2 % avant. Pas mesuré sur une vraie carte.
+
+## 2026-12-31 · 0.6.2 · L'anglais devient une option, français au départ
+
+- Demandé : « tu peux pas juste mettre l'anglais en option dans les paramètres ? ». Réglages → Image → « Langue / Language » : Français (au départ, aussi pour ceux qui ont eu la 0.6.0 en anglais) ou English. Le changement est immédiat, plan compris, et gardé d'une partie à l'autre.
+- L'élan s'appelle « Flow » aussi en français, puisqu'il a choisi ce nom. Les mots « d'élan » du carnet ont suivi.
+- Contrôles à 0 défaut : `anglais` (essaie la vraie ligne du menu et le plan dans les deux sens), `menu` dans les deux langues, `fete`, `sans_fin`. Vu en images : accueil et réglages dans les deux langues. Pas essayé sous Windows.
+- Le lanceur reste en français.
+
+## 2026-12-31 · 0.6.1 · R ramène au départ choisi, même après avoir croisé une piste
+
+- Signalé : départ choisi plus haut, on arrive sur une piste, R téléportait en haut de cette piste. Cause : franchir sa ligne de chrono la faisait passer avant le départ choisi, et le remplaçait pour de bon.
+- Maintenant R ramène au départ choisi, en course, en chute et juste après l'arrivée. Il refait la piste seulement si on l'a choisie sur le plan, ou si le départ choisi est plus bas (monté assis en télésiège). « R : recommencer » ne s'affiche à l'arrivée que dans ces cas (`_refait` dans `main.gd`).
+- Contrôles à 0 défaut : `retour` (nouveau, 4 défauts avant), `etats`, `chrono_ami`, `anglais`.
+
 ## 2026-12-31 · 0.6.0 · Le jeu en anglais, et l'élan devient « Flow »
 
 - Demandé : « traduit tout le jeu en anglais (sauf le nom des pistes et des télésièges) », et un autre nom pour l'élan : il a choisi **Flow**. Menus, réglages, figures, exploits, rangs, messages, chutes, plan, panneaux et vitrines sont traduits ; heures et nombres aussi (16:45, 12,500, 1.8 km).
