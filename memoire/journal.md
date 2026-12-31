@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.5.9 · Gros rochers entiers, dans toutes les qualités
+
+- Signalé sur image : des rochers « traversés », en éclats noirs au ras de la neige. Cause : dans `roches.bin`, un des quatre modèles de gros rocher était à l'envers (`recalc_face_normals` de Blender) de tout près jusqu'à 200 m ; la carte jetait son devant. Vieux défaut, visible en Légère, Moyenne, Haute et Ultra. Refait seul, les sept autres modèles sont identiques, les collisions aussi.
+- Ultra : la règle qui couvrait de neige les faces parallèles à la pente, ajoutée pour cacher ce défaut, est réduite. Neige du pied déroulée le long de la face : moins de stries verticales (il en reste un peu).
+- `make_roches.py` vérifie maintenant le sens de chaque massif, et le contrôle `roches` le signale (essayé sur l'ancien fichier : il le voit). `roches` bon, `tri_rochers`, `ultra`, `vol_qualite` à 0 défaut ; `pose_roche` : 8 arrêts nets, comme avant. Fluidité pas remesurée.
+
 ## 2026-12-31 · 0.5.8 · Des rangs jusqu'à 100 millions de points
 
 - Demandé : des rangs après « Légende des Arcs », « jusqu'à 100 m points ». Dix de plus : Légende de Tarentaise (4 millions), de Savoie, des Alpes, Aiguille Rouge, Mont Pourri, Grande Casse, Mont Blanc, Everest, Yéti, Mythe des neiges (100 millions). Les anciens et les tenues ne changent pas ; les points montent encore après le dernier.
