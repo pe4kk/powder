@@ -70,6 +70,10 @@ func _essai(g: String, h) -> Callable:
 			if not _uni.has(x[1]): var c: String = x[1].code; var i := c.find("void fragment() {"); var j := c.find("\n}\n", i); var n := Shader.new(); n.code = c.substr(0, i) + "void fragment() { ALBEDO = vec3(0.8); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air; v_sunlit = 1.0; v_sheen = 0.0; v_soft = 1.0; " + c.substr(j); _uni[x[1]] = n
 			x[0].shader = _uni[x[1]]
 		return func(): for x in l: x[0].shader = x[1]
+	if g.begins_with("ombres_avant"):      # Moyenne et Légère : ombre des sapins par les modèles de l'image, comme avant le 2026-12-31 ; ombres_avant34 : modèle fin jusqu'à 34 m
+		var f = m.forest; var p0: float = f.portee_ombres; var rs: float = f.RS; var pose := func(p: float, r: float): f.ombres(p); f.RS = r; for q in f._near_mat: q.set_shader_parameter("r_ombre", r)
+		var suis := func(): f._last_eye = Vector3(1e6, 0, 0); f._more = true; f.see_through(m.camera.position, m.v_pos); f.see_through(m.camera.position, m.v_pos)
+		pose.call(0.0, float(g.substr(12))); suis.call(); return func(): pose.call(p0, rs); suis.call()
 	if g == "reflets": var a := e.reflected_light_source; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; return func(): e.reflected_light_source = a
 	if g == "ciel_ambiant": var a := e.ambient_light_sky_contribution; e.ambient_light_sky_contribution = 0.0; return func(): e.ambient_light_sky_contribution = a
 	if g == "ombre_loin":
@@ -117,6 +121,13 @@ func _initialize() -> void:
 		for q in ["left", "right", "tuck", "brake"]: Input.action_release(q)
 		print("COUT %-10s %6.1f ms  mini %.0f milieu %.0f  script %.2f (pire %.1f)  image %d k tri %d appels, ombres %d k tri %d appels  pos %s v %.0f chute %s" % [p[0], c, im[0], im[n / 2], tri[tri.size() / 2], tri[-1], r[0] / 1000, r[1], r[2] / 1000, r[3], Vector2(s.pos.x, s.pos.z).round(), s.speed() * 3.6, s.crash_t > 0.0])
 		if m.args.has("image"): root.get_texture().get_image().save_png("%s_%s.png" % [m.args.image, p[0]])
+		if m.args.has("compare"):      # --compare=/tmp/x --sans=… : la même vue, réglage coupé (_0) puis en place (_1)
+			var hc = perf.new(); hc.m = m
+			for g in String(m.args.sans).split(","):
+				var back: Callable = _essai(g, hc); for i in 3: await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("%s_%s_%s_0.png" % [m.args.compare, p[0], g]); back.call(); for i in 3: await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("%s_%s_%s_1.png" % [m.args.compare, p[0], g])
+			hc.free()
 		if m.args.has("sols"):      # --sols=/tmp/x : la même vue, « Neige détaillée » sur Non, puis Oui
 			var q0: Dictionary = m._q.duplicate()
 			for k in [0, 1]:

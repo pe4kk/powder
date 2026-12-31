@@ -560,7 +560,7 @@ func _ultra(quoi: String) -> void:
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 var _essence := -1
 func _jeunes() -> void: station.restyle(forest.assortis(forest._arbres if forest.vrai else _trees).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)      # petits sapins du bord des pistes
-const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
+const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 8.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 38.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; bench.foret = forest; bench.solides = solids; bench.rochers = rocks; aisance.allege = _secours; aisance.pose = _palier; aisance.occupe = _plan_ou_loupe
@@ -597,7 +597,7 @@ func _quality(q: Dictionary) -> void:
 	_natif.call_deferred(q.res == 0 and q.bords < 2)
 	station.reliefs.regle(q.neige)
 	forest.simple = q.bords < 3 or f2; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
-	forest.reach(sa); forest.sans_ombre(sun.directional_shadow_max_distance < sa[2] - 40.0); _fournies = 1.0; _jeunes()
+	forest.reach(sa); forest.ombres(0.0 if args.has("ombres_avant") else sun.directional_shadow_max_distance); forest.sans_ombre(sun.directional_shadow_max_distance < sa[2] - 40.0); _fournies = 1.0; _jeunes()
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
 	if masquage != null: masquage.portees()
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
