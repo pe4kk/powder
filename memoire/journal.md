@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · Ultra, troisième essai : détail de près, damage net, ciel bleu (branche à part, pas encore sur `main`)
+
+- Son avis sur le deuxième : une piste bien damée est plus agréable, ciel bleu, encore plus de détail. Fait : rayures plus nettes, neige remuée hors-piste seulement, un petit nuage au plus, ciel profond ; aiguilles une par une (`make_aiguilles.py`), écorce visible, neige bosselée sur les troncs, grain de la neige (`make_grain.py`). Images envoyées ; sapins de près : « c'est mieux ». **Pas encore d'accord pour installer.**
+- Réuni avec la 0.3.2 (`air_frais()` gardé partout). Peinture face à l'Ultra en ligne (rendu logiciel) : piste 1 585 → 1 299 ms, forêt 7 167 → 4 745 ms. Jamais mesuré sur une vraie carte.
+- Piège : `cout_leger.gd --qualite=3` mesure **Haute** ; pour Ultra, ajouter `--ultra=ombres,arbres,teinte,oeil,sol,gerbe,lumiere`.
+- Forêt plus serrée autour de Rhodos (`--serre=-950,3530,420,5.6`, essai seulement) : + 45 % de calcul sur la piste, + 75 % sous les arbres, sous-bois presque infranchissable. Déconseillé.
+
 ## 2026-12-31 · Ultra, deuxième essai : ciel, lumière, neige de piste (branche à part, pas encore sur `main`)
 
 - Le premier essai ne se voyait pas assez (son avis). Comparé à ses photos : vrais nuages et bleu moins sombre, contraste baissé (1,19 → 1,06), piste remuée par plaques jusqu'au loin, aiguilles plus claires, arbres lointains de la même couleur que les proches.

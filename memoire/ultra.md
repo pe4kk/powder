@@ -62,3 +62,5 @@ Jamais dans le dépôt (des gens y sont reconnaissables). À exploiter seulement
 ## 2026-12-31 : sapins, mottes, ombres
 
 Fait : sapins refaits, neige brassée en mottes, ombres sans formes anguleuses, gerbe bleutée (détail dans le journal). À l'œil, reste : sous-bois trop uniformément à l'ombre (moins de taches de soleil qu'avant), pins cembro en masses sombres, neige brassée moins visible de loin, mesure sur une vraie RTX 4060 Ti 8 Go (but 90 images/s).
+
+**Troisième essai du 2026-12-31** (branche `claude/project-thread-gzq5xv`) : `t_aig` (aiguilles, près de 15 m) et `t_grain` (grain de la neige, près de 26 m) lus en Ultra seulement ; `aiguilles.png` et `grain.png` par `tools/make_aiguilles.py` et `tools/make_grain.py`, puis import. Grain : garder peu de grosses bosses dans la tuile, sinon la neige à l'ombre se couvre de taches bleues. Ciel : ne pas l'éclaircir, à côté de la version en ligne il paraît terne. Reste : mesure sur sa RTX 4060 Ti (but 90 images/s), rameaux des mélèzes un peu en masse, pins sombres.
