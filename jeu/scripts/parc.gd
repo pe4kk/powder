@@ -215,6 +215,7 @@ func _decor(station: Station) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var noir := Color(0.035, 0.035, 0.045); var blanc := Color(0.90, 0.91, 0.93)
 	var rond := func(r: float) -> Array: return range(8).map(func(i): return Vector2(cos(i * TAU / 8.0), sin(i * TAU / 8.0)) * r)
 	var yaw := yaw_at(58.0); var f := Vector3(sin(yaw), 0, cos(yaw)); var w := Vector3(-f.z, 0, f.x)
+	var mi := MeshInstance3D.new(); mi.name = "Decor"; add_child(mi)
 	for k in 3:                                                 # trois arceaux, comme le tunnel d'entrée du vrai parc
 		var o := at(54.0 + k * 4.0); var line := []; var R := 7.6
 		for i in 25: var a := PI * i / 24.0; line.append(o + w * cos(a) * R + Vector3.UP * (sin(a) * 6.2 - (0.5 if i == 0 or i == 24 else 0.0)))
@@ -223,19 +224,20 @@ func _decor(station: Station) -> void:
 			for e in [[0.17, 0.0, f], [-0.17, 0.0, -f], [0.0, 0.14, out], [0.0, -0.14, -out]]:
 				var n: Vector3 = e[2]; var side: Vector3 = f * 0.17 if e[0] == 0.0 else out * 0.14
 				_face(st, [a + n * (absf(e[0]) + absf(e[1])) - side, b + n * (absf(e[0]) + absf(e[1])) - side, b + n * (absf(e[0]) + absf(e[1])) + side, a + n * (absf(e[0]) + absf(e[1])) + side], [n, n, n, n], c)
-		for sd in [-1.0, 1.0]: _pied(station, o + w * sd * R)
+			for u in [0.0, 0.5]: var p: Vector3 = a.lerp(b, u); var q: Vector3 = a.lerp(b, u + 0.5); var e := 0.14 * absf(out.y); _dur(station, (p + q) * 0.5, w, Vector2(absf((q - p).dot(w)) * 0.5 + 0.14 * absf(out.dot(w)), 0.17), minf(p.y, q.y) - e, maxf(p.y, q.y) + e, "Arche !", mi)      # morceau par morceau : l'arceau se referme en montant
 	var c0 := at(54.0) + Vector3.UP * 5.05 - f * 0.12           # bandeau
 	_plaque(st, c0, w, -f, 3.6, 0.62, noir); station._text("SNOWPARK", c0 - f * 0.07, atan2(-f.x, -f.z), 0.0125, 260.0, Color.WHITE)
 	for l in [["bleue", 15.4, "BLEUE", "sauts de 11 à 13 m"], ["rouge", 4.4, "ROUGE", "sauts de 15 à 17 m"], ["noire", -14.6, "NOIRE", "sauts de 19 à 21 m"]]:
 		var o := at(104.0, l[1]); var y := yaw_at(104.0); var g := Vector3(sin(y), 0, cos(y)); var r := Vector3(-g.z, 0, g.x)      # sur le replat, avant le plongeon : on choisit là
 		for sd in [-1.0, 1.0]: _long(st, [o + r * sd * 0.95 + Vector3.UP * 2.3, o + r * sd * 0.95 - Vector3.UP * 0.3], g, rond.call(0.045), noir)
-		var c := o + Vector3.UP * 1.85; _plaque(st, c, r, -g, 1.15, 0.50, TON[l[0]]); _pied(station, o)
+		var c := o + Vector3.UP * 1.85; _plaque(st, c, r, -g, 1.15, 0.50, TON[l[0]]); _dur(station, c, r, Vector2(1.15, 0.06), c.y - 0.5, c.y + 0.5, "Panneau !", mi)
+		for sd in [-1.0, 1.0]: _dur(station, o + r * sd * 0.95, r, Vector2(0.05, 0.05), o.y - 0.3, o.y + 2.3, "Panneau !", mi)
 		station._text(l[2], c - g * 0.07 + Vector3.UP * 0.13, atan2(-g.x, -g.z), 0.0062, 160.0, Color.WHITE); station._text(l[3], c - g * 0.07 - Vector3.UP * 0.24, atan2(-g.x, -g.z), 0.0030, 70.0, Color.WHITE)
 	for e in mods:                                              # deux voiles à la lèvre de chaque table, une à l'entrée de chaque module et de chaque rail
 		var big: bool = e.kind == "table"; var g := Vector3(e.f.x, 0, e.f.y); var r := Vector3(e.w.x, 0, e.w.y)
 		for sd in ([-1.0, 1.0] if big else [1.0]):
 			var q: Vector2 = e.o + e.f * (-1.5 if big else -4.0) + e.w * sd * (e.wk + (6.0 if big else (4.5 if e.kind in ["forme", "doux"] else 2.2))); _voile(st, Vector3(q.x, hf.height(q.x, q.y), q.y), g, r, 3.4 if big else 2.0, TON[e.ligne], rond)
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = station.mat; mi.visibility_range_end = 900.0; add_child(mi)
+	mi.mesh = st.commit(); mi.material_override = station.mat; mi.visibility_range_end = 900.0
 
 func _plaque(st: SurfaceTool, c: Vector3, r: Vector3, n: Vector3, hw: float, hh: float, col: Color) -> void:
 	var u := Vector3.UP
@@ -250,8 +252,6 @@ func _voile(st: SurfaceTool, o: Vector3, g: Vector3, r: Vector3, h: float, col: 
 		var wa := h * 0.19 * (1.0 - pow(maxf(0.0, (i - 5) / 3.0), 2.0)); var wb := h * 0.19 * (1.0 - pow(maxf(0.0, (i - 4) / 3.0), 2.0)); var a: Vector3 = mast[i]; var b: Vector3 = mast[i + 1]; var c := col if i != 4 else Color(0.90, 0.91, 0.93)
 		for s in [-1.0, 1.0]: _face(st, [a, b, b + r * maxf(0.02, wb) + g * 0.03 * sin(i * 1.7), a + r * maxf(0.02, wa) + g * 0.03 * sin(i * 1.7 - 1.7)], [g * s, g * s, g * s, g * s], c)
 
-## obstacle matelassé
-func _pied(station: Station, p: Vector3) -> void:
-	var q := Vector2(p.x, p.z); var k := Vector2i(floori(q.x / 16.0), floori(q.y / 16.0))
-	if not station.pylons.has(k): station.pylons[k] = []
-	station.pylons[k].append(q); station.pads[q] = true; poses[q] = true
+## obstacle du parc, mou, aux mesures de ce qui est dessiné : c = son milieu, r = sa largeur, h = demi-tailles, de y0 à y1
+func _dur(station: Station, c: Vector3, r: Vector3, h: Vector2, y0: float, y1: float, msg: String, mi: Node3D) -> void:
+	station.solids.box(Transform3D(Basis(r, Vector3.UP, r.cross(Vector3.UP)), Vector3(c.x, 0, c.z)), Vector2.ZERO, h, y0, y1, msg, true, mi)

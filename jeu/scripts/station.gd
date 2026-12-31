@@ -15,6 +15,7 @@ var font: Font
 var lines: Array = []            # remontées : {path, cum, len, n, speed, mms, box}
 var _polys := {}                 # case de 24 m -> emprises de bâtiments
 var pylons := {}                 # case de 16 m -> [Vector2]
+var futs := {}                   # pylône -> (pied, sommet) du fût, en altitude : au-dessus, rien n'arrête
 var gares: Array[Vector2] = []
 var pads := {}                   # pylônes entourés d'un matelas
 var props: Props
@@ -202,7 +203,7 @@ func _lift(l: Dictionary) -> void:
 		if ni > 0 and ni < knots.size() - 1 and tall + worst / w < (9.0 if drag else 17.0): knots[ni].y += worst / w + 0.05
 		else: knots.insert(wi + 1, Vector3(wp.x, _ground(wp.x, wp.y) + need + 1.5, wp.y))
 	var root := Node3D.new(); add_child(root)
-	var futs := []; var heads := []; var pads := []
+	var mats := []; var heads := []; var pads := []
 	var grey := Color(0.30, 0.33, 0.36)
 	# boucle du câble : montée à droite, descente à gauche, flèche entre pylônes
 	var up: Array[Vector3] = []
@@ -240,7 +241,7 @@ func _lift(l: Dictionary) -> void:
 		var roll := (down[i * 8].y - up[i * 8].y) / (2.0 * gap); k.y = (down[i * 8].y + up[i * 8].y) * 0.5      # la tête suit ses deux câbles
 		var d := (knots[i + 1] - knots[i - 1]); d.y = 0; d = d.normalized()
 		var gy := _ground(k.x, k.z)
-		futs.append([Transform3D(Basis().scaled(Vector3(1, k.y - gy + 1.0, 1)), Vector3(k.x, gy - 1.0, k.z)), grey])
+		mats.append([Transform3D(Basis().scaled(Vector3(1, k.y - gy + 1.0, 1)), Vector3(k.x, gy - 1.0, k.z)), grey]); futs[Vector2(k.x, k.z)] = Vector2(gy, k.y)
 		heads.append([Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)) * Basis(Vector3.BACK, roll), k + Vector3(0, 0.45, 0)), grey])
 		var key := Vector2i(floori(k.x / 16.0), floori(k.z / 16.0))
 		if not pylons.has(key): pylons[key] = []
@@ -249,14 +250,14 @@ func _lift(l: Dictionary) -> void:
 	if drag:                                                 # aux deux bouts, un mât porte la poulie de retour ; il est derrière elle, hors du passage des perches
 		for e in 2:
 			var k := knots[0] if e == 0 else knots[-1]; var o := knots[1] if e == 0 else knots[-2]; var d := (o - k); d.y = 0; d = d.normalized(); var q := k - d * MAT; var gy := _ground(q.x, q.z)
-			futs.append([Transform3D(Basis().scaled(Vector3(1, k.y + 0.75 - gy + 1.0, 1)), Vector3(q.x, gy - 1.0, q.z)), grey])
+			mats.append([Transform3D(Basis().scaled(Vector3(1, k.y + 0.75 - gy + 1.0, 1)), Vector3(q.x, gy - 1.0, q.z)), grey]); futs[Vector2(q.x, q.z)] = Vector2(gy, k.y + 0.75)
 			_gare(["TKBas" if e == 0 else "TKHaut"], "TKBas_l" if e == 0 else "TKHaut_l", Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), k), Color(0.30, 0.035, 0.03) if l["name"].length() % 2 == 0 else TEINTES[5], 1800.0, root)
 			var key := Vector2i(floori(q.x / 16.0), floori(q.z / 16.0))
 			if not pylons.has(key): pylons[key] = []
 			pylons[key].append(Vector2(q.x, q.z)); if hf.parc != null: hf.parc.poses[Vector2(q.x, q.z)] = true
 			if maxf(maxf(mask.piste(q.x - 4.0, q.z), mask.piste(q.x + 4.0, q.z)), maxf(mask.piste(q.x, q.z - 4.0), mask.piste(q.x, q.z + 4.0))) > 0.15: pads.append([Transform3D(Basis(), Vector3(q.x, gy, q.z)), Color(0.46, 0.035, 0.035)])
-	if futs.size() > 0:
-		_many("Fut", futs, 3000.0, root); _many("TetePerche" if drag else "Tete", heads, 2200.0, root, true).set_meta("sobre", 800.0)
+	if mats.size() > 0:
+		_many("Fut", mats, 3000.0, root); _many("TetePerche" if drag else "Tete", heads, 2200.0, root, true).set_meta("sobre", 800.0)
 	if pads.size() > 0: _many("Matelas", pads, 900.0, root)
 	var path := PackedVector3Array(up); down.reverse()
 	if drag: path.append_array(_tour_poulie(up[-1], down[0], ld))
@@ -933,21 +934,25 @@ func hit(p: Vector2, r: float, y := -INF) -> Array:
 			if list.any(func(h2): return h2 != house and _sous_toit(h2, out, y)): continue
 			bd = d; best = [out, n, "Bâtiment !"]
 		return best if not best.is_empty() else any
-	return pylon(p, r)
+	return pylon(p, r, y)
 
 ## un point est-il dans les murs de cet immeuble ? Pas si l'on est sur son toit : un immeuble plus haut qui en sort garde sa façade (sinon on entrait dedans)
 func _sous_toit(h: Dictionary, q: Vector2, y: float) -> bool: return Geometry2D.is_point_in_polygon(q, h.poly) and y <= _roof(h, q) - 0.02
 
 func _in_park(q: Vector2) -> bool: return hf.parc != null and hf.parc.where(q).x > 0.0
 
-func pylon(p: Vector2, r: float) -> Array:
+## fût rond, plus mince en haut (48 cm, puis 34 : tools/make_station.py) ; son matelas s'arrête à 2,2 m. y : bas de ce qui touche ; sans hauteur, on est au pied
+const MATELAS := 2.2
+func pylon(p: Vector2, r: float, y := -INF) -> Array:
 	var c := Vector2i(floori(p.x / 16.0), floori(p.y / 16.0))
 	for i in range(-1, 2):
 		for j in range(-1, 2):
 			for q in pylons.get(c + Vector2i(i, j), []):
 				var d: float = q.distance_to(p)
-				var rad := 0.78 if pads.has(q) else 0.48
-				if d < rad + r and d > 0.001: return [q + (p - q).normalized() * (rad + r), (p - q).normalized(), "Pylône !", pads.has(q)]
+				if d >= 0.78 + r or d <= 0.001: continue
+				var f: Vector2 = futs[q]; if y > f.y: continue
+				var mou: bool = pads.has(q) and y < f.x + MATELAS; var rad := 0.78 if mou else lerpf(0.48, 0.34, clampf((y - f.x + 1.0) / (f.y - f.x + 1.0), 0.0, 1.0))
+				if d < rad + r: return [q + (p - q).normalized() * (rad + r), (p - q).normalized(), "Pylône !", mou]
 	return []
 
 func _roof(h: Dictionary, p: Vector2) -> float:

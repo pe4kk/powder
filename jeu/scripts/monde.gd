@@ -5,8 +5,10 @@ extends Node3D
 const SAVE := "user://monde.json"
 const REACH := {"lieu": 45.0, "village": 120.0, "restaurant": 55.0, "sommet": 48.0, "col": 40.0, "trouvaille": 30.0, "secret": 26.0}
 const FAR := {"Cairn": 700.0, "Panneau": 420.0, "Feu": 520.0, "Ratelier": 300.0, "Panorama": 700.0, "Igloo": 1100.0, "Tipi": 1500.0, "Croix": 1600.0, "Dameuse": 1300.0}      # au-delà : 2400 m
-const HARD := {"Horloge": [[0, 0, 1.8, 1.8, 12.0]], "Chapelle": [[0, -0.6, 2.1, 3.2, 5.0], [0, 3.0, 0.9, 0.9, 8.0]], "Refuge": [[0, 0, 3.2, 2.4, 3.1]], "Alpage": [[0, 0, 2.6, 2.1, 2.5]], "Igloo": [[0, 0, 1.6, 1.7, 1.5]], "Croix": [[0, 0, 0.3, 0.3, 4.4]], "Cairn": [[0, 0, 0.75, 0.7, 1.5]], "Panorama": [[0, 0, 0.7, 0.7, 1.05]], "ArcheGlace": [[-6.0, 0, 1.5, 1.3, 4.0], [6.0, 0, 1.5, 1.3, 4.0]], "ArcheRoche": [[-7.4, 0, 2.0, 1.8, 5.0], [7.4, 0, 2.0, 1.8, 5.0]],
-	"Cristaux": [[0, 0, 1.7, 1.7, 3.0]], "Dameuse": [[0, 0.3, 1.9, 3.2, 2.9]], "VieuxPylone": [[0, 0, 0.9, 0.9, 8.0]], "Tipi": [[0, 0, 1.8, 1.8, 2.6]], "Yeti": [[0, 0, 1.4, 1.5, 3.4]], "Panneau": [[0, 0, 0.12, 0.12, 2.4]], "Feu": [[-1.9, 0, 0.22, 0.9, 0.5], [1.9, 0, 0.22, 0.9, 0.5]]}
+const PENCHE := [[0.12, 0, 0.84, 0.84, 1.0], [0.27, 0, 0.75, 0.75, 2.2, 1.0], [0.43, 0, 0.67, 0.67, 3.4, 2.2], [0.59, 0, 0.58, 0.58, 4.6, 3.4], [0.75, 0, 0.49, 0.49, 5.8, 4.6], [0.91, 0, 0.40, 0.40, 7.0, 5.8], [1.05, 0, 0.32, 0.32, 8.2, 7.0], [1.1, 0, 2.1, 0.17, 8.75, 8.2], [2.95, 0, 0.42, 0.22, 8.2, 7.7], [2.95, 0.05, 0.08, 0.1, 7.7, 6.5], [2.95, 0, 0.32, 0.28, 6.5, 5.9]]      # treillis penché, tranche par tranche, puis la traverse et le vieux siège
+const HARD := {      # milieu x et z, demi-largeurs, sommet, et bas s'il n'est pas au sol
+	"Horloge": [[0, 0, 1.8, 1.8, 12.0]], "Chapelle": [[0, -0.6, 2.1, 3.2, 5.0], [0, 3.0, 0.9, 0.9, 8.0]], "Refuge": [[0, 0, 3.2, 2.4, 3.1]], "Alpage": [[0, 0, 2.6, 2.1, 2.5]], "Igloo": [[0, 0, 1.6, 1.7, 1.5]], "Croix": [[0, 0, 0.3, 0.3, 4.4]], "Cairn": [[0, 0, 0.75, 0.7, 1.5]], "Panorama": [[0, 0, 0.7, 0.7, 1.05]], "ArcheGlace": [[-6.0, 0, 1.5, 1.3, 4.0], [6.0, 0, 1.5, 1.3, 4.0]], "ArcheRoche": [[-7.4, 0, 2.0, 1.8, 5.0], [7.4, 0, 2.0, 1.8, 5.0]],
+	"Cristaux": [[0, 0, 1.7, 1.7, 3.0]], "Dameuse": [[0, 0.3, 1.9, 3.2, 2.9]], "VieuxPylone": PENCHE, "Tipi": [[0, 0, 1.8, 1.8, 2.6]], "Yeti": [[0, 0, 1.4, 1.5, 3.4]], "Panneau": [[0, 0, 0.12, 0.12, 2.4]], "Feu": [[-1.9, 0, 0.22, 0.9, 0.5], [1.9, 0, 0.22, 0.9, 0.5]]}
 const TOITS := {"Refuge": [[[-3.5, 3.34], [-0.45, 5.46], [0.45, 5.46], [3.5, 3.34]], 3.0], "Alpage": [[[-2.9, 2.5], [0.0, 3.96], [2.9, 2.5]], 2.45]}      # profil du toit et demi-longueur (tools/make_monde.py)
 const HIT := {"Horloge": "Horloge !", "Chapelle": "Chapelle !", "Refuge": "Refuge !", "Alpage": "Chalet !", "Igloo": "Igloo !", "ArcheGlace": "Glace !", "Cristaux": "Glace !", "ArcheRoche": "Rocher !", "Dameuse": "Dameuse !", "Tipi": "Tipi !", "Yeti": "Yéti !", "VieuxPylone": "Pylône !"}
 const TINT := [Color(0.55, 0.05, 0.05), Color(0.03, 0.16, 0.36), Color(0.62, 0.30, 0.03), Color(0.04, 0.26, 0.17)]
@@ -76,7 +78,7 @@ func _put(nm: String, mesh: Mesh, list: Array, seed_: int) -> void:
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = station.mat; mi.position = c; mi.visibility_range_end = FAR.get(base, 2400.0)
 	for i in list.size():
 		var t: Transform3D = ts[i]; mm.set_instance_transform(i, Transform3D(t.basis, t.origin - c)); mm.set_instance_custom_data(i, TINT[(seed_ + i) % 4])
-		for e in HARD.get(base, []): station.solids.box(Transform3D(t.basis.orthonormalized(), t.origin), Vector2(e[0], e[1]) * list[i][4], Vector2(e[2], e[3]) * list[i][4], -0.6, e[4] * list[i][4], HIT.get(base, "Attention !"))
+		for e in HARD.get(base, []): station.solids.box(Transform3D(t.basis.orthonormalized(), t.origin), Vector2(e[0], e[1]) * list[i][4], Vector2(e[2], e[3]) * list[i][4], (e[5] if e.size() > 5 else -0.6) * list[i][4], e[4] * list[i][4], HIT.get(base, "Attention !"))
 		if TOITS.has(base): station.solids.toit(Transform3D(t.basis.orthonormalized(), t.origin), TOITS[base][0].map(func(q): return [q[0] * list[i][4], q[1] * list[i][4]]), -TOITS[base][1] * list[i][4], TOITS[base][1] * list[i][4])
 	add_child(mi)
 
