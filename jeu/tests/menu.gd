@@ -45,11 +45,11 @@ func _initialize() -> void:
 	ok(suit.call() and not m.menu.modifiee(), "image : tout suit la qualité générale (%d)" % g)
 	for d in [] if vite else Aisance.DETAILS:
 		var b: Button = m.menu.boutons().filter(func(x): return x.text == d[1])[0]; b.grab_focus(); var vu := {}; var note: bool = m.menu._note.text == d[4]
-		for i in d[2].size(): await key(KEY_RIGHT); vu[m._q[d[0]]] = true
+		for i in d[2].size(): await key(KEY_RIGHT); m.menu.applique(); vu[m._q[d[0]]] = true
 		ok(vu.size() == d[2].size() and suit.call() and note, "« %s » : niveaux %s, puis de nouveau la qualité générale" % [d[1], vu.keys()])
-	var omb: Button = m.menu.boutons().filter(func(x): return x.text == "Ombres")[0]; omb.grab_focus(); await key(KEY_LEFT); await key(KEY_LEFT)
+	var omb: Button = m.menu.boutons().filter(func(x): return x.text == "Ombres")[0]; omb.grab_focus(); await key(KEY_LEFT); var qa: Dictionary = m._q.duplicate(); await key(KEY_LEFT); ok(m._q == qa and m.menu._att > 0.0, "réglage lourd : rien ne se charge pendant qu'on choisit"); m.menu.applique()
 	var lu := Aisance.details(g, GameMenu.lire(GameMenu.OPTS)); ok(m._q.ombres == posmod(g - 2, 4) and m._q.sapins == g and lu == m._q and m.menu.modifiee(), "ombres seules changées, et enregistrées : %s" % [m._q]); await img("image")
-	m.menu.boutons()[0].grab_focus(); await key(KEY_RIGHT); await key(KEY_LEFT); ok(suit.call() and not m.menu.modifiee(), "changer la qualité générale remet tout d'accord")
+	m.menu.boutons()[0].grab_focus(); await key(KEY_RIGHT); await key(KEY_LEFT); m.menu.applique(); ok(suit.call() and not m.menu.modifiee(), "changer la qualité générale remet tout d'accord")
 	m._menu("home"); m._menu("resume"); m._restart(true); m._hint_t = 0.0; m._first_run = false
 	for i in 50: await process_frame
 	m._figure("Cork 720 Mute"); for i in 6: await process_frame
