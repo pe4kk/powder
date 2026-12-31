@@ -276,7 +276,7 @@ void fragment() {
 		e += fet.y * (0.55 * smoothstep(0.30, 0.55, parse)) + (parse - 0.5) * 0.22 - (1.0 - fet.z) * 0.25;
 #ifndef PAROI
 		e += 0.62 * smoothstep(0.0, 0.85, 1.0 - COLOR.a + (parse - 0.5) * 0.5) - souffle;
-		if (souffle == 0.0) { float suit = dot(n, ro_sol(v_w.xz)); e += max(0.75 * smoothstep(0.05, 0.55, suit) * (1.0 - smoothstep(0.35, 1.7, haut + (parse - 0.5) * 1.2)), 0.62 * smoothstep(0.55, 0.82, suit + (parse - 0.5) * 0.15) * (1.0 - smoothstep(1.2, 3.6, haut))); }      // roche à fleur de pente : la neige la recouvre, sinon il en sort des triangles déchirés
+		if (souffle == 0.0) e += 0.75 * smoothstep(0.30, 0.75, dot(n, ro_sol(v_w.xz))) * (1.0 - smoothstep(0.15, 0.95, haut + (parse - 0.5) * 0.9));      // la neige remonte un peu sur ce qui sort à peine de la pente
 #endif
 #endif
 		float w = max(0.035 + 0.14 * smoothstep(30.0, 160.0, dist) + 0.06 * smoothstep(200.0, 900.0, dist), 1.6 * fwidth(e)); s = smoothstep(-w, w, e); ns = normalize(mix(nr, vec3(0.0, 1.0, 0.0), 0.35));
@@ -291,7 +291,11 @@ void fragment() {
 #else
 		if (haut < 0.9 || plein < 1.0) ns = normalize(mix(ns, ro_sol(v_w.xz), max(1.0 - plein, 1.0 - smoothstep(0.1, 0.9, haut))));
 #endif
-		vec3 sn = ro_neige(v_w, ns, vue, dist, CR_ECHELLE, v_sunlit, nw); 
+#if defined(PAROI) || defined(LEGER)
+		vec3 sn = ro_neige(v_w, ns, vue, dist, CR_ECHELLE, v_sunlit, nw);
+#else
+		float nh = max(dot(n.xz, n.xz), 1e-3); vec3 sn = ro_neige(v_w - vec3(n.x, 0.0, n.z) * clamp(haut, 0.0, 12.0) * (1.0 - n.y) / nh, ns, vue, dist, CR_ECHELLE, v_sunlit, nw);      // relief de la neige déroulé le long de la face : lu à plat, il s'y étirait en rayures verticales
+#endif
 #if defined(ULTRA) && !defined(PAROI)
 		if (v_marge < 1.0 || tient < 0.2) sn *= mix(vec3(0.66, 0.75, 0.87), vec3(1.0), min(smoothstep(-0.05, 0.30, v_marge), smoothstep(-0.02, 0.10, tient)));      // sous le bourrelet, moins de ciel
 #endif
