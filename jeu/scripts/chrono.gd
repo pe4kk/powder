@@ -3,8 +3,9 @@ class_name Chrono
 extends Node3D
 
 const SAVE := "user://chronos.json"
-const LEAVE := 34.0                     # au-delà de cette distance de l'axe pendant 2,5 s, on n'est plus sur la piste
-const HORS := 3.0                        # réserve de secondes à côté de la piste : au-delà, le chrono s'arrête (longer Rouelles dans la poudreuse évitait toutes les bosses) ; elle ne revient que lentement, en restant sur la piste
+const LEAVE := 34.0                     # au-delà de cette distance de l'axe pendant 2,5 s, on n'est plus sur la piste (dans les bosses)
+const LARGE := 65.0                     # et sur une piste sans bosses, où déborder ne fait rien gagner : on peut sortir et revenir (contrôle : tests/deborde.gd)
+const HORS := 3.0                        # réserve de secondes à côté de la piste : au-delà, le chrono s'arrête (longer Rouelles dans la poudreuse évitait toutes les bosses) ; elle ne revient que lentement, en restant sur la piste. Seulement là où il y a des bosses à éviter
 const NO_RACE := ["Ski tranquille"]
 const APRES := {"Fond Blanc": "Bois de l'Ours"}      # ces chronos partent juste après le croisement avec l'autre piste
 var lines: Array = []                   # {name, diff, p: points tous les 6 m, s0, s1, a: [centre, sens, demi-largeur] du départ, b: idem de l'arrivée}
@@ -229,6 +230,16 @@ func _cross(g: Array, p: Vector2) -> float:                                    #
 	var u: float = a / (a - b); var x := (_prev.lerp(p, u) - g[0] as Vector2).dot(Vector2(-g[1].y, g[1].x))
 	return u if absf(x) < float(g[2]) + 5.0 else -1.0
 
+## des bosses à cet endroit de la piste (30 m avant ou après, au milieu ou sur un côté) : les éviter par le bord ne doit pas compter. Cherché une fois par point
+func _bosses(l: Dictionary, k: int) -> bool:
+	if not l.has("bos"): l.bos = PackedByteArray(); l.bos.resize(l.p.size())
+	if l.bos[k] == 0:
+		l.bos[k] = 1
+		for i in range(maxi(1, k - 5), mini(l.p.size() - 1, k + 6), 2):
+			var d: Vector2 = (l.p[i + 1] - l.p[i - 1]).normalized()
+			for x in [0.0, -8.0, 8.0]: if hf.bumpy(l.p[i].x - d.y * x, l.p[i].y + d.x * x) > 0.3: l.bos[k] = 2
+	return l.bos[k] == 2
+
 var _pres := []
 var _pres_de := Vector2(1e6, 0)
 func step(dt: float, sk: Skier, run: Dictionary) -> void:
@@ -249,10 +260,11 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 		for k in range(maxi(0, r.k - 6), mini(l.p.size(), r.k + (40 if l.has("free") else 14))):
 			var d: float = l.p[k].distance_to(p)
 			if d < bd: bd = d; bk = k
-		r.k = bk; r.away = r.away + dt if bd > (26.0 if l.has("glade") else 90.0 if l.has("free") else LEAVE) or sk.pos.y > r.top + 8.0 else 0.0
+		r.k = bk; var bosses: bool = not l.has("glade") and not l.has("free") and _bosses(l, bk)
+		r.away = r.away + dt if bd > (26.0 if l.has("glade") else 90.0 if l.has("free") else LEAVE if bosses else LARGE) or sk.pos.y > r.top + 8.0 else 0.0
 		if not l.has("glade") and not l.has("free") and sk.crash_t <= 0.0:
 			var axe: Vector2 = l.p[r.k]; var dehors: bool = sk.mask.piste(p.x, p.y) < 0.3 and sk.mask.piste(axe.x, axe.y) > 0.5
-			r.dehors = dehors; r.hors = r.hors + dt if dehors else maxf(0.0, r.hors - dt * 0.15)
+			r.dehors = dehors and bosses; r.hors = r.hors + dt if r.dehors else maxf(0.0, r.hors - dt * 0.15)
 		var f: float = float(r.k - l.s0) / (l.s1 - l.s0)
 		if r.splits.size() < 3 and f >= 0.25 * (r.splits.size() + 1):
 			r.splits.append(r.time); var b: Dictionary = best.get(l.name, {}); var i: int = r.splits.size() - 1

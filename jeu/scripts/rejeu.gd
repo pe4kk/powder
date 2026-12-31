@@ -128,7 +128,7 @@ func entre() -> bool:
 ## tenue, skis, casque, masque et sac du moment
 func habille(a: SkierBody) -> void:
 	var o: Dictionary = m.menu.opts; var b: SkierBody = m.body
-	a.tissu(SkierBody._fin); a.leger(SkierBody.compact); a.wear(b.worn); a.set_bag(b.bag); a.casque(b.porte); Skis.poser(a.skis, int(m.args.get("skis", o.get("skis", 0)))); var ln := clampi(int(m.args.get("masque", o.get("lens", 0))), 0, SkierBody.LENS.size() - 1); a.lens(ln if m.args.has("masque") or m.menu.lens_ok(ln) else 0); a.set_first_person(false)
+	a.tissu(SkierBody._fin); a.leger(SkierBody.compact); a.wear(b.worn); a.set_bag(b.bag); a.casque(b.porte); Skis.poser(a.skis, int(m.args.get("skis", o.get("skis", 0)))); var ln := clampi(int(m.args.get("masque", o.get("lens", 0))), 0, SkierBody.LENS.size() - 1); a.lens(ln); a.set_first_person(false)
 
 func _neiges(vide: bool) -> void:
 	if vide: m.boules.efface(); m.buee.efface()

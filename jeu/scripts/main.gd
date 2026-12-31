@@ -389,16 +389,12 @@ func _environment() -> void:
 	sun.shadow_blur = 0.6; sun.shadow_normal_bias = 2.5; sun.shadow_bias = 0.03; sun.light_angular_distance = 0.0      # ombres nettes, collées aux skis
 	add_child(sun)
 
-## sapins et rochers à facettes (models/nature.glb)
+## sapins à facettes (models/sapins.glb) et rochers
 var _saplings := []
-var _trees := []                    # familles d'arbres, dans l'ordre du réglage « Sapins »
-var _tree_i := 0
+var _trees := []                    # sapins à facettes : cinq finesses des quatre essences
 var _tree_mat: Material
 func _nature() -> void:
 	var kit := {}
-	var g: Node3D = load("res://models/nature.glb").instantiate()
-	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
-	g.free()
 	var tree_mat := ShaderMaterial.new(); tree_mat.shader = load("res://shaders/lowpoly.gdshader")
 	tree_mat.set_shader_parameter("sun_core", load("res://data/sun_core.png"))
 	var g2: Node3D = load("res://models/sapins.glb").instantiate()
@@ -406,10 +402,9 @@ func _nature() -> void:
 	g2.free(); var real := []
 	for l in ["Tuile", "Loin", "Tres", "Pres", "Moyen"]:
 		for n in ["Poudre", "Charge", "Cembro", "Meleze"]: real.append(kit[l + n])
-	_trees.append(real)
-	for l in "CEBDA": _trees.append(["Sapin0", "Sapin1", "Sapin2", "Sapin0", "Loin0", "Loin1", "Loin2", "Loin0", "Tres0", "Tres1", "Tres2", "Tres0"].map(func(n): return kit[n + "_" + l]))
-	_tree_mat = tree_mat; _saplings = _trees[0].slice(0, 3)      # niveau 60-130 m : l'ancien indice donnait le modèle des lointains à 2 m de l'œil
-	forest.build(tree_mat, _trees[0])
+	_trees = real
+	_tree_mat = tree_mat; _saplings = _trees.slice(0, 3)      # niveau 60-130 m : l'ancien indice donnait le modèle des lointains à 2 m de l'œil
+	forest.build(tree_mat, _trees)
 	rocks = Rocks.new("res://data/rocks.f32", core)
 	add_child(rocks)
 	_cliffs(rocks.mats[Rocks.M_PAROIS])
@@ -468,11 +463,11 @@ func _lumiere(doux := false) -> void:
 
 func _apply_options() -> void:
 	_regle_heure(); _lumiere()
-	var ti := clampi(int(args.get("arbres", menu.opts.trees)), 0, 5)
-	if ti != _tree_i: _tree_i = ti; forest.restyle(_trees[ti])
+	forest.choisit(clampi(int(args.get("arbres", menu.opts.trees)), 0, Forest.ESSENCES.size() - 1) - 1)
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); var fs := clampi(int(args.get("fsr", 0 if args.has("qualite") else menu.opts.get("fsr", 0))), 0, 3); if fs > 0: d.fsr = fs
 	if int(menu.opts.quality) == 3 and not args.has("qualite"): d.ultra = 3      # passer d'Ultra à Haute change donc les réglages : tout est reposé, ombres comprises
 	_quality(d); aisance.nom = Aisance.NAMES[q] + ("" if Aisance.changes(q, d) == "" else " modifiée (%s)" % Aisance.changes(q, d)); _souple(); aisance.limit(int(menu.opts.get("cap", 0)))
+	if _essence != forest.essence: _essence = forest.essence; _jeunes()
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
 	memoire.partage = int(menu.opts.get("traces", 1)) == 1; var part_traces: float = [0.3, 0.6, 1.0, 1.0][_q.neige]
@@ -483,7 +478,7 @@ func _apply_options() -> void:
 	body.leger(_q.decor == 0); for a in (reseau.amis.values() if reseau != null else []): a.corps.tissu(_q.neige > 1); a.corps.leger(_q.decor == 0); Skis.poser(a.corps.skis, a.fiche[1])
 	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
 	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
-	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln if args.has("masque") or menu.lens_ok(ln) else 0)
+	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln)
 	var w := clampi(int(args.get("tenue", menu.opts.get("wear", 0))), 0, Monde.WEAR.size() - 1)
 	menu.stars = monde.total_stars().x; body.wear(w if args.has("tenue") or menu.wear_ok(w) else 0)
 	if essai != null: essai.habille()
@@ -563,6 +558,8 @@ func _ultra(quoi: String) -> void:
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("blanc", _panache)
 	_oeil_de = env.tonemap_exposure if "oeil" in u and not Mood.M[_mood()].has("nuit") else 0.0; _oeil_t = 0.0
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
+var _essence := -1
+func _jeunes() -> void: station.restyle(forest.assortis(forest._arbres if forest.vrai else _trees).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)      # petits sapins du bord des pistes
 const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 34.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 45.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
@@ -600,7 +597,7 @@ func _quality(q: Dictionary) -> void:
 	_natif.call_deferred(q.res == 0 and q.bords < 2)
 	station.reliefs.regle(q.neige)
 	forest.simple = q.bords < 3 or f2; var sa: Array = SAPINS[q.sapins]; if args.has("sapins"): sa = Array(String(args.sapins).split(",")).map(func(v): return float(v))      # --sapins=… : essai de distances
-	forest.reach(sa); forest.sans_ombre(sun.directional_shadow_max_distance < sa[2] - 40.0); _fournies = 1.0; station.restyle((forest._arbres if forest.vrai else _trees[_tree_i]).slice(0, 3), forest.jeune if forest.vrai else _tree_mat)
+	forest.reach(sa); forest.sans_ombre(sun.directional_shadow_max_distance < sa[2] - 40.0); _fournies = 1.0; _jeunes()
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
 	if masquage != null: masquage.portees()
 	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
@@ -1744,6 +1741,7 @@ func _menu(id: String) -> void:
 			slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0
 			if id == "loupe": bench.detail(self)
 			else: bench.start()
+		"invisible": DisplayServer.clipboard_set("Powder %s · %s · %s · %d × %d\n%s%s" % [ProjectSettings.get_setting("application/config/version", "?"), RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(), get_window().size.x, get_window().size.y, _q, "\n" + reseau.refaire(camera)])
 		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
 		"back": menu.open("options") if menu.page in ["bench", "image", "pseudo", "skieur"] else menu.open("carnet") if menu.page in ["figures", "exploits"] else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
 		"apply": _apply_options()
@@ -2158,7 +2156,6 @@ func _new_tricks(l: PackedStringArray) -> void:
 	if fig.size() > 0: t.append("%s   ·   %s   ·   %d / %d" % ["Nouvelle figure" if fig.size() == 1 else "Nouvelles figures", ", ".join(PackedStringArray(fig.map(Figures.nom))), c.x, c.y])
 	if ex.size() > 0: t.append("%s   ·   %s   ·   %d / %d" % ["Exploit" if ex.size() == 1 else "Exploits", ", ".join(PackedStringArray(ex.map(Figures.nom))), x.x, x.y])
 	var n := figures.total(); var s := "\n".join(t)
-	for e in SkierBody.LENS: if e.size() > 3 and e[3] > 0 and n >= e[3] and n - l.size() < e[3]: s = "%d figures et exploits : masque « %s » débloqué   (Échap, Réglages)" % [n, e[0]]
 	if _find_t < 1.0 or not hud_found.text.begins_with("Rang"):
 		_tell(s, 5.0)
 		if _fig_n == 0 or _fig_age > 0.1: audio.play("find", 0.45)      # une grosse figure a déjà son accord

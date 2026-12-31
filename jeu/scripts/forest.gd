@@ -123,15 +123,24 @@ func sans_ombre(on: bool) -> void:
 	_sans_ombre = on; if on and _far_nu == null: _far_nu = Shader.new(); _far_nu.code = _far_base.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode shadows_disabled;")
 	if not vrai: for m in _far_mat: m.shader = _far_nu if on else _far_base
 
+## réglage « Sapins » : -1, les quatre essences mêlées ; sinon une seule partout, avec exactement les mêmes modèles, images de loin et collisions que mêlées
+const ESSENCES := ["Variés", "Épicéas", "Épicéas enneigés", "Pins cembro", "Mélèzes"]
+var essence := -1
+func choisit(e: int) -> void: if e != essence: essence = e; restyle(_famille)
+## la même liste de modèles (groupes de quatre essences), chaque place prise par l'essence choisie
+func assortis(l: Array) -> Array: return l if essence < 0 else range(l.size()).map(func(i): return l[i / SP * SP + essence])
+func _un(v: Vector4) -> Vector4: return v if essence < 0 else Vector4.ONE * v[essence]
+
 ## change la famille d'arbres sans rien reconstruire (trois niveaux de détail x quatre espèces, puis les deux niveaux de près)
 func restyle(meshes: Array) -> void:
 	_famille = meshes; var real := meshes.size() > SP * 3      # familles d'origine : elles gardent leurs modèles
 	_habille(vrais and real); if vrai: meshes = _arbres
-	_meshes = meshes
+	meshes = assortis(meshes); _meshes = meshes
+	for m in [_mat, _fade, _plain, _near_mat[0], _near_mat[1]] + _far_mat + ([jeune] if jeune != null else []): m.set_shader_parameter("essence", essence)
 	for l in 3:
 		if vrai: Arbres.carre(_far_mesh[l]); _far_mat[l].set_shader_parameter("large", LARGE[dense]); continue
-		_fuse(SapinLoin.models(l) if real else meshes.slice(SP * mini(l + 1, 2), SP * mini(l + 2, 3)), _far_mesh[l], _far_mat[l])
-		_far_mat[l].set_shader_parameter("w_near", W_NEAR if real else Vector4.ONE); _far_mat[l].set_shader_parameter("blanc", BLANC if real else Vector4.ZERO); _far_mat[l].set_shader_parameter("large", LARGE[dense])
+		_fuse(assortis(SapinLoin.models(l)) if real else meshes.slice(SP * mini(l + 1, 2), SP * mini(l + 2, 3)), _far_mesh[l], _far_mat[l])
+		_far_mat[l].set_shader_parameter("w_near", _un(W_NEAR) if real else Vector4.ONE); _far_mat[l].set_shader_parameter("blanc", _un(BLANC) if real else Vector4.ZERO); _far_mat[l].set_shader_parameter("large", LARGE[dense])
 	for t in _open.values():
 		for e in t.groups: e.mm.mesh = meshes[e.sp]
 	_detail = meshes.size() > SP * 3; solo = _nu and _detail; _cast_t = 0.0
@@ -376,7 +385,7 @@ const DENSE_F := [0.9, 1.0, 1.0, 0.6]             # le mélèze n'a pas d'aiguil
 func touche(i: int, p: Vector3, debout := true) -> Vector2:
 	var k := _rank[i] * 16; var h := _buf[k + 5]; var y := (p.y - _buf[k + 7]) / h
 	if y > 1.0: return Vector2.ZERO
-	var w := sqrt(_buf[k] * _buf[k] + _buf[k + 8] * _buf[k + 8]); var l := Vector2(p.x - _buf[k + 3], p.z - _buf[k + 11]).length(); var sp := (1 if _buf[k + 12] < 0.0 else 0) + (2 if _buf[k + 15] < 0.0 else 0); var f := 0.0
+	var w := sqrt(_buf[k] * _buf[k] + _buf[k + 8] * _buf[k + 8]); var l := Vector2(p.x - _buf[k + 3], p.z - _buf[k + 11]).length(); var sp := essence if essence >= 0 else (1 if _buf[k + 12] < 0.0 else 0) + (2 if _buf[k + 15] < 0.0 else 0); var f := 0.0
 	for q in [0.5, 1.3] if debout else [0.0]:
 		var u := clampf(y + q / h, 0.0, 1.0) * 10.0; var a := mini(int(u), 9); var r: float = lerpf(FEUILLE[sp][a], FEUILLE[sp][a + 1], u - a) * w
 		if l < r: var e := 1.0 - l / r; f += e * (0.4 + 0.6 * e)

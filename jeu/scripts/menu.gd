@@ -54,6 +54,7 @@ func _init(font: Font, font_bold: Font) -> void:
 		opts.quality_v = 1
 		if weak and int(opts.quality) == 0: opts.quality = -1
 	if int(opts.trees_v) < 1: opts.trees_v = 1; opts.trees = 0      # les arbres variés remplacent une fois l'ancien choix
+	if int(opts.trees_v) < 2: opts.trees_v = 2; if int(opts.trees) > 2: opts.trees = 1      # « Cônes nets », « Élancés » et « Étoilés », d'anciens dessins, ont disparu : des épicéas
 	visible = false
 
 func label(t: String, size: int, col := Color.WHITE, f: Font = null) -> Label:
@@ -85,10 +86,10 @@ func boutons() -> Array: return _box.find_children("*", "Button", true, false)
 func affiche() -> bool: return page == "home" or (_from == "home" and page in ["options", "image", "skieur"])
 
 func close() -> void:
-	visible = false; page = ""
+	applique(); visible = false; page = ""
 
 func open(p: String, data := {}) -> void:
-	page = p; visible = true;
+	applique(); page = p; visible = true;
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
 	var first: Button; var liste := p in ["home", "pause"]
 	_box.add_theme_constant_override("separation", 0); _box.alignment = BoxContainer.ALIGNMENT_END if liste else BoxContainer.ALIGNMENT_BEGIN
@@ -131,7 +132,7 @@ func open(p: String, data := {}) -> void:
 			for cote in 2:
 				_box = VBoxContainer.new(); _box.add_theme_constant_override("separation", 0); _box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(_box)
 				if cote == 0:
-					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.ORDRE.map(func(i): return "%s, %s" % [Mood.NAMES[i], Mood.en_clair(Mood.HEURES[i])]), "mood"); _cycle("Heure", ["Fixe", "Avance en montant"], "jour"); _cycle("Afficher l'heure", ["Non", "Oui"], "montre"); _cycle("Sapins", ["Variés", "Épicéas", "Enneigés", "Cônes nets", "Élancés", "Étoilés"], "trees")
+					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.ORDRE.map(func(i): return "%s, %s" % [Mood.NAMES[i], Mood.en_clair(Mood.HEURES[i])]), "mood"); _cycle("Heure", ["Fixe", "Avance en montant"], "jour"); _cycle("Afficher l'heure", ["Non", "Oui"], "montre"); _cycle("Sapins", Forest.ESSENCES, "trees")
 					_gap(26); _titre("Montagne et son"); _cycle("Voir à travers les arbres", ["Non", "Oui"], "perce"); _cycle("Chemin des itinéraires", Voie.GENRES, "voie"); _cycle("Traces partagées", ["Non", "Oui"], "traces"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume")
 				else:
 					_titre("Skieur"); _pseudo(); _ligne("Tenue et matériel", 38, 38, 55, "skieur")
@@ -153,7 +154,7 @@ func open(p: String, data := {}) -> void:
 			first = suit.call(_cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"), "wear")
 			suit.call(_cycle("Casque", Casques.LISTE.map(func(l): return l[0]), "casque"), "casque")
 			suit.call(_cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis"), "skis")
-			suit.call(_cycle("Masque", range(SkierBody.LENS.size()).map(func(i): return SkierBody.LENS[i][0] if lens_ok(i) else "%s (%s)" % [SkierBody.LENS[i][0], "%d réussites" % SkierBody.LENS[i][3] if SkierBody.LENS[i][3] > 0 else "rang " + str(Figures.RANKS[SkierBody.LENS[i][4]][0])]), "lens"), "lens")
+			suit.call(_cycle("Masque", SkierBody.LENS.map(func(l): return l[0]), "lens"), "lens")
 			suit.call(_cycle("Sac à dos", ["Non", "Oui"], "bag"), "bag")
 			_gap(26); suit.call(_ligne("Retour", 38, 46, 58, "back"), "")
 		"amis": first = _page_amis()
@@ -199,6 +200,7 @@ func _page_amis() -> Button:
 	if reseau.etat in ["invite", "ami"]:
 		_gap(18); label("Avec toi" if reseau.ensemble() else "Personne n'est encore là.", 36)
 		for a: Reseau.Ami in reseau.amis.values(): var c := button("Retrouver " + a.nom, ""); var id := a.id; c.pressed.connect(func(): close(); chez.emit(id)); if b == null: b = c
+		if reseau.ensemble(): var v := button("Je ne vois pas mon ami", "invisible"); v.pressed.connect(func(): v.text = "Refait, et état copié : colle-le à Claude")
 	if reseau.ensemble(): button("Regarder tes amis skier", "regarder")
 	_gap(8)
 	if reseau.actif(): button("Quitter la partie à plusieurs", "separer")
@@ -217,7 +219,6 @@ static func au_hasard() -> String: return "%s %d" % [["Flocon", "Chamois", "Bouq
 
 ## tenues et masques gagnés : étoiles, collection ou rang
 func wear_ok(i: int) -> bool: var w: Array = Monde.WEAR[i]; return Monde.FREE_WEAR or stars >= int(w[1]) and (w.size() < 3 or (figures != null and figures.rank() >= int(w[2])))
-func lens_ok(i: int) -> bool: var l: Array = SkierBody.LENS[i]; return l.size() < 5 or (figures != null and figures.total() >= int(l[3]) and figures.rank() >= int(l[4]))
 
 ## rang, points et barre jusqu'au suivant
 func _rank() -> void:
@@ -281,19 +282,21 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"montre": return clampi(int(opts.get("montre", 1)), 0, 1)
 			"jour": return clampi(int(opts.get("jour", 1)), 0, 1)
 			"wear": return clampi(int(opts.get("wear", 0)), 0, Monde.WEAR.size() - 1)
-			"trees": return clampi(int(opts.trees), 0, 5)
+			"trees": return clampi(int(opts.trees), 0, Forest.ESSENCES.size() - 1)
 			"volume": return roundi(opts.volume * 5.0)
 			"sens": return [0.75, 1.0, 1.3].find(snappedf(opts.sens, 0.01)) if [0.75, 1.0, 1.3].has(snappedf(opts.sens, 0.01)) else 1
 			"cap": return maxi(0, Aisance.CAPS.find(int(opts.get("cap", 0))))
 		return clampi(int(opts.quality) + 1, 0, 4)
 	var valeur := func() -> String: return str(names[idx.call()]) + (" modifiée" if key == "quality" and modifiee() else "")
-	var gauche := func() -> float: return b.size.x - bold.get_string_size(valeur.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x - 86.0      # où commence la valeur, flèche comprise
+	var large := 0.0; for v in names: large = maxf(large, bold.get_string_size(str(v) + (" modifiée" if key == "quality" else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x)      # place de la plus longue valeur : les flèches ne bougent pas quand elle change
+	var gauche := func() -> float: return b.size.x - large - 96.0 if DESSIN > 0 else b.size.x - bold.get_string_size(valeur.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x - 86.0      # où commence la valeur, flèche comprise
 	b.draw.connect(func():
+		if DESSIN > 0: _valeur(b, names, idx.call(), valeur.call(), large); return
 		var v: String = valeur.call(); var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x := b.size.x - 44.0 - f.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x; var y := b.size.y * 0.5 + 11.5
 		b.draw_string_outline(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 7, OMBRE); b.draw_string(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE if on else Color(1, 1, 1, 0.86))
 		if on: _fleche(b, Vector2(x - 26.0, b.size.y * 0.5 - 1.0), -1.0, 12.0); _fleche(b, Vector2(b.size.x - 18.0, b.size.y * 0.5 - 1.0), 1.0, 12.0))
 	b.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed: _sens = -1 if e.position.x > gauche.call() and e.position.x < gauche.call() + 36.0 else 1
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed: _sens = -1 if e.position.x > gauche.call() and e.position.x < gauche.call() + (40.0 if DESSIN == 0 else 48.0 + large * 0.5) else 1
 		for d in [["ui_left", -1], ["ui_right", 1]]: if e.is_action_pressed(d[0], true): _sens = d[1]; b.pressed.emit(); b.accept_event())
 	b.pressed.connect(func():
 		var i: int = posmod(idx.call() + _sens, names.size()); _sens = 1
@@ -327,8 +330,44 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 				for d in Aisance.DETAILS: opts.erase("d_" + d[0])
 		for x in boutons(): x.queue_redraw()
 		ecrire(OPTS, opts)
-		action.emit("apply"))
+		if _lourd(key): _attend(b)
+		else: applique(); action.emit("apply"))
 	return b
+
+## Réglages qui font recharger la montagne : on passe d'une valeur à l'autre sans attendre, et le chargement se fait une seule fois, quand on s'arrête sur une valeur ou qu'on quitte la page.
+const PAUSE := 0.8
+var _att := 0.0                        # secondes avant d'appliquer ; 0 : rien en attente
+var _att_b: Button
+static func _lourd(key: String) -> bool: return key in ["quality", "trees", "fsr"] or key.begins_with("d_")
+func _attend(b: Button) -> void: _att = PAUSE; _att_b = b; set_process(true)
+## applique tout de suite ce qui attend
+func applique() -> void:
+	if _att <= 0.0: return
+	_att = 0.0; if is_instance_valid(_att_b): _att_b.queue_redraw()
+	action.emit("apply")
+func _process(dt: float) -> void:
+	if _att <= 0.0: set_process(false); return
+	_att = maxf(0.001, _att - minf(dt, 0.1))
+	if _att <= 0.001: applique()
+
+## la valeur d'un réglage, au milieu d'une place fixe, entre deux flèches qui ne bougent pas. DESSIN : 0, celui d'avant ; 1, chevrons ; 2, chevrons et position dans la liste ; 3, valeurs voisines
+static var DESSIN := 2
+func _valeur(b: Button, names: Array, i: int, v: String, large: float) -> void:
+	var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x0 := b.size.x - large - 80.0; var x1 := b.size.x - 16.0; var c := (x0 + x1) * 0.5; var y := b.size.y * 0.5 + 11.5; var haut := -5.0 if DESSIN == 2 and on else 0.0
+	var p := Vector2(c - f.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x * 0.5, y + haut)
+	b.draw_string_outline(f, p, v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 7, OMBRE); b.draw_string(f, p, v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE if on else Color(1, 1, 1, 0.86))
+	for s in [-1.0, 1.0]: _chevron(b, Vector2(x0 if s < 0.0 else x1, b.size.y * 0.5 - 1.0 + haut), s, on)
+	if not on: return
+	if DESSIN == 2:
+		var n := names.size(); var pas := minf(22.0, (large + 40.0) / n); var g := c - pas * n * 0.5
+		for k in n: b.draw_rect(Rect2(g + k * pas + 2.0, b.size.y - 8.0, pas - 4.0, 5.0 if k == i else 3.0), Color.WHITE if k == i else Color(1, 1, 1, 0.42))
+	if DESSIN == 3:
+		var a := str(names[posmod(i + 1, names.size())]); b.draw_string_outline(theme.default_font, Vector2(x1 + 24.0, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, OMBRE); b.draw_string(theme.default_font, Vector2(x1 + 24.0, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, PALE)
+		a = str(names[posmod(i - 1, names.size())]); var w := theme.default_font.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x; b.draw_string_outline(theme.default_font, Vector2(x0 - 24.0 - w, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, OMBRE); b.draw_string(theme.default_font, Vector2(x0 - 24.0 - w, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, PALE)
+## trait en pointe, tourné vers la droite (1) ou la gauche (-1) ; pâle quand la ligne n'est pas choisie : on voit d'avance ce qui se règle
+func _chevron(c: CanvasItem, p: Vector2, sens: float, on: bool) -> void:
+	var r := 13.0 if on else 9.0; var t := PackedVector2Array([p + Vector2(-r * 0.35 * sens, -r), p + Vector2(r * 0.5 * sens, 0), p + Vector2(-r * 0.35 * sens, r)])
+	c.draw_polyline(t, OMBRE, 10.0 if on else 6.0, true); c.draw_polyline(t, Color.WHITE if on else Color(1, 1, 1, 0.5), 5.5 if on else 3.0, true)
 
 ## sauvegardes (réglages, records, lieux, points) : un fichier absent, vide ou coupé rend {} ; s'il manque ou ne se lit plus, on reprend la copie en cours d'écriture
 static func lire(path: String) -> Dictionary:

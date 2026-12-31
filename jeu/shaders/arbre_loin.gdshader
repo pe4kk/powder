@@ -12,13 +12,14 @@ uniform sampler2D l_col : source_color, filter_linear_mipmap, repeat_disable;   
 uniform sampler2D l_nor : filter_linear_mipmap, repeat_disable;                    // relief x, y ; neige ; creux
 uniform float large = 0.0;
 uniform float r_loin = 120.0;
+uniform int essence = -1;      // réglage « Sapins » : une seule essence partout (-1 : mêlées)
 varying flat float v_loin;
 varying flat vec4 v_air;
 varying flat vec4 v_arbre;      // soleil, clarté, tirage, essence
 varying flat vec3 v_cote;
 varying float v_blanc; varying float v_bout;
 void vertex() {
-	int sp = (INSTANCE_CUSTOM.r < 0.0 ? 1 : 0) + (INSTANCE_CUSTOM.a < 0.0 ? 2 : 0);
+	int sp = essence >= 0 ? essence : (INSTANCE_CUSTOM.r < 0.0 ? 1 : 0) + (INSTANCE_CUSTOM.a < 0.0 ? 2 : 0);
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), r = abs(INSTANCE_CUSTOM.r), add = floor(r * 0.5), t = fract(o.x * 0.37 + o.z * 0.61);
 	float grow = add < 0.5 ? 1.0 : (IN_SHADOW_PASS ? 0.0 : smoothstep(0.0, 260.0, d - 280.0 - add * 25.0));
 	v_loin = arbre_relais(d, r_loin, t); if (IN_SHADOW_PASS) v_loin = step(0.5, v_loin); if (v_loin <= 0.0) grow = 0.0;

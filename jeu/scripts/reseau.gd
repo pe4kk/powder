@@ -349,7 +349,7 @@ func se_presenter(n: String, f: Array) -> void:
 
 # ---------------------------------------------------------------- les autres skieurs
 func _nouveau(id: int, f: PackedByteArray) -> Ami:
-	var a := Ami.new(); a.id = id; a.corps = SkierBody.new(); a.corps.visible = false; add_child(a.corps); amis[id] = a; _siege = [-1]      # le nouveau venu doit savoir où l'on est assis
+	var a := Ami.new(); a.id = id; a.corps = SkierBody.new(); add_child(a.corps); a.corps.position = Vector3(0, -4000, 0); amis[id] = a; _siege = [-1]      # le nouveau venu doit savoir où l'on est assis
 	a.badge = Label3D.new(); a.badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED; a.badge.fixed_size = true; a.badge.pixel_size = 0.0011; a.badge.font_size = 34; a.badge.outline_size = 8; a.badge.modulate = Color(1, 1, 1, 0.92); a.badge.outline_modulate = Color(0.04, 0.08, 0.14, 0.75)
 	if police != null: a.badge.font = police
 	a.badge.visible = false; add_child(a.badge); _habiller(a, f); change.emit(); return a
@@ -378,7 +378,7 @@ func _recevoir(a: Ami, p: Dictionary) -> void:
 ## à chaque image, après le mouvement du joueur : place les autres
 func montrer(cam: Vector3) -> void:
 	for id in amis:
-		var a: Ami = amis[id]; a.corps.visible = not a.poses.is_empty(); a.badge.visible = false
+		var a: Ami = amis[id]; a.badge.visible = false      # avant sa première pose, il attend loin sous la montagne plutôt que caché : la carte graphique le connaît dès le départ
 		if a.poses.is_empty(): continue
 		var t := _t - a.ecart - (RETARD if not relaye() else RETARD_RELAIS)
 		while a.poses.size() > 2 and a.poses[1].t <= t: a.poses.pop_front()
@@ -456,6 +456,16 @@ static func lire_pose(b: PackedByteArray, k: int) -> Dictionary:
 	return p
 
 ## bas : de combien le corps est couché dans le creux qu'il a fait ; ce creux n'existe que chez nous, on l'envoie donc posé sur la neige (sinon l'ami le voit enterré)
+## « Je ne vois pas mon ami » : son corps est refait à neuf, et tout ce qui peut expliquer qu'on ne le voie pas est rendu en texte (rien de personnel : ni nom, ni adresse)
+func refaire(cam: Camera3D) -> String:
+	var t := ""
+	for id in amis:
+		var a: Ami = amis[id]; var c := a.corps; var os := c.sk.global_transform * c.sk.get_bone_global_pose(0).origin; var vus := 0; var calques := 0; var tri := 0
+		for mi: MeshInstance3D in c.find_children("*", "MeshInstance3D", true, false): if mi.is_visible_in_tree(): vus += 1; calques |= mi.layers; tri += int(mi.mesh == null)
+		t += "ami : à %.1f m, vu il y a %.2f s, %d poses, corps %s, à l'écran %s, %d pièces visibles (%d vides), calques %d, bassin à %s, taille %s, assis %s\n" % [cam.global_position.distance_to(a.pos), _t - a.vu, a.poses.size(), c.is_visible_in_tree(), cam.is_position_in_frustum(a.pos + Vector3(0, 1, 0)), vus, tri, calques, os - a.pos, c.global_basis.get_scale(), not a.siege.is_empty()]
+		c.queue_free(); a.corps = SkierBody.new(); add_child(a.corps); a.corps.position = Vector3(0, -4000, 0); var f := a.fiche; a.corps.wear(f[0]); Skis.poser(a.corps.skis, f[1]); a.corps.lens(f[2]); a.corps.set_bag(f[3] > 0); a.corps.casque(f[4])
+	return t + "relais %s, hôte %s, œil : calques %d, portée %.0f\n" % [relaye(), moi == 1, cam.cull_mask, cam.far]
+
 ## envoie sa propre pose ; immobile (menu, pause), quatre fois par seconde suffisent
 func envoyer(dt: float, c: SkierBody, vel: Vector3, bas := 0.0) -> void:
 	if not ensemble(): return

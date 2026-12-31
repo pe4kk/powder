@@ -21,6 +21,7 @@ uniform float r_out = 0.0;
 uniform float shadow_all = 0.0;
 uniform float r_ombre = 1e6;
 uniform float r_loin = 120.0;
+uniform int essence = -1;       // réglage « Sapins » : une seule essence partout (-1 : mêlées)
 uniform vec3 eye;
 #ifdef FONDU
 #include "res://shaders/branches.gdshaderinc"
@@ -40,7 +41,7 @@ varying vec3 v_n;
 varying float v_blanc; varying float v_bout;
 varying flat float v_pin;
 void vertex() {
-	v_pin = INSTANCE_CUSTOM.r >= 0.0 && INSTANCE_CUSTOM.a < 0.0 ? 1.0 : 0.0; v_h = COLOR.b * 0.96 + 0.02; vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), t = fract(o.x * 0.37 + o.z * 0.61); vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz;
+	v_pin = (essence >= 0 ? essence == 2 : INSTANCE_CUSTOM.r >= 0.0 && INSTANCE_CUSTOM.a < 0.0) ? 1.0 : 0.0; v_h = COLOR.b * 0.96 + 0.02; vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), t = fract(o.x * 0.37 + o.z * 0.61); vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz;
 	v_tas = arbre_seuil(COLOR.g, t, off / max(length(off), 0.3));
 	if (v_pin > 0.5) v_tas = 0.74 - 0.62 * COLOR.g - (fract(t * 7.13) - 0.5) * 0.22;      // pin : neige peinte sur les aiguilles (image t_nor, bleu), sans coussin
 	v_sol = VERTEX.y * length(MODEL_MATRIX[1].xyz) - 0.4;

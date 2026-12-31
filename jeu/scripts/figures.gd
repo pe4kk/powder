@@ -7,9 +7,9 @@ const SAVE := "user://figures.json"
 const LEVELS := ["Facile", "Moyen", "Difficile", "Expert", "Extrême", "Légendaire"]
 const FAMILIES := ["Rotations", "Saltos", "Corks", "Grabs", "En arrière", "Rails et box", "Misty et Rodeo", "Rewind et Late"]
 const EXPLOIT_FAMILIES := ["Grands sauts", "Montagne", "Snowpark", "Toits", "Remontées", "Enchaînements"]
-# rang, points à réunir, ce qu'il débloque (Monde.WEAR et SkierBody.LENS, à la même place). Rythme mesuré : un snowpark sans faute rapporte 8 000 à 10 000 points, une balade avec quelques figures 500 à 1 000 par minute
-const RANKS := [["Débutant", 0, ""], ["Flocon", 2000, "tenue « Ardoise »"], ["Étoile de bronze", 12000, "masque « Cuivre »"], ["Étoile d'argent", 40000, "tenue « Bordeaux »"], ["Étoile d'or", 100000, "masque « Émeraude »"],
-	["Chamois", 220000, "tenue « Chamois »"], ["Freerider", 450000, "tenue « Crépuscule »"], ["Pisteur", 850000, "tenue « Pisteur »"], ["Guide", 1500000, "masque « Opale »"], ["Légende des Arcs", 2500000, "tenue « Légende »"]]
+# rang, points à réunir, ce qu'il débloque (Monde.WEAR, à la même place). Rythme mesuré : un snowpark sans faute rapporte 8 000 à 10 000 points, une balade avec quelques figures 500 à 1 000 par minute
+const RANKS := [["Débutant", 0, ""], ["Flocon", 2000, "tenue « Ardoise »"], ["Étoile de bronze", 12000, ""], ["Étoile d'argent", 40000, "tenue « Bordeaux »"], ["Étoile d'or", 100000, ""],
+	["Chamois", 220000, "tenue « Chamois »"], ["Freerider", 450000, "tenue « Crépuscule »"], ["Pisteur", 850000, "tenue « Pisteur »"], ["Guide", 1500000, ""], ["Légende des Arcs", 2500000, "tenue « Légende »"]]
 # clef, famille, difficulté, nom, comment faire. Chaque figure en l'air a été posée par un robot : tests/figures_dures.gd
 const LIST := [
 	["180", 0, 0, "180", "un demi-tour en l'air"], ["360", 0, 0, "360", "un tour complet"], ["360net", 0, 1, "360 posé net", "un tour, reçu bien dans l'axe"],

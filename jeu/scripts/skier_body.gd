@@ -58,7 +58,7 @@ func set_bag(on: bool) -> void: bag = on; _show()
 
 ## verre du masque : [reflet de face, reflet sur les bords]
 const LENS := [["Or", Color(1.0, 0.66, 0.20), Color(1.0, 0.24, 0.05)], ["Argent", Color(0.86, 0.90, 0.96), Color(0.42, 0.52, 0.70)], ["Bleu glacier", Color(0.30, 0.78, 1.0), Color(0.16, 0.20, 0.95)], ["Noir", Color(0.13, 0.13, 0.15), Color(0.05, 0.05, 0.07)],
-	["Aurore", Color(0.20, 0.95, 0.62), Color(0.45, 0.10, 0.90), 12, 0], ["Magma", Color(1.0, 0.16, 0.10), Color(0.55, 0.0, 0.35), 25, 0], ["Cuivre", Color(0.92, 0.45, 0.24), Color(0.40, 0.14, 0.10), 0, 2], ["Émeraude", Color(0.08, 0.80, 0.42), Color(0.02, 0.30, 0.36), 0, 4], ["Opale", Color(0.96, 0.86, 1.0), Color(0.35, 0.75, 0.95), 0, 8]]      # à gagner : [figures de la collection, rang] (scripts/figures.gd)
+	["Aurore", Color(0.20, 0.95, 0.62), Color(0.45, 0.10, 0.90)], ["Magma", Color(1.0, 0.16, 0.10), Color(0.55, 0.0, 0.35)], ["Cuivre", Color(0.92, 0.45, 0.24), Color(0.40, 0.14, 0.10)], ["Émeraude", Color(0.08, 0.80, 0.42), Color(0.02, 0.30, 0.36)], ["Opale", Color(0.96, 0.86, 1.0), Color(0.35, 0.75, 0.95)]]      # tous libres (demandé le 2026-12-29)
 var _lens := ShaderMaterial.new()
 func lens(i: int) -> void: _lens.set_shader_parameter("face", LENS[i][1]); _lens.set_shader_parameter("bord", LENS[i][2])
 

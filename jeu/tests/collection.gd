@@ -46,7 +46,7 @@ func _initialize() -> void:
 	var vieux := {}; for k in VIEUX: vieux[k] = [2, 300]
 	var fic := FileAccess.open(Figures.SAVE, FileAccess.WRITE); fic.store_string(JSON.stringify({"points": 123456, "figures": vieux})); fic.close(); g = Figures.new(); print("COLLECTION ancienne sauvegarde : ", g.done.size() == 49 and g.total() == 49 and g.points == 123456 and g.rank() == 4, " (%s figures, %s exploits, rang %d)" % [g.count(), g.count(-1, Figures.EXPLOITS), g.rank()]); g.free(); f.flush()
 	m._find_t = 0.0; m._new_tricks(PackedStringArray(["1080", "sapins3"])); print("COLLECTION annonce : « %s »" % m.hud_found.text.replace("\n", " / ")); m._new_tricks(PackedStringArray(["Câble"])); print("COLLECTION annonce : « %s »" % m.hud_found.text)
-	f.points = 1990; m._gain(20); print("COLLECTION rang : « %s »" % m.hud_found.text); print("COLLECTION tenues ouvertes %s, masques %s" % [range(Monde.WEAR.size()).filter(func(i): return m.menu.wear_ok(i)).map(func(i): return Monde.WEAR[i][0]), range(SkierBody.LENS.size()).filter(func(i): return m.menu.lens_ok(i)).map(func(i): return SkierBody.LENS[i][0])])
+	f.points = 1990; m._gain(20); print("COLLECTION rang : « %s »" % m.hud_found.text); print("COLLECTION tenues ouvertes %s" % [range(Monde.WEAR.size()).filter(func(i): return m.menu.wear_ok(i)).map(func(i): return Monde.WEAR[i][0])])
 	# rendement : sautiller une minute sur du plat en alternant deux figures ; puis un passage de snowpark avec des figures variées
 	m._spots.clear(); m._style = {"n": 0}; f.points = 0; var l: Dictionary; for x in m.chrono.lines: if x.name == "Belvédère": l = x
 	var p: PackedVector2Array = l.p; m._depart(Vector3(p[60].x, 0, p[60].y), atan2(p[61].x - p[60].x, p[61].y - p[60].y)); s.events.clear(); var k := 60; var hops := 0; var turn := 0
