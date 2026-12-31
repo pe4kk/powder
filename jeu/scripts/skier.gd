@@ -106,6 +106,10 @@ var amorce := 0.0              # salto demandé sans assez d'air : il se lance (
 var assiette := 0.0            # hors salto, ↑ ou ↓ penchent les spatules en l'air (rad, positif = spatules vers le bas)
 var sol := Vector3.UP          # pente de l'endroit où il va se poser
 var _fresh := {}               # touches relâchées depuis le décollage
+var _tenu := 0.0               # depuis quand ↑ ou ↓ est tenu dans le même sens
+var _tenu_s := 0.0
+var _tape := 0.0               # appui bref sur ↑ ou ↓ : ce qu'il en reste à faire durer
+var _tape_s := 0.0
 var _grab_n := 0
 var _grab_app := false
 var _grab_nou := false
@@ -297,7 +301,8 @@ func _way_out() -> float:
 
 ## inp : steer (-1 gauche … 1 droite), tuck, brake, push (0..1), jump (bool)
 func step(dt: float, inp: Dictionary) -> void:
-	t += dt
+	t += dt; var fs: float = inp.get("flip", 0.0); fs = signf(fs) if absf(fs) > 0.5 else 0.0
+	_tenu = _tenu + dt if fs != 0.0 and fs == _tenu_s else 0.0; _tenu_s = fs
 	plant = minf(1.0, plant + dt / 0.45)
 	tuck += (inp.tuck * (0.3 if switch else 1.0) - tuck) * minf(1.0, dt * 6.0)
 	brake += (inp.brake - brake) * minf(1.0, dt * 8.0)
@@ -866,10 +871,15 @@ func _sur_toit(dt: float) -> void:
 			rail_info = {"name": "Toit à toit" if _toit.n > 1 else _toit.nom, "len": _toit.d, "t": _toit.t, "pts": 150 * int(_toit.n) + int(minf(_toit.d, 40.0) * 5.0)}; events.append("railed")
 		_toit = {}
 
+## ↓ appuyé juste avant le décollage d'un saut préparé compte comme un appui en l'air (demandé le 2026-12-31 : « le backflip ne se lance pas ») ; moins longtemps pour ↑ (le schuss) et sans Espace (un simple freinage). Contrôle : tests/salto_touche.gd
+const AVANT := 0.30
+const AVANT_COURT := 0.10
+const TAPE := 0.18                    # un appui plus bref dure autant, si le saut laisse le temps de finir le tour
 func _take_off() -> void:
 	_mou = 6.0 if on_rock == 2 else 0.0; _calme()
 	grounded = false; air_time = 0.0; takeoff = pos; spin = 0.0; over = 0.0
-	assiette = 0.0; reste = false; amorce = 0.0; flip_v = 0.0; flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; _grab_v = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; _du_rail = false; _sp_max = 0.0; _sp_min = 0.0; _sp_sens = 0.0; _t_rot = -1.0; _salto_dabord = false; boule = 0.0; _appui = 9.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
+	assiette = 0.0; reste = false; amorce = 0.0; flip_v = 0.0; flip = 0.0; flip_way = 0; _flips = 0.0; _hold_flip = 0.0; _tape = 0.0; _fresh = {}; grabs = {}; _grab_n = 0; _grab_v = 0; spin_v = 0.0; meant = false; _demi = -1; _travers = false; _du_rail = false; _sp_max = 0.0; _sp_min = 0.0; _sp_sens = 0.0; _t_rot = -1.0; _salto_dabord = false; boule = 0.0; _appui = 9.0; eta = _air_left(); big = eta > 0.85; _sw0 = switch; _measure()
+	if _tenu_s != 0.0 and _tenu < (AVANT if _tenu_s < 0.0 and _popped else AVANT_COURT): _fresh.f = true
 
 ## ce qu'on peut faire de ce saut : la rotation vient de la vitesse (ou d'un vrai vide), le salto d'une vraie prise d'air
 func _measure() -> void:
@@ -899,15 +909,18 @@ func _fil_soon(u: float) -> bool:
 			var y := Parc.rail_y(r, maxf(x, r.a)); if p.y <= y + 0.05 and avant > y - 0.4: return true
 	return false
 
-## figures : tout part d'un appui donné en l'air, jamais d'une touche déjà tenue au décollage
+## figures : tout part d'un appui donné en l'air ou juste avant, jamais d'une touche tenue depuis longtemps au décollage
 func _tricks(dt: float, inp: Dictionary, steer: float) -> void:
 	eta -= dt
 	if fmod(air_time, 0.05) < dt: eta = _air_left()
 	big = big or air_time + eta > 0.95
 	var f: float = inp.get("flip", 0.0)
-	if absf(f) < 0.3: _fresh.f = true
+	if absf(f) < 0.3 or absf(f) > 0.5 and _tenu == 0.0: _fresh.f = true      # lâché, ou l'autre touche vient d'être appuyée
 	if not inp.jump and not inp.get("grab2", false): _fresh.j = true
 	# --- salto : la vitesse se règle sur le temps de vol, pour finir debout si on part à temps
+	_tape = maxf(0.0, _tape - dt)
+	if flip_way == 0 and _hold_flip == 0.0 and _tape == 0.0 and absf(f) > 0.5 and _fresh.has("f") and eta > 0.95: _tape = TAPE; _tape_s = signf(f)
+	if _tape > 0.0 and absf(f) < 0.3: f = _tape_s
 	var hold := absf(f) > 0.5 and _fresh.has("f")
 	if flip_way == 0:
 		_hold_flip = _hold_flip + dt if hold else 0.0

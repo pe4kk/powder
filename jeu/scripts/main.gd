@@ -718,7 +718,7 @@ func _process(dt: float) -> void:
 		var inp := {
 			"steer": _steer_axis(dt), "tuck": Input.get_action_strength("tuck"),
 			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"), "grab2": Input.is_action_pressed("grab2"),
-			"flip": (Input.get_action_strength("tuck") - Input.get_action_strength("brake")) if slalom.state == "off" else 0.0,
+			"flip": _salto_axis() if slalom.state == "off" else 0.0,
 		}
 		if bench.on: inp = bench.input()
 		if not args.has("shot") and not hold:
@@ -1878,6 +1878,24 @@ func _steer_axis(dt: float) -> float:
 	var rate := sens * (7.0 if want == 0.0 else (9.0 if _steer * want < 0.0 else 4.0))
 	_steer = move_toward(_steer, want, rate * dt)
 	return _steer
+
+## saltos : ↑ et ↓ tenus ensemble, le dernier appuyé l'emporte (avant, ils s'annulaient : ↓ ne faisait rien tant que ↑ n'était pas lâché)
+var _haut_t := -1.0                    # instant de l'appui, -1 : pas appuyé
+var _bas_t := -1.0
+var _muet := 0.0                       # touche tenue depuis avant le saut, une fois l'autre utilisée : elle ne compte plus avant d'être lâchée
+func _salto_axis() -> float:
+	var h := Input.get_action_strength("tuck"); var b := Input.get_action_strength("brake")
+	if h < 0.3: _haut_t = -1.0
+	elif _haut_t < 0.0: _haut_t = skier.t
+	if b < 0.3: _bas_t = -1.0
+	elif _bas_t < 0.0: _bas_t = skier.t
+	if skier.grounded or _muet > 0.0 and _haut_t < 0.0 or _muet < 0.0 and _bas_t < 0.0: _muet = 0.0
+	if _haut_t >= 0.0 and _bas_t >= 0.0:
+		var bas := _bas_t >= _haut_t
+		if not skier.grounded and minf(_haut_t, _bas_t) < skier.t - skier.air_time: _muet = 1.0 if bas else -1.0
+		return -b if bas else h
+	if _muet > 0.0 and h >= 0.3 or _muet < 0.0 and b >= 0.3: return 0.0
+	return h - b
 
 func _toggle_map(on: bool) -> void:
 	map_view.visible = on; aisance.coupe(on)      # le plan couvre tout l'écran : inutile de calculer la montagne derrière
