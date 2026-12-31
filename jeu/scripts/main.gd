@@ -454,9 +454,15 @@ func _avance_heure(montee: float, coupe := false) -> void:
 	_heure_vue = _heure; _mele = Mood.a_l_heure(_heure); _lumiere(not coupe); _beau(_q.neige > 2)
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
 const SOIR := 18.35
+var _frais := 0.0      # « Il vient de neiger » : flocons plus nombreux et plus gros, neige qui tombe des branches frôlées
+func _neige_fraiche(k: float) -> void:
+	_frais = k; if flakes == null: return
+	(flakes.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("frais", k)
+	var n := maxi(30, int(lerpf(700.0, 2200.0, k) * [0.25, 0.5, 1.0, 1.0][_q.get("effets", 3)])); if flakes.amount != n: flakes.amount = n
 func _lumiere(doux := false) -> void:
 	crowd.nuit = Mood.M[_mood()].has("nuit")
-	Mood.ombres(Mood.M[_mood()].get("jeu", Mood.JEU[mini(_mood(), 6)]), not doux)
+	_neige_fraiche(float(Mood.M[_mood()].get("frais", 0.0)))
+	Mood.ombres(Mood.M[_mood()].get("jeu", Mood.JEU[mini(_mood(), 7)]), not doux)
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material, cloud.draw_pass_1.surface_get_material(0))
 	for k in ["lit_top", "lit_low"]: for mj: ShaderMaterial in [_mat_jet, _mat_gerbe, buee.mat]: mj.set_shader_parameter(k, (cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).get_shader_parameter(k))
 	vent.lumiere(_mat_jet.get_shader_parameter("lit_low"), _mat_jet.get_shader_parameter("lit_top"))
@@ -534,7 +540,7 @@ func _ultra(quoi: String) -> void:
 	var plein := quoi != ""; sun.light_angular_distance = 0.0
 	if not plein and not _etait_u: return
 	_etait_u = plein; forest.ultra("arbres" in u)
-	if "lumiere" in u and not Mood.M[_mood()].has("nuit"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
+	if "lumiere" in u and not Mood.M[_mood()].has("nuit") and not Mood.M[_mood()].has("frais"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
 		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.62, 0.76, 0.95), 0.55 * j), o.dens * lerpf(0.70, 0.42, j)))
 		sky_mat.set_shader_parameter("zenith", Mood._v3((o.zenith as Color).darkened(0.34 * j))); sky_mat.set_shader_parameter("middle", Mood._v3((o.middle as Color).darkened(0.22 * j)))
 		sun.light_energy *= 1.06; env.adjustment_contrast = 1.19; env.adjustment_saturation *= 1.05
@@ -600,7 +606,7 @@ func _quality(q: Dictionary) -> void:
 	forest.reach(sa); forest.ombres(0.0 if args.has("ombres_avant") else sun.directional_shadow_max_distance); forest.sans_ombre(sun.directional_shadow_max_distance < sa[2] - 40.0); _fournies = 1.0; _jeunes()
 	aisance.reach([station, monde, rocks, parc, crowd]); aisance.reach(get_tree().get_nodes_in_group("falaises")); rocks.accorde(terrain.N, q.neige, q.decor < 2); crowd.few = [0.4, 0.7, 1.0, 1.0][q.monde]; crowd.pas = 0.067 if q.monde == 0 else 0.0334; rocks.ombres_courtes(q.ombres == 0); station.lazy = [2.5, 1.5, 1.0, 1.0][q.decor]; station.close = [45.0, 110.0, 160.0, 160.0][q.decor]; station.sobre = [260.0, 700.0, 1e9, 1e9][q.decor]; station.marge = [5.0, 35.0, 35.0, 35.0][q.decor]; station.portee = [1000.0, 1300.0, 1300.0, 1300.0][q.decor]
 	if masquage != null: masquage.portees()
-	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, 700]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
+	for e in [[plume, 5200], [spray, 1600], [burst, 700], [cloud, 150], [jet, 300], [flakes, lerpf(700.0, 2200.0, _frais)]]: e[0].amount = maxi(30, int(e[1] * [0.25, 0.5, 1.0, 1.0][q.effets]))
 
 ## « Rester fluide » : en Moyenne et en Haute, réglage des Choix détaillés ; --palier=0..4 pour l'imposer (images, mesures)
 var _souple_de := []
@@ -783,7 +789,7 @@ func _process(dt: float) -> void:
 	flakes.global_position = camera.position + skier.vel * 0.45; flakes.speed_scale = _rate
 	(flakes.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("vel", skier.vel)
 	_shade(dt)
-	flakes.amount_ratio = 0.15 + 0.85 * fs
+	flakes.amount_ratio = maxf(0.15 + 0.85 * fs, _frais)
 	if not _vu_par: _ensemble(vrai)
 	_habitue(vrai)
 	_vu_par = false
@@ -1017,7 +1023,7 @@ func _neige_branches() -> void:
 		_secoue = _make_spray(); _secoue.one_shot = false; _secoue.explosiveness = 0.0; _secoue.amount = 520; _secoue.lifetime = 1.3; _secoue.local_coords = false; var m := _secoue.process_material as ParticleProcessMaterial
 		m.spread = 70.0; m.direction = Vector3.DOWN; m.initial_velocity_min = 0.2; m.initial_velocity_max = 1.8; m.gravity = Vector3(0, -7.5, 0); m.scale_max = 1.5; m.emission_box_extents = Vector3(0.8, 0.8, 0.8); add_child(_secoue)
 	_secoue.emitting = f > 0.03
-	if _secoue.emitting: _secoue.global_position = v_pos + Vector3(0, 1.5, 0); _secoue.amount_ratio = clampf(f * 2.2, 0.15, 1.0)
+	if _secoue.emitting: _secoue.global_position = v_pos + Vector3(0, 1.5, 0); _secoue.amount_ratio = clampf(f * (2.2 + 3.8 * _frais), 0.15 + 0.30 * _frais, 1.0)
 
 ## paquet de neige qui tombe des branches d'un sapin secoué
 func _shed(i: int, force: float) -> void:
@@ -1103,8 +1109,11 @@ func _update_body(dt: float) -> void:
 		var hd := Vector3(fwd.x, 0, fwd.z); var q0 := p - hd * 0.6; var q1 := p + hd * 0.6
 		pitch = clampf(atan2(core.height(q1.x, q1.z) - core.height(q0.x, q0.z), 1.2) - asin(clampf(fwd.y, -1.0, 1.0)), -0.45, 0.45)
 	var hb := core.bump(p.x, p.z); var champ := smoothstep(0.15, 0.6, mog) * smoothstep(1.5, 5.0, skier.speed()) * float(not skier.riding and not skier.switch)
-	if dt >= 0.99 or mog < 0.05: _bos_moy = hb if mog > 0.05 else 0.35; _cap_moy = v_yaw
+	if dt >= 0.99 or mog < 0.05: _bos_moy = hb if mog > 0.05 else 0.35
+	if dt >= 0.99: _cap_moy = v_yaw
 	_bos_moy = lerpf(_bos_moy, hb, 1.0 - exp(-dt * 2.0)); _cap_moy = lerp_angle(_cap_moy, v_yaw, 1.0 - exp(-dt * 0.9))
+	var tourne := smoothstep(0.06, 0.32, absf(v_lean)) * smoothstep(3.0, 8.0, skier.speed()) * float(tenu and not skier.riding and not skier.switch)
+	body.virage = lerpf(body.virage, tourne, 1.0 - exp(-dt * (4.0 if tourne > body.virage else 0.55)))
 	body.bosse = move_toward(body.bosse, champ, dt * 3.0); body.releve = lerpf(body.releve, clampf((hb - _bos_moy) * 0.85, -0.42, 0.40) * champ, minf(1.0, dt * 26.0))
 	body.aplomb = lerpf(body.aplomb, -asin(clampf(fwd.y, -1.0, 1.0)), minf(1.0, dt * 10.0)); body.vallee = lerpf(body.vallee, clampf(wrapf(_cap_moy - v_yaw, -PI, PI), -0.8, 0.8) * 0.85, minf(1.0, dt * 8.0))
 	_pitch = lerpf(_pitch, pitch, minf(1.0, dt * 25.0)); body.ski_pitch = _pitch

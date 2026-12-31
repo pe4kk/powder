@@ -24,7 +24,7 @@ func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.close(); m.set_process(false); var fixe := []; var nom: Array = Mood.NAMES
 	for i in nom.size(): regle(i, 0); m._avance_heure(5000.0, true); fixe.append(etat()); dit(Mood.jeu == Mood.JEU[i], "%s, %s : ombres du jeu %d" % [nom[i], Mood.en_clair(m.heure()), Mood.jeu])
 	dit(m._heure < 0.0, "fixe : l'heure ne bouge pas")
-	for i in [3, 6]: regle(i, 1); m._avance_heure(5000.0); dit(ecart(etat(), fixe[i]) < 0.0001 and m._heure < 0.0, nom[i] + " : fixe")
+	for i in [3, 6, 7]: regle(i, 1); m._avance_heure(5000.0); dit(ecart(etat(), fixe[i]) < 0.0001 and m._heure < 0.0, nom[i] + " : fixe")
 	for i in Mood.SUITE: regle(3, 1); regle(i, 1); var e := ecart(etat(), fixe[i]); dit(e < 0.001 and m.heure() == Mood.HEURES[i], "%s : même lumière au départ (écart %.4f)" % [nom[i], e])
 	var o: Array = Mood._origine; var mat := Mood._lit(0); var jr := Mood._lit(1); dit(pareil(mat, jr, 1) == 0.0, "midi : mêmes ombres des deux côtés"); dit(pareil(jr, o, 0) == 0.0, "grand bleu : mêmes ombres des deux côtés")
 	regle(3, 1); regle(4, 1); var av := etat(); var saut := 0.0; var pas := 0; var vus := {}; var faux := 0
