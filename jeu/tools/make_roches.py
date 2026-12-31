@@ -130,6 +130,7 @@ def massif(b, faces):
         iles.sort(key=len)
         for i in iles[:-1]: bmesh.ops.delete(bm, geom=i, context='FACES')
         o = objet(bm, 'massif'); md = o.modifiers.new('d', 'DECIMATE'); md.ratio = q / len(o.data.polygons); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces); bm.normal_update()
+        if bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces); bm.normal_update()      # recalc_face_normals retourne parfois tout le bloc : la carte n'en dessinait plus que des éclats du fond (un massif sur quatre, jusqu'au 2026-12-31)
         T = np.array([[[v.co.x, v.co.z, -v.co.y] for v in f.verts] for f in bm.faces]); bas = np.array([f.calc_center_median().z < -.42 or f.normal.z < -.5 and f.calc_center_median().z < -.25 for f in bm.faces]); bm.free(); out.append(T[~bas])
         if not len(out) > 1: plein = T
     return out, plein, lambda Q: map_coordinates(tout, [(Q[:, i] - ax[i][0]) / s for i in range(3)], order=1, mode='nearest') < 0
