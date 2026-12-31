@@ -34,7 +34,7 @@ void fragment() {
 	vec4 t = texture(l_col, UV), q = texture(l_nor, UV); vec2 ux = dFdx(UV) * vec2(2048.0, 1024.0), uy = dFdy(UV) * vec2(2048.0, 1024.0);
 	ALPHA = t.a * (1.0 + 0.30 * max(0.0, 0.5 * log2(max(dot(ux, ux), dot(uy, uy))))); ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;
 	vec2 e = q.rg * 2.0 - 1.0; vec3 n = v_cote * e.x + vec3(0.0, e.y, 0.0) + cross(v_cote, vec3(0.0, 1.0, 0.0)) * sqrt(max(0.0, 1.0 - dot(e, e)));
-	float plus = v_arbre.w == 2.0 ? 0.0 : arbre_tirage(v_arbre.z) - 0.005 + 0.12 * dot(n.xz, VENTE) + 0.10 * (1.0 - plaques), s = smoothstep(0.25 - plus, 0.75 - plus, q.b), occ = q.a; if (v_arbre.w > 2.5) s = max(s, 0.55 * (1.0 - plaques)); vec3 c = v_arbre.w < 2.5 ? arbre_vert(t.rgb, 0.62, v_arbre.z, v_arbre.y) * (v_arbre.w > 1.5 ? 1.8 : 1.0) : t.rgb * vec3(0.60, 0.67, 0.78);
+	float plus = v_arbre.w == 2.0 ? 0.0 : arbre_tirage(v_arbre.z) - 0.005 + 0.12 * dot(n.xz, VENTE) - 0.06 * (1.0 - plaques), s = smoothstep(0.25 - plus, 0.75 - plus, q.b), occ = q.a; if (v_arbre.w > 2.5) s = max(s, 0.34 * (1.0 - plaques)); s *= mix(0.62, 1.0, plaques); vec3 c = v_arbre.w < 2.5 ? arbre_vert(t.rgb, 0.62, v_arbre.z, v_arbre.y) * (v_arbre.w > 1.5 ? mix(vec3(0.95, 0.98, 1.05), vec3(1.8), plaques) : vec3(1.0)) : t.rgb * vec3(0.60, 0.67, 0.78);
 	ALBEDO = mix(c * mix(mix(0.58, 0.30, plaques), 1.0, occ), arbre_neige(occ), s); AO = mix(mix(0.48, 0.28, plaques), 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air;
 }

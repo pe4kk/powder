@@ -85,7 +85,7 @@ void fragment() {
 		vec2 ux = dFdx(UV) * vec2(4096.0, 2048.0), uy = dFdy(UV) * vec2(4096.0, 2048.0), e = vec2(1.0 / 4096.0, 1.0 / 2048.0) * 11.0; float lod = max(0.5 * log2(max(dot(ux, ux), dot(uy, uy))) + 0.6, 3.3), pr = 1.0 - smoothstep(9.0, 20.0, -VERTEX.z);
 		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 b = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 9.0);
 		float fin = texture(t_col, UV).a, f0 = textureLod(t_col, UV, lod).a, fu = textureLod(t_col, UV + vec2(e.x, 0.0), lod).a - textureLod(t_col, UV - vec2(e.x, 0.0), lod).a, fv = textureLod(t_col, UV + vec2(0.0, e.y), lod).a - textureLod(t_col, UV - vec2(0.0, e.y), lod).a;
-		float cov = f0 * 1.15 + 0.30 * (fin - 0.6) * pr + 0.75 * (texture(t_nei, UV).a - v_tas) + (b.x - 0.5) * 0.42; s = 1.0; c = vec3(1.0); ALPHA = smoothstep(0.42, 0.66, cov);
+		float cov = f0 * 1.15 + 0.30 * (fin - 0.6) * pr + 0.75 * (texture(t_nei, UV).a - v_tas) + (b.x - 0.5) * 0.42 + (air_noise(w.xz * 1.7 + w.y * vec2(1.1, 1.9)) - 0.55) * 0.75; s = 1.0; c = vec3(1.0); ALPHA = smoothstep(0.42, 0.66, cov);
 		vec3 dx = dFdx(w), dy = dFdy(w), T = normalize(dx * uy.y - dy * ux.y + 1e-6), B = normalize(dy * ux.x - dx * uy.x + 1e-6); float sens = sign(ux.x * uy.y - ux.y * uy.x);
 		vec4 ne = texture(t_nei, UV); vec2 q = vec2(fu, fv) * 1.5 + (ne.rg - 0.5) * 3.2; vec3 b2 = air_noise_d((w.xz * 1.2 + w.y * vec2(0.5, 0.8)) * 27.0); n = normalize(n - (T * q.x + B * q.y) * sens - vec3(b.y, 0.0, b.z) * 0.45 * pr - vec3(b2.y, 0.0, b2.z) * 0.16 * pr);
 		float vu = smoothstep(-0.15, 0.95, n.y) * mix(0.55, 1.0, smoothstep(0.45, 1.25, cov)) * mix(0.55, 1.0, occ); c = mix(vec3(0.42, 0.52, 0.70), vec3(1.0), vu);      // part du ciel que voit chaque bosse : à l'ombre, c'est elle seule qui donne le volume
@@ -123,7 +123,7 @@ void fragment() {
 #endif
 		a *= smoothstep(0.04, 0.26, abs(face));      // carte vue par la tranche : effacée
 		ALPHA = min(a, 1.0);      // jamais plus de 1 : l'adoucissement compare au point voisin, un écart trop grand perçait la neige de points noirs ; bords adoucis par le lissage de l'image (4 points par pixel en Haute)
-		c0 = t.rgb; s = max(s, nu * (1.0 - plaques) * 0.62 * smoothstep(-0.5, 0.5, n.y)); c = nu < 0.5 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + 0.8 * v_pin) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
+		c0 = t.rgb; s = max(s, nu * (1.0 - plaques) * 0.62 * smoothstep(-0.5, 0.5, n.y)); c = nu < 0.5 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + 0.8 * v_pin * plaques) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
 		c = mix(c, mix(c * 0.85, vec3(0.16, 0.20, 0.27), s * (1.0 - t.a)), dessous); s *= 1.0 - dessous; n = normalize(n * mix(1.0, -0.35, dessous) + vec3(0.0, 0.001, 0.0));
 	} else {      // tronc : écorce en relief, neige plaquée du côté du vent et amassée au pied
 		ALPHA = 1.0; c0 = texture(t_eco, UV).rgb; float bruit = air_noise(vec2(UV.x * 9.0, v_sol * 3.0)) * 0.6 + air_noise(vec2(UV.x * 26.0, v_sol * 11.0)) * 0.4, au_vent = dot(normalize(n.xz + 1e-4), VENTE);
