@@ -18,9 +18,9 @@ func _initialize() -> void:
 	Relais.coupe = true; m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.opts.jour = 0
 	print("rendu : ", RenderingServer.get_current_rendering_method())
 	for l in Mood.ORDRE:
-		m.menu.opts.mood = l; await regle(2); var h := photo(); await regle(3); var u := photo(); dit(u.ultrafalse == 1.0 and not u.belles, "%s : Ultra allumée" % Mood.NAMES[l])
+		m.menu.opts.mood = l; await regle(2); var h := photo(); await regle(3); var u := photo(); dit(u.ultrafalse == 1.0 and not u.belles, "%s : Ultra allumée" % Mood.NAMES[l]); dit(m.aisance.nom.begins_with("Ultra"), "le test de fluidité dit « %s »" % m.aisance.nom)
 		m._apply_options(); for i in 4: await process_frame
 		var u2 := photo(); for k in ["expo", "ombre_clairefalse", "ombre_clairetrue"]: u.erase(k)      # l'œil s'habitue peu à peu
 		dit(ecart(u, u2).is_empty(), "%s : Ultra deux fois %s" % [Mood.NAMES[l], ecart(u, u2)])
-		await regle(2); var h2 := photo(); dit(ecart(h, h2).is_empty(), "%s : retour en Haute %s" % [Mood.NAMES[l], ecart(h, h2)])
+		await regle(2); var h2 := photo(); dit(m.aisance.nom.begins_with("Haute"), "puis « %s »" % m.aisance.nom); dit(ecart(h, h2).is_empty(), "%s : retour en Haute %s" % [Mood.NAMES[l], ecart(h, h2)])
 	print("ULTRA bilan : %d défauts" % mal); quit()
