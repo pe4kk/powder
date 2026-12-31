@@ -371,6 +371,7 @@ void fragment() {
 	vec3 n0 = n; float pan = 0.0;
 	// neige non damée taillée en facettes : normale d'un triangle d'environ 8 m (grille tordue pour casser la régularité)
 	float fac = in_core ? (1.0 - smoothstep(0.04, 0.25, m.r)) * (1.0 - smoothstep(0.03, 0.15, bh)) * (1.0 - step(0.01, mog)) * (1.0 - smoothstep(600.0, 1000.0, dist)) : 0.0;
+	fac *= mix(1.0, smoothstep(70.0, 260.0, dist), step(0.5, neige_fine));      // neige détaillée : aucun pan près de soi, la limite entre deux pans y faisait un trait fin et courbe, posé sur la neige (sa photo du 2026-12-29)
 	if (fac > 0.01) {
 		vec2 wq = v_big.zw; const float FS = 8.0;
 		vec2 u = (p.xz + wq) / FS, i = floor(u + (u.x + u.y) * 0.3660254), v0 = i - (i.x + i.y) * 0.2113249, a = u - v0;

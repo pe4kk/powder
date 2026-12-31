@@ -22,7 +22,7 @@ vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
 		v *= 0.35 + 0.65 * smoothstep(-0.45, 0.35, cr_g(p / 21.0 + 60.0).x); vec3 a = cr_g(p / 7.5 + 3.1), b = cr_g(p / 3.1 + a.yz * 0.10 + 11.0);
 		s += (a.yz * 0.24 + b.yz * 0.18 * (1.0 - smoothstep(0.06, 1.0, px))) * v; creux += (0.5 - a.x * 0.5 - b.x * 0.4) * v * 0.55;
 	}
-	v = (1.0 - smoothstep(0.03, 0.34, px)) * 0.30;
+	v = (1.0 - smoothstep(0.02, 0.50, px)) * 0.30;
 	if (v > 0.01) {      // rides de vent : dos arrondi, face abrupte sous le vent
 		v *= mix(smoothstep(-0.35, 0.45, cr_g(p / 27.0).x), 0.12, piste) * (0.55 + 0.45 * smoothstep(-0.4, 0.5, cr_g(p / 9.0 + 40.0).x));
 		if (v > 0.01) {
@@ -31,7 +31,7 @@ vec2 cr_relief(vec2 p, float px, float piste, vec3 ondes, out float creux) {
 			e.y *= e.y > 0.0 ? 1.35 : 0.75; k = e * v; creux += abs(r.x) * 0.88 * v;
 		}
 	}
-	v = 1.0 - smoothstep(0.006, 0.055, px); if (v > 0.01) { vec3 a = cr_g(CR_V * p * 5.3 + (s + k) * 4.0); s += (a.yz * CR_V * 0.1375 + cr_g(p * 13.0 + 7.0).yz * 0.106 * (1.0 - smoothstep(0.006, 0.028, px))) * v * mix(1.0, 0.45, piste); creux -= a.x * 0.22 * v; }      // petites cuvettes et grumeaux ; tournées et tordues par ce qui précède, sinon leur grille se lit en vue rasante
+	v = 1.0 - smoothstep(0.004, 0.090, px); if (v > 0.01) { vec3 a = cr_g(CR_V * p * 5.3 + (s + k) * 4.0); s += (a.yz * CR_V * 0.1375 + cr_g(p * 13.0 + 7.0).yz * 0.106 * (1.0 - smoothstep(0.004, 0.036, px))) * v * mix(1.0, 0.45, piste); creux -= a.x * 0.22 * v; }      // petites cuvettes et grumeaux ; tournées et tordues par ce qui précède, sinon leur grille se lit en vue rasante
 	v = 1.0 - smoothstep(0.003, 0.012, px); if (v > 0.01) s += (cr_g(p * 41.0).yz * 0.16 + cr_g(p * 23.0 + 5.0).yz * 0.10) * v;      // grain
 	creux = clamp(creux, 0.0, 1.0); return s + k * CR_V;
 }
@@ -50,7 +50,7 @@ vec3 cr_soleil(vec3 l) { return l * g_soleil; }
 // Haute mélange deux tailles de cases ; en dessous (portee < 100 m), une seule suffit.
 // p : point du sol, v : vers l'œil, dx et dy : dérivées du sol à l'écran, ech : CR_ECHELLE. Rend la couleur à multiplier par le soleil.
 vec3 cr_eclats(vec3 p, vec3 v, vec3 n, float dist, float portee, vec3 soleil, vec2 dx, vec2 dy, float ech) {
-	float loin = 1.0 - smoothstep(portee * 0.3, portee, dist), pres = 1.0 - smoothstep(3.0, 24.0, dist); if (loin <= 0.0) return vec3(0.0);      // pres : 1 aux pieds du skieur, 0 au fond, où il ne reste qu'un frémissement de points minuscules
+	float loin = 1.0 - smoothstep(portee * 0.15, portee, dist), pres = 1.0 - smoothstep(2.0, 70.0, dist); pres *= pres; if (loin <= 0.0) return vec3(0.0);      // pres : 1 aux pieds du skieur, 0 au fond, où il ne reste qu'un frémissement de points minuscules
 	vec3 h = normalize(v + soleil), o = vec3(0.0); float al = max(dot(n, h), 0.0); al *= al; al *= al; al *= al; float dens = 0.022 + 0.115 * al;      // plus nombreux dans le chemin de lumière
 	float oc = log2(max(max(length(dx), length(dy)) * 13.0 * 2.367 / ech * mix(0.80, 1.0, pres), 1.0)), fin = step(100.0, portee), o0 = floor(oc + 0.5 - 0.5 * fin), det = dx.x * dy.y - dx.y * dy.x; det = abs(det) < 1e-12 ? 1e-12 : det;
 	for (float j = 0.0; j < 1.0 + fin; j += 1.0) {

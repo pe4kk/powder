@@ -3,6 +3,15 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.2.11 : première partie du programme de jeudi
+
+- **Chrono** : hors des bosses, déborder ne l'arrête plus (contrôle `deborde` : avant, l'Aiguille Rouge s'arrêtait à cause des 3 s à côté). Longer un champ de bosses l'arrête toujours.
+- **Réglages** : le chargement se fait une seule fois, quand on s'arrête sur une valeur ; flèches B choisies sur images. **Sapins** : chaque essence a la qualité de « Variés ». **Masques** tous libres.
+- **Trait dans la neige** : reproduit (limite entre deux pans de neige) et corrigé, comparé avant/après ; petit relief et cristaux s'effacent plus loin.
+- **Élan** × 1,25 pour la vitesse, hauteur des sauts inchangée. Robots : une figure posée fait gagner 0,25 s environ, un saut nu perd 0,05 s.
+- **Ami invisible** : pas reproduit ; bouton « Je ne vois pas mon ami », qui refait son corps et copie son état.
+- Contrôles à 0 défaut : `menu`, `sauvegardes`, `rejeu`, `gain`, `amis`, `memoire`, `vol_qualite`, `ami_visible`. **Rien vu sur une vraie carte graphique** ; coût des sapins choisis pas mesuré.
+
 ## 2026-12-28 · 0.2.10 : sapins de loin enneigés, le changement d'allure se voit beaucoup moins
 
 - Accord de l'utilisateur. Là où un sapin « de loin » laisse la place au sapin détaillé (100 m en Très légère, 62 m si le PC peine), il porte maintenant la même quantité de neige, et le mélèze est plus fin. Cette neige se raréfie sur les 260 m suivants : la forêt du fond reste sombre.
