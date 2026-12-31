@@ -12,7 +12,8 @@ var lines: Array = []                   # {name, diff, p: points tous les 6 m, s
 var live: Array = []                    # chronos en cours (deux pistes peuvent se suivre ou se croiser) ; le dernier lancé est affiché
 var best := {}
 var guide := {}                         # data/chronos.json : temps d'or, d'argent et de bronze, et course d'exemple (tests/chrono.gd --ecrire)
-var retry := {}                         # piste finie à l'instant : R la refait
+var retry := {}                         # piste finie à l'instant : R la refait (si « refait » le dit)
+var refait := Callable()                # main.gd : R refait-il cette piste, ou ramène-t-il au départ choisi plus haut ?
 var _ghosts: Array = []                 # le record (bleu), la prochaine médaille (à sa couleur)
 var _down := false
 const FALL := 3.0                       # secondes ajoutées par chute
@@ -324,7 +325,7 @@ func _done(r: Dictionary, run: Dictionary) -> void:
 	var n: int = int(run.get("jumps", 0)) - int(r.jumps); var st: int = int(run.get("style", 0)) - int(r.style)
 	if n > 0: t += "   %d saut%s" % [n, "s" if n > 1 else ""]
 	if st > 0: t += "   figures %d" % st
-	retry = r.line; t += "\nR : recommencer"
+	retry = r.line; if not refait.is_valid() or refait.call(r.line): t += "\nR : recommencer"
 	shown = {"title": nm + "  ·  arrivée", "time": r.time, "info": t, "k": 1.0, "diff": r.line.diff, "hot": 1 if rec else 0}; _hold = 10.0; sounds.append("medal" if rec else "gate")
 	if rec:
 		best[nm] = {"time": r.time, "splits": r.splits, "ghost": r.rec}
