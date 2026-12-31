@@ -1,6 +1,6 @@
 class_name Jauge
 extends Control
-## élan des figures, en haut à droite : combien de vitesse en plus, et combien de temps il reste. Rien quand il n'y a pas d'élan, et aucune explication (demande de l'utilisateur).
+## élan des figures, en haut à droite : la vitesse en plus à cet instant (elle met du temps à venir, 10 points par seconde, puis à partir : jamais le total promis, 2026-12-31), et combien de temps il reste. Rien quand il n'y a pas d'élan, et aucune explication (demande de l'utilisateur).
 
 const L := 260.0                       # longueur de la barre, pleine à Skier.ELAN_PLEIN
 var police: Font
@@ -18,12 +18,12 @@ static func teinte(k: float) -> Color:
 	var x := clampf(k, 0.0, 1.0) * 4.0; var i := mini(int(x), 3); return Figures.TEINTES[i].lerp(Figures.TEINTES[i + 1], x - i)
 
 func suivre(s: Skier, dt: float) -> void:
-	var k := s.elan_total() / Skier.ELAN_PLEIN; var plus := maxf(Skier.ELAN_PLEIN, s.elan_total())      # au-delà, la barre reste pleine et chacune y prend sa part ; le chiffre, lui, continue de monter
-	var on := s.elans.size() > 0
+	var k := (s.elan_k - 1.0) / Skier.ELAN_PLEIN; var plus := maxf(Skier.ELAN_PLEIN, s.elan_total())      # au-delà, la barre reste pleine et chacune y prend sa part ; le chiffre, lui, continue de monter
+	var on := s.elan_k > 1.005
 	if s.elans.size() > _n: _eclat = 1.0
 	_n = s.elans.size(); _eclat = move_toward(_eclat, 0.0, dt * 1.4)
 	plein = lerpf(plein, k, 1.0 - exp(-dt * 7.0)) if absf(plein - k) > 0.001 else k
-	if on:
+	if on and _n > 0:      # la dernière figure finie, la barre garde son morceau et se vide avec l'élan qui part
 		parts.clear(); var o := 0.0                          
 		for i in range(_n - 1, -1, -1): var e: Array = s.elans[i]; var l := minf(e[0] / plus, 1.0 - o); o += l; parts.append([l, e[1] / Skier.ELAN_T])
 	_a = move_toward(_a, 1.0 if on else 0.0, dt * (6.0 if on else 2.0))
