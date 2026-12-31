@@ -13,4 +13,8 @@ func _initialize() -> void:
 	for q in [16, 17, 18, 21]: s._flips = 0.0; s._demi = q; var k := s.trick(); f.jump({"trick": k}, k.pts, false, 0); var l := f.liste().filter(func(e): return e[1] == 0); _ok(f.done.has(str(q * 180)) and l[-1][0] == str(q * 180 + 180), "%s, ensuite %s : %s" % [k.name, l[-1][3], l[-1][4]])
 	var cl := f.liste().map(func(e): return e[0]); _ok(cl.all(func(k): return cl.count(k) == 1), "aucune clef en double (%s)" % f.count())
 	for i in 1000: var k: String = ["x4cork", "x8cork", "x9rien", "2881", "720", "xcork", "", "sapins8", "x-9cork"][i % 9]; if not Figures.au_dela(k).is_empty(): _ok(false, "clef « %s » prise pour une figure" % k); break
+	f.points = 0
+	for i in range(1, Figures.RANKS.size()):
+		var p: int = Figures.RANKS[i][1]; f.points = p - 1; var bas := f.rank(); var r := f.gain(1); m._find_t = 0.0; m._gain(0); _ok(p > int(Figures.RANKS[i - 1][1]) and bas == i - 1 and r == i, "rang %s à %s points" % [Figures.RANKS[i][0], Figures.spaced(p)])
+	f.points = 250000000; _ok(f.rank() == Figures.RANKS.size() - 1 and f.gain(9000) == -1 and f.points == 250009000, "au-delà du dernier rang, les points montent encore")
 	print("SANSFIN bilan : %d défauts" % bad); quit()
