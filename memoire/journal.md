@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.4.0 : nouveaux menus (dessin D)
+
+- Choisi sur maquettes (A onglets, B deux colonnes, C en bas, D mélange). **Réglages** en cinq onglets : Image, Montagne, Skieur, Conduite et son, Touches ; chaque réglage est expliqué en bas, flèches alignées, montagne nette à droite pour voir l'effet. « Rester fluide » et « FSR 2 » sont passés des choix détaillés à l'onglet Image.
+- **Carnet** en trois onglets : Le domaine, Figures, Exploits. Figures écrites bien plus gros, familles et avancement toujours visibles, liste qui défile.
+- Accueil et pause : voile plus sombre à gauche, montagne nette ; les touches ont leur page (aussi ouverte depuis la pause). Tab, ou LB et RB, change d'onglet ; Échap revient sur la ligne d'où l'on venait.
+- Contrôles à 0 défaut : `menu` (onglets, manette et listes ajoutés), `essayage`, `amis`, `regard`, `hasard`, `sauvegardes`. Images en 16/9 et 16/10. **Pas essayé avec une vraie manette ni sur une vraie carte graphique.**
+
 ## 2026-12-31 · 0.3.2 : nouveaux virages, et « Il vient de neiger »
 
 - **Virages** (« vas-y, mets les virages, on les retravaillera plus tard ») : d'après sa vidéo, jambes bien penchées, buste presque droit, redressement entre deux virages, mains devant ; bâtons calculés pour raser la neige sans entrer dans la chaussure. Affichage seulement.

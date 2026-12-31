@@ -157,7 +157,7 @@ func open(p: String, data := {}) -> void:
 		"touches":
 			var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 70); g.add_theme_constant_override("v_separation", 1); _box.add_child(g)
 			for r in [["", "Clavier", "Manette"]] + TOUCHES:
-				for i in 3: var l := Label.new(); l.text = r[i]; l.add_theme_font_size_override("font_size", 32); l.add_theme_color_override("font_color", PALE if r[0] == "" or i == 2 else Color.WHITE); g.add_child(l); if i == 1 and r[0] != "": l.add_theme_font_override("font", bold)
+				for i in 3: var l := Label.new(); l.text = r[i]; l.add_theme_font_size_override("font_size", 31); l.add_theme_color_override("font_color", PALE if r[0] == "" or i == 2 else Color.WHITE); g.add_child(l); if i == 1 and r[0] != "": l.add_theme_font_override("font", bold)
 			_bas(["Tab", "sujet suivant"])
 		"amis": first = _page_amis()
 		"pseudo":
@@ -180,7 +180,7 @@ const CARNET := [["Le domaine", "carnet"], ["Figures", "figures"], ["Exploits", 
 # les mêmes que dans main.gd (_inputs) : tout changer ensemble
 const TOUCHES := [["Tourner", "← →", "Stick gauche"], ["Schuss", "↑", "Gâchette droite"], ["Freiner", "↓", "Gâchette gauche"], ["Sauter", "Espace", "A"], ["En l'air : tourner", "← →", "Stick gauche"], ["En l'air : saltos", "↑ ↓", "Gâchettes"], ["En l'air : grab", "Espace ou V", "A ou clic stick droit"],
 	["Prendre la remontée", "E", "RB"], ["Revenir sur la piste", "T", "LB"], ["Repartir d'en haut", "R", "X"], ["Plan", "M", "Select"], ["Caméra", "C", "Y"], ["Revoir son saut", "B, puis Espace et C", "Croix haut"], ["Regarder un ami", "F", ""], ["Son", "N", ""], ["Plein écran", "F11", ""]]
-const COL := 980.0                      # largeur d'une ligne de réglage
+const COL := 1010.0                      # largeur d'une ligne de réglage
 var page_avant := ""
 var _tete: HBoxContainer                # les onglets
 var _tab: Button                        # celui de la page
@@ -192,7 +192,7 @@ static func onglets(p: String) -> Array: return REGLAGES if p == "image" or REGL
 func _fond(p: String) -> void:
 	var m: ShaderMaterial = _shade.material; var og := not onglets(p).is_empty(); var c := p in ["carnet", "figures", "exploits"]
 	m.set_shader_parameter("plein", 0.0 if og or p in ["home", "pause"] else 1.0); m.set_shader_parameter("haut", 1.0 if og else 0.0)
-	m.set_shader_parameter("de", 1270.0 if c else 1060.0 if og else 460.0); m.set_shader_parameter("vers", 1490.0 if c else 1300.0 if og else 845.0)
+	m.set_shader_parameter("de", 1270.0 if c else 1085.0 if og else 460.0); m.set_shader_parameter("vers", 1490.0 if c else 1315.0 if og else 845.0)
 
 func _onglets(og: Array) -> void:
 	_tete = HBoxContainer.new(); _tete.position = Vector2(114, 60); _tete.add_theme_constant_override("separation", 60); add_child(_tete); var ici := "options" if page == "image" else page
