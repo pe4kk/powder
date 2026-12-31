@@ -559,7 +559,7 @@ func _ultra(quoi: String) -> void:
 		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
 	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0])
 	if "teinte" in u: env.ambient_light_energy *= float(args.get("clarte", 1.40)); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.90, 0.90, 0.92), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
-	for q in [terrain.material, terrain.vive] + terrain.mats: q.set_shader_parameter("ombre_claire", Vector3(1.11, 1.14, 1.11) if "teinte" in u else Vector3.ONE)
+	for q in [terrain.material, terrain.vive] + terrain.mats: q.set_shader_parameter("ombre_claire", Vector3(1.22, 1.13, 1.07) if "teinte" in u else Vector3.ONE)
 	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0)
 		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png")); q.set_shader_parameter("paquets", load("res://data/paquets.png")); q.set_shader_parameter("t_grain", load("res://data/grain.png"))

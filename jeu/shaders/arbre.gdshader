@@ -152,7 +152,7 @@ void fragment() {
 #endif
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;
-	ALBEDO = mix(c * mix(mix(0.58, 0.30, plaques), 1.0, occ), abs(COLOR.a - 0.38) < 0.02 ? c * vec3(0.525, 0.645, 0.80) : abs(COLOR.a - 0.30) < 0.02 ? c * vec3(0.71, 0.775, 0.855) : arbre_neige(occ), s) * creux; AO = mix(mix(0.48, 0.28, plaques), 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ * (1.0 - 0.5 * dessous);
+	ALBEDO = mix(c * mix(mix(0.58, 0.30, plaques), 1.0, occ), abs(COLOR.a - 0.38) < 0.02 ? c * vec3(0.545, 0.625, 0.770) : abs(COLOR.a - 0.30) < 0.02 ? c * vec3(0.71, 0.775, 0.855) : arbre_neige(occ), s) * creux; AO = mix(mix(0.48, 0.28, plaques), 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ * (1.0 - 0.5 * dessous);
 #ifdef CUISSON
 	vec3 q = cuit == 0 ? pow(c0 * mix(0.72, 1.15, COLOR.b), vec3(1.0 / 2.2)) : cuit == 1 ? vec3(n.xy * 0.5 + 0.5, 1.0) : vec3(s, occ, 1.0); ALBEDO = pow(q, vec3(2.2));      // pour tools/bake_arbres_loin.gd
 #endif

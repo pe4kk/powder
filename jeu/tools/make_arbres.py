@@ -208,7 +208,7 @@ def coussin(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h,ss,cols=(-1,-.5,0,.5,1),mini=.38)
 def pied(M,axe,ra,k):
     """Ultra : la neige qui remonte au pied du tronc, plus haut du côté du vent"""
     n=16 if k>5 else 9; G=[]
-    for i,(rr,z) in enumerate(((2.0,-.42),(1.65,-.04),(1.36,.14),(1.08,.30),(.82,.44))):
+    for i,(rr,z) in enumerate(((1.5,-.40),(1.30,-.02),(1.13,.11),(.96,.21),(.80,.30))):
         row=[]
         for j in range(n+1): f=j/n*2*math.pi; q=np.array([math.cos(f),math.sin(f),0]); v=max(0,q@np.array([-.86,.50,0])); b=1+.10*math.sin(3*f+1)+.07*math.sin(5*f); R=(ra*1.45+.02)*rr*(1+.35*v*(i<3)); m=q*.75+UP*(.95 if i<3 else .5); row.append((axe(0)*0+axe(max(z,0))*np.array([1,1,0])+q*R*b+UP*(.22+(z-.22)*(.62+.75*v)*b if i>1 else z),((.5,.8,1,1,1)[i],0),m/np.linalg.norm(m),(1,1,0,PIED)))
         G.append(row)
