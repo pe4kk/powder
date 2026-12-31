@@ -5,6 +5,7 @@ Le détail est dans git (`git log`).
 
 ## 2026-12-31 · Résolution Automatique : bien plus nette sur l'Aspire
 
+- **Test à refaire** : le texte reçu n'a pas la mention « Powder x.y.z » (présente depuis la 0.2.4), il vient donc d'une copie ancienne ou lancée sans Powder.exe ; les chiffres ci-dessous ne valent pas pour la 0.3.x.
 - Test reçu de l'Aspire (Légère, Résolution Automatique) : Cachette 85 images/s (au pire 51), poudreuse 66 (46), forêt 65 (38), forêt dense 81 (53), station 87 (47) ; carte 10,6 à 14,3 ms, mais 3D à 40 % : image floue, et l'utilisateur ne supporte pas une image floue.
 - Sur cette puce les pixels ne coûtent presque rien (native 10,2 ms, agrandie 6,5). `Aisance.legers()` le reconnaît : la montagne est alors native tant qu'elle tient 42 images/s, au lieu de viser 60. Prévu, pas mesuré : 56 images/s en poudreuse et en forêt, environ 75 ailleurs. Les PC où les pixels coûtent cher ne changent pas de règle.
 - Test de fluidité : la netteté pouvait baisser mais jamais remonter (synchro coupée), corrigé.
