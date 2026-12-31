@@ -69,7 +69,9 @@ func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 		resized.connect(refresh)
 		_top = Control.new(); _top.mouse_filter = Control.MOUSE_FILTER_IGNORE; _top.set_anchors_preset(Control.PRESET_FULL_RECT); _top.draw.connect(_draw_top); add_child(_top)
 
-func _notification(what: int) -> void: if what == NOTIFICATION_VISIBILITY_CHANGED: _drag = false
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED: _drag = false
+	elif what == NOTIFICATION_TRANSLATION_CHANGED and plan != null: plan.relangue(); refresh()
 func _exit_tree() -> void: if plan != null: plan.stop()
 
 ## la même chose que la molette, au clavier (+ −, Page haut et bas) et à la manette (gâchettes)

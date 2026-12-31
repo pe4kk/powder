@@ -14,10 +14,10 @@ static var _vus := {}
 static var _verrou := Mutex.new()       # le plan prépare ses noms sur un autre cœur
 static var _re := {}
 
-## anglais pour le joueur ; les essais (godot -s tests/…) restent en français, sauf avec --anglais
+## français, sauf si le joueur a choisi l'anglais (Réglages → Langue) ; les essais (godot -s tests/…) : --anglais
 static func depart() -> bool:
 	var l := Engine.get_main_loop(); var essai := l != null and l.get_script() != null
-	return not essai or "--anglais" in OS.get_cmdline_user_args()
+	return "--anglais" in OS.get_cmdline_user_args() or (not essai and GameMenu.nombre(GameMenu.lire(GameMenu.OPTS).get("langue")) == 1.0)
 
 static func choisit(anglais: bool) -> void:
 	if _moi == null: _moi = Langue.new(); _moi.locale = "en"; _prepare()
@@ -28,7 +28,7 @@ static func choisit(anglais: bool) -> void:
 	var l := Engine.get_main_loop() as SceneTree; if l != null and l.root != null: l.root.propagate_notification(MainLoop.NOTIFICATION_TRANSLATION_CHANGED)      # Godot ne prévient les textes déjà posés que si la langue du PC change
 
 ## en quittant : Godot libère ses traductions après les scripts, et planterait en appelant celle-ci
-static func fin() -> void: choisit(false); _moi = null; _exact.clear(); _modeles.clear(); _vus.clear()
+static func fin() -> void: on = false; TranslationServer.remove_translation(_moi); _moi = null; _exact.clear(); _modeles.clear(); _vus.clear()
 
 func _get_message(src: StringName, _ctx: StringName) -> StringName: return dit(String(src))
 
@@ -44,7 +44,11 @@ static func _prepare() -> void:
 
 ## le texte à afficher
 static func dit(t: String) -> String:
-	if not on or t.length() < 2: return t
+	return _dit(t) if on else t
+## place du texte le plus long des deux langues : ce qui est mesuré une seule fois reste juste quand on change de langue
+static func large(f: Font, t: String, taille: int) -> float: return maxf(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x, f.get_string_size(_dit(t), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x)
+static func _dit(t: String) -> String:
+	if t.length() < 2: return t
 	_verrou.lock(); var r = _vus.get(t); _verrou.unlock()
 	if r != null: return r
 	r = _nombres(_tout(t))
