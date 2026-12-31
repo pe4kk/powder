@@ -103,7 +103,7 @@ void fragment() {
 #ifdef PRES
 		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; if (cou) { loupe = 1.0 - smoothstep(9.0, 16.0, -VERTEX.z); if (loupe > 0.0) bosse = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 6.0); }      // de tout près, le coussin a des creux et des bosses : sans eux, une plaque lisse
 #endif
-		float bord = cou ? max(0.8 - COLOR.a, 0.0) * 12.5 : 0.0, e = (nei.r - v_tas - 0.15 * nu - 0.9 * bord * bord * bord + (bosse.x - 0.5) * 0.34 * loupe) * step(0.001, COLOR.g) * step(0.08, nei.r); s = smoothstep(0.0, 0.10 + 0.06 * v_pin, e); e = clamp(e / (cou ? 0.42 : 0.30), 0.0, 1.0);
+		float bord = cou ? max(0.8 - COLOR.a, 0.0) * 12.5 : 0.0, e = (nei.r - v_tas + 0.13 * v_pin * (1.0 - plaques) - 0.15 * nu - 0.9 * bord * bord * bord + (bosse.x - 0.5) * 0.34 * loupe) * step(0.001, COLOR.g) * step(0.08, nei.r); s = smoothstep(0.0, 0.10 + 0.06 * v_pin, e); e = clamp(e / (cou ? 0.42 : 0.30), 0.0, 1.0);
 #ifdef PRES
 		vec3 dx = dFdx(w), dy = dFdy(w), T = normalize(dx * uy.y - dy * ux.y + 1e-6), B = normalize(dy * ux.x - dx * uy.x + 1e-6); float sens = sign(ux.x * uy.y - ux.y * uy.x);
 		vec2 pente = (nei.gb - 0.5) * (cou ? 5.0 : 5.5) * (1.0 - e) / sqrt(e * (2.0 - e) + 0.04);      // coussin arrondi : la pente de son épaisseur
@@ -123,7 +123,7 @@ void fragment() {
 #endif
 		a *= smoothstep(0.04, 0.26, abs(face));      // carte vue par la tranche : effacée
 		ALPHA = min(a, 1.0);      // jamais plus de 1 : l'adoucissement compare au point voisin, un écart trop grand perçait la neige de points noirs ; bords adoucis par le lissage de l'image (4 points par pixel en Haute)
-		c0 = t.rgb; s = max(s, nu * (1.0 - plaques) * 0.62 * smoothstep(-0.5, 0.5, n.y)); c = nu < 0.5 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + 0.8 * v_pin * plaques) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
+		c0 = t.rgb; s = max(s, nu * (1.0 - plaques) * 0.62 * smoothstep(-0.5, 0.5, n.y)); c = nu < 0.5 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + v_pin * mix(0.45, 0.8, plaques)) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
 		c = mix(c, mix(c * 0.85, vec3(0.16, 0.20, 0.27), s * (1.0 - t.a)), dessous); s *= 1.0 - dessous; n = normalize(n * mix(1.0, -0.35, dessous) + vec3(0.0, 0.001, 0.0));
 	} else {      // tronc : écorce en relief, neige plaquée du côté du vent et amassée au pied
 		ALPHA = 1.0; c0 = texture(t_eco, UV).rgb; float bruit = air_noise(vec2(UV.x * 9.0, v_sol * 3.0)) * 0.6 + air_noise(vec2(UV.x * 26.0, v_sol * 11.0)) * 0.4, au_vent = dot(normalize(n.xz + 1e-4), VENTE);

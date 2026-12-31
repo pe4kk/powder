@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · Ultra, deuxième essai : ciel, lumière, neige de piste (branche à part, pas encore sur `main`)
+
+- Le premier essai ne se voyait pas assez (son avis). Comparé à ses photos : vrais nuages et bleu moins sombre, contraste baissé (1,19 → 1,06), piste remuée par plaques jusqu'au loin, aiguilles plus claires, arbres lointains de la même couleur que les proches.
+- Peinture en rendu logiciel, face à l'Ultra en ligne avant ce chantier : piste 1 789 → 1 457 ms, forêt 7 599 → 4 323 ms (une partie du gain de la piste vient du fil Moyenne et Légère). **Jamais mesuré sur une vraie carte.**
+- 0 défaut : `arbres`, `feuillage`, `ultra`, `souple`, `masquage`, `menu`, `etats`, `melange`, `arbres_absents`, `vol_qualite`. Reste : forêt trop clairsemée à côté de ses photos (vrais arbres à ajouter, donc parcours et médailles : à décider avec lui).
+
 ## 2026-12-31 · Ultra : sapins, neige brassée, ombres (branche à part, pas encore sur `main`)
 
 - **Sapins** plus grands dans toutes les qualités (médiane 19 → 24 m), modèles d'Ultra refaits à quatre distances, neige qui suit les aiguilles, mélèzes givrés. **Neige brassée** en mottes (`paquets.png`). **Gerbe** bleutée à l'ombre.

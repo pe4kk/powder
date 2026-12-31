@@ -462,7 +462,8 @@ void fragment() {
 		vec3 nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
 		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE * finesse) / max(abs(dot(n0, v)), 0.12); vec2 rf = cr_relief(p.xz, px, piste, v_ondes, creux); porte = 0.0;
 		if (ultra > 0.5 && in_core) {      // brassée là où des gens sont passés, plus lisse que d'ordinaire là où personne n'est allé
-			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); br = max(br, us); rf *= mix(1.0, mix(0.55, 0.8, br), 1.0 - piste); creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += pq_brasse(p.xz, dFdx(p.xz) * 0.62, dFdy(p.xz) * 0.62, px, br, g_sun, creux, porte);
+			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); br = max(br, max(us, 0.62 * v_couvert * (1.0 - piste) * smoothstep(-0.05, 0.35, cr_g(p.xz / 2.3 + 40.0).x)));      // sous les arbres : ce qui est tombé des branches
+			rf *= mix(1.0, mix(0.55, 0.8, br), 1.0 - piste); creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += pq_brasse(p.xz, dFdx(p.xz) * 0.62, dFdy(p.xz) * 0.62, px, br, g_sun, creux, porte);
 		}
 		vec2 pe = cr_rase(rf, dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
 		if (mog > 0.05 && dist < 150.0) {      // bosses : neige brassée par les skis qui dérapent, surtout dans les creux et sur les dos raclés
