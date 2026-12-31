@@ -8,7 +8,7 @@ const DT := 1.0 / 120.0
 func _inp(o := {}) -> Dictionary: return {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}.merged(o, true)
 func va(e: float, tuck: float, vir: float, v0: float) -> Array:
 	s.place(0.0, 0.0, 0.0); var f := Vector3(0, -sin(deg_to_rad(hf.tilt)), cos(deg_to_rad(hf.tilt))); s.vel = f * v0; var o := []; var ks := []
-	if e > 0.0: s.elans = [[e * 0.4, 20.0], [e * 0.6, 20.0]]
+	if e > 0.0: s.elans = [[e * 0.4, 20.0], [e * 0.6, 20.0]]; s._elan_v = maxf(0.10, e / Skier.ELAN_VIENT)      # comme _bonus
 	for i in range(1, 120 * 16):
 		var st := signf(sin(i * DT * PI / 1.6)) * vir; s.step(DT, _inp({"tuck": tuck, "steer": st})); s.events.clear()
 		if i % 120 == 0 and i / 120 in [1, 2, 4, 8, 15]: o.append(s.vel.length() * 3.6); ks.append(s.elan_k)

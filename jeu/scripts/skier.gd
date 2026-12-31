@@ -990,6 +990,8 @@ const ELAN_PLEIN := 0.30              # la jauge est pleine ; l'élan, lui, n'a 
 var elans := []                       # [part de vitesse, secondes restantes] : chaque figure a son propre compte à rebours
 const FORCE := 1.25                   # force de l'élan sur la vitesse seule (il ne se sentait pas assez, 2026-12-29) ; les jambes gardent l'ancienne, la hauteur des sauts ne change pas. Contrôle : tests/sauts_payants.gd
 var elan_k := 1.0                     # ce qui s'applique : monte et redescend en douceur
+const ELAN_VIENT := 2.0               # secondes pour que tout l'élan soit là, même un gros (choisi le 2026-12-31 ; avant, 10 points par seconde : + 75 % en huit secondes)
+var _elan_v := 0.10                   # part gagnée par seconde, fixée à chaque figure
 var _faites := []                     # figures récentes : [clef, instant]
 func elan_total() -> float:
 	var o := 0.0
@@ -1004,18 +1006,21 @@ func _bonus(j: Dictionary) -> void:
 	if k.pts <= 0 or (j.d < 3.0 and j.t < 1.2): return                         # sautiller sur place n'est pas une figure
 	var clef := "%d %d %s %s %s %s %s" % [k.deg, k.flips, k.back, k.switch, k.genre, k.rewind, k.late]; _faites = _faites.filter(func(q): return t - q[1] < 60.0); var n := _faites.filter(func(q): return q[0] == clef).size(); _faites.append([clef, t])
 	j.elan = part(k.pts, j.net) * clampf(maxf(j.d / 10.0, j.t / 1.2), 0.3, 1.0) / (1.0 + n)      # petit saut : moins ; la même refaite dans la minute : deux, puis trois fois moins
-	elans.append([j.elan, ELAN_T]); j["chaine"] = elans.size(); j["plein"] = elan_total() >= ELAN_PLEIN
+	elans.append([j.elan, ELAN_T]); _elan_v = maxf(0.10, (1.0 + elan_total() - elan_k) / ELAN_VIENT); j["chaine"] = elans.size(); j["plein"] = elan_total() >= ELAN_PLEIN
 
 func _elan_step(dt: float) -> void:
 	if elans.is_empty() and elan_k == 1.0: return
 	for e in elans: e[1] -= dt
 	elans = elans.filter(func(e): return e[1] > 0.0); var k0 := elan_k; var but := 1.0 + elan_total()
-	elan_k = move_toward(elan_k, but, dt * (0.10 if but > elan_k else 0.03)); vel *= elan_k / k0
+	elan_k = move_toward(elan_k, but, dt * (_elan_v if but > elan_k else 0.03)); vel *= elan_k / k0
 
 const RESTE := [0.42, 0.62]           # vitesse de salto gardée en passant debout, à partir du deuxième : saltos seuls, puis avec au moins une vrille complète (un cork est plus dur à arrêter)
 func _elan_reste() -> float: return lerpf(RESTE[0], RESTE[1], smoothstep(PI, 1.8 * PI, absf(spin)))
 const CORK := 0.15                    # salto et vrille ensemble : part de vitesse perdue
 const GRABS := ["Safety", "Mute", "Tail", "Truck Driver", "Japan", "Nose", "Blunt", "Octograb"]      # les quatre premiers avec Espace, les autres avec V
+const FOIS := ["", "", "Double ", "Triple ", "Quad ", "Quintuple ", "Sextuple ", "Septuple ", "Octuple ", "Nonuple ", "Décuple "]
+## le début du nom selon le nombre de saltos ; sans limite : au-delà de dix, « 11x Cork 3960 »
+static func fois(n: int) -> String: return FOIS[n] if n < FOIS.size() else "%dx " % n
 ## nom et points de la figure qui vient de se poser. Salto et vrille ensemble : « Cork » en arrière, « Misty » en avant, « Rodeo » si le salto arrière part avant la vrille.
 ## « Rewind » : un sens, puis l'autre (les deux comptent) ; « Late » : rien pendant la première moitié du saut, puis tout.
 func trick() -> Dictionary:
@@ -1025,7 +1030,7 @@ func trick() -> Dictionary:
 	if rewind: deg = (roundi(aller / PI) + roundi(retour / PI)) * 180
 	if fl > 0:
 		if deg >= 360: genre = "Misty" if _flips > 0.0 else "Rodeo" if _salto_dabord else "Cork"
-		name = ["", "", "Double ", "Triple ", "Quad ", "Quintuple "][mini(fl, 5)] + ("%s %d" % [genre, deg] if genre != "" else "Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
+		name = fois(fl) + ("%s %d" % [genre, deg] if genre != "" else "Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
 	elif _travers:                                           # sorti d'un rail skis en travers : les quarts de tour comptent, à partir de 270
 		deg = 180 * int(absf(spin) / PI) + 90; name = "%d out" % deg if deg >= 270 else ""; deg = deg if deg >= 270 else 0
 	elif deg > 0: name = str(deg)

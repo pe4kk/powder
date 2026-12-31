@@ -29,11 +29,11 @@ void sky() {
 	// ce qu'on voit seulement (la lumière du décor n'en dépend pas) : un voile clair au ras de l'horizon, un bleu plus profond en montant
 	float bas = exp(-h * 15.0); c = mix(c, low, bas * mix(0.45, 0.12, pur)) * mix(vec3(1.0), vec3(0.80, 0.87, 0.94), smoothstep(0.10, 0.70, h));
 	if (g_beau > 0.5) c += g_glow * (pow(s, 24.0) * 0.14 + pow(s, 220.0) * 0.45 + pow(s, 1800.0) * 1.9);      // Haute : soleil plus petit, qui se fond dans son éclat
-	else c += g_glow * (pow(s, 40.0) * 0.35 + pow(s, 400.0) * 0.8);
+	else c += g_glow * (pow(s, 40.0) * 0.30 + pow(s, 400.0) * 0.45);
 	if (nuit > 0.0) {      // pleine lune : un disque pâle et ses taches, un halo fin ; les étoiles s'éteignent autour d'elle et près de l'horizon
 		c += etoiles(d) * nuit * smoothstep(0.02, 0.30, h) * (1.0 - smoothstep(0.90, 0.997, s) * 0.9); vec3 u = normalize(cross(vec3(0.0, 1.0, 0.0), g_sun)), v = cross(g_sun, u); vec2 l = vec2(dot(d, u), dot(d, v)) / 0.0115;
 		float b = smoothstep(0.25, 0.75, air_noise(l * 1.7 + 4.0) * 0.65 + air_noise(l * 4.1) * 0.35); c = mix(c, vec3(1.9, 2.0, 2.15) * (0.62 + 0.38 * b), smoothstep(1.0, 0.90, length(l)) * step(0.0, dot(d, g_sun))); } else
-	c = g_beau > 0.5 ? mix(c, vec3(5.0, 4.9, 4.6) * g_glow, smoothstep(0.99962, 0.99992, s)) : mix(c, vec3(6.0, 5.4, 4.4) * g_glow, smoothstep(0.99955, 0.9997, s));
+	c = g_beau > 0.5 ? mix(c, vec3(5.0, 4.9, 4.6) * g_glow, smoothstep(0.99962, 0.99992, s)) : mix(c, mix(g_glow, vec3(1.0), 0.75) * 2.0, pow(s, 2600.0));      // rendu simplifié : rien ne dépasse 2, un disque franc y devenait une pastille grise et plate ; l'éclat monte donc sans bord jusqu'à ce plafond
 	if (h > 0.0 && h < 0.79) {      // lod 0 : sinon une ligne se voit au raccord du tour
 		vec2 q = vec2(atan(d.x, d.z) / TAU + derive + tour, 1.0 - h / 0.80);
 		vec3 dore = mix(clair, g_glow * 2.6, s * s * s * 0.6);      // vers le soleil, les voiles s'allument
