@@ -130,7 +130,7 @@ func _layout(m: float) -> Dictionary:
 	if _near.is_empty(): _grid()
 	_occ = {}; _m = m; _out = []; var arrows := []; var r := icon(m)
 	if m >= MIDDLE:
-		for e in SECTORS: _flat(e[0], e[1], 34, Color(1.0, 0.95, 0.82), "secteur", [Vector2(0, 0)], true)
+		for e in SECTORS: _flat(Langue.dit(e[0]), e[1], 34, Color(1.0, 0.95, 0.82), "secteur", [Vector2(0, 0)], true)
 	for q in marks: _block(q, 13.0 * r)
 	for d in dots: _block(d[0], 12.0 * r)
 	for l in places: if _known.has(l.n) or l.k != "secret": _block(Vector2(l.x, l.z), 11.0 * r)
@@ -160,7 +160,7 @@ func _layout(m: float) -> Dictionary:
 			for c in cables: if c.n == nm and c.b.distance_to(d[0]) < 60.0: nm = c.short
 			_flat(nm, d[0], 21, COL.remontee, "sommet", _around(nm, 21, 25.0))
 		for l in places:
-			if _known.has(l.n) and (m < CLOSE or l.k != "trouvaille"): _flat(l.n, Vector2(l.x, l.z), 20, Color(0.45, 0.24, 0.0), "trouvé", _around(l.n, 20, 22.0))
+			if _known.has(l.n) and (m < CLOSE or l.k != "trouvaille"): _flat(Langue.dit(l.n), Vector2(l.x, l.z), 20, Color(0.45, 0.24, 0.0), "trouvé", _around(Langue.dit(l.n), 20, 22.0))
 	if m < CLOSE:
 		for c in cables: _cable(c)
 		for t in towns: if not _known.has(t[1]): _flat(t[1], t[0], 19, COL.lieu, "lieu-dit", [Vector2(0, 7)] + _around(t[1], 19, 8.0))

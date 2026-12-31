@@ -1791,7 +1791,7 @@ func _brancher_reseau() -> void:
 	reseau.regle = func(h: float): station.regler(h)
 	reseau.gare = station; station.cache = func() -> bool: return menu.visible and menu.page != "home" or map_view.visible or _fade.color.a > 0.9
 	rejeu = Rejeu.new(); rejeu.m = self; add_child(rejeu); essai = Essayage.new(); essai.m = self; add_child(essai)
-	spect = Spectateur.new(); spect.m = self; add_child(spect); spect.nom = _label(40, Color.WHITE, police); spect.nom.visible = false; ui.add_child(spect.nom)
+	spect = Spectateur.new(); spect.m = self; add_child(spect); spect.nom = _label(40, Color.WHITE, police); spect.nom.visible = false; spect.nom.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; ui.add_child(spect.nom)
 	reseau.annonce.connect(_nouvelle)
 	reseau.change.connect(func(): if menu.visible and menu.page == "amis" and not menu.ecrit(): menu.open("amis"))
 
@@ -1891,7 +1891,7 @@ static func _pour_cent(x: float) -> String: return ("+ %.1f %%" % (x * 100.0)).r
 ## n = à quel point elle se fête (Figures.niveau) : plus grande, plus chaude, plus longtemps, et un accord de plus en plus plein
 func _figure(t: String, n := 0, sous := "") -> void:
 	var c: Color = Figures.TEINTES[n]; hud_fig.text = t; hud_sous.text = sous; _fig_n = n; _fig_age = 0.0; _fig_t = [2.0, 2.4, 2.8, 3.3, 4.2, 5.6][n]
-	var taille: int = [54, 58, 66, 76, 88, 104][n]; var w := police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x; taille = mini(taille, int(taille * 1200.0 / w)); w = minf(w, 1200.0)
+	var taille: int = [54, 58, 66, 76, 88, 104][n]; var w := police.get_string_size(Langue.dit(t), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x; taille = mini(taille, int(taille * 1200.0 / w)); w = minf(w, 1200.0)
 	hud_fig.add_theme_font_size_override("font_size", taille); hud_fig.add_theme_color_override("font_color", c); hud_fig.add_theme_color_override("font_outline_color", Color(0.08, 0.12, 0.27, 0.16 + 0.05 * n)); hud_fig.reset_size()
 	var m: ShaderMaterial = hud_fig.material; m.set_shader_parameter("fin", Figures.TEINTES[2] if n == 4 else c); m.set_shader_parameter("large", w); m.set_shader_parameter("aurore", 1.0 if n == 5 else 0.0)
 ## fêtée : le nom, ce qu'elle rapporte, et son accord ; un nouveau rang, plus rare, garde le sien

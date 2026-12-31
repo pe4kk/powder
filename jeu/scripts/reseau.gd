@@ -350,7 +350,7 @@ func se_presenter(n: String, f: Array) -> void:
 # ---------------------------------------------------------------- les autres skieurs
 func _nouveau(id: int, f: PackedByteArray) -> Ami:
 	var a := Ami.new(); a.id = id; a.corps = SkierBody.new(); add_child(a.corps); a.corps.position = Vector3(0, -4000, 0); amis[id] = a; _siege = [-1]      # le nouveau venu doit savoir où l'on est assis
-	a.badge = Label3D.new(); a.badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED; a.badge.fixed_size = true; a.badge.pixel_size = 0.0011; a.badge.font_size = 34; a.badge.outline_size = 8; a.badge.modulate = Color(1, 1, 1, 0.92); a.badge.outline_modulate = Color(0.04, 0.08, 0.14, 0.75)
+	a.badge = Label3D.new(); a.badge.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; a.badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED; a.badge.fixed_size = true; a.badge.pixel_size = 0.0011; a.badge.font_size = 34; a.badge.outline_size = 8; a.badge.modulate = Color(1, 1, 1, 0.92); a.badge.outline_modulate = Color(0.04, 0.08, 0.14, 0.75)
 	if police != null: a.badge.font = police
 	a.badge.visible = false; add_child(a.badge); _habiller(a, f); change.emit(); return a
 
