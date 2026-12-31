@@ -91,11 +91,18 @@ const TIENS := "user://facon.json"
 func natif(on: bool, env: Environment) -> void:
 	_env = env; _libre = on and level == 0 and petite != null and _oeil != null; _essai = -1; couts = []
 	if _libre and FileAccess.file_exists(TIENS): var d = JSON.parse_string(FileAccess.get_file_as_string(TIENS)); if d is Dictionary and d.get("clef") == _clef() and d.get("couts") is Array and d.couts.size() == 3: couts = d.couts; _vue = true      # déjà mesuré sur ce PC : pas d'essai à chaque lancement
-	_peins(CONTOURS if vaut() else AGRANDIE)
+	_peins(_debut())
 var sol := 0                 # niveau de « Neige détaillée » : il change le prix de l'image, donc ce qui a été mesuré
 func _clef() -> String: return "%s %s %d" % [RenderingServer.get_video_adapter_name(), get_window().size, 1 + mini(sol, 1)]
 ## les contours natifs valent-ils leur prix ici ? Bien moins chers que le natif, et pas beaucoup plus que l'image agrandie
 func vaut() -> bool: return couts.size() == 3 and couts[CONTOURS] < couts[NATIVE] * 0.85 and couts[CONTOURS] < couts[AGRANDIE] * 1.6
+
+## Puce où les pixels ne coûtent presque rien (Aspire, mesuré le 2026-12-31 : native 10,2 ms, agrandie 6,5, pour cinq fois moins de pixels) : baisser la netteté n'y fait pas gagner grand-chose.
+## La montagne y est native tant qu'elle tient GOAL images/s, au lieu de viser 60 avec une image floue.
+const DOUCE := 1.75
+const NET := 48.0                      # images/s prévues qui suffisent pour y revenir au natif
+func legers() -> bool: return couts.size() == 3 and couts[NATIVE] < couts[AGRANDIE] * DOUCE
+func _debut() -> int: return NATIVE if legers() and _pres[NATIVE] <= 0.0 else CONTOURS if vaut() else AGRANDIE
 
 func _peins(f: int) -> void:
 	facon = f; if petite == null: return
@@ -117,7 +124,7 @@ func _essaie() -> void:
 	_essai = -1; couts = _notes.map(func(l): l.sort(); return l[l.size() / 2])
 	if couts.min() <= 0.0: couts = []; _libre = false      # carte qui ne donne pas ses temps : on reste à l'image agrandie
 	else: var o := FileAccess.open(TIENS, FileAccess.WRITE); if o != null: o.store_string(JSON.stringify({"clef": _clef(), "couts": couts}))
-	_vue = true; _peins(CONTOURS if vaut() else AGRANDIE)
+	_vue = true; _peins(_debut())
 var _vue := false                      # essai fait depuis le lancement
 
 ## durée de la montagne si elle était peinte autrement, d'après celle d'à présent
@@ -246,7 +253,7 @@ func _process(dt: float) -> void:
 	if get_window().size != _size: _fit(); if _libre and _vue: _vue = false; couts = []; _peins(AGRANDIE)      # autre taille d'écran, autre prix
 	if contours != null and contours.prete and _rect.texture != contours.image: _rect.texture = contours.image
 	if _libre and not _vue and dt < 0.25 and not _coupe and essaie.is_valid() and essaie.call(): _essaie(); return
-	if _essai >= 0: _essai = -1; _peins(CONTOURS if vaut() else AGRANDIE)      # menu refermé avant la fin : on recommencera au prochain
+	if _essai >= 0: _essai = -1; _peins(_debut())      # menu refermé avant la fin : on recommencera au prochain
 	if dt > 0.25 or (hold.is_valid() and hold.call()): _t = 0.0; _n = 0; _g = 0.0; return
 	for s in _shut: _shut[s] -= dt
 	_sourd -= dt
@@ -266,20 +273,20 @@ func _process(dt: float) -> void:
 		if (gpu <= 0.0 or gpu > ms * 0.55) and _step > _bas(): _shut[_step] = 60.0 if _step > -_plancher() else 300.0; _move(_step - 1)
 	elif ms > 1000.0 / vif:
 		_good = 0.0
-		if _sourd <= 0.0 and _step > DOUX and (gpu <= 0.0 or gpu > ms * 0.55): _shut[_step] = 60.0; _avant = ms; _move(_step - 1)
+		if _sourd <= 0.0 and _step > DOUX and not legers() and (gpu <= 0.0 or gpu > ms * 0.55): _shut[_step] = 60.0; _avant = ms; _move(_step - 1)
 	else:
 		_good += 1.2
-		if _good > 6.0 and (secours > 0 or k / 0.92 < HIGH[level] + 0.001) and _shut.get(_step + 1, 0.0) <= 0.0 and (gpu < ms * 0.7 if gpu > 0.0 else k < 0.99): _good = 0.0; _move(_step + 1)
+		if _good > 6.0 and (secours > 0 or k / 0.92 < HIGH[level] + 0.001) and _shut.get(_step + 1, 0.0) <= 0.0 and (gpu < maxf(ms, 1000.0 / top) * 0.7 if gpu > 0.0 else k < 0.99): _good = 0.0; _move(_step + 1)
 
 ## la plus belle façon qui tient : le natif s'il reste de la marge, sinon les contours natifs, sinon l'image agrandie. Rend vrai si elle vient de changer
 func _choisit(ms: float, gpu: float, g3: float, vif: float) -> bool:
 	if not _libre or couts.size() < 3 or g3 <= 0.0: return false
 	if facon == NATIVE:      # il ne tient plus : tout de suite moins cher
-		if ms > 1000.0 / (vif * 0.9) and gpu > ms * 0.55: _rates += 1; _pres[NATIVE] = minf(60.0 * _rates * _rates, 900.0); _change(CONTOURS if vaut() and _pres[CONTOURS] <= 0.0 else AGRANDIE); return true
+		if ms > 1000.0 / (minf(GOAL, vif * 0.9) if legers() else vif * 0.9) and gpu > ms * 0.55: _rates += 1; _pres[NATIVE] = minf(60.0 * _rates * _rates, 900.0); _change(CONTOURS if vaut() and _pres[CONTOURS] <= 0.0 else AGRANDIE); return true
 		return false
 	var large := 1000.0 / vif * AISE; var ailleurs := gpu - g3
-	_aise = _aise + 1 if _pres[NATIVE] <= 0.0 and secours == 0 and ailleurs + prevu(NATIVE, g3) < large else 0
-	if _aise >= 4: _change(NATIVE); return true
+	_aise = _aise + 1 if _pres[NATIVE] <= 0.0 and secours == 0 and ailleurs + prevu(NATIVE, g3) < (maxf(large, 1000.0 / NET) if legers() else large) else 0
+	if _aise >= (2 if legers() else 4): _change(NATIVE); return true
 	if facon == CONTOURS and _step <= DOUX and ms > 1000.0 / GOAL and gpu > ms * 0.55: _pres[CONTOURS] = 300.0; _change(AGRANDIE); return true      # même un peu moins nets, ils coûtent trop ici
 	if facon == AGRANDIE and vaut() and _pres[CONTOURS] <= 0.0 and _step >= 0 and ailleurs + prevu(CONTOURS, g3) < large: _change(CONTOURS); return true
 	return false
