@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.5.0 : nouvel Ultra, avec les rochers en couches
+
+- Réunit les entrées ci-dessous (trois essais d'Ultra, roche en couches, cailloux, herbe givrée), acceptées par l'utilisateur ; « continue à travailler dessus ».
+- **Toutes les qualités** : sapins jusqu'à un quart plus hauts. Prix en forêt, rendu logiciel, face à la 0.4.1 : rien de net en Très légère, environ 10 % en Légère (une seule mesure). À surveiller sur l'Aspire.
+- Contrôles à 0 défaut après réunion : `ultra`, `vol_qualite`, `feuillage`.
+
 ## 2026-12-31 · Ultra, troisième essai : détail de près, damage net, ciel bleu (installé avec son accord)
 
 - Son avis sur le deuxième : une piste bien damée est plus agréable, ciel bleu, encore plus de détail. Fait : rayures plus nettes, neige remuée hors-piste seulement, un petit nuage au plus, ciel profond ; aiguilles une par une (`make_aiguilles.py`), écorce visible, neige bosselée sur les troncs, grain de la neige (`make_grain.py`). Images envoyées ; sapins de près : « c'est mieux ». Accepté : « vas-y met l'ultra ».
@@ -51,7 +57,7 @@ Le détail est dans git (`git log`).
 
 - **Virages** (« vas-y, mets les virages, on les retravaillera plus tard ») : d'après sa vidéo, jambes bien penchées, buste presque droit, redressement entre deux virages, mains devant ; bâtons calculés pour raser la neige sans entrer dans la chaussure. Affichage seulement.
 - **« Il vient de neiger »**, choix de plus dans les lumières : ciel couvert, flocons, nuages accrochés aux pentes, neige fraîche sur les pistes, arbres chargés dans toutes les qualités, neige qui tombe des branches frôlées. Glisse et chronos identiques.
-- Coût (rendu logiciel) : rien de mesurable en Très légère, 1 à 2 % en Ultra ; pas mesuré en Haute. Contrôles à 0 défaut : `jour`, `vol_qualite`, `menu`, `etats`, `melange`, `ultra`, `batons`.
+- Coût (rendu logiciel) : rien de mesurable en Très légère, 1 à 2 % en Haute ; pas mesuré en Ultra. Contrôles à 0 défaut : `jour`, `vol_qualite`, `menu`, `etats`, `melange`, `ultra`, `batons`.
 - Reste : virages très rapides, le haut d'un bâton frôle le menton un instant, et le coude a un peu plus d'à-coups qu'avant (22 % contre 19). **Rien vu sur une vraie carte graphique.**
 
 ## 2026-12-31 · 0.3.1 · Résolution Automatique : bien plus nette sur l'Aspire
