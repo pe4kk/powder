@@ -28,6 +28,7 @@ void vertex() {
 	VERTEX = q0.xyz * vec3(wide, 1.0, wide) * grow; NORMAL = q1.xyz;
 	int c = int(q0.w + 0.5); COLOR = vec4(float(c & 255), float((c >> 8) & 255), float((c >> 16) & 255), 255.0) / 255.0;
 	if (!IN_SHADOW_PASS && add < 0.5 && VERTEX_ID > 8 && fract(float(VERTEX_ID / 3) * 0.6180 + dot(o.xz, vec2(0.731, 0.417))) < blanc[sp] * (1.0 - smoothstep(r_tile + 70.0, r_tile + 260.0, d))) COLOR.rgb = vec3(0.76, 0.80, 0.865);
+	if (g_cloud_low.a < 0.0 && VERTEX_ID > 8 && fract(float(VERTEX_ID / 3) * 0.7549 + dot(o.xz, vec2(0.317, 0.531))) < 0.36 * air_frais() && COLOR.g > COLOR.r) COLOR.rgb = vec3(0.76, 0.80, 0.865);      // il vient de neiger
 	float v = r - add * 2.0; v_tint = vec3(v, v * abs(INSTANCE_CUSTOM.a), v * 0.98);
 	if (VERTEX.y < 0.075) { vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y)); }      // seul le pied suit la pente
 	if (!IN_SHADOW_PASS) {
