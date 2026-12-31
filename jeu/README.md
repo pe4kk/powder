@@ -86,9 +86,9 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 
 ## Figures, points et rangs
 
-Menu → Carnet → **Figures** : 111 figures à réussir, en huit familles (rotations, saltos, corks, grabs, en arrière, rails et box, Misty et Rodeo, Rewind et Late) et cinq difficultés, avec ton meilleur score et
-le nombre de fois. Du 180 au **2880**, jusqu'aux quadruples corks. Une nouvelle s'annonce d'une ligne en haut de l'écran.
-**Misty** : salto avant et vrille ensemble. **Rodeo** : salto arrière d'abord, la vrille lancée la tête en bas (sinon, c'est un Cork). **Rewind** : tourner d'un côté, puis de l'autre. **Late** : ne rien faire pendant la première moitié du saut. **V** : quatre autres grabs (Japan, Nose, Blunt, Octograb). Preuve que chacune est possible : `figures_dures`, `figures_neuves` et `figures_rails` (`tests/`).
+Menu → Carnet → **Figures** : 115 figures à réussir, en huit familles (rotations, saltos, corks, grabs, en arrière, rails et box, Misty et Rodeo, Rewind et Late) et cinq difficultés, avec ton meilleur score et
+le nombre de fois. Du 180 au **2880**, jusqu'à l'**Octuple Cork**, et sans fin : passé le dernier, le carnet ouvre toujours le suivant (Nonuple Cork, 3060, Sextuple backflip… ; `SUITES` et `liste()` dans `figures.gd`, noms par `Skier.fois`). Contrôle : `sans_fin`. Une nouvelle s'annonce d'une ligne en haut de l'écran.
+**Misty** : salto avant et vrille ensemble. **Rodeo** : salto arrière d'abord, la vrille lancée la tête en bas (sinon, c'est un Cork). **Rewind** : tourner d'un côté, puis de l'autre. **Late** : ne rien faire pendant la première moitié du saut. **V** : quatre autres grabs (Japan, Nose, Blunt, Octograb). Preuve que chacune est possible : `figures_dures`, `figures_neuves`, `figures_rails` et `figures_geantes` (`tests/`). Posés par le robot : cinq et six saltos sans élan, sept à partir de + 90 %, huit de + 120 %, neuf de + 190 %.
 
 - **De la vitesse en plus** : chaque figure posée fait aller un peu plus vite pendant 20 s, partout, course ou non : 360 → 1,4 %, Backflip → 2 %, 720 → 2,7 %, Double Cork 720 → 5,8 %, Triple Cork 1080 → 8,6 % (`Skier.part`),
   multiplié par 1 (posé de justesse) à 1,5 (parfaitement dans l'axe). Un petit saut donne moins, la même figure refaite dans la minute deux puis trois fois moins. Les bonus s'ajoutent sans limite, et chacun garde son propre compte à rebours ; plus de vitesse donne plus de hauteur sur un tremplin, et l'impulsion des jambes monte des deux tiers (+ 30 % d'élan, + 20 % d'impulsion) ; une chute efface tout. Le nom de la figure
@@ -104,7 +104,7 @@ le nombre de fois. Du 180 au **2880**, jusqu'aux quadruples corks. Une nouvelle 
 
 Une figure n'entre dans la liste (`LIST`, dans `scripts/figures.gd`) que si un robot l'a posée : `DUREE=1500 tests/banc.sh figures_dures i/6` (`--extremes` : seulement les plus dures, environ 10 min ; `--clefs=2160,qcork1800` pour n'afficher que celles-là).
 
-Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** ; certains rangs débloquent un masque
+Les points (figures, rails, sapins frôlés, étoiles) sont gardés d'une partie à l'autre et font monter de rang, de **Débutant** à **Légende des Arcs** (2,5 millions), puis dix rangs de plus jusqu'à **Mythe des neiges** (100 millions) ; certains rangs débloquent un masque
 (`RANKS`, dans `scripts/figures.gd`). Répéter la même figure, ou sauter sur place, rapporte de moins en moins. Contrôle : `tests/banc.sh collection`.
 
 ## Plan

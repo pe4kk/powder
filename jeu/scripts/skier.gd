@@ -1018,6 +1018,9 @@ const RESTE := [0.42, 0.62]           # vitesse de salto gardée en passant debo
 func _elan_reste() -> float: return lerpf(RESTE[0], RESTE[1], smoothstep(PI, 1.8 * PI, absf(spin)))
 const CORK := 0.15                    # salto et vrille ensemble : part de vitesse perdue
 const GRABS := ["Safety", "Mute", "Tail", "Truck Driver", "Japan", "Nose", "Blunt", "Octograb"]      # les quatre premiers avec Espace, les autres avec V
+const FOIS := ["", "", "Double ", "Triple ", "Quad ", "Quintuple ", "Sextuple ", "Septuple ", "Octuple ", "Nonuple ", "Décuple "]
+## le début du nom selon le nombre de saltos ; sans limite : au-delà de dix, « 11x Cork 3960 »
+static func fois(n: int) -> String: return FOIS[n] if n < FOIS.size() else "%dx " % n
 ## nom et points de la figure qui vient de se poser. Salto et vrille ensemble : « Cork » en arrière, « Misty » en avant, « Rodeo » si le salto arrière part avant la vrille.
 ## « Rewind » : un sens, puis l'autre (les deux comptent) ; « Late » : rien pendant la première moitié du saut, puis tout.
 func trick() -> Dictionary:
@@ -1027,7 +1030,7 @@ func trick() -> Dictionary:
 	if rewind: deg = (roundi(aller / PI) + roundi(retour / PI)) * 180
 	if fl > 0:
 		if deg >= 360: genre = "Misty" if _flips > 0.0 else "Rodeo" if _salto_dabord else "Cork"
-		name = ["", "", "Double ", "Triple ", "Quad ", "Quintuple "][mini(fl, 5)] + ("%s %d" % [genre, deg] if genre != "" else "Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
+		name = fois(fl) + ("%s %d" % [genre, deg] if genre != "" else "Frontflip" if _flips > 0.0 else "Backflip"); pts += 600 * fl + 400 * (fl - 1)
 	elif _travers:                                           # sorti d'un rail skis en travers : les quarts de tour comptent, à partir de 270
 		deg = 180 * int(absf(spin) / PI) + 90; name = "%d out" % deg if deg >= 270 else ""; deg = deg if deg >= 270 else 0
 	elif deg > 0: name = str(deg)

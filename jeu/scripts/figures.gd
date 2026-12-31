@@ -9,8 +9,10 @@ const FAMILIES := ["Rotations", "Saltos", "Corks", "Grabs", "En arrière", "Rail
 const EXPLOIT_FAMILIES := ["Grands sauts", "Montagne", "Snowpark", "Toits", "Remontées", "Enchaînements"]
 # rang, points à réunir, ce qu'il débloque (Monde.WEAR, à la même place). Rythme mesuré : un snowpark sans faute rapporte 8 000 à 10 000 points, une balade avec quelques figures 500 à 1 000 par minute
 const RANKS := [["Débutant", 0, ""], ["Flocon", 2000, "tenue « Ardoise »"], ["Étoile de bronze", 12000, ""], ["Étoile d'argent", 40000, "tenue « Bordeaux »"], ["Étoile d'or", 100000, ""],
-	["Chamois", 220000, "tenue « Chamois »"], ["Freerider", 450000, "tenue « Crépuscule »"], ["Pisteur", 850000, "tenue « Pisteur »"], ["Guide", 1500000, ""], ["Légende des Arcs", 2500000, "tenue « Légende »"]]
-# clef, famille, difficulté, nom, comment faire. Chaque figure en l'air a été posée par un robot : tests/figures_dures.gd
+	["Chamois", 220000, "tenue « Chamois »"], ["Freerider", 450000, "tenue « Crépuscule »"], ["Pisteur", 850000, "tenue « Pisteur »"], ["Guide", 1500000, ""], ["Légende des Arcs", 2500000, "tenue « Légende »"],
+	["Légende de Tarentaise", 4000000, ""], ["Légende de Savoie", 6500000, ""], ["Légende des Alpes", 10000000, ""], ["Aiguille Rouge", 15000000, ""], ["Mont Pourri", 22000000, ""], ["Grande Casse", 32000000, ""],
+	["Mont Blanc", 45000000, ""], ["Everest", 60000000, ""], ["Yéti", 80000000, ""], ["Mythe des neiges", 100000000, ""]]      # ajouter seulement à la fin : les tenues retiennent le numéro du rang
+# clef, famille, difficulté, nom, comment faire. Chaque figure en l'air a été posée par un robot : tests/figures_dures.gd (cinq saltos et plus : figures_geantes.gd)
 const LIST := [
 	["180", 0, 0, "180", "un demi-tour en l'air"], ["360", 0, 0, "360", "un tour complet"], ["360net", 0, 1, "360 posé net", "un tour, reçu bien dans l'axe"],
 	["540", 0, 1, "540", "un tour et demi"], ["720", 0, 1, "720", "deux tours : il faut de la hauteur"], ["900", 0, 2, "900", "deux tours et demi"], ["1080", 0, 2, "1080", "trois tours"],
@@ -22,6 +24,7 @@ const LIST := [
 	["cork", 2, 1, "Cork 360", "salto et rotation en même temps"], ["cork540", 2, 1, "Cork 540", "un salto et un tour et demi"], ["cork720", 2, 2, "Cork 720", "un salto et deux tours"], ["cork900", 2, 2, "Cork 900", "un salto et deux tours et demi"], ["cork1080", 2, 3, "Cork 1080", "un salto et trois tours"],
 	["dcork720", 2, 2, "Double Cork 720", "deux saltos et deux tours"], ["dcork900", 2, 3, "Double Cork 900", "deux saltos et deux tours et demi"], ["dcork1080", 2, 3, "Double Cork 1080", "deux saltos et trois tours"], ["dcork1260", 2, 3, "Double Cork 1260", "deux saltos et trois tours et demi"], ["dcork1440", 2, 4, "Double Cork 1440", "deux saltos et quatre tours"],
 	["tcork1080", 2, 4, "Triple Cork 1080", "trois saltos et trois tours"], ["tcork1440", 2, 4, "Triple Cork 1440", "trois saltos et quatre tours"], ["tcork1620", 2, 4, "Triple Cork 1620", "trois saltos et quatre tours et demi"], ["qcork1440", 2, 5, "Quad Cork 1440", "quatre saltos et quatre tours"], ["qcork1800", 2, 5, "Quad Cork 1800", "quatre saltos et cinq tours"],
+	["x5cork", 2, 5, "Quintuple Cork", "cinq saltos et au moins un tour"], ["x6cork", 2, 5, "Sextuple Cork", "six saltos et au moins un tour : la plus grande falaise du domaine"], ["x7cork", 2, 5, "Septuple Cork", "sept saltos et au moins un tour : arriver avec beaucoup d'élan"], ["x8cork", 2, 5, "Octuple Cork", "huit saltos et au moins un tour : élan énorme et immense falaise"],
 	["safety", 3, 0, "Safety", "Espace tenu en l'air"], ["mute", 3, 0, "Mute", "deuxième appui sur Espace, ou en tournant"], ["tail", 3, 1, "Tail", "troisième appui, ou deuxième en tournant"], ["truck", 3, 2, "Truck Driver", "quatrième appui dans le même saut"], ["japan", 3, 0, "Japan", "V tenu en l'air"], ["nose", 3, 1, "Nose", "deuxième appui sur V"], ["blunt", 3, 2, "Blunt", "troisième appui sur V"], ["octo", 3, 3, "Octograb", "quatrième appui sur V dans le même saut"],
 	["deuxgrabs", 3, 1, "Deux grabs", "deux grabs différents en un seul saut"], ["troisgrabs", 3, 2, "Trois grabs", "trois grabs différents en un seul saut"], ["cinqgrabs", 3, 4, "Cinq grabs", "cinq grabs différents en un seul saut : Espace et V"], ["360grab", 3, 1, "360 + grab", "attraper le ski pendant le tour"], ["saltograb", 3, 1, "Salto + grab", "attraper le ski la tête en bas"], ["720grab", 3, 2, "720 + grab", "deux tours et un grab"],
 	["1080deux", 3, 3, "1080 + deux grabs", "trois tours et deux grabs différents"], ["1440deux", 3, 4, "1440 + deux grabs", "quatre tours et deux grabs différents"], ["dcorkdeux", 3, 3, "Double Cork + deux grabs", "deux saltos, au moins deux tours, deux grabs"], ["tcorkgrab", 3, 4, "Triple Cork + grab", "trois saltos, au moins trois tours, un grab"],
@@ -58,7 +61,32 @@ func _init() -> void:
 		for k in f: if f[k] is Array and f[k].size() == 2: done[str(k)] = [int(GameMenu.nombre(f[k][0], 1.0)), int(GameMenu.nombre(f[k][1]))]      # tout est relu, même une clef inconnue ici
 	_timer = Timer.new(); _timer.one_shot = true; _timer.wait_time = 6.0; _timer.timeout.connect(flush); add_child(_timer)
 
-func count(fam := -1, list := LIST) -> Vector2i:      # (réussies, en tout) ; list : LIST ou EXPLOITS
+## les figures sans fin : au bout de chacune de ces suites, le carnet ouvre la suivante, toujours une de plus. suite -> [famille, dernier rang écrit dans LIST, sa clef] ; le rang compte les saltos, ou les demi-tours
+const SUITES := {"tour": [0, 16, "2880"], "front": [1, 4, "qfront"], "back": [1, 5, "cinqback"], "cork": [2, 8, "x8cork"]}
+static func _clef(s: String, n: int) -> String: return str(n * 180) if s == "tour" else "x%d%s" % [n, s]
+## la ligne du carnet d'une figure au-delà de LIST (« x9cork », « 3060 ») ; vide si la clef n'en est pas une
+static func au_dela(k: String) -> Array:
+	var n := k.to_int(); var s := "tour" if k.is_valid_int() else k.trim_prefix("x%d" % n)
+	if s == "tour": n /= 180
+	if not SUITES.has(s) or n <= SUITES[s][1] or k != _clef(s, n): return []
+	if s == "tour": return [k, 0, 5, k, "%d tours%s" % [n / 2, " et demi" if n % 2 == 1 else ""]]
+	return [k, SUITES[s][0], 5, Skier.fois(n) + {"cork": "Cork", "back": "backflip", "front": "frontflip"}[s], "%d saltos %s" % [n, {"cork": "et au moins un tour", "back": "arrière", "front": "avant"}[s]]]
+## LIST, plus ce qui a été réussi au-delà, plus la prochaine à tenter
+func liste() -> Array:
+	var o := LIST.duplicate()
+	for s in SUITES:
+		var haut: int = SUITES[s][1] if done.has(SUITES[s][2]) else 0; var faits := []
+		for k: String in done:
+			var n := k.to_int() / (180 if s == "tour" else 1)
+			if k == _clef(s, n) and not au_dela(k).is_empty(): faits.append(n)
+		faits.sort()
+		if not faits.is_empty(): haut = faits[-1]
+		if haut > 0: faits.append(haut + 1)
+		for n in faits: o.append(au_dela(_clef(s, n)))
+	return o
+
+func count(fam := -1, list := []) -> Vector2i:      # (réussies, en tout) ; list : EXPLOITS, ou rien pour les figures
+	if list.is_empty(): list = liste()
 	var o := Vector2i.ZERO
 	for e in list: if fam < 0 or e[1] == fam: o += Vector2i(1 if done.has(e[0]) else 0, 1)
 	return o
@@ -74,13 +102,15 @@ static func niveau(pts: int) -> int: return PALIERS.filter(func(p): return pts >
 static func niveau_nom(t: String) -> int:
 	var deg := 0; for mot in t.split(" "): if mot.is_valid_int(): deg = maxi(deg, int(mot))
 	var fl := 1 if ["flip", "Cork", "Misty", "Rodeo", "Salto"].any(func(x): return t.contains(x)) else 0
-	if fl > 0: for i in 4: if t.contains(["Double ", "Triple ", "Quad ", "Quintuple "][i]): fl = i + 2
+	if fl > 0:
+		for i in range(2, Skier.FOIS.size()): if t.contains(Skier.FOIS[i]): fl = i
+		for mot in t.split(" "): if mot.ends_with("x") and mot.trim_suffix("x").is_valid_int(): fl = int(mot)
 	var pts := float(maxi(0, 1000 * fl - 400) + deg + maxi(0, deg - 360) / 2 + maxi(0, deg - 900))
 	return niveau(roundi(pts * (1.1 if t.contains("Rodeo") else 1.0) * (1.35 if t.contains("Rewind") else 1.0) * (1.3 if t.contains("Late") else 1.0) * (1.2 if t.contains("Switch") else 1.0)))
 
 static func nom(k: String) -> String:
 	for e in LIST + EXPLOITS: if e[0] == k: return e[3]
-	return k
+	var a := au_dela(k); return a[3] if not a.is_empty() else k
 
 ## ce que débloque un rang ; rien pour une tenue tant qu'elles sont toutes libres
 static func prize(i: int) -> String: return "" if Monde.FREE_WEAR and String(RANKS[i][2]).begins_with("tenue") else RANKS[i][2]
@@ -108,19 +138,22 @@ func vitesse(v: float) -> PackedStringArray: return _add((["kl140"] if v >= 140.
 
 ## un saut vient de se poser ; pts = points gagnés, free = loin des pistes, kinds = figures différentes de la descente ; j.lieu : module du snowpark quitté. Rend les clefs des nouvelles
 func jump(j: Dictionary, pts: int, free: bool, kinds: int) -> PackedStringArray:
-	var k: Dictionary = j.get("trick", {}); var nm := str(k.get("name", "")); var deg := int(k.get("deg", 0)); var fl := mini(4, int(k.get("flips", 0))); var back: bool = k.get("back", nm.contains("Backflip")); var sw: bool = k.get("switch", false); var d := float(j.get("d", 0.0)); var t := float(j.get("t", 0.0))
+	var k: Dictionary = j.get("trick", {}); var nm := str(k.get("name", "")); var deg := int(k.get("deg", 0)); var saltos := int(k.get("flips", 0)); var fl := mini(4, saltos); var back: bool = k.get("back", nm.contains("Backflip")); var sw: bool = k.get("switch", false); var d := float(j.get("d", 0.0)); var t := float(j.get("t", 0.0))
 	var g: Array = k.get("grabs", Skier.GRABS.filter(func(x): return nm.contains(x))); var got := []; var out := deg % 180 == 90
 	var genre := str(k.get("genre", "")); var rew: bool = k.get("rewind", false); var late: bool = k.get("late", false); var simple := not rew and not late      # Rewind et Late ont leurs propres lignes
 	if out: got.append("out450" if deg >= 450 else "out270")
 	elif simple and fl == 0:
 		if deg == 180: got.append("180")
 		else: got += _palier("", deg)
+		if not au_dela(str(deg)).is_empty(): got.append(str(deg))
 		if deg == 360 and j.get("clean", false): got.append("360net")
 	elif simple and deg < 360:
 		got.append((["back", "dback", "tback", "qback"] if back else ["front", "dfront", "tfront", "qfront"])[fl - 1])
-		if int(k.get("flips", 0)) >= 5 and back: got.append("cinqback")
+		if saltos >= 5 and back: got.append("cinqback")
+		if saltos >= 5 and not au_dela(_clef("back" if back else "front", saltos)).is_empty(): got.append(_clef("back" if back else "front", saltos))
 		if fl == 1 and deg == 180: got.append("salto180")
 	elif simple: got += _palier(["", "d", "t", "q"][fl - 1] + {"Misty": "misty", "Rodeo": "rodeo"}.get(genre, "cork"), deg)
+	if simple and saltos >= 5 and deg >= 360 and genre in ["", "Cork"]: got.append(_clef("cork", saltos))
 	if rew: got += _palier("rewind", deg)
 	if rew and fl > 0: got.append("rewindsalto")
 	if late and fl == 0: got += _palier("late", deg)
@@ -175,7 +208,7 @@ func passage(pts: int) -> PackedStringArray: return _add((["parc3000"] if pts >=
 
 func _add(got: Array, pts: int) -> PackedStringArray:
 	var fresh := PackedStringArray()
-	for e in LIST + EXPLOITS:
+	for e in LIST + EXPLOITS + got.map(au_dela).filter(func(x): return not x.is_empty()):
 		if not e[0] in got: continue
 		if not done.has(e[0]): fresh.append(e[0]); done[e[0]] = [0, 0]
 		done[e[0]] = [done[e[0]][0] + 1, maxi(done[e[0]][1], pts)]

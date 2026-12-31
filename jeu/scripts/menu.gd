@@ -312,7 +312,7 @@ func _rank() -> void:
 var _sheet: Control
 var _fsel := 0
 var _defile := 0.0
-func _liste() -> Array: return Figures.EXPLOITS if _ex else Figures.LIST
+func _liste() -> Array: return Figures.EXPLOITS if _ex else figures.liste()
 func _feuille() -> void:
 	_fsel = 0; _defile = 0.0; _sheet = Control.new(); _sheet.set_anchors_preset(Control.PRESET_LEFT_WIDE); _sheet.offset_left = 612; _sheet.offset_right = 1276; _sheet.offset_top = 196; _sheet.offset_bottom = -118; _sheet.clip_contents = true; _sheet.focus_mode = Control.FOCUS_ALL; _sheet.draw.connect(_draw_figures); add_child(_sheet)
 	_sheet.focus_entered.connect(func(): var b: Button = boutons()[_fam]; b.add_theme_font_override("font", bold); b.add_theme_color_override("font_color", Color.WHITE))      # on voit toujours de quelle famille est la liste
