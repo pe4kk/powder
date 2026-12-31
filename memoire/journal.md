@@ -3,12 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2026-12-31 · Changer de qualité ne fige plus Powder ; Légère nette d'office sur l'Aspire
+## 2026-12-31 · 0.3.3 · Changer de qualité ne fige plus Powder ; Légère nette d'office sur l'Aspire
 
 - **« Powder ne répond pas »** (deux fois sur l'Aspire, en passant en Moyenne, 0.3.1) : reproduit. La carte prépare 80 à 160 programmes neufs dans la même image. `prepare.gd` cache la montagne et la remontre sorte par sorte, une image à la fois, avec « Préparation de l'image … % ». Rendu logiciel, sans cache : blocage le plus long 62 s avant (Légère), 5 à 9 s après ; la durée totale ne baisse pas. L'image finale est identique au pixel près. **Pas mesuré sur l'Aspire.** Le lancement du jeu n'est pas concerné.
 - **Aspire en 0.3.1**, Légère (3D à 57 %) : Cachette 62 images/s, poudreuse 54, forêt 66, forêt dense 73, station 78. Moyenne (3D à 50 %, palier 4 / 4) : 49, 38, 40, 47, 50. La correction de la 0.3.1 n'agissait pas : choisir « Légère » remet la résolution « Basse ».
 - Légère sur une puce intégrée : résolution « Automatique » d'office, la plus nette qui tienne 45 images/s (`Aisance._nettete`, de 60 à 100 % de l'écran). Très légère et les PC à carte graphique ne changent pas. Moyenne reste floue sur l'Aspire : elle est trop lourde pour lui.
 - Contrôles à 0 défaut : `fige` (nouveau), `souple` (cinq puces ajoutées), `menu`, `etats`, `vol_qualite`, `ultra`, `masquage`.
+
 ## 2026-12-31 · 0.3.2 : nouveaux virages, et « Il vient de neiger »
 
 - **Virages** (« vas-y, mets les virages, on les retravaillera plus tard ») : d'après sa vidéo, jambes bien penchées, buste presque droit, redressement entre deux virages, mains devant ; bâtons calculés pour raser la neige sans entrer dans la chaussure. Affichage seulement.
