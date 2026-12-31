@@ -26,7 +26,7 @@ func _init(r: Rocks) -> void:
 	_mat_h.shader = load("res://shaders/herbe.gdshader"); _mat_h.set_shader_parameter("sun_core", load("res://data/sun_core.png")); _mat_h.set_shader_parameter("core_h", _hf.texture); _mat_h.set_shader_parameter("fin", HERBE)
 
 func regle(on: bool) -> void:
-	visible = on
+	visible = on; _fini()
 	if not on: for k in _faites: _vide(k)
 	if not on: _faites.clear(); _attente.clear(); _ici = Vector2i(1 << 20, 0)
 
@@ -47,7 +47,18 @@ func suit(oeil: Vector3) -> void:
 		for i in range(-n, n + 1): for j in range(-n, n + 1):
 			var k := c + Vector2i(i, j); if Vector2(i, j).length() <= n and not _faites.has(k): _attente.append(k)
 		_attente.sort_custom(func(a, b): return (a - c).length_squared() > (b - c).length_squared())
-	for q in (12 if _attente.size() > 60 else 1): if not _attente.is_empty(): var k: Vector2i = _attente.pop_back(); _faites[k] = _case(k)
+	if _job >= 0:
+		if not WorkerThreadPool.is_task_completed(_job): return
+		_fini(); for k in _prets: if not _faites.has(k) and Vector2(k - c).length() <= PORTEE / COTE + 3.5: _faites[k] = _place(_prets[k])
+	if _attente.is_empty(): return
+	var l: Array[Vector2i] = []; while l.size() < 12 and not _attente.is_empty(): var k: Vector2i = _attente.pop_back(); if not _faites.has(k): l.append(k)
+	_prets = {}; _job = WorkerThreadPool.add_task(func(): for k in l: _prets[k] = _case(k), true)      # sur un autre cœur : une case demande 2 à 5 ms
+
+var _job := -1
+var _prets := {}
+func _fini() -> void:
+	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+func _exit_tree() -> void: _fini()
 
 ## Combien de cailloux ici, de 0 à 1. Sa règle (2026-12-31) : nombreux sur les falaises et les pentes très raides, très rares ailleurs en hors-piste, aucun sur les pistes
 func dose(x: float, z: float) -> float:
@@ -79,9 +90,12 @@ func _case(k: Vector2i) -> Array:
 		else:
 			var r := 0.035 + 0.155 * pow(g.randf(), 1.9); var b := _repere(n, cap) * Basis(Vector3(g.randf() - 0.5, 0, g.randf() - 0.5).normalized(), g.randf_range(0.1, 0.75)); var f := r * g.randf_range(0.0, 0.22)
 			p.append_array(_ligne(b.scaled_local(Vector3.ONE * r), Vector3(a.x, h - f, a.y) - ou, 0.8 + g.randf() * 1.3, f))
-	var l := []
-	if not p.is_empty(): l.append(_pose(_pierres[g.randi() % 5], p, _mat, ou, true))
-	if not t.is_empty(): l.append(_pose(_touffes[g.randi() % 3], t, _mat_h, ou, false))
+	return [p, t, ou, g.randi() % 5, g.randi() % 3]
+
+func _place(e: Array) -> Array:
+	var l := []; if e.is_empty(): return l
+	if not e[0].is_empty(): l.append(_pose(_pierres[e[3]], e[0], _mat, e[2], true))
+	if not e[1].is_empty(): l.append(_pose(_touffes[e[4]], e[1], _mat_h, e[2], false))
 	return l
 
 func _repere(up: Vector3, cap: float) -> Basis: up = up.normalized(); var x := up.cross(Vector3(sin(cap), 0, cos(cap))).normalized(); return Basis(x, up, x.cross(up))

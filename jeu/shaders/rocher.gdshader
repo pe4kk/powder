@@ -252,7 +252,7 @@ void fragment() {
 		float parse = air_noise(q0.xz * 0.8 + q0.y * 0.5) * 0.6 + air_noise(vec2(q0.x + q0.z, q0.y) * 4.5) * 0.4;      // soufflée : des marches pleines, d'autres nues
 		e += fet.y * (0.55 * smoothstep(0.30, 0.55, parse)) + (parse - 0.5) * 0.22 - (1.0 - fet.z) * 0.25;
 #ifndef PAROI
-		e -= souffle;
+		e += 0.62 * smoothstep(0.0, 0.85, 1.0 - COLOR.a + (parse - 0.5) * 0.5) - souffle;
 #endif
 #endif
 		float w = max(0.035 + 0.14 * smoothstep(30.0, 160.0, dist) + 0.06 * smoothstep(200.0, 900.0, dist), 1.6 * fwidth(e)); s = smoothstep(-w, w, e); ns = normalize(mix(nr, vec3(0.0, 1.0, 0.0), 0.35));

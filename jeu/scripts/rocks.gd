@@ -127,8 +127,8 @@ var _regle := []
 var cailloux: Cailloux
 var _fins := []      # modèles de près, découpés plus fin : les bancs y avancent pour de vrai (fe_avance)
 ## même forme, mailles plus petites : chaque arête plus longue que « pas » est coupée en deux, des deux côtés à la fois (pas de fente)
-func _finement(m: ArrayMesh, pas: float) -> ArrayMesh:
-	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+func _finement(a: Array, pas: float) -> Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	for tour in 6:
 		var mil := {}; var o := PackedInt32Array(); var p2 := pas * pas
 		for t in range(0, ix.size(), 3):
@@ -145,10 +145,27 @@ func _finement(m: ArrayMesh, pas: float) -> ArrayMesh:
 			else: o.append_array([s[0], h[0], s[2], h[0], s[1], h[1], h[0], h[1], s[2]])
 		if o.size() == ix.size(): break
 		ix = o
-	a[Mesh.ARRAY_TANGENT] = null; a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; var r := ArrayMesh.new(); r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return r
+	a[Mesh.ARRAY_TANGENT] = null; a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; return a
+## la pierre tout près du manteau de neige est notée (COLOR.a sous 1) : la neige y déborde d'un bord irrégulier (rocher.gdshader), au lieu de s'arrêter en triangles déchirés
+func _poudre(a: Array) -> Array:
+	const R := 0.17
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var g := {}
+	for t in range(0, ix.size(), 3):
+		if c[ix[t]].g < 0.5: continue
+		var p := v[ix[t]]; var q := v[ix[t + 1]]; var s := v[ix[t + 2]]
+		for e: Vector3 in [p, q, s, (p + q) * 0.5, (q + s) * 0.5, (s + p) * 0.5, (p + q + s) / 3.0]: var k := Vector3i((e / R).floor()); if not g.has(k): g[k] = PackedVector3Array(); g[k].append(e)
+	for i in v.size():
+		if c[i].g > 0.5: continue
+		var k := Vector3i((v[i] / R).floor()); var d := R
+		for x in range(-1, 2): for y in range(-1, 2): for z in range(-1, 2): for e: Vector3 in g.get(k + Vector3i(x, y, z), PackedVector3Array()): d = minf(d, e.distance_to(v[i]))
+		c[i].a = d / R
+	a[Mesh.ARRAY_COLOR] = c; return a
 func en_ultra(on: bool) -> void:
 	if on == ultra: return
-	ultra = on; if on and _fins.is_empty(): for k in 8: _fins.append(_finement(_modeles[0][k], 0.13 if k < 4 else 0.07))
+	ultra = on; if on and _fins.is_empty():
+		var t := []; t.resize(16); var src := range(16).map(func(q): return (_modeles[q >> 3][q & 7] as ArrayMesh).surface_get_arrays(0))
+		var g := WorkerThreadPool.add_group_task(func(q: int): t[q] = _finement(_poudre(src[q]), 1e3 if q > 7 else 0.17 if q < 4 else 0.07), 16, -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
+		for a in t: var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); _fins.append(m)
 	if on and cailloux == null: cailloux = Cailloux.new(self); add_child(cailloux)
 	if cailloux != null: cailloux.regle(on)
 	if not _regle.is_empty(): accorde.callv(_regle)
@@ -179,6 +196,9 @@ func accorde(n: int, neige: int, leger: bool) -> void:
 		for e in _groupes[M_MOYEN + q]: if int(e.get_meta("k")) > 8: e.visible = _bords[q].x < 0.0 and not (_meles and e.has_meta("mele"))
 		for j in PARTS * 4: var e: MultiMeshInstance3D = _relais[q][j]; e.multimesh.mesh = _modeles[1 + q + d][4 + j % 4]; e.visible = e.visible and _bords[q].x >= 0.0
 	for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); g.multimesh.mesh = _modeles[d + (0 if k < 4 or (k > 8 and _simple) else 1 if k < 8 else d)][_modele(k)]      # les massifs ont quatre fois plus de faces : un cran de moins sur les petites machines
+	if ultra and not leger and not _simple:
+		for g in _groupes[M_MOYEN]: var k: int = g.get_meta("k"); if k < 4: g.multimesh.mesh = _fins[8 + _modele(k)]
+		for j in PARTS * 4: _relais[0][j].multimesh.mesh = _fins[12 + j % 4]
 	if ultra and not leger and not _simple: for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); if k < 4 or k > 8: g.multimesh.mesh = _fins[_modele(k)]
 	for e in [[M_MOYEN, 1 + d], [M_OMBRE, 2 + d], [M_LOIN, 2 + d]]: for g in _groupes[e[0]]: g.multimesh.mesh = _modeles[3 if e[0] == M_OMBRE and int(g.get_meta("k")) > 8 else e[1]][_modele(g.get_meta("k"))]      # l'ombre d'un massif au-delà de 36 m : le modèle le plus simple, elle est redessinée à chaque passe
 	for j in PARTS * 4: _ombres_pres[j].multimesh.mesh = _modeles[1 + d][4 + j % 4]
