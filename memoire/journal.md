@@ -9,6 +9,14 @@ Le détail est dans git (`git log`).
 - **Ombres** : les grandes formes anguleuses venaient d'un réglage de Godot (`pancake`), corrigé.
 - Coût de peinture en forêt, rendu logiciel : Ultra 7 105 → 4 089 ms (- 42 %), Haute + 7 % (sapins plus grands), Très légère inchangée. **Jamais mesuré sur une vraie carte.**
 - 0 défaut : `arbres`, `feuillage`, `masquage`, `arbres_absents`, `ultra`, `vol_qualite`, `menu`, `etats`, `souple`, `melange` ; `camera_foret` : comme avant. Restent 60 sapins qui touchent un câble (54 avant), et un sous-bois plus uniformément à l'ombre.
+## 2026-12-31 · 0.3.0 : les bosses refaites, leur forme et la façon de les skier
+
+- **Forme** : un champ continu au lieu de blocs posés sur du plat : rangées en quinconce, sommets ronds, creux qui serpentent, dos raide côté aval ; neige brassée et creux ombrés, plus lisibles à l'ombre. Seize pistes, dont **Refuge** (nouvelle) ; à **Tuffes** la bande lisse du bord a disparu.
+- **Skieur** : d'après deux leçons filmées : buste droit vers la vallée, mains devant, genoux qui montent au sommet, jambes tendues dans le creux.
+- **Mesuré** (`bosses_droit`, avant puis après) : tout schuss, on tombe toujours ou l'on est plus lent presque partout ; en virages à 60, 15 chutes avant, 4 après, et souvent plus vite. `AVALE` 2,8 → 2,5.
+- **Médailles** : seize pistes à bosses recalculées ; itinéraires : or 6 % plus dur, bronze inchangé. Un record battu sur Refuge avant les bosses restera hors d'atteinte.
+- Livré avec : ombres de Moyenne et Légère (entrée à part).
+- Contrôles : `corps`, `batons`, `fouet`, `vol_qualite`, `sol`, `trous`, `deborde`, `camera_bosses`. **Rien vu sur une vraie carte graphique** ; à Fond Blanc, le schuss passe encore sans chute, mais il est plus lent. Les amis et les skieurs du domaine gardent l'ancienne pose.
 ## 2026-12-31 · Moyenne et Légère : des ombres bien plus légères
 
 - Moyenne envoyait plus de triangles à la carte que Haute, surtout pour les ombres. L'ombre des arbres vient maintenant de silhouettes simples (`Forest.ombres`), celle des porte-skis, lampadaires, jeunes sapins, sièges et cabines aussi (`Station._double`, toutes qualités).

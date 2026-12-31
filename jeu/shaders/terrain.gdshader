@@ -267,7 +267,7 @@ void fragment() {
 		id = texture(core_tint, cu).r; vis = texture(sun_core, cu).rgb;
 		vec2 mm = v_mog > 0.01 ? mogul_uv(p.xz) : vec2(-1.0);
 		if (mm.x >= 0.0) {      // bosses, aspérités, rebords : pente en avant seulement (trois lectures au lieu de quatre)
-			vec2 iz = 1.0 / vec2(textureSize(mogul, 0)); float bs = clamp(dist * 0.003, 0.7, 1.4), w = 0.035 + dist * 0.0012;
+			vec2 iz = 1.0 / vec2(textureSize(mogul, 0)); float bs = clamp(dist * 0.003, 0.7, 1.4);
 			vec2 mb = textureLod(mogul, mm * iz, 0.0).ra; mog = mb.y; float bh = mb.x * 1.6;
 			vec2 bg = (mb.x - vec2(textureLod(mogul, (mm + vec2(bs, 0.0)) * iz, 0.0).r, textureLod(mogul, (mm + vec2(0.0, bs)) * iz, 0.0).r)) * (1.6 / bs) * (1.0 - smoothstep(300.0, 420.0, dist));
 			float marche = (1.0 - smoothstep(0.0, 0.1, mog)) * smoothstep(0.0, 0.05, bh), gl = length(bg), net = marche * smoothstep(0.14, 0.24, gl) * (1.0 - smoothstep(0.66, 0.90, m.r)) * (1.0 - smoothstep(90.0, 200.0, dist));
@@ -275,7 +275,7 @@ void fragment() {
 			n = normalize(n / n.y + vec3(bg.x, 0.0, bg.y) * mix(1.5, 0.75 * (1.0 - net), marche) + vec3(bg.x, 0.0, bg.y) / max(gl, 0.05) * (0.95 * bd.x + 0.42 * bd.y)); fac *= (1.0 - smoothstep(0.03, 0.15, bh)) * (1.0 - step(0.01, mog));
 			brel = vec2(dot(bg, normalize(g_sun.xz)), length(bg)) * (1.0 - smoothstep(0.0, 0.1, mog));
 			brel *= (1.0 - 0.6 * marche) * (1.0 - net);
-			if (mog > 0.0) bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
+			if (mog > 0.0) bshade = 0.58 * smoothstep(0.0, 0.40, -dot(bg, normalize(g_sun.xz))) + 0.42 * (1.0 - smoothstep(0.0, 0.46, bh));
 		} else if (dist > 2500.0) n = lo_pente(p.xz);      // vue de loin : la pente du paysage lointain, une lecture au lieu de trois
 		else if (dist > 700.0) {      // au loin, les pans taillés du relief se lisent au pixel : la normale par sommet serait molle
 			float st = max(2.0, dist * 0.0016), h0 = Hc(p.xz); n = normalize(vec3(h0 - Hc(p.xz + vec2(st, 0.0)), st, h0 - Hc(p.xz + vec2(0.0, st))));
@@ -361,10 +361,9 @@ void fragment() {
 			bd = bord(hm - pied_, max(haut - pied_, 0.12) * mix(0.62, 1.12, g1) * mix(0.34, 1.0, gg) * (1.0 - 0.30 * ebou), gl, aval, normalize(CAMERA_POSITION_WORLD - p), nc, dist, CR_ECHELLE, (g1 - 0.5) * 0.62 + mord * 0.42, ebou, bq); bd *= net; piste = mix(piste, bq.y, net);
 			n = normalize(mix(n, nc, net) + vec3(aval.x, 0.0, aval.y) * (0.95 * bd.x * mix(1.0, 0.42, ebou) + 0.42 * bd.y));      // replat et dessus sont plats : la pente douce jouée ne se voit plus
 		}
-		// aplats à bords francs : flanc opposé au soleil, et fond du creux
-		float w = 0.035 + dist * 0.0012;
+		// modelé des bosses, sans bord franc : flanc opposé au soleil, et creux où le ciel entre moins ; à l'ombre, c'est lui qui montre par où passer
 		brel = vec2(dot(bg, normalize(g_sun.xz)), gl) * (1.0 - smoothstep(0.0, 0.1, mog)) * (1.0 - net) * mix(1.0, smoothstep(0.05, 0.13, gl), marche * (1.0 - smoothstep(0.66, 0.90, m.r)));
-		if (mog > 0.0) bshade = 0.62 * smoothstep(0.10 - w, 0.10 + w, -dot(bg, normalize(g_sun.xz))) + 0.38 * (1.0 - smoothstep(0.14 - w, 0.14 + w, bh));
+		if (mog > 0.0) bshade = 0.58 * smoothstep(0.0, 0.40, -dot(bg, normalize(g_sun.xz))) + 0.42 * (1.0 - smoothstep(0.0, 0.46, bh));
 	}
 	float id = in_core ? texture(core_tint, core_uv(p.xz)).r : 0.5;
 	float low = v_big.x;
@@ -466,8 +465,12 @@ void fragment() {
 			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); br = max(br, us); rf *= mix(1.0, mix(0.55, 0.8, br), 1.0 - piste); creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += pq_brasse(p.xz, dFdx(p.xz) * 0.62, dFdy(p.xz) * 0.62, px, br, g_sun, creux, porte);
 		}
 		vec2 pe = cr_rase(rf, dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
+		if (mog > 0.05 && dist < 150.0) {      // bosses : neige brassée par les skis qui dérapent, surtout dans les creux et sur les dos raclés
+			const mat2 RB = mat2(vec2(0.8480, 0.5299), vec2(-0.5299, 0.8480)); vec2 ag = textureGrad(piste_amas, RB * p.xz / 13.0, RB * dpx / 13.0, RB * dpy / 13.0).rg * 2.0 - 1.0;
+			pe += (ag * RB) * mog * (1.0 - smoothstep(50.0, 150.0, dist)) * mix(0.75, 0.30, smoothstep(0.15, 0.75, bh)) * mix(0.55, 1.0, clair);
+		}
 		nw = normalize(nb - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
-		if (mog > 0.0) alb *= mix(vec3(1.0), vec3(0.80, 0.88, 0.98), bshade * mog);
+		if (mog > 0.0) alb *= mix(vec3(1.0), mix(vec3(0.62, 0.75, 0.94), vec3(0.80, 0.88, 0.98), clair), bshade * mog);      // à l'ombre, plus appuyé : sans lui, on ne voit pas les bosses arriver
 		// à l'ombre, la lumière du ciel est la même partout : c'est la teinte seule qui montre le relief, d'où un modelé plus appuyé ; la pente générale compte peu, sinon elle écrase le détail
 		float cl = clair * (1.0 - 0.65 * v_couvert), mo = dot(nb.xz, normalize(g_sun.xz)) * 0.6 * (1.0 - net) - dot(pe + pg * 0.6 * (1.0 - cl), normalize(g_sun.xz)) * mix(3.2, 1.7, cl);      // cl : sous les arbres aussi
 		mo /= 0.75 + 0.5 * abs(mo); alb *= mix(vec3(1.0 + 0.17 * mo) * vec3(1.0, 1.0 - 0.02 * mo, 1.0 - 0.06 * mo), cr_modele(mo), cl);

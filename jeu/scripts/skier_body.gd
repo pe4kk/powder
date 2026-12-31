@@ -388,6 +388,11 @@ func _elbow(sh: Vector3, wr: Vector3, away: Vector3) -> Vector3:
 	return sh + d * k + o * sqrt(maxf(0.0, a * a - k * k))
 
 var ski_pitch := 0.0                # skis inclinés par rapport au corps (bosses)
+# dans les bosses, d'après de vraies leçons filmées : le bassin file presque droit pendant que les pieds montent et descendent, le buste reste debout et tourné vers la vallée, les mains devant (main.gd les remplit)
+var bosse := 0.0                    # 0 ailleurs .. 1 en plein champ de bosses
+var releve := 0.0                   # hauteur de la neige sous les pieds par rapport à la moyenne du passage (m) : au sommet les genoux montent d'autant, dans le creux les jambes se tendent
+var aplomb := 0.0                   # pente sous les skis (rad, + vers le bas) : le buste, lui, reste à la verticale
+var vallee := 0.0                   # de combien le buste se détourne des skis pour regarder la descente (rad)
 func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake: float, plant: float, plant_side: int, wobble: float, air := 0.0) -> void:
 	_tips_avant = _tips_on; _tips_on = false
 	var gk: Dictionary = GRAB[tr_kind]; var gw := smoothstep(0.0, 1.0, tr_grab)
@@ -399,10 +404,15 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	a = clampf(a + (V.jambes * (1.0 - gw) * calme + 0.16 * V.charge * (1.0 - tuck) + 0.05 * absf(V.roule) + 0.012 * V.souffle + 0.14 * maxf(V.garde[0], V.garde[1])) * vk, 0.12, maxf(a, 1.30))
 	var lt: float = dims.thigh
 	var ls: float = dims.shin
+	var bo := bosse * (1.0 - tuck) * (1.0 - air) * (1.0 - gw) * (1.0 - tr_sit) * (1.0 - tr_back) * (1.0 - clampf(absf(tr_spin) * 2.0, 0.0, 1.0))
+	if bo > 0.0: a = lerpf(a, acos(clampf(cos(0.68 + 0.12 * brake) - releve / (lt + ls), 0.48, 0.985)) + 0.35 * V.jambes * vk + 0.35 * maxf(0.0, amorti), bo)
 	var ankle_y: float = dims.ankle + 0.075
 	lean = clampf(lean, -0.78, 0.78)
 	var lean_t := Transform3D(_rz(lean), Vector3.ZERO)
-	var hips_pos := Vector3(-lean * (0.12 + 0.05 * vk) + V.hanche * vk, ankle_y + (lt + ls) * cos(a) * 0.97, -sin(a) * 0.17)
+	var hips_pos := Vector3(-lean * (0.12 + 0.05 * vk) + V.hanche * vk, ankle_y + (lt + ls) * cos(a) * 0.97, -sin(a) * 0.17 + clampf(ski_pitch, -0.35, 0.20) * 0.62 * bo)
+	if bo > 0.0:      # genoux repliés vers la poitrine, pas à genoux : une chaussure de ski laisse le tibia avancer d'une trentaine de degrés, c'est donc le bassin qui recule
+		var p := clampf(ski_pitch, -0.40, 0.25); var th := 0.52 - p; var gz := -0.045 - ankle_y * sin(p) + ls * sin(th); var gy := ankle_y * cos(p) + ls * cos(th)
+		hips_pos.z = lerpf(hips_pos.z, maxf(minf(hips_pos.z, gz - sqrt(maxf(0.0, lt * lt - (hips_pos.y - gy) * (hips_pos.y - gy)))), -0.46), bo * smoothstep(0.52, 0.80, a))
 	var hips_t := lean_t * Transform3D(_rx(a * 0.35), hips_pos)
 	# la jambe extérieure ne peut pas s'allonger : le bassin descend jusqu'à ce qu'elle atteigne sa chaussure
 	var reach := (lt + ls) * 0.985
@@ -413,13 +423,14 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	hips_t.origin.y += float(gk.get("bassin", 0.0)) * gw
 	var fold: float = 0.18 + a * 0.12 + tuck * 0.85 + tr_tuck * 0.62 - tr_arch * 0.62 - tr_open * 0.10 + maxf(0.0, amorti) * 0.42 * (1.0 - 0.7 * tuck)
 	fold -= 0.22 * tr_back
+	if bo > 0.0: fold = lerpf(fold, clampf(0.13 + 0.48 * smoothstep(0.62, 1.1, a) + 0.25 * maxf(0.0, amorti) - 0.85 * aplomb - a * 0.35, -0.62, 0.6), bo)
 	if tr_back > 0.001: hips_t.basis = hips_t.basis * Basis(Vector3.UP, tr_side * 0.22 * tr_back)
-	var torso_t := hips_t * Transform3D(Basis(Vector3.UP, tr_side * 0.70 * tr_back + tr_spin * 0.55 * (1.0 - 0.6 * gw) + float(gk.yaw) * gw) * Basis(Vector3.UP, (-0.30 * lean * (1.0 - tuck) - 0.28 * V.ecarte + 0.35 * V.roule + V.tord) * vk * (1.0 - gw)) * _rx(lerpf(fold, minf(maxf(fold * 0.5, 0.0), 0.18) + float(gk.fold), gw) + (V.buste.x + 0.12 * maxf(V.garde[0], V.garde[1]) + 0.10 * V.charge * (1.0 - tuck) + 0.010 * V.souffle) * vk * (1.0 - 0.6 * gw)) * _rz(-lean * (0.55 + 0.27 * vk * (1.0 - tuck)) + float(gk.roll) * gw + (V.buste.y + 0.30 * V.roule + 0.16 * V.ecarte) * vk), Vector3.ZERO)      # en virage, les épaules restent presque à plat et regardent vers l'aval pendant que les jambes se couchent
+	var torso_t := hips_t * Transform3D(Basis(Vector3.UP, tr_side * 0.70 * tr_back + tr_spin * 0.55 * (1.0 - 0.6 * gw) + float(gk.yaw) * gw) * Basis(Vector3.UP, (-0.30 * lean * (1.0 - tuck) - 0.28 * V.ecarte + 0.35 * V.roule + V.tord) * vk * (1.0 - gw) + vallee * bo) * _rx(lerpf(fold, minf(maxf(fold * 0.5, 0.0), 0.18) + float(gk.fold), gw) + (V.buste.x + 0.12 * maxf(V.garde[0], V.garde[1]) + 0.10 * V.charge * (1.0 - tuck) + 0.010 * V.souffle) * vk * (1.0 - 0.6 * gw)) * _rz(-lean * (0.55 + 0.27 * vk * (1.0 - tuck) + 0.14 * bo) + float(gk.roll) * gw + (V.buste.y + 0.30 * V.roule + 0.16 * V.ecarte) * vk), Vector3.ZERO)      # en virage, les épaules restent presque à plat et regardent vers l'aval pendant que les jambes se couchent
 	var sw := tr_sit; var look := 0.42 * sin(t * 0.37) + 0.18 * sin(t * 0.83 + 1.0)
 	if sw > 0.0:                          # il s'assoit : le bassin part en arrière et descend, le buste se redresse contre le dossier
 		hips_t = hips_t.interpolate_with(Transform3D(_rx(-0.12), BASSIN), sw)
 		torso_t = Transform3D(Basis(torso_t.basis.get_rotation_quaternion().slerp(Quaternion(Vector3.RIGHT, 0.06 + 0.015 * sin(t * 1.4)), sw)), hips_t.origin)
-	var hx := -(0.18 + a * 0.42 + tuck * 0.6) * 0.8 * (1.0 - 0.9 * sw)
+	var hx := -(0.18 + a * 0.42 + tuck * 0.6) * 0.8 * (1.0 - 0.9 * sw); hx = lerpf(hx, -0.06 - 0.35 * smoothstep(0.55, 1.2, a), bo)
 	var head_t := torso_t * Transform3D(Basis(Vector3.UP, tr_side * 1.35 * tr_back + tr_spin * 0.75 + look * sw + (V.regard + 0.24 * lean * (1.0 - tuck) - 0.18 * V.roule) * vk * (1.0 - gw)) * _rx(hx + (V.hoche - V.buste.x * 0.8 + 0.10 * maxf(V.garde[0], V.garde[1])) * vk * (1.0 - 0.75 * tr_back) - tr_tuck * 0.25 - tr_arch * 0.35) * _rz(lean * (0.3 - 0.22 * vk) - float(gk.roll) * gw * 0.7 - V.buste.y * 0.7 * vk), dims.head)
 	var plough := brake * 0.28 * (1.0 - 2.0 * tr_back)            # en arrière, le chasse-neige s'ouvre devant, talons serrés
 	var ski_t: Array[Transform3D] = []
@@ -454,6 +465,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 		for s in 2:
 			var A: Vector3 = ski_t[s] * Vector3(0, ankle_y, -0.045); var v := hips_t * Vector3(-0.115 if s == 0 else 0.115, -0.01, 0) - A; var l := v.length()
 			if l < court: var mv := (v / maxf(l, 0.05) + Vector3(0, 0.6, -0.25)).normalized() * (court - l); hips_t.origin += mv; torso_t.origin += mv
+			elif bo > 0.0 and l > reach: var mv := v * (reach / l - 1.0); hips_t.origin += mv; torso_t.origin += mv      # jambes tendues dans le creux : jamais plus longues qu'elles ne sont
 	head_t = torso_t * tete
 	com = lerpf(hips_t.origin.y + 0.12, 0.95, sw)
 	var elan := _cadence(pousse)                  # -1 bras derrière .. 1 bras devant
@@ -475,6 +487,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 			var l := vk * (1.0 - tuck) * (1.0 - pousse) * (1.0 - air) * smoothstep(0.5, 5.0, vite); var ext := lean * sg
 			ux += (-0.24 - 0.10 * maxf(0.0, -ext) + 0.22 * maxf(0.0, ext)) * l; uz += sg * (0.16 + 0.30 * maxf(0.0, ext) + 0.10 * maxf(0.0, -ext)) * l; el += (-0.30 - 0.35 * maxf(0.0, -ext) + 0.30 * maxf(0.0, ext)) * l
 			ux -= wobble * vk * 0.7 * maxf(0.0, V.roule * sg)
+		if bo > 0.0: ux = lerpf(ux, -0.98 - pl * 0.35, bo); uz += sg * 0.14 * bo; el = lerpf(el, -0.95 + pl * 0.55, bo)      # mains devant, à hauteur de poitrine ; celle qui plante se tend vers la bosse suivante
 		if V.vol * vk > 0.0: var l := V.vol * vk * calme * (1.0 - tuck); ux -= 0.30 * l; uz += sg * 0.34 * l; el -= 0.25 * l
 		if amorti > 0.0: var k := amorti * (1.0 - tuck) * (1.0 - pousse); ux = lerpf(ux, -1.30, k); uz = lerpf(uz, sg * 0.75, k); el = lerpf(el, -0.65, k)      # les bras s'ouvrent devant lui pour l'équilibre
 		var dir := Vector3(sg * 0.24, -0.62, -0.75)                                        # en glisse : pointes en arrière, juste au-dessus de la neige
