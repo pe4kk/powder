@@ -5,7 +5,6 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 
 | Depuis | Chantier | Fichiers touchés (binaires compris) | Où ça en est |
 |---|---|---|---|
-| 2026-12-31 | Collisions des pylônes (signalé par son cousin) | `station.gd` (`pylon`, `hit`, `_lift`), `parc.gd` (`_decor`, `_pied`), `monde.gd` (`HARD`), `tests/pylones.gd` ; aucun binaire | en cours |
 | 2026-12-31 | Reprise du programme de jeudi (memoire/reprise.md, points 1 à 11) | tout `jeu/`, binaires compris (bosses, médailles) | points 1 à 7 livrés (0.2.11), bosses en cours |
 | 2026-12-31 | Ultra : beauté et fluidité (branche `claude/project-thread-gzq5xv`) | `forest.gd`, `arbres.gd`, `_ultra` dans `main.gd`, shaders `arbre*`, `terrain`, `nuage`, `arbres_ultra.bin`, `paquets.png` | cinquième essai et rochers corrigés sur `main` (0.5.9) ; attendre son avis en jeu et sa fluidité |
 | 2026-12-31 | Reprise du programme de jeudi (memoire/reprise.md, points 1 à 11) | tout `jeu/`, binaires compris (bosses, médailles) | points 1 à 9 livrés (0.3.0) ; virages et photos en cours (images d'abord) |

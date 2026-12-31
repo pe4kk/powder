@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.6.5 · Pylônes : on touche ce qu'on voit
+
+- Signalé par son cousin. Comparés aux modèles dessinés, 465 objets : la collision de **tous** les pylônes montait jusqu'au ciel (on butait dans le vide en passant au-dessus), celle du matelas aussi (30 cm de trop au-delà de 2,2 m). Les vieux pylônes penchés avaient une boîte droite (mur invisible d'un côté, traversé de l'autre). Au snowpark, arceaux d'entrée et panneaux des lignes étaient de gros cylindres sans fin, et l'on traversait les deux poteaux des panneaux.
+- Maintenant : fût rond qui s'amincit et s'arrête à son sommet (`Station.futs`), matelas jusqu'à 2,2 m, vieux pylône et arceaux par tranches, panneaux avec leurs deux poteaux.
+- Contrôle neuf `pylones` (avec un écran) : 664 écarts avant, 3 après (vieux siège suspendu à 6 m de haut). `chutes --sorte=pylones,gares`, `parc`, `parc_vols`, `sortie`, `telesiege quai`, `monde` : pas de régression vue (`chutes` et `telesiege` comparés avant/après).
+- Laissé exprès : la tête du pylône (bras et galets, tout en haut) n'arrête pas, sinon on ne pourrait plus passer d'un câble à l'autre. Endroit précis vu par le cousin : pas connu.
+
 ## 2026-12-31 · 0.6.4 · Le backflip part à chaque appui sur S
 
 - Signalé : « parfois j'appuie sur S et le backflip ne se lance pas ». Ce n'était pas son clavier. Trois cas mesurés sur 212 sauts : S appuyé un peu avant de quitter le sol (0 salto lancé), S appuyé pendant que Z est encore tenu (rien tant que Z n'est pas lâché, et parfois un salto avant non voulu, avec chute), appui très bref (rien, ou un salto commencé puis annulé).
