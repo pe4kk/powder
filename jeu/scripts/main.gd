@@ -1034,6 +1034,8 @@ func _shed(i: int, force: float) -> void:
 var shed: GPUParticles3D
 var _vu := 1.0
 var _pitch := 0.0
+var _bos_moy := 0.35                # bosses : hauteur moyenne de la neige sur le passage, et direction moyenne de la descente
+var _cap_moy := 0.0
 var _lift := 0.0                 # skis posés sur les crêtes : ils ne traversent pas la bosse
 func _bump() -> void:
 	if skier.crash_t > 0.0 or not skier.assis.is_empty(): return      # assis sur un siège, personne ne le bouscule
@@ -1073,9 +1075,8 @@ func _update_body(dt: float) -> void:
 		var ax := Vector3(skier.vel.x, 0, skier.vel.z).normalized() if skier.speed() > 0.2 and absf(skier.vel.x) + absf(skier.vel.z) > 0.1 else Vector3(fwd.x, 0, fwd.z).normalized(); body.global_transform = Transform3D(Basis(ax, skier.equi * 0.62) * b, p)
 	if assis: var q := skier.pose_assise(_vu); station.nacelle.T = q[0]; body.global_transform = Transform3D(q[2], q[1]); _up = (q[2] as Basis).y
 	var ct := lerpf(0.15, 0.36, clampf(skier.speed() / 20.0, 0.0, 1.0)) + skier.carve * 0.28 + maxf(0.0, -skier.compress) * 0.6 + maxf(0.0, skier.compress) * 0.5 + _air * 0.35 + skier.brake * 0.3 + (1.2 * skier.crash_t if skier.rising else 0.0) + skier.wobble * 0.3
-	# bosses : les genoux montent sur la crête et se déplient dans le creux, le buste reste calme
+	# bosses : les genoux montent sur la crête et se déplient dans le creux, le buste reste calme (SkierBody.bosse)
 	var mog := core.bumpy(p.x, p.z) if skier.grounded and skier.crash_t <= 0.0 else 0.0
-	ct += (core.bump(p.x, p.z) - 0.26) * 1.7 * mog
 	var w_air := 0.0 if tenu else 1.0
 	if skier.riding: ct += 0.30
 	var ph := absf(skier.flip) / TAU; var fw := w_air if skier.flip_way != 0 or ph > 0.02 else 0.0; var land := w_air * (1.0 - smoothstep(0.16, 0.46, skier.eta)) if skier.big else 0.0
@@ -1101,6 +1102,11 @@ func _update_body(dt: float) -> void:
 	if mog > 0.05:                              # les skis suivent la neige, pas le corps
 		var hd := Vector3(fwd.x, 0, fwd.z); var q0 := p - hd * 0.6; var q1 := p + hd * 0.6
 		pitch = clampf(atan2(core.height(q1.x, q1.z) - core.height(q0.x, q0.z), 1.2) - asin(clampf(fwd.y, -1.0, 1.0)), -0.45, 0.45)
+	var hb := core.bump(p.x, p.z); var champ := smoothstep(0.15, 0.6, mog) * smoothstep(1.5, 5.0, skier.speed()) * float(not skier.riding and not skier.switch)
+	if dt >= 0.99 or mog < 0.05: _bos_moy = hb if mog > 0.05 else 0.35; _cap_moy = v_yaw
+	_bos_moy = lerpf(_bos_moy, hb, 1.0 - exp(-dt * 2.0)); _cap_moy = lerp_angle(_cap_moy, v_yaw, 1.0 - exp(-dt * 0.9))
+	body.bosse = move_toward(body.bosse, champ, dt * 3.0); body.releve = lerpf(body.releve, clampf((hb - _bos_moy) * 0.85, -0.42, 0.40) * champ, minf(1.0, dt * 26.0))
+	body.aplomb = lerpf(body.aplomb, -asin(clampf(fwd.y, -1.0, 1.0)), minf(1.0, dt * 10.0)); body.vallee = lerpf(body.vallee, clampf(wrapf(_cap_moy - v_yaw, -PI, PI), -0.8, 0.8) * 0.85, minf(1.0, dt * 8.0))
 	_pitch = lerpf(_pitch, pitch, minf(1.0, dt * 25.0)); body.ski_pitch = _pitch
 	var lift := 0.0
 	if mog > 0.05:
