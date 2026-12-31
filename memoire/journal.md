@@ -15,6 +15,13 @@ Le détail est dans git (`git log`).
 - **Ombres** : les grandes formes anguleuses venaient d'un réglage de Godot (`pancake`), corrigé.
 - Coût de peinture en forêt, rendu logiciel : Ultra 7 105 → 4 089 ms (- 42 %), Haute + 7 % (sapins plus grands), Très légère inchangée. **Jamais mesuré sur une vraie carte.**
 - 0 défaut : `arbres`, `feuillage`, `masquage`, `arbres_absents`, `ultra`, `vol_qualite`, `menu`, `etats`, `souple`, `melange` ; `camera_foret` : comme avant. Restent 60 sapins qui touchent un câble (54 avant), et un sous-bois plus uniformément à l'ombre.
+## 2026-12-31 · 0.3.1 · Résolution Automatique : bien plus nette sur l'Aspire
+
+- Test reçu de l'Aspire (Légère, Résolution Automatique) : Cachette 85 images/s (au pire 51), poudreuse 66 (46), forêt 65 (38), forêt dense 81 (53), station 87 (47) ; carte 10,6 à 14,3 ms, mais 3D à 40 % : image floue, et l'utilisateur ne supporte pas une image floue.
+- Sur cette puce les pixels ne coûtent presque rien (native 10,2 ms, agrandie 6,5). `Aisance.legers()` le reconnaît : la montagne est alors native tant qu'elle tient 42 images/s, au lieu de viser 60. Prévu, pas mesuré : 56 images/s en poudreuse et en forêt, environ 75 ailleurs. Les PC où les pixels coûtent cher ne changent pas de règle.
+- Test de fluidité : la netteté pouvait baisser mais jamais remonter (synchro coupée), corrigé.
+- Contrôles à 0 défaut : `souple` (trois cas Aspire ajoutés), `facons`, `etats`, `menu`, `vol_qualite`. **À confirmer sur l'Aspire.**
+
 ## 2026-12-31 · 0.3.0 : les bosses refaites, leur forme et la façon de les skier
 
 - **Forme** : un champ continu au lieu de blocs posés sur du plat : rangées en quinconce, sommets ronds, creux qui serpentent, dos raide côté aval ; neige brassée et creux ombrés, plus lisibles à l'ombre. Seize pistes, dont **Refuge** (nouvelle) ; à **Tuffes** la bande lisse du bord a disparu.
