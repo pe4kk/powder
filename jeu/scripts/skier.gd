@@ -845,7 +845,7 @@ func _ground_soon(u: float) -> bool:
 	return pos.y + vel.y * u - 0.5 * GV * u * u < _h(pos.x + vel.x * u, pos.z + vel.z * u)
 
 func _pop(n: Vector3) -> void:
-	_pop_v = (3.0 + 3.4 * clampf(compress, 0.0, 1.0)) * DETENTE * (1.0 + (elan_k - 1.0) * 2.0 / 3.0); vel += n * _pop_v;      # l'élan des figures sert aussi aux jambes, pour les deux tiers : + 30 % d'élan, 20 % d'impulsion en plus
+	_pop_v = (3.0 + 3.4 * clampf(compress, 0.0, 1.0)) * DETENTE * (1.0 + (elan_k - 1.0) / FORCE * 2.0 / 3.0); vel += n * _pop_v;      # l'élan des figures sert aussi aux jambes, pour les deux tiers : + 30 % d'élan, 20 % d'impulsion en plus
 	pos.y += 0.05; compress = 0.0; _calme()
 	_jump_held = false; _popped = true; events.append("jump")
 
@@ -988,6 +988,7 @@ func _marge(choc: float, t: Array) -> float:
 const ELAN_T := 20.0                  # secondes
 const ELAN_PLEIN := 0.30              # la jauge est pleine ; l'élan, lui, n'a pas de limite (décidé le 2026-12-28)
 var elans := []                       # [part de vitesse, secondes restantes] : chaque figure a son propre compte à rebours
+const FORCE := 1.25                   # force de l'élan sur la vitesse seule (il ne se sentait pas assez, 2026-12-29) ; les jambes gardent l'ancienne, la hauteur des sauts ne change pas. Contrôle : tests/sauts_payants.gd
 var elan_k := 1.0                     # ce qui s'applique : monte et redescend en douceur
 var _faites := []                     # figures récentes : [clef, instant]
 func elan_total() -> float:
@@ -995,8 +996,8 @@ func elan_total() -> float:
 	for e in elans: o += e[0]
 	return o
 
-## part de vitesse d'une figure selon sa difficulté : 360 → 1,4 %, Backflip → 2 %, Double Cork 720 → 6 %, Triple Cork 1440 → 10 % ; net = qualité de l'arrivée (0 à 1), qui multiplie par 1 à 1,5
-static func part(pts: float, net := 0.0) -> float: return 0.02 * pow(pts / 600.0, 0.75) * (1.0 + 0.5 * net)
+## part de vitesse d'une figure selon sa difficulté : 360 → 1,8 %, Backflip → 2,5 %, Double Cork 720 → 7,5 %, Triple Cork 1440 → 12,5 % ; net = qualité de l'arrivée (0 à 1), qui multiplie par 1 à 1,5
+static func part(pts: float, net := 0.0) -> float: return 0.02 * FORCE * pow(pts / 600.0, 0.75) * (1.0 + 0.5 * net)
 
 func _bonus(j: Dictionary) -> void:
 	j["elan"] = 0.0; var k: Dictionary = j.trick
