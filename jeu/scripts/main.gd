@@ -686,8 +686,8 @@ func _process(dt: float) -> void:
 		elif spect.on() and not menu.visible and not map_view.visible and (Input.is_action_just_pressed("quit") or Input.is_action_just_pressed("ui_cancel")): spect.sort()
 		elif Input.is_action_just_pressed("quit") or ((menu.visible or map_view.visible) and Input.is_action_just_pressed("ui_cancel")):
 			if map_view.visible: _toggle_map(false)
-			elif menu.page in ["options", "image", "skieur", "bench", "carnet", "figures", "exploits", "amis", "pseudo"]: _menu("back")
 			elif menu.page == "pause": _menu("resume")
+			elif menu.visible and menu.page != "home": _menu("back")
 			elif not menu.visible: _open_pause()
 		if spect.on() and not menu.visible and not map_view.visible:
 			if Input.is_action_just_pressed("left"): spect.suivant(-1)
@@ -768,7 +768,9 @@ func _process(dt: float) -> void:
 			if not hold and not bench.on: rejeu.note(dt)
 			if spect.on(): station.update(dt, camera.position); _ensemble(vrai); _vu_par = true      # les sièges d'abord : l'ami y est assis
 			if spect.on(): spect.image(dt)
-			if not essai.image(dt) and not spect.on(): _update_camera(dt, false)
+			if not essai.image(dt) and not spect.on():
+				_update_camera(dt, false)
+				if menu.visible and not menu.affiche() and not GameMenu.onglets(menu.page).is_empty(): camera.global_rotate(Vector3.UP, 0.42)      # réglages : le skieur passe à droite du texte, sans que la caméra se déplace
 		masquage.suit(dt, spect.ami().vel if spect.on() else skier.vel)
 		forest.see_through(camera.position, _foyer() + Vector3(0, 0.7, 0))
 		_update_snow_fx()
@@ -1738,7 +1740,8 @@ func _menu(id: String) -> void:
 			if home: _restart(true)                          # l'affiche avait tourné le skieur : plan refermé sans choisir, il part face à la pente
 			_toggle_map(true)
 		"options": menu.stars = monde.total_stars().x; menu.open("options")
-		"carnet", "figures", "exploits", "amis", "image", "skieur": menu.open(id)
+		"carnet", "figures", "exploits", "amis", "image", "montagne", "conduite", "touches": menu.open(id)
+		"skieur": menu.stars = monde.total_stars().x; menu.open(id)
 		"inviter", "rejoindre", "separer": _amis(id)
 		"regarder": _regarder()
 		"pseudo": menu.open(id)
@@ -1749,7 +1752,7 @@ func _menu(id: String) -> void:
 			else: bench.start()
 		"invisible": DisplayServer.clipboard_set("Powder %s · %s · %s · %d × %d\n%s%s" % [ProjectSettings.get_setting("application/config/version", "?"), RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(), get_window().size.x, get_window().size.y, _q, "\n" + reseau.refaire(camera)])
 		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
-		"back": menu.open("options") if menu.page in ["bench", "image", "pseudo", "skieur"] else menu.open("carnet") if menu.page in ["figures", "exploits"] else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
+		"back": menu.open("options") if menu.page in ["bench", "image"] else menu.open("skieur") if menu.page == "pseudo" else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
 		"apply": _apply_options()
 		"home": slalom.stop(); _restart(true); menu.open("home", {"best": slalom.best.get("time", 0.0)})
 		"quit": get_tree().quit()

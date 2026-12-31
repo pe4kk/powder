@@ -1,4 +1,4 @@
-## Page « Tenue et matériel » des réglages : le skieur debout à droite de la liste, pour voir chaque choix aussitôt. Il pivote selon la ligne choisie : de face, le casque de près, les skis, le sac de dos.
+## Onglet « Skieur » des réglages, et pages du carnet : le skieur debout à droite de la liste, pour voir chaque choix aussitôt. Il pivote selon la ligne choisie : de face, le casque de près, les skis, le sac de dos.
 ## Comme pour le rejeu, notre skieur est mis de côté sans être touché (il peut être en l'air, assis ou par terre) : c'est un autre corps, habillé pareil, posé sur la neige dégagée la plus proche.
 class_name Essayage
 extends Node3D
@@ -23,7 +23,7 @@ func pied() -> Vector3: return _p
 
 ## à chaque image, à la place de la caméra du jeu ; rend vrai s'il s'en est occupé
 func image(dt: float) -> bool:
-	var veut: bool = m.menu.visible and m.menu.page == "skieur"
+	var veut: bool = m.menu.visible and m.menu.montre()
 	if veut and not _on: _entre()
 	elif not veut and _on: _sort()
 	if not _on: return false
@@ -83,7 +83,7 @@ func _pose(dt: float) -> void:
 ## le skieur au milieu de la partie droite de l'écran, celle que la liste laisse libre
 func _cadre() -> void:
 	var c: Camera3D = m.camera; var l: float = _vue.y * tan(deg_to_rad(FOV) * 0.5); var e: Vector2 = c.get_viewport().get_visible_rect().size; var rt := Vector3.UP.cross(_c)
-	c.fov = FOV; c.position = _p + Vector3(0, _vue.z + 0.12 * _vue.y, 0) + _c * _vue.y - rt * l * e.x / maxf(1.0, e.y) * 0.42
+	c.fov = FOV; c.position = _p + Vector3(0, _vue.z + 0.12 * _vue.y, 0) + _c * _vue.y - rt * l * e.x / maxf(1.0, e.y) * (0.42 if m.menu.page == "skieur" else 0.62)
 	c.position.y = maxf(c.position.y, m.core.height(c.position.x, c.position.z) + 0.45); var vise := c.position - _c * _vue.y; vise.y = _p.y + _vue.z; c.look_at(vise)
 	var clair: float = m.forest.sunlit(_p + Vector3(0, 0.9, 0), m.sun.global_basis.z.normalized()) * (1.0 - m._shade_k); acteur.lueur(Mood._v3(m.sun.light_color) * m.sun.light_energy * clair)
 	_lampe.visible = true; _lampe.position = _p + _c * 3.0 + Vector3(0, 2.6, 0) - rt * 1.2; _lampe.light_energy = LAMPE.x if m._mood() != 6 else LAMPE.y

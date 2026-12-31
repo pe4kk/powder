@@ -1,4 +1,5 @@
 ## Menus (accueil, pause, réglages, carnet). Du texte blanc, sans cadre ; l'option où l'on se trouve grossit et porte une flèche de chaque côté. Clavier, souris et manette.
+## Dessin D (choisi le 2026-12-31) : réglages et carnet en onglets, un sujet à la fois à gauche, la montagne nette à droite.
 class_name GameMenu
 extends Control
 
@@ -13,7 +14,6 @@ var bold: Font
 var _box: VBoxContainer
 var _shade: ColorRect
 var _note: Label                        # à quoi sert le réglage choisi
-var _aide: Label                        # rappel des touches, à droite de la pause
 var ligne := ""                         # page « Tenue et matériel » : ligne choisie, le skieur se tourne en conséquence
 var stars := 0                          # étoiles déjà ramassées (tenues)
 var reseau: Reseau
@@ -39,8 +39,6 @@ func _init(font: Font, font_bold: Font) -> void:
 	_shade = ColorRect.new(); _shade.set_anchors_preset(Control.PRESET_FULL_RECT); _shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/voile.gdshader"); _shade.material = sm; add_child(_shade)
 	_box = VBoxContainer.new(); _box.set_anchors_preset(Control.PRESET_FULL_RECT); _box.offset_left = 114; _box.offset_right = -114; _box.offset_top = 70; _box.offset_bottom = -64
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box.add_theme_constant_override("separation", 0); add_child(_box)
-	_aide = Label.new(); _aide.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); _aide.grow_horizontal = Control.GROW_DIRECTION_BEGIN; _aide.grow_vertical = Control.GROW_DIRECTION_BEGIN; _aide.offset_right = -110; _aide.offset_bottom = -76; _aide.add_theme_font_size_override("font_size", 28); _aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _aide.add_theme_constant_override("line_spacing", 4)
-	_aide.text = "Tourner  ← →\nSchuss  ↑     Freiner  ↓\nSauter  Espace\nEn l'air : tourner  ← →     saltos  ↑ ↓     grab  Espace ou V\nRevoir son saut  B     puis  ralenti  Espace     autre vue  C\nRevenir sur la piste  T     Repartir d'en haut  R\nPlan  M     Caméra  C     Regarder un ami  F\nSon  N     Plein écran  F11"; add_child(_aide)
 	# qualité : -1 très légère, 0 légère, 1 moyenne, 2 haute (les réglages déjà enregistrés gardent leur sens)
 	var weak := RenderingServer.get_current_rendering_method() in ["mobile", "gl_compatibility"]; var chip := RenderingServer.get_video_adapter_type()      # version PC léger (tools/exporter.sh), ou puce intégrée au processeur
 	if weak or chip == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or (chip == RenderingDevice.DEVICE_TYPE_CPU and OS.get_cmdline_user_args().is_empty()): opts.quality = -1
@@ -83,17 +81,22 @@ func _fleche(c: CanvasItem, p: Vector2, sens: float, r: float) -> void:
 ## toutes les lignes de la page, de haut en bas (essais automatiques)
 func boutons() -> Array: return _box.find_children("*", "Button", true, false)
 ## l'affiche : le skieur pose devant la vallée
-func affiche() -> bool: return page == "home" or (_from == "home" and page in ["options", "image", "skieur"])
+func affiche() -> bool: return page == "home" or (_from == "home" and not onglets(page).is_empty())
+## pages où le skieur se montre à droite (essayage.gd)
+func montre() -> bool: return page == "skieur" or page in ["carnet", "figures", "exploits"]
 
 func close() -> void:
 	applique(); visible = false; page = ""
 
 func open(p: String, data := {}) -> void:
-	applique(); page = p; visible = true;
+	applique(); page_avant = page; page = p; visible = true;
 	for c in _box.get_children(): _box.remove_child(c); c.queue_free()
 	var first: Button; var liste := p in ["home", "pause"]
 	_box.add_theme_constant_override("separation", 0); _box.alignment = BoxContainer.ALIGNMENT_END if liste else BoxContainer.ALIGNMENT_BEGIN
-	(_shade.material as ShaderMaterial).set_shader_parameter("plein", 0.0 if p == "home" else 2.0 if p in ["image", "skieur"] else 1.0); _aide.visible = p == "pause"
+	_fond(p); var avant := page_avant
+	if is_instance_valid(_tete): _tete.queue_free()
+	if is_instance_valid(_pied): _pied.queue_free()
+	_note = null; _large = 0.0; ligne = ""; var og := onglets(p); _box.offset_top = 70.0 if og.is_empty() else 200.0
 	if is_instance_valid(_sheet): _sheet.queue_free()
 	match p:
 		"home":
@@ -104,59 +107,58 @@ func open(p: String, data := {}) -> void:
 			_from = p; var sl: bool = data.get("slalom", false)
 			label("Pause", 92, Color.WHITE, bold); var vide := Control.new(); vide.size_flags_vertical = Control.SIZE_EXPAND_FILL; vide.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box.add_child(vide)
 			first = button("Reprendre", "resume"); button("Refaire le slalom" if sl else "Recommencer", "restart"); button("Changer de départ", "map"); button("Descente libre" if sl else "Slalom", "free" if sl else "slalom")
-			button("Avec des amis", "amis"); button("Carnet", "carnet"); button("Réglages", "options"); button("Accueil", "home")
+			button("Avec des amis", "amis"); button("Carnet", "carnet"); button("Réglages", "options"); button("Touches", "touches"); button("Accueil", "home")
 		"carnet":
-			label("Carnet", 92, Color.WHITE, bold); _gap(14); _rank(); _gap(18)
-			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 130); _box.add_child(h); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 60); g.add_theme_constant_override("v_separation", 2); h.add_child(g)
+			_rank(); _gap(30)
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 60); _box.add_child(h); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 48); g.add_theme_constant_override("v_separation", 8); h.add_child(g)
 			for r in [["", "Lieux", "Étoiles"]] + (carnet.call() if carnet.is_valid() else []):
 				for i in 3:
 					var l := Label.new(); g.add_child(l); var full: bool = i > 0 and r[i] is Vector2i and r[i].x == r[i].y; var tout := str(r[0]) == "Tout le domaine"
-					l.text = "%d / %d" % [r[i].x, r[i].y] if r[i] is Vector2i else str(r[i]); l.add_theme_font_size_override("font_size", 32)
-					l.add_theme_color_override("font_color", Color.WHITE if full or tout else PALE if str(r[0]) == "" or i > 0 else Color(1, 1, 1, 0.9))
+					l.text = "%d / %d" % [r[i].x, r[i].y] if r[i] is Vector2i else str(r[i]); l.add_theme_font_size_override("font_size", 34)
+					l.add_theme_color_override("font_color", Color.WHITE if full or tout else PALE if str(r[0]) == "" or i > 0 else Color(1, 1, 1, 0.92))
 					if full or tout: l.add_theme_font_override("font", bold)
 					if i > 0: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			if bilan.is_valid(): var l := Label.new(); l.text = bilan.call(); l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; l.add_theme_font_size_override("font_size", 32); l.add_theme_color_override("font_color", Color(1, 1, 1, 0.9)); l.add_theme_constant_override("line_spacing", 6); h.add_child(l)
-			_gap(18); label("Le point jaune de la petite carte montre le lieu inconnu le plus proche." + ("" if Monde.FREE_WEAR else " Les étoiles débloquent des tenues."), 28, PALE); _gap(22)
-			var fc := figures.count() if figures else Vector2i.ZERO; first = button("Figures   %d / %d" % [fc.x, fc.y], "figures"); fc = figures.count(-1, Figures.EXPLOITS) if figures else Vector2i.ZERO; button("Exploits   %d / %d" % [fc.x, fc.y], "exploits"); button("Retour", "back")
+			if bilan.is_valid(): var l := Label.new(); l.text = bilan.call(); l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; l.add_theme_font_size_override("font_size", 32); l.add_theme_color_override("font_color", Color(1, 1, 1, 0.92)); l.add_theme_constant_override("line_spacing", 8); h.add_child(l)
+			_bas(["Tab", "sujet suivant"], "Le point jaune de la petite carte montre le lieu inconnu le plus proche." + ("" if Monde.FREE_WEAR else " Les étoiles débloquent des tenues."))
 		"figures", "exploits":
 			_ex = p == "exploits"; var fams := Figures.EXPLOIT_FAMILIES if _ex else Figures.FAMILIES; _fam = mini(_fam, fams.size() - 1)
-			label("Exploits" if _ex else "Figures", 92, Color.WHITE, bold); _gap(14); _rank(); _gap(30)
-			_sheet = Control.new(); _sheet.set_anchors_preset(Control.PRESET_FULL_RECT); _sheet.offset_left = 860; _sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE; _sheet.draw.connect(_draw_figures); add_child(_sheet)
+			_feuille()
 			for i in fams.size():
-				var c := figures.count(i, _liste()); var b := _ligne("%s   %d / %d" % [fams[i], c.x, c.y], 40, 48, 64)
-				b.focus_entered.connect(func(): _fam = i; _sheet.queue_redraw())
+				var c := figures.count(i, _liste()); var b := _famille(fams[i], "%d / %d" % [c.x, c.y])
+				b.focus_entered.connect(func(): if _fam != i: _fam = i; _fsel = 0; _defile = 0.0; _sheet.queue_redraw())
+				b.pressed.connect(_sheet.grab_focus); b.focus_neighbor_right = b.get_path_to(_sheet); b.focus_neighbor_left = NodePath(".")
 				if i == _fam: first = b
-			_gap(22); _ligne("Retour", 40, 48, 64, "back")
+			_bas(["↑ ↓", "autre famille", "→", "parcourir la liste", "Tab", "sujet suivant"])
 		"options":
-			label("Réglages", 92, Color.WHITE, bold); _gap(26); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 172); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box.add_child(h); var tout := _box
-			for cote in 2:
-				_box = VBoxContainer.new(); _box.add_theme_constant_override("separation", 0); _box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _box.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(_box)
-				if cote == 0:
-					_titre("Image"); first = _cycle("Qualité", Aisance.NAMES, "quality"); _ligne("Choix détaillés", 38, 38, 55, "image"); _cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps"); _cycle("Lumière", Mood.ORDRE.map(func(i): return "%s, %s" % [Mood.NAMES[i], Mood.en_clair(Mood.HEURES[i])]), "mood"); _cycle("Heure", ["Fixe", "Avance en montant"], "jour"); _cycle("Afficher l'heure", ["Non", "Oui"], "montre"); _cycle("Sapins", Forest.ESSENCES, "trees")
-					_gap(26); _titre("Montagne et son"); _cycle("Voir à travers les arbres", ["Non", "Oui"], "perce"); _cycle("Chemin des itinéraires", Voie.GENRES, "voie"); _cycle("Traces partagées", ["Non", "Oui"], "traces"); _cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume")
-				else:
-					_titre("Skieur"); _pseudo(); _ligne("Tenue et matériel", 38, 38, 55, "skieur")
-					_gap(18); _titre("Conduite"); _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Souris", ["Tourne la caméra", "Tourne doucement", "Avec le clic droit", "Ne fait rien"], "souris"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow")
-					_gap(18); _ligne("Tester la fluidité", 38, 46, 58, "bench"); _ligne("Retour", 38, 46, 58, "back")
-			_box = tout; _enchaine()
+			first = _cycle("Qualité", Aisance.NAMES, "quality"); _cycle("Rester fluide", ["Non", "Oui"], "tenir"); _cycle("FSR 2", ["Non", "Qualité", "Équilibré", "Rapide"], "fsr")
+			_cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps")
+			var det := _lien("Choix détaillés", "image"); var flu := _lien("Tester la fluidité", "bench"); _reglages()
+			if avant == "image": first = det
+			if avant == "bench": first = flu
 		"image":      # la montagne reste visible à droite : chaque choix se voit tout de suite
-			label("Image", 92, Color.WHITE, bold); _gap(14); first = _cycle("Qualité générale", Aisance.NAMES, "quality"); _gap(22)
-			var dit := func(b: Button, t: String): b.focus_entered.connect(func(): _note.text = t)
-			dit.call(first, "Règle tout d'un coup. Les lignes du dessous permettent ensuite de choisir une par une.")
-			dit.call(_cycle("Rester fluide", ["Non", "Oui"], "tenir"), "Moyenne et Haute : si le jeu passe sous 40 images par seconde, l'image devient un peu moins fine, juste ce qu'il faut.")
-			dit.call(_cycle("FSR 2", ["Non", "Qualité", "Équilibré", "Rapide"], "fsr"), "Moyenne et Haute : l'image est calculée plus petite, puis reconstruite. Plus d'images par seconde ; Rapide est le moins net.")
-			for d in Aisance.DETAILS: dit.call(_cycle(d[1], d[2], "d_" + d[0]), d[4])
-			_gap(14); _note = label("", 30, Color(1, 1, 1, 0.92)); _note.custom_minimum_size = Vector2(760, 96); dit.call(_ligne("Retour", 38, 46, 58, "back"), "")
-			for c in _box.get_children(): if c is Button and c.text != "Retour": c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; c.custom_minimum_size.x = 804
-			_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			first = _cycle("Qualité générale", Aisance.NAMES, "quality")
+			for d in Aisance.DETAILS: _cycle(d[1], d[2], "d_" + d[0])
+			_reglages()
+		"montagne":
+			first = _cycle("Lumière", Mood.ORDRE.map(func(i): return "%s, %s" % [Mood.NAMES[i], Mood.en_clair(Mood.HEURES[i])]), "mood"); _cycle("Heure", ["Fixe", "Avance en montant"], "jour"); _cycle("Afficher l'heure", ["Non", "Oui"], "montre"); _cycle("Sapins", Forest.ESSENCES, "trees")
+			_cycle("Voir à travers les arbres", ["Non", "Oui"], "perce"); _cycle("Chemin des itinéraires", Voie.GENRES, "voie"); _cycle("Traces partagées", ["Non", "Oui"], "traces"); _reglages()
 		"skieur":      # il se tient à droite (essayage.gd) : chaque choix se voit tout de suite
-			label("Skieur", 92, Color.WHITE, bold); _gap(26); var suit := func(b: Button, k: String) -> Button: b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.custom_minimum_size.x = 804; b.focus_entered.connect(func(): ligne = k); return b
+			var suit := func(b: Button, k: String) -> Button: b.focus_entered.connect(func(): ligne = k); return b
 			first = suit.call(_cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"), "wear")
 			suit.call(_cycle("Casque", Casques.LISTE.map(func(l): return l[0]), "casque"), "casque")
-			suit.call(_cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis"), "skis")
 			suit.call(_cycle("Masque", SkierBody.LENS.map(func(l): return l[0]), "lens"), "lens")
+			suit.call(_cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis"), "skis")
 			suit.call(_cycle("Sac à dos", ["Non", "Oui"], "bag"), "bag")
-			_gap(26); suit.call(_ligne("Retour", 38, 46, 58, "back"), "")
+			var ps: Button = suit.call(_lien("Pseudo", "pseudo", func(): return Reseau.propre(str(opts.get("nom", "")))), ""); _reglages()
+			if avant == "pseudo": first = ps
+		"conduite":
+			first = _cycle("Caméra", ["Proche", "Un peu plus loin", "Loin"], "cam"); _cycle("Souris", ["Tourne la caméra", "Tourne doucement", "Avec le clic droit", "Ne fait rien"], "souris"); _cycle("Virages", ["Doux", "Normaux", "Vifs"], "sens"); _cycle("Secousses", ["Non", "Oui"], "shake"); _cycle("Ralenti au snowpark", ["Non", "Oui"], "slow")
+			_cycle("Volume", ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"], "volume"); _reglages()
+		"touches":
+			var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 70); g.add_theme_constant_override("v_separation", 1); _box.add_child(g)
+			for r in [["", "Clavier", "Manette"]] + TOUCHES:
+				for i in 3: var l := Label.new(); l.text = r[i]; l.add_theme_font_size_override("font_size", 32); l.add_theme_color_override("font_color", PALE if r[0] == "" or i == 2 else Color.WHITE); g.add_child(l); if i == 1 and r[0] != "": l.add_theme_font_override("font", bold)
+			_bas(["Tab", "sujet suivant"])
 		"amis": first = _page_amis()
 		"pseudo":
 			label("Pseudo", 92, Color.WHITE, bold); _gap(26); var e := _saisie("Affiché au-dessus de toi, sur le plan et avec tes figures, chez tes amis", "nom", "Skieur", 16, "pris"); _gap(40); button("Au hasard", "").pressed.connect(func(): opts.nom = au_hasard(); e.text = opts.nom; ecrire(OPTS, opts))
@@ -164,13 +166,98 @@ func open(p: String, data := {}) -> void:
 		"bench":
 			result = data.get("text", ""); label("Fluidité", 92, Color.WHITE, bold); _gap(14); label(result.replace("\n\n", "\n"), 26, Color(1, 1, 1, 0.92)); _gap(14)
 			first = button("Copier le résultat", "copy"); first.pressed.connect(func(): first.text = "Copié"); button("Test détaillé (une minute et demie)", "loupe"); button("Refaire le test", "bench"); button("Retour", "back")
+	if not og.is_empty(): _onglets(og); _enchaine()
+	if avant != p and avant != "" and p in ["home", "pause"]:      # de retour : sur la ligne d'où l'on était parti
+		var de: String = {"amis": "Avec des amis", "touches": "Touches" if p == "pause" else "Réglages"}.get(avant, "Carnet" if avant in ["carnet", "figures", "exploits"] else "Réglages" if not onglets(avant).is_empty() else "")
+		for b in boutons(): if b.text == de: first = b
+	if not og.is_empty() and (_tab_garde or first == null): first = _tab
+	_tab_garde = false
 	if first: (func(): if is_instance_valid(first) and first.is_inside_tree(): first.grab_focus()).call_deferred()
 
-func _titre(t: String) -> void: label(t, 46, Color.WHITE, bold)
+## ---- onglets, bas de page et fond (dessin D)
+const REGLAGES := [["Image", "options"], ["Montagne", "montagne"], ["Skieur", "skieur"], ["Conduite et son", "conduite"], ["Touches", "touches"]]
+const CARNET := [["Le domaine", "carnet"], ["Figures", "figures"], ["Exploits", "exploits"]]
+# les mêmes que dans main.gd (_inputs) : tout changer ensemble
+const TOUCHES := [["Tourner", "← →", "Stick gauche"], ["Schuss", "↑", "Gâchette droite"], ["Freiner", "↓", "Gâchette gauche"], ["Sauter", "Espace", "A"], ["En l'air : tourner", "← →", "Stick gauche"], ["En l'air : saltos", "↑ ↓", "Gâchettes"], ["En l'air : grab", "Espace ou V", "A ou clic stick droit"],
+	["Prendre la remontée", "E", "RB"], ["Revenir sur la piste", "T", "LB"], ["Repartir d'en haut", "R", "X"], ["Plan", "M", "Select"], ["Caméra", "C", "Y"], ["Revoir son saut", "B, puis Espace et C", "Croix haut"], ["Regarder un ami", "F", ""], ["Son", "N", ""], ["Plein écran", "F11", ""]]
+const COL := 980.0                      # largeur d'une ligne de réglage
+var page_avant := ""
+var _tete: HBoxContainer                # les onglets
+var _tab: Button                        # celui de la page
+var _tab_garde := false                 # changé depuis les onglets : on y reste
+var _pied: VBoxContainer
+var _large := 0.0                       # place de la plus longue valeur de la page : toutes les flèches sont alignées
+static func onglets(p: String) -> Array: return REGLAGES if p == "image" or REGLAGES.any(func(o): return o[1] == p) else CARNET if CARNET.any(func(o): return o[1] == p) else []
 
-## deux colonnes au clavier : ↑ et ↓ parcourent la première puis la seconde (← et → changent la valeur)
+func _fond(p: String) -> void:
+	var m: ShaderMaterial = _shade.material; var og := not onglets(p).is_empty(); var c := p in ["carnet", "figures", "exploits"]
+	m.set_shader_parameter("plein", 0.0 if og or p in ["home", "pause"] else 1.0); m.set_shader_parameter("haut", 1.0 if og else 0.0)
+	m.set_shader_parameter("de", 1270.0 if c else 1060.0 if og else 460.0); m.set_shader_parameter("vers", 1490.0 if c else 1300.0 if og else 845.0)
+
+func _onglets(og: Array) -> void:
+	_tete = HBoxContainer.new(); _tete.position = Vector2(114, 60); _tete.add_theme_constant_override("separation", 60); add_child(_tete); var ici := "options" if page == "image" else page
+	for o in og:
+		var b := Button.new(); b.text = o[0]; b.custom_minimum_size.y = 72; b.add_theme_font_size_override("font_size", 40); _tete.add_child(b)
+		if o[1] != ici: b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(func(): action.emit(o[1])); continue
+		_tab = b; b.add_theme_font_override("font", bold); b.add_theme_color_override("font_color", Color.WHITE)
+		if page == "image": b.pressed.connect(func(): action.emit("options"))
+		b.draw.connect(func(): b.draw_rect(Rect2(0, b.size.y - 6.0, b.size.x, 6.0), Color.WHITE); if b.has_focus(): _chevron(b, Vector2(-24, b.size.y * 0.5 - 2.0), -1.0, true); _chevron(b, Vector2(b.size.x + 24, b.size.y * 0.5 - 2.0), 1.0, true))
+		b.gui_input.connect(func(e: InputEvent): for d in [["ui_left", -1], ["ui_right", 1]]: if e.is_action_pressed(d[0], true): b.accept_event(); _tab_garde = true; _voisin(d[1]))
+
+func _voisin(d: int) -> void:
+	var og := onglets(page); var ici := "options" if page == "image" else page
+	for i in og.size(): if og[i][1] == ici: action.emit(og[posmod(i + d, og.size())][1]); return
+
+## Tab, ou les boutons du haut de la manette : sujet suivant ou précédent, d'où qu'on soit dans la page
+func _input(e: InputEvent) -> void:
+	if not visible or onglets(page).is_empty() or not e.is_pressed() or e.is_echo(): return
+	var d := 0
+	if e is InputEventKey and e.keycode == KEY_TAB: d = -1 if e.shift_pressed else 1
+	elif e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]: d = 1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1
+	if d != 0: get_viewport().set_input_as_handled(); _voisin(d)
+
+## bas de page : à quoi sert le réglage choisi, puis les touches utiles et le retour, qu'on peut aussi cliquer
+func _bas(aide: Array, note := "") -> void:
+	_pied = VBoxContainer.new(); _pied.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); _pied.grow_vertical = Control.GROW_DIRECTION_BEGIN; _pied.offset_left = 114; _pied.offset_bottom = -52; _pied.add_theme_constant_override("separation", 22); _pied.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_pied)
+	_note = Label.new(); _note.text = note; _note.custom_minimum_size = Vector2(COL, 84 if note != "" or page not in ["figures", "exploits", "touches"] else 0); _note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _note.add_theme_font_size_override("font_size", 30); _note.add_theme_color_override("font_color", Color(1, 1, 1, 0.95)); _pied.add_child(_note)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; _pied.add_child(h)
+	for i in aide.size(): var l := Label.new(); l.text = ("    " if i > 0 and i % 2 == 0 else "") + aide[i]; l.add_theme_font_size_override("font_size", 28); l.add_theme_color_override("font_color", Color.WHITE if i % 2 == 0 else Color(1, 1, 1, 0.84)); h.add_child(l); if i % 2 == 0: l.add_theme_font_override("font", bold)
+	var r := Button.new(); r.text = "    Échap  retour"; r.focus_mode = Control.FOCUS_NONE; r.add_theme_font_size_override("font_size", 28); r.add_theme_color_override("font_color", Color(1, 1, 1, 0.92)); r.pressed.connect(func(): action.emit("back")); h.add_child(r)
+
+## fin d'une page de réglages : hauteur des lignes selon leur nombre, et l'explication de chacune en bas
+func _reglages() -> void:
+	_bas(["← →", "changer", "Tab", "sujet suivant"]); var l := boutons()
+	for b: Button in l:
+		b.custom_minimum_size = Vector2(COL, 78 if l.size() <= 8 else 62); var t := str(b.get_meta("note", "")); b.focus_entered.connect(func(): if is_instance_valid(_note): _note.text = t)
+
+## une ligne qui ouvre une page : son nom, ce qu'elle vaut en ce moment, et une seule flèche
+func _lien(t: String, id: String, v := Callable()) -> Button:
+	var b := _rang(t); b.set_meta("note", NOTES.get(id, "")); b.pressed.connect(func(): action.emit(id))
+	b.draw.connect(func():
+		var on := b.has_focus(); var x1 := b.size.x - 16.0; _chevron(b, Vector2(x1, b.size.y * 0.5 - 1.0), 1.0, on)
+		if v.is_valid(): var f: Font = bold if on else theme.default_font; var p := Vector2((x1 * 2.0 - _large - 64.0 - f.get_string_size(v.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x) * 0.5, b.size.y * 0.5 + 11.5); b.draw_string_outline(f, p, v.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 7, OMBRE); b.draw_string(f, p, v.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE))
+	return b
+func _rang(t: String) -> Button:
+	var b := Button.new(); b.text = t; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.custom_minimum_size = Vector2(COL, 62); b.add_theme_font_size_override("font_size", 38); _box.add_child(b)
+	b.mouse_entered.connect(b.grab_focus); b.focus_entered.connect(func(): b.add_theme_font_override("font", bold)); b.focus_exited.connect(func(): b.remove_theme_font_override("font")); return b
+## une famille de figures : son nom et son avancement, plus grands quand on est dessus
+func _famille(t: String, n: String) -> Button:
+	var b := _rang(t); b.custom_minimum_size = Vector2(450, 80)
+	b.focus_entered.connect(func(): b.add_theme_font_size_override("font_size", 44)); b.focus_exited.connect(func(): b.add_theme_font_size_override("font_size", 38))
+	b.draw.connect(func(): var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 44 if on else 38).x + 20.0; b.draw_string_outline(f, Vector2(x, 51), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 7, OMBRE); b.draw_string(f, Vector2(x, 51), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE if on else PALE))
+	return b
+
+# à quoi sert chaque réglage (les choix détaillés ont leur phrase dans Aisance.DETAILS)
+const NOTES := {"quality": "Règle toute l'image d'un coup, de la plus rapide à la plus belle.", "tenir": "Moyenne et Haute : si le jeu passe sous 40 images par seconde, l'image devient un peu moins fine, juste ce qu'il faut.",
+	"fsr": "Moyenne et Haute : l'image est calculée plus petite, puis reconstruite. Plus d'images par seconde ; Rapide est le moins net.", "cap": "Le plus d'images par seconde que le jeu a le droit d'afficher. Écran : autant que ton écran.", "fps": "Affiche en haut à gauche combien d'images par seconde fait le jeu.",
+	"image": "Régler un par un les ombres, les sapins, la neige, le décor…", "bench": "Mesure la fluidité sur ton PC. Le skieur descend tout seul pendant le test.", "pseudo": "Le nom que tes amis voient au-dessus de toi.",
+	"mood": "L'heure de la journée. La montagne change tout de suite, à droite.", "jour": "L'heure peut avancer pendant que tu montes sur les remontées.", "montre": "L'heure en petit, au-dessus de la carte.", "trees": "L'essence des sapins de toute la forêt.", "perce": "Les arbres s'effacent quand ils cachent le skieur.",
+	"voie": "Comment le chemin des itinéraires se dessine sur la neige.", "traces": "Voir sur la neige les traces des autres joueurs, et leur laisser les tiennes.",
+	"cam": "À quelle distance la caméra suit le skieur.", "souris": "Ce que fait la souris pendant que tu skies.", "sens": "À quelle vitesse le skieur répond quand tu tournes.", "shake": "L'image tremble un peu à grande vitesse et aux réceptions.", "slow": "Un léger ralenti sur les grosses figures du snowpark.", "volume": "Le volume de tous les sons du jeu."}
+
+## au clavier : ↑ et ↓ parcourent l'onglet puis les lignes, en boucle
 func _enchaine() -> void:
-	var l := boutons()
+	var l := [_tab] + boutons()
 	for i in l.size():
 		var a: Button = l[i]; var b: Button = l[(i + 1) % l.size()]; a.focus_neighbor_bottom = a.get_path_to(b); a.focus_next = a.focus_neighbor_bottom; b.focus_neighbor_top = b.get_path_to(a); b.focus_previous = b.focus_neighbor_top
 
@@ -206,14 +293,6 @@ func _page_amis() -> Button:
 	if reseau.actif(): button("Quitter la partie à plusieurs", "separer")
 	var r := button("Retour", "back"); return b if b != null else r
 
-## une ligne des réglages qui montre le pseudo, et ouvre la page pour le changer
-func _pseudo() -> void:
-	var b := Button.new(); b.text = "Pseudo"; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size = Vector2(0, 55); b.size_flags_horizontal = Control.SIZE_FILL; b.add_theme_font_size_override("font_size", 38); _box.add_child(b); b.pressed.connect(func(): action.emit("pseudo"))
-	b.mouse_entered.connect(b.grab_focus); b.focus_entered.connect(func(): b.add_theme_font_override("font", bold)); b.focus_exited.connect(func(): b.remove_theme_font_override("font"))
-	b.draw.connect(func():
-		var v := Reseau.propre(str(opts.get("nom", ""))); var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x := b.size.x - 44.0 - f.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x; var y := b.size.y * 0.5 + 11.5
-		b.draw_string_outline(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 7, OMBRE); b.draw_string(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE if on else Color(1, 1, 1, 0.86))
-		if on: _fleche(b, Vector2(b.size.x - 18.0, b.size.y * 0.5 - 1.0), 1.0, 12.0))
 ## un pseudo de montagne, tant qu'on n'a pas choisi le sien : deux amis ne s'appellent plus tous les deux « Skieur »
 static func au_hasard() -> String: return "%s %d" % [["Flocon", "Chamois", "Bouquetin", "Marmotte", "Mélèze", "Edelweiss", "Avalanche", "Poudreuse", "Lagopède", "Névé", "Cristal", "Piolet"].pick_random(), randi_range(2, 99)]
 
@@ -227,20 +306,45 @@ func _rank() -> void:
 	label("%s   %s points" % [Figures.RANKS[i][0], Figures.spaced(figures.points)], 40, Color.WHITE)
 	label("Dernier rang atteint" if last else "%s à %s points" % [Figures.RANKS[i + 1][0], Figures.spaced(b)] + (" : " + Figures.prize(i + 1) if Figures.prize(i + 1) != "" else ""), 28, PALE)
 
-## les figures (ou les exploits) d'une famille : à gauche une pastille pleine si c'est fait, à droite le meilleur score et le nombre de fois ; les lignes se serrent quand il y en a beaucoup
+## les figures (ou les exploits) d'une famille : cochées si c'est fait, avec le meilleur score ; sinon la difficulté. → ou un clic y entre, ↑ ↓ ou la molette parcourent, ← revient aux familles
 var _sheet: Control
+var _fsel := 0
+var _defile := 0.0
 func _liste() -> Array: return Figures.EXPLOITS if _ex else Figures.LIST
+func _feuille() -> void:
+	_fsel = 0; _defile = 0.0; _sheet = Control.new(); _sheet.set_anchors_preset(Control.PRESET_LEFT_WIDE); _sheet.offset_left = 612; _sheet.offset_right = 1276; _sheet.offset_top = 196; _sheet.offset_bottom = -118; _sheet.clip_contents = true; _sheet.focus_mode = Control.FOCUS_ALL; _sheet.draw.connect(_draw_figures); add_child(_sheet)
+	_sheet.focus_entered.connect(func(): var b: Button = boutons()[_fam]; b.add_theme_font_override("font", bold); b.add_theme_color_override("font_color", Color.WHITE))      # on voit toujours de quelle famille est la liste
+	_sheet.focus_exited.connect(func(): if is_instance_valid(_box) and _fam < boutons().size(): var b: Button = boutons()[_fam]; b.remove_theme_font_override("font"); b.remove_theme_color_override("font_color"))
+	for sg in [_sheet.focus_entered, _sheet.focus_exited, _sheet.resized]: sg.connect(_sheet.queue_redraw)
+	_sheet.gui_input.connect(func(e: InputEvent):
+		var n := _liste().filter(func(x): return x[1] == _fam).size(); var d := 0
+		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: _defile = clampf(_defile + (94.0 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -94.0), 0.0, maxf(0.0, _hauts(n) - _sheet.size.y)); _sheet.queue_redraw(); _sheet.accept_event(); return
+		if e.is_action_pressed("ui_down", true): d = 1
+		elif e.is_action_pressed("ui_up", true): d = -1
+		elif e.is_action_pressed("ui_left") or e.is_action_pressed("ui_accept"): _sheet.accept_event(); boutons()[_fam].grab_focus(); return
+		elif e.is_action_pressed("ui_right", true): _sheet.accept_event(); return
+		if d == 0: return
+		_sheet.accept_event(); _fsel = clampi(_fsel + d, 0, n - 1); _defile = clampf(_defile, _hauts(_fsel + 1) - _sheet.size.y, _hauts(_fsel)); _sheet.queue_redraw())
+const LARG := 560.0                     # place du texte d'une figure
+func _dit_long(e: Array) -> bool: return theme.default_font.get_string_size(e[4], HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x > LARG
+## hauteur des k premières lignes : celles dont l'explication tient sur deux lignes sont plus hautes
+func _hauts(k: int) -> float:
+	var h := 0.0
+	for e in _liste().filter(func(x): return x[1] == _fam).slice(0, k): h += 124.0 if _dit_long(e) else 94.0
+	return h
 func _draw_figures() -> void:
-	var l := _liste().filter(func(e): return e[1] == _fam); var f := theme.default_font; var w := minf(_sheet.size.x - 114.0, 1000.0); var h := minf(84.0, (_sheet.size.y - 210.0) / l.size()); var y := 150.0; var a := h * 0.46; var b := h * 0.86; var t1 := mini(34, int(h * 0.44)); var t2 := mini(25, int(h * 0.35))
-	for e in l:
-		var ok: bool = figures.done.has(e[0]); var c := Vector2(14, y + a - t1 * 0.36)
-		if ok: _sheet.draw_polyline(PackedVector2Array([c + Vector2(-11, 0), c + Vector2(-3, 9), c + Vector2(12, -9)]), Color.WHITE, 5.0, true)
-		_sheet.draw_string(bold if ok else f, Vector2(52, y + a), e[3], HORIZONTAL_ALIGNMENT_LEFT, -1, t1, Color.WHITE if ok else PALE)
-		_sheet.draw_string(f, Vector2(52, y + b), "%s : %s" % [Figures.LEVELS[e[2]], e[4]], HORIZONTAL_ALIGNMENT_LEFT, w - 60.0, t2, Color(1, 1, 1, 0.62))
-		if ok:
-			var d: Array = figures.done[e[0]]; var t := ("%s points" % Figures.spaced(d[1]) if d[1] > 0 else "") + ("   %d fois" % d[0])
-			_sheet.draw_string(f, Vector2(w - 420.0, y + a), t, HORIZONTAL_ALIGNMENT_RIGHT, 420.0, t2, Color.WHITE)
-		y += h
+	var l := _liste().filter(func(e): return e[1] == _fam); var f := theme.default_font; var y := -_defile; var on := _sheet.has_focus(); var H := _sheet.size.y
+	_sheet.draw_rect(Rect2(0, 0, 3, H), Color(1, 1, 1, 0.4)); var tout := _hauts(l.size())
+	if tout > H: _sheet.draw_rect(Rect2(0, _defile / tout * H, 5, H / tout * H), Color.WHITE)      # où l'on en est dans la liste
+	for i in l.size():
+		var e: Array = l[i]; var long := _dit_long(e); var ok: bool = figures.done.has(e[0]); var ici := on and i == _fsel
+		if ok: _sheet.draw_polyline(PackedVector2Array([Vector2(46, y + 30), Vector2(55, y + 40), Vector2(74, y + 17)]), Color.WHITE, 6.0, true)
+		if ici: _chevron(_sheet, Vector2(23, y + 29), 1.0, true)
+		var ft: Font = bold if ok or ici else f; _sheet.draw_string(ft, Vector2(94, y + 42), e[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE if ok or ici else Color(1, 1, 1, 0.84))
+		_sheet.draw_multiline_string(f, Vector2(94, y + 76), e[4], HORIZONTAL_ALIGNMENT_LEFT, LARG, 27, 2 if long else 1, Color(1, 1, 1, 0.80))
+		var t: String = Figures.LEVELS[e[2]]
+		if ok: var d: Array = figures.done[e[0]]; t = ("%s points" % Figures.spaced(d[1]) if d[1] > 0 else "%d fois" % d[0])
+		_sheet.draw_string(f, Vector2(_sheet.size.x - 310.0, y + 41), t, HORIZONTAL_ALIGNMENT_RIGHT, 300.0, 30, Color.WHITE if ok else Color(1, 1, 1, 0.84)); y += 124.0 if long else 94.0
 
 func _gap(h: int) -> void:
 	var c := Control.new(); c.custom_minimum_size.y = h; _box.add_child(c)
@@ -259,8 +363,7 @@ func nouvelle() -> void: if is_instance_valid(_ver) and not _ver.is_queued_for_d
 func _niveau(key: String) -> int: return Aisance.details(clampi(int(opts.quality) + 1, 0, 3), opts)[key.substr(2)]
 func modifiee() -> bool: return Aisance.DETAILS.any(func(d): return opts.has("d_" + d[0]))
 func _cycle(t: String, names: Array, key: String) -> Button:
-	var b := Button.new(); b.text = t; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size = Vector2(0, 55); b.size_flags_horizontal = Control.SIZE_FILL; b.add_theme_font_size_override("font_size", 38); _box.add_child(b)
-	b.mouse_entered.connect(b.grab_focus); b.focus_entered.connect(func(): b.add_theme_font_override("font", bold)); b.focus_exited.connect(func(): b.remove_theme_font_override("font"))
+	var b := _rang(t); b.set_meta("note", _detail(key)[4] if key.begins_with("d_") else NOTES.get(key, ""))
 	var idx := func() -> int:
 		if key.begins_with("d_"): var p := _detail(key); return maxi(0, p[3].rfind(p[3].filter(func(v): return v <= maxi(_niveau(key), p[3][0]))[-1]))
 		match key:
@@ -288,15 +391,15 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"cap": return maxi(0, Aisance.CAPS.find(int(opts.get("cap", 0))))
 		return clampi(int(opts.quality) + 1, 0, 4)
 	var valeur := func() -> String: return str(names[idx.call()]) + (" modifiée" if key == "quality" and modifiee() else "")
-	var large := 0.0; for v in names: large = maxf(large, bold.get_string_size(str(v) + (" modifiée" if key == "quality" else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x)      # place de la plus longue valeur : les flèches ne bougent pas quand elle change
-	var gauche := func() -> float: return b.size.x - large - 96.0 if DESSIN > 0 else b.size.x - bold.get_string_size(valeur.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x - 86.0      # où commence la valeur, flèche comprise
+	for v in names: _large = maxf(_large, bold.get_string_size(str(v) + (" modifiée" if key == "quality" else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x)      # place de la plus longue valeur : les flèches ne bougent pas quand elle change, et sont alignées dans toute la page
+	var gauche := func() -> float: return b.size.x - _large - 96.0 if DESSIN > 0 else b.size.x - bold.get_string_size(valeur.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x - 86.0      # où commence la valeur, flèche comprise
 	b.draw.connect(func():
-		if DESSIN > 0: _valeur(b, names, idx.call(), valeur.call(), large); return
+		if DESSIN > 0: _valeur(b, names, idx.call(), valeur.call(), _large); return
 		var v: String = valeur.call(); var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x := b.size.x - 44.0 - f.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x; var y := b.size.y * 0.5 + 11.5
 		b.draw_string_outline(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 7, OMBRE); b.draw_string(f, Vector2(x, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE if on else Color(1, 1, 1, 0.86))
 		if on: _fleche(b, Vector2(x - 26.0, b.size.y * 0.5 - 1.0), -1.0, 12.0); _fleche(b, Vector2(b.size.x - 18.0, b.size.y * 0.5 - 1.0), 1.0, 12.0))
 	b.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed: _sens = -1 if e.position.x > gauche.call() and e.position.x < gauche.call() + (40.0 if DESSIN == 0 else 48.0 + large * 0.5) else 1
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed: _sens = -1 if e.position.x > gauche.call() and e.position.x < gauche.call() + (40.0 if DESSIN == 0 else 48.0 + _large * 0.5) else 1
 		for d in [["ui_left", -1], ["ui_right", 1]]: if e.is_action_pressed(d[0], true): _sens = d[1]; b.pressed.emit(); b.accept_event())
 	b.pressed.connect(func():
 		var i: int = posmod(idx.call() + _sens, names.size()); _sens = 1

@@ -20,9 +20,9 @@ func page(n: String, depuis: String, vues := ["Tenue"]) -> void:
 	var w: int = m.menu.opts.get("wear", 0); m.menu.boutons()[0].grab_focus(); await att(1)
 	for on in [true, false]: var k := InputEventKey.new(); k.keycode = KEY_RIGHT; k.physical_keycode = KEY_RIGHT; k.pressed = on; Input.parse_input_event(k); await process_frame
 	await att(2); ok(int(m.menu.opts.wear) != w and a.worn == int(m.menu.opts.wear) and m.body.worn == a.worn, "%s : → change la tenue des deux (%d puis %d)" % [n, w, a.worn])
-	m._menu("back"); await att(2); ok(m.menu.page == "options" and not e.on() and m.body.visible == vu and not a.visible, n + " : retour aux réglages, le nôtre revient")
+	m._menu("back"); await att(2); ok(m.menu.page == depuis and not e.on() and m.body.visible == vu and not a.visible, n + " : retour au menu, le nôtre revient")
 	ok(s.pos.is_equal_approx(p) and s.vel.is_equal_approx(v), n + " : notre skieur n'a pas bougé"); ok(depuis == "home" or m.camera.position.distance_to(c.origin) < 1.5, "%s : la caméra est revenue (%.2f m)" % [n, m.camera.position.distance_to(c.origin)])
-	m._menu("back"); await att(1); m._menu("resume"); await att(2)
+	m._menu("resume"); await att(2)
 func _initialize() -> void:
 	Relais.coupe = true; var u := OS.get_cmdline_user_args(); if not u.is_empty() and not u[0].begins_with("-"): pre = u[0]
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; root.disable_3d = pre != "" or DisplayServer.get_name() == "headless"; await att(5); var s: Skier = m.skier
