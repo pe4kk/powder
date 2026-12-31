@@ -58,7 +58,7 @@ static func carre(out: ArrayMesh) -> void:
 	out.clear_surfaces(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.custom_aabb = AABB(Vector3(-0.8, -0.05, -0.8), Vector3(1.6, 1.15, 1.6))
 
 static func matiere(m: ShaderMaterial) -> void:
-	m.set_shader_parameter("t_col", load("res://models/arbres_col.webp")); m.set_shader_parameter("t_nor", load("res://models/arbres_nor.webp")); m.set_shader_parameter("t_nei", load("res://models/arbres_neige.webp")); m.set_shader_parameter("t_eco", load("res://models/arbres_ecorce.webp"))
+	m.set_shader_parameter("t_col", load("res://models/arbres_col.webp")); m.set_shader_parameter("t_aig", load("res://data/aiguilles.png")); m.set_shader_parameter("t_nor", load("res://models/arbres_nor.webp")); m.set_shader_parameter("t_nei", load("res://models/arbres_neige.webp")); m.set_shader_parameter("t_eco", load("res://models/arbres_ecorce.webp"))
 
 static func matiere_loin(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("l_col", load("res://models/arbres_loin_col.webp")); m.set_shader_parameter("l_nor", load("res://models/arbres_loin_nor.webp"))

@@ -64,6 +64,7 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--foret="): dense = clampi(int(a.get_slice("=", 1)), 0, 2)
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	raw.append_array(FileAccess.get_file_as_bytes("res://data/groves.f32").to_float32_array())      # bosquets d'altitude (tools/place_rocks.py)
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--serre="): _mask = mask; raw = _serre_bois(raw, Array(a.get_slice("=", 1).split(",")).map(func(v): return float(v)))
 	count = raw.size() / 3
 	xs.resize(count); zs.resize(count); hs.resize(count); bs.resize(count); rs.resize(count)
 	for i in count:
@@ -79,6 +80,30 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 		var fx := clampf((xs[i] - hf.cx + hf.half) / 32.0 - 0.5, 0.0, 254.0); var fz := clampf((zs[i] - hf.cz + hf.half) / 32.0 - 0.5, 0.0, 254.0); var c := int(fx); var j := int(fz); fx -= c; fz -= j; var o := j * 256 + c
 		wood[o] += (1.0 - fx) * (1.0 - fz); wood[o + 1] += fx * (1.0 - fz); wood[o + 256] += (1.0 - fx) * fz; wood[o + 257] += fx * fz
 	woods = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_RF, wood.to_byte_array()))
+
+## Essai (--serre=x,z,rayon[,pas]) : la forêt aussi serrée qu'aux Arcs, autour d'un seul endroit. Le relevé ne garde que les cimes les plus hautes : un arbre pour 120 m2, contre un pour 25 environ sur les photos.
+## De vrais arbres, qu'on touche ; rien sur les pistes, les couloirs, les itinéraires, les remontées, les sauts ni près des bâtiments. Tirage fixe : la même forêt chez tous les joueurs.
+func _serre_bois(raw: PackedFloat32Array, o: Array) -> PackedFloat32Array:
+	var c := Vector2(o[0], o[1]); var R: float = o[2]; var pas: float = o[3] if o.size() > 3 else 4.8; var keep := _paths(); var g := {}; var n0 := raw.size() / 3
+	var range_ := func(i: int) -> void:
+		var k := Vector2i(floori(raw[i * 3] / 8.0), floori(raw[i * 3 + 1] / 8.0)); if not g.has(k): g[k] = []
+		g[k].append(i)
+	for i in n0: if absf(raw[i * 3] - c.x) < R + 24.0 and absf(raw[i * 3 + 1] - c.y) < R + 24.0: range_.call(i)
+	var r := RandomNumberGenerator.new(); r.seed = 7; var n := int(R / pas)
+	for a in range(-n, n + 1):
+		for b in range(-n, n + 1):
+			var p := c + Vector2(a + r.randf_range(-0.45, 0.45), b + r.randf_range(-0.45, 0.45)) * pas; var t := r.randf(); var u := r.randf(); var f := _mask.forest(p.x, p.y)
+			if p.distance_to(c) > R or t > smoothstep(0.22, 0.62, f) or keep.has(Vector2i(floori(p.x / 6.0), floori(p.y / 6.0))): continue
+			var libre := true
+			for q in [Vector2.ZERO, Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4)]: if _mask.piste(p.x + q.x, p.y + q.y) > 0.05 or _mask.building(p.x + q.x * 1.8, p.y + q.y * 1.8) > 0.05: libre = false; break
+			if not libre: continue
+			var haut := 0.0; var poids := 0.0; var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
+			for i in range(k.x - 2, k.x + 3): for j in range(k.y - 2, k.y + 3): for id in g.get(Vector2i(i, j), []):
+				var d := Vector2(raw[id * 3], raw[id * 3 + 1]).distance_to(p); if d < 3.4: libre = false
+				if id < n0: var w := 1.0 / (d + 2.0); haut += raw[id * 3 + 2] * w; poids += w
+			if not libre or poids == 0.0: continue
+			raw.append_array([p.x, p.y, haut / poids * (lerpf(0.72, 1.02, u) if u > 0.3 else lerpf(0.25, 0.65, u / 0.3))]); range_.call(raw.size() / 3 - 1)      # surtout des arbres mûrs, un peu de jeunes dessous
+	return raw
 
 ## Le relevé de l'IGN (un point tous les 2 m) rabote les cimes, et les arbres paraissaient petits à côté du skieur : les grands gagnent jusqu'à un quart de hauteur (médiane 19 -> 24 m, les plus hauts 37), les petits de moins de 5 m rien.
 ## Leur largeur grandit deux fois moins (un dixième) : la place entre eux reste la même

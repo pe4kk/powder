@@ -536,8 +536,8 @@ func _ultra(quoi: String) -> void:
 	_etait_u = plein; forest.ultra("arbres" in u)
 	if "lumiere" in u and not Mood.M[_mood()].has("nuit"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
 		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.62, 0.76, 0.95), 0.55 * j), o.dens * lerpf(0.70, 0.42, j)))
-		sky_mat.set_shader_parameter("nues", Color(maxf(o.nues.r, 0.95), o.nues.g * 0.8, maxf(o.nues.b, 0.25), o.nues.a))
-		sun.light_energy *= 0.94; env.adjustment_contrast = 1.06; env.adjustment_saturation *= 0.97
+		sky_mat.set_shader_parameter("nues", Color(minf(o.nues.r, 0.1667), o.nues.g * 0.35, 0.0, o.nues.a))
+		sun.light_energy *= 1.06; env.adjustment_contrast = 1.10; env.adjustment_saturation *= 0.97
 	if "ombres" in u:      # le soleil a une vraie taille : ombre franche au pied de l'arbre, floue au bout. Sans les 90 m de « pancake », le haut des arbres était rabattu à 20 m et des pans entiers de sol passaient à tort au soleil, en grands polygones. 4096 points suffisent : en 8192, la forêt coûtait presque le double
 		sun.light_angular_distance = 0.32; sun.shadow_blur = 1.0; sun.directional_shadow_pancake_size = 90.0; RenderingServer.directional_shadow_atlas_set_size(4096, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH); sun.directional_shadow_max_distance = 500.0
 		sun.directional_shadow_split_1 = 0.028; sun.directional_shadow_split_2 = 0.10; sun.directional_shadow_split_3 = 0.34
@@ -552,7 +552,7 @@ func _ultra(quoi: String) -> void:
 	for q in [terrain.material, terrain.vive] + terrain.mats: q.set_shader_parameter("ombre_claire", Vector3(1.11, 1.14, 1.11) if "teinte" in u else Vector3.ONE)
 	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0)
-		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png")); q.set_shader_parameter("paquets", load("res://data/paquets.png"))
+		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png")); q.set_shader_parameter("paquets", load("res://data/paquets.png")); q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 420 if "gerbe" in u else 150
 	if cloud.amount != nb: cloud.amount = nb      # même valeur ou non, le moteur relance le nuage à zéro
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("blanc", _panache)
