@@ -9,6 +9,13 @@ Le détail est dans git (`git log`).
 - **Ombres** : les grandes formes anguleuses venaient d'un réglage de Godot (`pancake`), corrigé.
 - Coût de peinture en forêt, rendu logiciel : Ultra 7 105 → 4 089 ms (- 42 %), Haute + 7 % (sapins plus grands), Très légère inchangée. **Jamais mesuré sur une vraie carte.**
 - 0 défaut : `arbres`, `feuillage`, `masquage`, `arbres_absents`, `ultra`, `vol_qualite`, `menu`, `etats`, `souple`, `melange` ; `camera_foret` : comme avant. Restent 60 sapins qui touchent un câble (54 avant), et un sous-bois plus uniformément à l'ombre.
+## 2026-12-31 · Moyenne et Légère : des ombres bien plus légères
+
+- Moyenne envoyait plus de triangles à la carte que Haute, surtout pour les ombres. L'ombre des arbres vient maintenant de silhouettes simples (`Forest.ombres`), celle des porte-skis, lampadaires, jeunes sapins, sièges et cabines aussi (`Station._double`, toutes qualités).
+- Sapins les plus détaillés jusqu'à 20 m au lieu de 24, moyens jusqu'à 52 m au lieu de 60 (Moyenne) ; neige vive à grosses mailles en Moyenne et Légère.
+- Triangles d'ombre par image, avant et après. Moyenne : piste 927 → 572 k, poudreuse 947 → 634, forêt 1 289 → 620, station 1 018 → 539. Légère : 280 → 169, 236 → 182, 557 → 269, 503 → 257. Peinture en rendu logiciel : 2 à 11 % de moins en Moyenne, 0 à 10 % en Légère. **Rien mesuré sur une vraie carte graphique.**
+- Reflets et lueur coûtent cher aussi, mais sans eux casque et skis perdent leur éclat : gardés.
+- Images avant et après comparées dans les deux qualités (quatre lieux). Contrôles à 0 défaut : `vol_qualite`, `etats`, `masquage`, `arbres`, `feuillage`, `souple`, `ultra`, `empreintes`, `arbres_absents`, `menu`, `siege_deux`, `melange`, `rejeu` ; `gares` signale les trois mêmes points qu'avant ; `telesiege` et `toits` passés sans comparaison avec l'ancienne version.
 
 ## 2026-12-31 · 0.2.11 : première partie du programme de jeudi
 
