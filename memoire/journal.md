@@ -3,7 +3,7 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2026-12-31 · Le test de fluidité dit « Ultra »
+## 2026-12-31 · 0.5.2 · Le test de fluidité dit « Ultra »
 
 - Signalé : qualité Ultra choisie, le test de fluidité écrivait « Haute ». Seul le nom était faux (niveau ramené à 3 avant d'être écrit, `_apply_options`) : Ultra était bien allumée en rendu complet.
 - En rendu simplifié (puce intégrée, Powder lancé en Légère), Ultra ne s'allume qu'au lancement suivant : le test dit alors « Haute (Ultra : ferme Powder et relance-le) ». Contrôles : `ultra` (nom ajouté), `etats`.
