@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.5.2 · Le test de fluidité dit « Ultra »
+
+- Signalé : qualité Ultra choisie, le test de fluidité écrivait « Haute ». Seul le nom était faux (niveau ramené à 3 avant d'être écrit, `_apply_options`) : Ultra était bien allumée en rendu complet.
+- En rendu simplifié (puce intégrée, Powder lancé en Légère), Ultra ne s'allume qu'au lancement suivant : le test dit alors « Haute (Ultra : ferme Powder et relance-le) ». Contrôles : `ultra` (nom ajouté), `etats`.
+
 ## 2026-12-31 · 0.5.1 : Ultra, quatrième essai, « comme dans la vraie vie » (installé avec son accord)
 
 - Ultra seulement : ombres nettes en forme de sapin, ciel en un seul dégradé, pénombre sous les branches (`creux`), neige des branches en paquets, aiguilles plus vertes, troncs plantés dans la neige sans monticule, ombre moins bleue, traces sur piste moins bleues, hors-piste ondulé. Détails et pièges : `memoire/ultra.md`.

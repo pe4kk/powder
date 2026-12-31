@@ -473,7 +473,7 @@ func _apply_options() -> void:
 	forest.choisit(clampi(int(args.get("arbres", menu.opts.trees)), 0, Forest.ESSENCES.size() - 1) - 1)
 	var q := clampi(int(args.get("qualite", int(menu.opts.quality) + 1)), 0, 3); var d := Aisance.details(q, {} if args.has("qualite") else menu.opts); var fs := clampi(int(args.get("fsr", 0 if args.has("qualite") else menu.opts.get("fsr", 0))), 0, 3); if fs > 0: d.fsr = fs
 	if int(menu.opts.quality) == 3 and not args.has("qualite"): d.ultra = 3      # passer d'Ultra à Haute change donc les réglages : tout est reposé, ombres comprises
-	_quality(d); aisance.nom = Aisance.NAMES[q] + ("" if Aisance.changes(q, d) == "" else " modifiée (%s)" % Aisance.changes(q, d)); _souple(); aisance.limit(int(menu.opts.get("cap", 0)))
+	_quality(d); aisance.nom = (Aisance.NAMES[q] if not d.has("ultra") else "Ultra" if RenderingServer.get_current_rendering_method() == "forward_plus" else "Haute (Ultra : ferme Powder et relance-le)") + ("" if Aisance.changes(q, d) == "" else " modifiée (%s)" % Aisance.changes(q, d)); _souple(); aisance.limit(int(menu.opts.get("cap", 0)))
 	if _essence != forest.essence: _essence = forest.essence; _jeunes()
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(menu.opts.volume))))
 	hud_fps.visible = bool(menu.opts.fps)
