@@ -3,10 +3,10 @@ class_name Arbres
 extends RefCounted
 const FICHIER := "res://data/arbres.bin"
 
-## qualité Ultra : arbres de près puis à mi-distance, neige en paquets, sur les troncs et à leur pied (make_arbres.py ultra)
+## qualité Ultra : arbres de près, à mi-distance, puis leur ombre ; neige en paquets, sur les troncs et à leur pied (make_arbres.py ultra)
 static func ultra() -> Array:
-	var f := FileAccess.open("res://data/arbres_ultra.bin", FileAccess.READ); var o := []; o.resize(8); if f == null: return []
-	for sp in 4: o[sp] = _modele(f); o[4 + sp] = _modele(f)
+	var f := FileAccess.open("res://data/arbres_ultra.bin", FileAccess.READ); var o := []; o.resize(12); if f == null: return []
+	for sp in 4: o[sp] = _modele(f); o[4 + sp] = _modele(f); o[8 + sp] = _modele(f)
 	return o
 static func _modele(f: FileAccess) -> ArrayMesh:
 	var v := f.get_32(); var k := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = f.get_buffer(v * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(v * 12).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = f.get_buffer(v * 8).to_vector2_array()

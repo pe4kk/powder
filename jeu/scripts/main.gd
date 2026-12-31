@@ -539,7 +539,7 @@ func _ultra(quoi: String) -> void:
 		sky_mat.set_shader_parameter("zenith", Mood._v3((o.zenith as Color).darkened(0.34 * j))); sky_mat.set_shader_parameter("middle", Mood._v3((o.middle as Color).darkened(0.22 * j)))
 		sun.light_energy *= 1.06; env.adjustment_contrast = 1.19; env.adjustment_saturation *= 1.05
 	if "ombres" in u:      # le soleil a une vraie taille : ombre franche au pied de l'arbre, floue au bout
-		sun.light_angular_distance = 0.53; sun.shadow_blur = 1.0; RenderingServer.directional_shadow_atlas_set_size(8192, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA); sun.directional_shadow_max_distance = 600.0
+		sun.light_angular_distance = 0.53; sun.shadow_blur = 1.0; RenderingServer.directional_shadow_atlas_set_size(int(args.get("atlas", "4096")), true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH); sun.directional_shadow_max_distance = 500.0
 		sun.directional_shadow_split_1 = 0.028; sun.directional_shadow_split_2 = 0.10; sun.directional_shadow_split_3 = 0.34
 	if "rebond" in u:
 		env.ssil_enabled = true; env.ssil_radius = 6.0; env.ssil_intensity = 1.1; env.ssil_sharpness = 0.98; env.ssao_enabled = true; env.ssao_radius = 2.2; env.ssao_intensity = 3.0; env.ssao_power = 1.4; env.ssao_light_affect = 0.0
@@ -552,7 +552,7 @@ func _ultra(quoi: String) -> void:
 	for q in [terrain.material, terrain.vive] + terrain.mats: q.set_shader_parameter("ombre_claire", Vector3(1.11, 1.14, 1.11) if "teinte" in u else Vector3.ONE)
 	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0)
-		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png"))
+		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png")); q.set_shader_parameter("paquets", load("res://data/paquets.png"))
 	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 420 if "gerbe" in u else 150
 	if cloud.amount != nb: cloud.amount = nb      # même valeur ou non, le moteur relance le nuage à zéro
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("blanc", _panache)

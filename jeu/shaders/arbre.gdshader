@@ -1,5 +1,5 @@
 // Arbres réalistes de près (qualité Haute) : branches scannées sur cartes pliées, neige en coussins posés dessus (tools/make_arbres.py).
-// COLOR.a : 0,3 paquet de neige (Ultra), 0 écorce, 0,5 mélèze, 0,8 coussin de neige (seulement de près ; 0,72 au bord de sa maille), 1 aiguilles.
+// COLOR.a : 0,30 neige posée sur un rameau et 0,38 neige au pied du tronc (Ultra), 0 écorce, 0,5 mélèze, 0,8 coussin de neige (seulement de près ; 0,72 au bord de sa maille), 1 aiguilles.
 // Relève des niveaux, comme sapin.gdshader : branche par branche entre « près », « moyen » et « tuile » (r_in, r_out), étalée sur 10 m ; arbre par arbre, en fondu, vers les images de loin (r_loin).
 // Variantes choisies par Arbres.matieres : PRES (aiguilles en relief), FONDU (s'efface entre l'œil et le skieur), RELAIS (niveau « tuile »), SEUL (aucun arbre détaillé à côté).
 shader_type spatial;
@@ -8,7 +8,6 @@ render_mode cull_disabled, alpha_to_coverage;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 #include "res://shaders/arbre.gdshaderinc"
-global uniform float plaques = 1.0;      // Ultra : 0, la neige est dans les paquets, plus sur les cartes
 uniform vec3 g_mood;
 global uniform vec3 g_eye;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
@@ -60,7 +59,7 @@ void vertex() {
 	if (v_h >= v_show.x || v_h < v_show.y) VERTEX = vec3(0.0);
 #endif
 #ifdef PRES
-	if (IN_SHADOW_PASS && (abs(COLOR.a - 0.76) < 0.1 || abs(COLOR.a - 0.30) < 0.02)) VERTEX = vec3(0.0);      // coussin de neige : sa branche fait déjà l'ombre
+	if (IN_SHADOW_PASS && (abs(COLOR.a - 0.76) < 0.1 || abs(COLOR.a - 0.34) < 0.06)) VERTEX = vec3(0.0);      // coussin de neige : sa branche fait déjà l'ombre
 #endif
 #ifdef RELAIS
 	v_loin = arbre_relais(d, r_loin, t); if (v_loin >= 1.0) VERTEX = vec3(0.0);
@@ -79,7 +78,15 @@ void fragment() {
 #endif
 	vec3 n = normalize(v_n), c, c0 = vec3(0.0); float s = 0.0, occ = COLOR.r, dessous = 0.0, creux = 1.0;
 #ifndef JEUNE
-	if (abs(COLOR.a - 0.30) < 0.02) {      // Ultra : paquet rond, posé sur les aiguilles
+	if (abs(COLOR.a - 0.30) < 0.02) {      // Ultra : la neige d'un rameau. Son bord est celui des aiguilles, épaissi : des doigts, jamais une plaque
+		vec2 ux = dFdx(UV) * vec2(4096.0, 2048.0), uy = dFdy(UV) * vec2(4096.0, 2048.0), e = vec2(1.0 / 4096.0, 1.0 / 2048.0) * 11.0; float lod = max(0.5 * log2(max(dot(ux, ux), dot(uy, uy))) + 0.6, 3.3), pr = 1.0 - smoothstep(9.0, 20.0, -VERTEX.z);
+		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 b = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 9.0);
+		float fin = texture(t_col, UV).a, f0 = textureLod(t_col, UV, lod).a, fu = textureLod(t_col, UV + vec2(e.x, 0.0), lod).a - textureLod(t_col, UV - vec2(e.x, 0.0), lod).a, fv = textureLod(t_col, UV + vec2(0.0, e.y), lod).a - textureLod(t_col, UV - vec2(0.0, e.y), lod).a;
+		float cov = f0 * 1.15 + 0.30 * (fin - 0.6) * pr + 0.75 * (texture(t_nei, UV).a - v_tas) + (b.x - 0.5) * 0.42; s = 1.0; c = vec3(1.0); ALPHA = smoothstep(0.42, 0.66, cov);
+		vec3 dx = dFdx(w), dy = dFdy(w), T = normalize(dx * uy.y - dy * ux.y + 1e-6), B = normalize(dy * ux.x - dx * uy.x + 1e-6); float sens = sign(ux.x * uy.y - ux.y * uy.x);
+		vec4 ne = texture(t_nei, UV); vec2 q = vec2(fu, fv) * 1.5 + (ne.rg - 0.5) * 3.2; vec3 b2 = air_noise_d((w.xz * 1.2 + w.y * vec2(0.5, 0.8)) * 27.0); n = normalize(n - (T * q.x + B * q.y) * sens - vec3(b.y, 0.0, b.z) * 0.45 * pr - vec3(b2.y, 0.0, b2.z) * 0.16 * pr);
+		float vu = smoothstep(-0.15, 0.95, n.y) * mix(0.55, 1.0, smoothstep(0.45, 1.25, cov)) * mix(0.55, 1.0, occ); c = mix(vec3(0.42, 0.52, 0.70), vec3(1.0), vu);      // part du ciel que voit chaque bosse : à l'ombre, c'est elle seule qui donne le volume
+	} else if (abs(COLOR.a - 0.38) < 0.02) {      // neige au pied du tronc
 		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float p1 = 1.0 - smoothstep(8.0, 22.0, -VERTEX.z), p2 = 1.0 - smoothstep(3.0, 9.0, -VERTEX.z); vec3 b1 = air_noise_d((w.xz + w.y * vec2(0.6, 0.4)) * 7.0), b2 = air_noise_d((w.xz + w.y * vec2(0.5, 0.7)) * 34.0);
 		n = normalize(n - vec3(b1.y, 0.0, b1.z) * 0.30 * p1 - vec3(b2.y, 0.0, b2.z) * 0.16 * p2); c = vec3(1.0); s = 1.0; float ronge = UV.x * 1.6 + (b1.x - 0.5) * 0.55 + (b2.x - 0.5) * 0.60 * p1; creux = mix(0.62, 1.0, smoothstep(-0.25, 0.80, n.y)) * mix(0.80, 1.0, smoothstep(0.10, 0.70, ronge)); ALPHA = smoothstep(0.12, 0.42, ronge);      // bord rongé par les aiguilles
 	} else
@@ -113,7 +120,7 @@ void fragment() {
 #endif
 		a *= smoothstep(0.04, 0.26, abs(face));      // carte vue par la tranche : effacée
 		ALPHA = min(a, 1.0);      // jamais plus de 1 : l'adoucissement compare au point voisin, un écart trop grand perçait la neige de points noirs ; bords adoucis par le lissage de l'image (4 points par pixel en Haute)
-		c0 = t.rgb; c = nu < 0.5 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + 0.8 * v_pin) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
+		c0 = t.rgb; s = max(s, nu * (1.0 - plaques) * 0.62 * smoothstep(-0.5, 0.5, n.y)); c = nu < 0.5 ? arbre_vert(t.rgb, COLOR.b, v_arbre.z, v_arbre.y) * (1.0 + 0.8 * v_pin) : t.rgb * vec3(0.60, 0.67, 0.78) * mix(0.75, 1.15, COLOR.b);
 		c = mix(c, mix(c * 0.85, vec3(0.16, 0.20, 0.27), s * (1.0 - t.a)), dessous); s *= 1.0 - dessous; n = normalize(n * mix(1.0, -0.35, dessous) + vec3(0.0, 0.001, 0.0));
 	} else {      // tronc : écorce en relief, neige plaquée du côté du vent et amassée au pied
 		ALPHA = 1.0; c0 = texture(t_eco, UV).rgb; float bruit = air_noise(vec2(UV.x * 9.0, v_sol * 3.0)) * 0.6 + air_noise(vec2(UV.x * 26.0, v_sol * 11.0)) * 0.4, au_vent = dot(normalize(n.xz + 1e-4), VENTE);
@@ -128,7 +135,7 @@ void fragment() {
 		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;
-	ALBEDO = mix(c * mix(0.30, 1.0, occ), arbre_neige(occ), s) * creux; AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ * (1.0 - 0.5 * dessous);
+	ALBEDO = mix(c * mix(0.30, 1.0, occ), abs(COLOR.a - 0.38) < 0.02 ? vec3(0.62, 0.74, 0.88) : abs(COLOR.a - 0.30) < 0.02 ? c * vec3(0.71, 0.775, 0.855) : arbre_neige(occ), s) * creux; AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ * (1.0 - 0.5 * dessous);
 #ifdef CUISSON
 	vec3 q = cuit == 0 ? pow(c0 * mix(0.72, 1.15, COLOR.b), vec3(1.0 / 2.2)) : cuit == 1 ? vec3(n.xy * 0.5 + 0.5, 1.0) : vec3(s, occ, 1.0); ALBEDO = pow(q, vec3(2.2));      // pour tools/bake_arbres_loin.gd
 #endif

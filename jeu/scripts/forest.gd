@@ -14,6 +14,7 @@ static var dense := DENSE           # --foret=0..2 : pour comparer
 var xs := PackedFloat32Array()
 var zs := PackedFloat32Array()
 var hs := PackedFloat32Array()
+var bs := PackedFloat32Array()      # hauteur relevée par l'IGN, avant grandit() : elle donne la largeur
 var rs := PackedFloat32Array()
 var count := 0
 var _grid := {}
@@ -64,10 +65,10 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	raw.append_array(FileAccess.get_file_as_bytes("res://data/groves.f32").to_float32_array())      # bosquets d'altitude (tools/place_rocks.py)
 	count = raw.size() / 3
-	xs.resize(count); zs.resize(count); hs.resize(count); rs.resize(count)
+	xs.resize(count); zs.resize(count); hs.resize(count); bs.resize(count); rs.resize(count)
 	for i in count:
-		xs[i] = raw[i * 3]; zs[i] = raw[i * 3 + 1]; hs[i] = minf(raw[i * 3 + 2], 30.0)
-		rs[i] = clampf(hs[i] * 0.14, 0.35, 1.3)          # tronc et branches basses serrées : là, on ne passe pas
+		xs[i] = raw[i * 3]; zs[i] = raw[i * 3 + 1]; bs[i] = minf(raw[i * 3 + 2], 30.0); hs[i] = grandit(bs[i])
+		rs[i] = clampf(bs[i] * 0.14, 0.35, 1.3)          # tronc et branches basses serrées : là, on ne passe pas
 		var k := Vector2i(floori(xs[i] / GCELL), floori(zs[i] / GCELL))
 		if not _grid.has(k): _grid[k] = PackedInt32Array()
 		_grid[k].append(i)
@@ -78,6 +79,10 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 		var fx := clampf((xs[i] - hf.cx + hf.half) / 32.0 - 0.5, 0.0, 254.0); var fz := clampf((zs[i] - hf.cz + hf.half) / 32.0 - 0.5, 0.0, 254.0); var c := int(fx); var j := int(fz); fx -= c; fz -= j; var o := j * 256 + c
 		wood[o] += (1.0 - fx) * (1.0 - fz); wood[o + 1] += fx * (1.0 - fz); wood[o + 256] += (1.0 - fx) * fz; wood[o + 257] += fx * fz
 	woods = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_RF, wood.to_byte_array()))
+
+## Le relevé de l'IGN (un point tous les 2 m) rabote les cimes, et les arbres paraissaient petits à côté du skieur : les grands gagnent jusqu'à un quart de hauteur (médiane 19 -> 24 m, les plus hauts 37), les petits de moins de 5 m rien.
+## Leur largeur grandit deux fois moins (un dixième) : la place entre eux reste la même
+static func grandit(h: float) -> float: return h * (1.0 + 0.25 * smoothstep(5.0, 16.0, h))
 
 ## sapin le plus « pénétré » autour d'un point
 func nearest(x: float, z: float, r: float) -> Dictionary:
@@ -544,11 +549,11 @@ func build(base: Material, meshes: Array) -> void:
 var _belles := []
 func ultra(on: bool) -> void:
 	if not vrai or on == not _belles.is_empty(): return
-	if on: _belles = _arbres.slice(12, 20); var u := Arbres.ultra(); for i in u.size(): _arbres[12 + i] = u[i]
+	if on: _belles = _arbres.slice(12, 24); var u := Arbres.ultra(); for i in u.size(): _arbres[12 + i] = u[i]
 	else:
-		for i in 8: _arbres[12 + i] = _belles[i]
+		for i in _belles.size(): _arbres[12 + i] = _belles[i]
 		_belles = []
-	for m in [_mat, _fade, _plain, _near_mat[0], _near_mat[1], jeune]: m.set_shader_parameter("plaques", 0.0 if on else 1.0)
+	for m in [_mat, _fade, _plain, _near_mat[0], _near_mat[1], jeune] + _far_mat: m.set_shader_parameter("plaques", 0.0 if on else 1.0)
 	restyle(_famille)
 
 const BACK := 1400.0                # début du niveau « fond »
@@ -600,7 +605,7 @@ func _layout() -> void:
 		order.sort(); _buf.resize(count * 16)
 		for r in count:
 			var id := order[r] & 0xffffff; var sp := (order[r] >> 24) & 3; var x := xs[id]; var z := zs[id]; var h := hs[id]; var o := r * 16
-			var w := h * 0.56 * (0.88 + float((id * 7919) % 100) / 100.0 * 0.30); var b := _penche(id, h) * Basis(Vector3.UP, fmod(id * 2.399, TAU)).scaled(Vector3(w, h, w))
+			var w := sqrt(bs[id] * h) * 0.56 * (0.88 + float((id * 7919) % 100) / 100.0 * 0.30); var b := _penche(id, h) * Basis(Vector3.UP, fmod(id * 2.399, TAU)).scaled(Vector3(w, h, w))
 			_buf[o] = b.x.x; _buf[o + 1] = b.y.x; _buf[o + 2] = b.z.x; _buf[o + 3] = x; _buf[o + 4] = b.x.y; _buf[o + 5] = b.y.y; _buf[o + 6] = b.z.y; _buf[o + 7] = ys[id] - 0.4; _buf[o + 8] = b.x.z; _buf[o + 9] = b.y.z; _buf[o + 10] = b.z.z; _buf[o + 11] = z
 			# teinte ; pente du terrain au pied ; nuance de vert. Les signes de la première et de la dernière disent l'espèce aux modèles de loin
 			_buf[o + 12] = (0.82 + float((id * 104729) % 100) / 100.0 * 0.32) * (-1.0 if sp & 1 else 1.0)
@@ -625,14 +630,14 @@ static func _penche(id: int, h: float) -> Basis:
 	var u := float((id * 48271) % 997) / 997.0; var v := float((id * 31337) % 991) / 991.0; var a := atan2(0.50, 0.86) + (v - 0.5) * 4.6
 	return Basis(Vector3(sin(a), 0, -cos(a)), deg_to_rad(0.3 + 1.5 * u * u if u < 0.92 else lerpf(5.6, 2.5, smoothstep(9.0, 20.0, h))))
 const CACHE := "user://foret.bin"
-const LAYOUT := 3                   # à augmenter si ce calcul change
+const LAYOUT := 5                   # à augmenter si ce calcul change
 
 # --- sapins d'appoint : purement visuels, dessinés seulement par les niveaux de loin (sapin_loin.gdshader les fait pousser entre 305 et 715 m de l'œil)
 var _mask: Mask
 var _add := PackedFloat32Array()    # même forme que _buf, rangés comme leurs voisins
 var _add_at := PackedInt32Array()   # rang d'un vrai sapin -> nombre d'appoints avant lui
 const ADD_CACHE := "user://foret_loin.bin"
-const ADD_LAYOUT := 3               # à augmenter si ce calcul change
+const ADD_LAYOUT := 5               # à augmenter si ce calcul change
 
 ## Le relevé compte 47 sapins par hectare en pleine forêt : la neige se voit entre eux. On resserre donc les groupes, autour des vrais sapins seulement :
 ## clairières et lisières gardent leur dessin. Rien sur une piste, un couloir, un itinéraire, un saut, sous une remontée ou contre un bâtiment.
@@ -656,7 +661,7 @@ func _fill() -> void:
 				var ax: float = px + [7.0, -7.0, 0.0, 0.0][q]; var az: float = pz + [0.0, 0.0, 7.0, -7.0][q]
 				if _mask.piste(ax, az) > 0.02 or _mask.building(ax, az) > 0.05: free = false; break
 			if not free or _mask.piste(px, pz) > 0.02 or _mask.building(px, pz) > 0.02: continue
-			var tall := h * (0.62 + 0.42 * fposmod(w * 7.3 + u * 3.1, 1.0)); var wide := tall * 0.56 * (0.90 + 0.28 * v); var p := n * 16; var b := a * 5.0; var sp := int(v * 97.0) % 3      # ni plus ni moins de mélèzes : l'appoint reste sombre
+			var tall := h * (0.62 + 0.42 * fposmod(w * 7.3 + u * 3.1, 1.0)); var wide := tall * 0.52 * (0.90 + 0.28 * v); var p := n * 16; var b := a * 5.0; var sp := int(v * 97.0) % 3      # ni plus ni moins de mélèzes : l'appoint reste sombre
 			_add[p] = cos(b) * wide; _add[p + 1] = 0.0; _add[p + 2] = sin(b) * wide; _add[p + 3] = px; _add[p + 4] = 0.0; _add[p + 5] = tall; _add[p + 6] = 0.0; _add[p + 7] = _hf.base(px, pz) - 0.5
 			_add[p + 8] = -sin(b) * wide; _add[p + 9] = 0.0; _add[p + 10] = cos(b) * wide; _add[p + 11] = pz
 			_add[p + 12] = (0.80 + 0.30 * u + 2.0 * (1 + int(w * 41.0) % 7)) * (-1.0 if sp & 1 else 1.0); _add[p + 13] = _buf[o + 13]; _add[p + 14] = _buf[o + 14]; _add[p + 15] = (0.95 + 0.1 * v) * (-1.0 if sp & 2 else 1.0); n += 1

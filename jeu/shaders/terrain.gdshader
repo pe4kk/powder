@@ -26,6 +26,27 @@ uniform sampler2D groom : filter_linear, repeat_disable;              // R dista
 uniform sampler2D piste_amas : filter_linear_mipmap_anisotropic, repeat_enable;        // 26 m : neige brassée en petits tas. RG pente, B épaisseur
 uniform float ultra = 0.0;      // qualité Ultra
 uniform sampler2D brasse : filter_linear, repeat_disable;      // où des gens sont passés dans la poudreuse (tools/make_brasse.py)
+#ifndef LEGER
+// Neige brassée (Ultra) : là où des gens sont passés, mottes, miettes et vieilles traces. Relief calculé à l'avance (tools/make_paquets.py : 12 m de côté, hauteur sur 0,36 m, pente sur 1,6),
+// lu dans deux sens et à deux tailles, mélangés par plages : la répétition ne se voit pas
+uniform sampler2D paquets : filter_linear_mipmap_anisotropic, repeat_enable;
+const mat2 PQ_V = mat2(vec2(0.0966, -0.0259), vec2(0.0259, 0.0966));      // 15° et 10 m : pas un multiple de 12
+float pq_plage(vec2 p) { return smoothstep(-0.10, 0.10, cr_g(p / 6.5 + 71.0).x); }
+float pq_haut(vec2 p, float lod, float w) { float a = w < 0.99 ? textureLod(paquets, p / 12.0, lod).b : 0.0, b = w > 0.01 ? textureLod(paquets, PQ_V * p, lod).b * 0.83 + 0.085 : 0.0; return (mix(a, b, w) - 0.5) * 0.36; }
+float pq_part(vec2 p, float b) { return b * smoothstep(-0.60, 0.05, cr_g(p / 13.0 + 71.0).x + b * 0.5); }
+// b : 0 vierge, 1 labourée ; px : taille d'un pixel au sol ; rend la pente ; ombre : le relief porte sa propre ombre, cherchée en trois pas vers le soleil
+vec2 pq_brasse(vec2 p, vec2 dx, vec2 dy, float px, float b, vec3 soleil, inout float creux, out float ombre) {
+	ombre = 0.0; b = pq_part(p, b); if (b < 0.01) return vec2(0.0);
+	float w = pq_plage(p); vec4 a = w < 0.99 ? textureGrad(paquets, p / 12.0, dx / 12.0, dy / 12.0) : vec4(0.5), c = w > 0.01 ? textureGrad(paquets, PQ_V * p, PQ_V * dx, PQ_V * dy) : vec4(0.5);
+	vec2 s = mix(a.rg * 2.0 - 1.0, ((c.rg * 2.0 - 1.0) * PQ_V) * 10.0, w) * 1.6; float cr = mix(a.a, c.a, w), v = 1.0 - smoothstep(0.03, 0.11, px);
+	if (v > 0.01) {
+		float l = length(soleil.xz), monte = soleil.y / max(l, 0.05), lod = max(1.0, log2(px * 128.0)), h = pq_haut(p, lod, w); vec2 vers = soleil.xz / max(l, 0.05);
+		for (int i = 0; i < 3; i++) { float q = 0.035 + 0.055 * float(i * i); ombre = max(ombre, smoothstep(0.0, 0.010 + 0.05 * q, pq_haut(p + vers * q, lod, w) - h - q * monte)); }
+		ombre *= v * smoothstep(0.35, 0.85, b);
+	}
+	creux = mix(creux, clamp(1.15 - cr * 1.35, 0.0, 1.0), 0.75 * b); return s * b;
+}
+#endif
 uniform sampler2D piste_etat : filter_linear, repeat_disable;                          // RG sens de la descente, B fréquentation, A piétiné
 varying vec2 v_sens;
 varying vec2 v_usage;      // tirage, neige brassée
@@ -165,8 +186,8 @@ void vertex() {
 	float m0, m1, m2, h = dot(po, vec3(sol(k0, cd, m0), sol(k1, cd, m1), sol(k2, cd, m2))), rem; v_mog = dot(po, vec3(m0, m1, m2)); h += vive_h(w.xz, maille * 0.55, rem);
 #ifndef LEGER
 	if (ultra > 0.5 && core_reach(w.xz) < core_half - 4.0) {      // Ultra : la neige brassée a un vrai volume autour du skieur ; ses traces l'effacent, et elle rejoint le sol ordinaire au bord du carré
-		vec2 ec = abs(w.xz - milieu); float br = cr_part(w.xz, textureLod(brasse, core_uv(w.xz), 0.0).r) * (1.0 - smoothstep(0.02, 0.40, textureLod(core_mask, core_uv(w.xz), 0.0).r)) * (1.0 - smoothstep(4.6, 6.6, max(ec.x, ec.y))) * (1.0 - clamp(rem, 0.0, 1.0));
-		if (br > 0.01) h += br * cr_haut(cr_ici(w.xz), maille * 0.6);
+		vec2 ec = abs(w.xz - milieu); float br = pq_part(w.xz, textureLod(brasse, core_uv(w.xz), 0.0).r) * (1.0 - smoothstep(0.02, 0.40, textureLod(core_mask, core_uv(w.xz), 0.0).r)) * (1.0 - smoothstep(4.6, 6.6, max(ec.x, ec.y))) * (1.0 - clamp(rem, 0.0, 1.0));
+		if (br > 0.01) h += br * pq_haut(w.xz, log2(maille * 77.0), pq_plage(w.xz));
 	}
 #endif
 #else
@@ -438,7 +459,7 @@ void fragment() {
 		vec3 nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
 		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE * finesse) / max(abs(dot(n0, v)), 0.12); vec2 rf = cr_relief(p.xz, px, piste, v_ondes, creux); porte = 0.0;
 		if (ultra > 0.5 && in_core && piste < 0.99) {      // brassée là où des gens sont passés, plus lisse que d'ordinaire là où personne n'est allé
-			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); rf *= mix(1.0, mix(0.55, 0.8, br), 1.0 - piste); creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += cr_brasse(p.xz, px, br, g_sun, creux, porte);
+			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); rf *= mix(1.0, mix(0.55, 0.8, br), 1.0 - piste); creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += pq_brasse(p.xz, dFdx(p.xz) * 0.62, dFdy(p.xz) * 0.62, px, br, g_sun, creux, porte);
 		}
 		vec2 pe = cr_rase(rf, dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
 		nw = normalize(nb - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
