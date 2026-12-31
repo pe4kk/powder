@@ -1103,8 +1103,11 @@ func _update_body(dt: float) -> void:
 		var hd := Vector3(fwd.x, 0, fwd.z); var q0 := p - hd * 0.6; var q1 := p + hd * 0.6
 		pitch = clampf(atan2(core.height(q1.x, q1.z) - core.height(q0.x, q0.z), 1.2) - asin(clampf(fwd.y, -1.0, 1.0)), -0.45, 0.45)
 	var hb := core.bump(p.x, p.z); var champ := smoothstep(0.15, 0.6, mog) * smoothstep(1.5, 5.0, skier.speed()) * float(not skier.riding and not skier.switch)
-	if dt >= 0.99 or mog < 0.05: _bos_moy = hb if mog > 0.05 else 0.35; _cap_moy = v_yaw
+	if dt >= 0.99 or mog < 0.05: _bos_moy = hb if mog > 0.05 else 0.35
+	if dt >= 0.99: _cap_moy = v_yaw
 	_bos_moy = lerpf(_bos_moy, hb, 1.0 - exp(-dt * 2.0)); _cap_moy = lerp_angle(_cap_moy, v_yaw, 1.0 - exp(-dt * 0.9))
+	var tourne := smoothstep(0.06, 0.32, absf(v_lean)) * smoothstep(3.0, 8.0, skier.speed()) * float(tenu and not skier.riding and not skier.switch and args.has("virages"))      # essai, éteint au départ : film avant/après à montrer d'abord
+	body.virage = lerpf(body.virage, tourne, 1.0 - exp(-dt * (4.0 if tourne > body.virage else 0.55)))
 	body.bosse = move_toward(body.bosse, champ, dt * 3.0); body.releve = lerpf(body.releve, clampf((hb - _bos_moy) * 0.85, -0.42, 0.40) * champ, minf(1.0, dt * 26.0))
 	body.aplomb = lerpf(body.aplomb, -asin(clampf(fwd.y, -1.0, 1.0)), minf(1.0, dt * 10.0)); body.vallee = lerpf(body.vallee, clampf(wrapf(_cap_moy - v_yaw, -PI, PI), -0.8, 0.8) * 0.85, minf(1.0, dt * 8.0))
 	_pitch = lerpf(_pitch, pitch, minf(1.0, dt * 25.0)); body.ski_pitch = _pitch

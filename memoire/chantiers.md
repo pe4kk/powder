@@ -5,6 +5,6 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 
 | Depuis | Chantier | Fichiers touchés (binaires compris) | Où ça en est |
 |---|---|---|---|
-| 2026-12-31 | Reprise du programme de jeudi (memoire/reprise.md, points 1 à 11) | tout `jeu/`, binaires compris (bosses, médailles) | points 1 à 9 livrés (0.3.0) ; virages et photos en cours (images d'abord) |
+| 2026-12-31 | Reprise du programme de jeudi (memoire/reprise.md, points 1 à 11) | tout `jeu/`, binaires compris (bosses, médailles) | points 1 à 9 livrés (0.3.0) ; 10 : virages essayés, éteints en jeu (`--virages=1` les montre), film envoyé ; 11 : ambiance « il vient de neiger » essayée hors dépôt, images envoyées ; rien à installer sans son avis |
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
 | 2026-12-24 | Progression : premier secteur et première légende | à définir (`monde.gd`, `chrono.gd`, `crowd.gd`, `menu.gd`) | accepté, prochain grand chantier |
