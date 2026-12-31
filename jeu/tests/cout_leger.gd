@@ -70,6 +70,10 @@ func _essai(g: String, h) -> Callable:
 			if not _uni.has(x[1]): var c: String = x[1].code; var i := c.find("void fragment() {"); var j := c.find("\n}\n", i); var n := Shader.new(); n.code = c.substr(0, i) + "void fragment() { ALBEDO = vec3(0.8); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air; v_sunlit = 1.0; v_sheen = 0.0; v_soft = 1.0; " + c.substr(j); _uni[x[1]] = n
 			x[0].shader = _uni[x[1]]
 		return func(): for x in l: x[0].shader = x[1]
+	if g.begins_with("portees"):      # portees20_50_170 : distances des trois premières finesses de sapins
+		var f = m.forest; var d := [f.R1, f.R2, f.SHOW0, m.SAPINS[m._q.sapins][3], m.SAPINS[m._q.sapins][4], f.RS]; var e2 := d.duplicate(); var n := g.substr(7).split_floats("_"); for i in n.size(): e2[i] = n[i]
+		var pose := func(x: Array): f.reach(x); f._last_eye = Vector3(1e6, 0, 0); f._more = true; f.see_through(m.camera.position, m.v_pos); f.see_through(m.camera.position, m.v_pos)
+		pose.call(e2); return func(): pose.call(d)
 	if g.begins_with("rs"):      # rs20 : ombre au modèle fin jusqu'à 20 m
 		var f = m.forest; var rs: float = f.RS; var pose := func(r: float): f.RS = r; f._last_eye = Vector3(1e6, 0, 0); f._more = true; f.see_through(m.camera.position, m.v_pos); for q in f._near_mat: q.set_shader_parameter("r_ombre", r)
 		pose.call(float(g.substr(2))); return func(): pose.call(rs)

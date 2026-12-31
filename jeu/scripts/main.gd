@@ -560,7 +560,7 @@ func _ultra(quoi: String) -> void:
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 var _essence := -1
 func _jeunes() -> void: station.restyle(forest.assortis(forest._arbres if forest.vrai else _trees).slice(0, 3), forest.jeune if forest.vrai else _tree_mat, [] if forest.vrai or args.has("ombres_avant") else forest.silhouettes().slice(0, 3))      # petits sapins du bord des pistes
-const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 8.0], [24.0, 60.0, 200.0, 560.0, 3200.0, 24.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
+const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 8.0], [20.0, 52.0, 200.0, 560.0, 3200.0, 24.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; bench.foret = forest; bench.solides = solids; bench.rochers = rocks; aisance.allege = _secours; aisance.pose = _palier; aisance.occupe = _plan_ou_loupe
@@ -573,7 +573,7 @@ func _quality(q: Dictionary) -> void:
 	_beau.call_deferred(q.neige > 2)      # à chaque fois : changer de lumière remet ses réglages d'origine
 	if q == _q: return
 	_q = q; terrain.setup([96, 128, 144, 160][q.neige], q.sol == 0, q.neige == 0, q.neige > 0, ap); terrain.beau(q.sol > 0); parc.beau(q.sol > 0); if masquage != null: masquage.terrain(terrain)
-	vive.regle(6 if Arbres.un_passage() else [6, 8, 8, 8][q.sol], q.ombres > 1)      # puce intégrée : 8 ms pour ce seul carré, mesurées sur l'Aspire ; trois fois moins de sommets, le détail reste calculé au pixel
+	vive.regle(6 if Arbres.un_passage() or q.neige < 3 else [6, 8, 8, 8][q.sol], q.ombres > 1)      # puce intégrée : 8 ms pour ce seul carré, mesurées sur l'Aspire ; trois fois moins de sommets, le détail reste calculé au pixel
 	for e in [[cloud.draw_pass_1.surface_get_material(0), "nuage"], [_mat_jet, "jet"]]: _souple_sol(e[0], e[1], ap)
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
 	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.sol = q.sol; var full := RenderingServer.get_current_rendering_method() == "forward_plus"; aisance.fsr = int(q.get("fsr", 0)) if full and q.res > 1 else 0; aisance.setup(q.res); var vp := aisance.vue(); var f2: bool = aisance.fsr > 0

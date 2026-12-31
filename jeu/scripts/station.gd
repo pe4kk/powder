@@ -318,11 +318,15 @@ func _lift(l: Dictionary) -> void:
 		for q in path: bb = bb.expand(q)
 		mi.custom_aabb = bb.grow(5.0); mi.multimesh.custom_aabb = mi.custom_aabb
 		mi.visibility_range_end = 0.0
+	var oms := []      # l'ombre des sièges et cabines proches vient de leur modèle simple : 3 000 à 9 000 triangles chacun étaient redessinés dans chaque passe. [vide, occupé], ou la cabine
+	for e in ([] if names.size() < 2 else [[1, 0]] if cabin else [[2, 0], [3, 1]]):
+		var o := _double(mis[e[0]], mms[e[1]].mesh); o.set_meta("bouge", true); o.custom_aabb = mis[0].custom_aabb; o.multimesh.custom_aabb = o.custom_aabb; o.visible = false; mms[e[0]].remove_meta("ombre"); oms.append(o)
+	if names.size() == 5: mis[4].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var box := AABB(path[0], Vector3.ZERO)
 	for q in path: box = box.expand(q)
 	var turn: Array[Basis] = []      # orientation des sièges sur chaque tronçon
 	for i in path.size() - 1: var d := path[i + 1] - path[i]; turn.append(Basis(Vector3.UP, atan2(d.x, d.z)))
-	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "mis": mis, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram, "places": 6 if six else 4})
+	lines.append({"path": path, "turn": turn, "cum": cum, "len": total, "n": n, "speed": 3.0 if drag else 5.0, "mms": mms, "mis": mis, "oms": oms, "knots": knots, "box": box, "far_box": box.grow(14.0), "half": cum[up.size() - 1], "t": -1.0, "tram": tram, "places": 6 if six else 4})
 	if not drag and not cabin: _montee(lines[-1], up.size()); _quai(knots[0], knots[1], false, root); _quai(knots[-1], knots[-1] * 2.0 - knots[-2], true, root)
 	_brins(lines[-1], up.size(), 1.0 if drag else (12.5 if tram else 7.3), "" if drag or tram else ("Cabine" if cabin else "Siège"), 1.7 if six else 1.2, n1)
 
@@ -589,6 +593,7 @@ func update(dt: float, cam: Vector3) -> void:
 			for q in l.knots: lift_near = minf(lift_near, cam.distance_to(q))
 		if not vis:
 			for q in l.mms.size(): _montre(l, q, 0)
+			for o in l.oms: o.visible = false
 			l.t = -1.0
 		# câble entier hors champ, et assez loin pour que ses sièges ne projettent pas d'ombre : rien à déplacer (remis en place dès qu'il revient)
 		if vis and dc > 165.0 and l.mms.size() > 1 and _outside(l.far_box, planes): l.t = -1.0; continue
@@ -608,7 +613,7 @@ func update(dt: float, cam: Vector3) -> void:
 		var s := fmod(_t * l.speed, l.len)
 		var k := cum.bsearch(s) - 1
 		var multi: bool = l.mms.size() > 1; var trie := dc < 260.0 and planes.size() == 6      # déplacée à chaque image : seuls les sièges à l'écran, ou assez près pour y jeter leur ombre, sont dessinés
-		var used := PackedInt32Array(); used.resize(l.mms.size()); var mine: int = nacelle.i if not nacelle.is_empty() and is_same(nacelle.l, l) else -1
+		var used := PackedInt32Array(); used.resize(l.mms.size()); var oms: Array = l.oms; var ombres := PackedInt32Array([0, 0]); var mine: int = nacelle.i if not nacelle.is_empty() and is_same(nacelle.l, l) else -1
 		var amis := {}; for c in portes: if is_same(c.l, l): amis[c.i] = c.T
 		var change := plusieurs or _t - _depuis < 1200.0
 		for i in l.n:
@@ -631,9 +636,13 @@ func update(dt: float, cam: Vector3) -> void:
 				elif d2 < close * close: v = (3 + i % 2) if full else 2
 				else: v = 1 if full and d2 < sobre * sobre else 0
 			l.mms[v].set_instance_transform(used[v], tr); used[v] += 1
+			if v > 0 and not oms.is_empty() and (v > 1 or l.mms.size() == 2): var o := 1 if v > 2 else 0; oms[o].multimesh.set_instance_transform(ombres[o], tr); ombres[o] += 1
 			s += step
 			if s >= l.len: s -= l.len; k = 0
 		for q in used.size(): _montre(l, q, used[q])
+		for q in oms.size():
+			if oms[q].multimesh.visible_instance_count != ombres[q]: oms[q].multimesh.visible_instance_count = ombres[q]
+			oms[q].visible = ombres[q] > 0
 
 ## n sièges de cette sorte ; aucun : l'objet se cache, sinon Godot l'envoie quand même à la carte (un appel de dessin sur quatre en forêt, tous vides)
 func _montre(l: Dictionary, q: int, n: int) -> void:
