@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.5.4 : Ultra, neige des gros rochers et pénombre (installé avec son accord sur images)
+
+- Gros rochers : plus de plaques blanches ni de « ballons » de neige ; le manteau est arrondi (`Rocks._manteau`), troué sur les faces trop raides pour montrer la vraie roche, et son pied s'évase dans la pente. Même grain et mêmes ombres que la neige du sol.
+- Défaut de la 0.5.1 corrigé : bande sombre en haut de l'écran sur pente très raide (SSAO). La pénombre sous les arbres est calculée d'avance (`make_ombrage.py`, `ombrage.png`).
+- Vérifié : `ultra` (étendu), `roches`, `cailloux`, `pose_roche`, `tri_rochers`, `menu`, `etats`, `masquage`, `souple`, `arbres`, `feuillage`, `vol_qualite`, `melange`. Dessin 14 à 19 % moins cher que la 0.5.1 (rendu logiciel, pas une vraie carte).
+- Reste : sur les faces très raides, on touche encore l'ancien manteau, jusqu'à 40 cm avant la roche qu'on voit. Attendre son avis en jeu et sa fluidité sur son gros PC. Sa capture de 17 h 19 (« je voyais pas trop la diff ») était en rendu léger, pas en Ultra.
+
 ## 2026-12-31 · 0.5.3 · La jauge d'élan dit le vrai gain du moment
 
 - Sa question, à 35 km/h avec « + 75 % » affiché : « t'es sûr que je vais 75 % plus vite ? ». Mesuré (`elan_vrai`, pente régulière) : oui, mais pas tout de suite. L'élan vient de 10 points par seconde, donc + 10 % au bout d'une seconde, + 40 % après quatre, + 75 % après huit. La jauge, elle, sautait au total dès la réception.

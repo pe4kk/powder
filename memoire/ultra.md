@@ -73,7 +73,7 @@ Fait : sapins refaits, neige brassée en mottes, ombres sans formes anguleuses, 
 - à l'ombre, moins bleu (photos : bleu/rouge 1,3, vert/rouge 1,14) ; traces sur piste moins bleues (`bleu` dans `tracks.gdshader`) ; ondulations de 1 à 3 m hors-piste.
 Peinture en rendu logiciel, contre la 0.5.0 : piste + 1 à 3 %, forêt + 10 % environ, surtout `creux`. Jugé à l'aveugle par un agent neuf (avant les dernières retouches) : préféré sur 8 vues sur 8, dont 5 nettement. Restes : neige des pins cembro encore plate de tout près.
 
-**Cinquième essai du 2026-12-31** (sur la branche ; à montrer avant d'installer) :
+**Cinquième essai du 2026-12-31** (installé avec son accord dans la 0.5.4) :
 - pénombre sous les arbres et les gros rochers calculée d'avance : `ombrage.png` par `tools/make_ombrage.py data`, puis import (à refaire si `forest.f32` ou `rocks.f32` changent). Plus de SSAO : ni bande ni taches, et moins cher ;
 - neige des gros rochers : le modèle penche avec la pente, son manteau finissait en plaque blanche ou en « ballon » sur des faces trop raides. `Rocks._manteau` le découpe et l'arrondit (CUSTOM0 : dehors et distance au bord), `rocher.gdshader` le troue là où la neige ne tiendrait pas (`tient`) et évase son pied dans la pente ; `ro_neige` suit les mêmes règles d'ombre et de grain que le sol. Essayé et retiré : peindre de la pierre sur le manteau (des « boudins »). Affichage seulement : sur ces faces raides, on touche encore l'ancien manteau, jusqu'à 40 cm avant la roche qu'on voit.
 Peinture en rendu logiciel, contre la 0.5.1 : piste - 17 %, forêt - 14 %, haute montagne - 14 à 19 %. Un point blanc de deux pixels vu ici en 1600×900 : positions invalides envoyées par le rendu logiciel, pas le jeu.
