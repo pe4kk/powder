@@ -549,9 +549,10 @@ func build(base: Material, meshes: Array) -> void:
 var _belles := []
 func ultra(on: bool) -> void:
 	if not vrai or on == not _belles.is_empty(): return
-	if on: _belles = _arbres.slice(12, 24); var u := Arbres.ultra(); for i in u.size(): _arbres[12 + i] = u[i]
+	const PLACE := [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3]      # près, moyen, ombre, tuile
+	if on: _belles = PLACE.map(func(i): return _arbres[i]); var u := Arbres.ultra(); for i in u.size(): _arbres[PLACE[i]] = u[i]
 	else:
-		for i in _belles.size(): _arbres[12 + i] = _belles[i]
+		for i in _belles.size(): _arbres[PLACE[i]] = _belles[i]
 		_belles = []
 	for m in [_mat, _fade, _plain, _near_mat[0], _near_mat[1], jeune] + _far_mat: m.set_shader_parameter("plaques", 0.0 if on else 1.0)
 	restyle(_famille)

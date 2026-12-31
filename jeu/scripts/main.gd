@@ -531,15 +531,15 @@ func _habitue(dt: float) -> void:
 const ULTRA := "ombres,arbres,teinte,oeil,sol,gerbe,lumiere"
 func _ultra(quoi: String) -> void:
 	var u := quoi.split(","); var vp := aisance.vue()
-	var plein := quoi != ""; sun.light_angular_distance = 0.0
+	var plein := quoi != ""; sun.light_angular_distance = 0.0; sun.directional_shadow_pancake_size = 20.0
 	if not plein and not _etait_u: return
 	_etait_u = plein; forest.ultra("arbres" in u)
 	if "lumiere" in u and not Mood.M[_mood()].has("nuit"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
 		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.62, 0.76, 0.95), 0.55 * j), o.dens * lerpf(0.70, 0.42, j)))
 		sky_mat.set_shader_parameter("zenith", Mood._v3((o.zenith as Color).darkened(0.34 * j))); sky_mat.set_shader_parameter("middle", Mood._v3((o.middle as Color).darkened(0.22 * j)))
 		sun.light_energy *= 1.06; env.adjustment_contrast = 1.19; env.adjustment_saturation *= 1.05
-	if "ombres" in u:      # le soleil a une vraie taille : ombre franche au pied de l'arbre, floue au bout
-		sun.light_angular_distance = 0.53; sun.shadow_blur = 1.0; RenderingServer.directional_shadow_atlas_set_size(int(args.get("atlas", "4096")), true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH); sun.directional_shadow_max_distance = 500.0
+	if "ombres" in u:      # le soleil a une vraie taille : ombre franche au pied de l'arbre, floue au bout. Sans les 90 m de « pancake », le haut des arbres était rabattu à 20 m et des pans entiers de sol passaient à tort au soleil, en grands polygones. 4096 points suffisent : en 8192, la forêt coûtait presque le double
+		sun.light_angular_distance = 0.32; sun.shadow_blur = 1.0; sun.directional_shadow_pancake_size = 90.0; RenderingServer.directional_shadow_atlas_set_size(4096, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH); sun.directional_shadow_max_distance = 500.0
 		sun.directional_shadow_split_1 = 0.028; sun.directional_shadow_split_2 = 0.10; sun.directional_shadow_split_3 = 0.34
 	if "rebond" in u:
 		env.ssil_enabled = true; env.ssil_radius = 6.0; env.ssil_intensity = 1.1; env.ssil_sharpness = 0.98; env.ssao_enabled = true; env.ssao_radius = 2.2; env.ssao_intensity = 3.0; env.ssao_power = 1.4; env.ssao_light_affect = 0.0

@@ -233,16 +233,17 @@ def sapin_u(E,niv,seed,large,par,etages,bas,tombe,neige):
     for w in range(etages):
         r1=random.Random(seed*1000+w); f=w/(etages-1); rot=w*2.4+r1.uniform(0,1); k=max(4,round(par*(1-f*.25))); gene=r1.uniform(.86,1.12)
         for i in range(k):
-            r=random.Random(seed*100000+w*100+i); a=rot+2*math.pi*(i+r.uniform(-.25,.25))/k; z=H*(bas+(.965-bas)*f**.94)+r.uniform(-.28,.28); R=large*(1-f)**.82*(1-.22*max(0,1-f/.12))*gene+.26; L=R*r.uniform(.70,1.14); lourd=r.random()<.42+.4*neige; sn=max(0,min(1,(neige+r.uniform(.0,.35)) if lourd else neige*.45+r.uniform(-.2,.15))); e=.04+.72*f**1.4+r.uniform(-.09,.09); d=(tombe+(.14 if lourd else -.05))*(1-f*.6)*r.uniform(.8,1.25); plie=.85+r.uniform(-.15,.2); h=r.random(); o=axe(z); dh=np.array([math.cos(a),math.sin(a),0]); G=lambda s:o+dh*L*s*math.cos(e)*(1-.12*s*d)+UP*L*(math.sin(e)*s-d*s*s+.42*d*s**3.4)
+            r=random.Random(seed*100000+w*100+i); a=rot+2*math.pi*(i+r.uniform(-.25,.25))/k; z=H*(bas+(.965-bas)*f**.94)+r.uniform(-.42,.42); R=large*(1-f)**.82*(1-.22*max(0,1-f/.12))*gene+.26; L=R*r.uniform(.70,1.14); lourd=r.random()<.42+.4*neige; sn=max(0,min(1,(neige+r.uniform(.0,.35)) if lourd else neige*.45+r.uniform(-.2,.15))); e=.04+.72*f**1.4+r.uniform(-.17,.15); d=(tombe+(.14 if lourd else -.05))*(1-f*.6)*r.uniform(.8,1.25); plie=.85+r.uniform(-.15,.2); h=r.random(); o=axe(z); dh=np.array([math.cos(a),math.sin(a),0]); G=lambda s:o+dh*L*s*math.cos(e)*(1-.12*s*d)+UP*L*(math.sin(e)*s-d*s*s+.42*d*s**3.4)
             if niv==OMBRE:      # ombre : des triangles pleins et effilés, sans image à lire ; assez fins pour que le bord de l'ombre reste celui d'un sapin
                 sd=np.array([-math.sin(a),math.cos(a),0]); b=len(M.P); la=min(.60,.12+.13*L); q=(-1)**(w+i); T=[(G(0),G(.55)+sd*la-UP*.15,G(1.)),(G(0),G(1.),G(.55)-sd*la-UP*.15),(G(.30),G(.62)+(sd*q*.42*L-UP*.12*L),G(.46))]
                 for t in T: M.P+=list(t); M.N+=[UP]*3; M.U+=[(0,0)]*3; M.C+=[(1,0,h,1)]*3
                 M.I+=list(range(b,b+9)); continue
-            cel=r.choice(('s1','s2','s3')); la=(.42+.24*L)*r.uniform(.85,1.1) if L>1 else L*.55; rameaux_u(M,E,niv,cel,o,a,L,min(la,L*.6),e,d,plie,.16,sn,h,4 if pr else 2)
-            if f<.96: carte(M,E,niv,'rid',o-UP*.04,a+.03,L*.95,min(.75,.10+L*.24)*r.uniform(.8,1.15),e,d,0,.10,0,h,1,3 if pr else 1,True,r.uniform(-.3,.3))
-            if L<.9: continue
-            for q in range(max(1,round(L*(1.05 if pr else .42)))):      # rameaux de côté, de plus en plus courts vers la pointe ; ils pendent
-                sd=(-1)**(q+i+w); s=min(.88,.20+.68*(q+r.uniform(.1,.9))/max(1,round(L*(1.05 if pr else .42)))); l2=(.55+.34*L*(1-s))*r.uniform(.8,1.2); a2=a+sd*r.uniform(.55,.95); n2=max(0,min(1,sn+r.uniform(-.22,.12))); rameaux_u(M,E,niv,r.choice(('s1','s2')),G(s)-UP*.02,a2,l2,l2*.50,e-1.0*d*s-r.uniform(.05,.28),d*1.0,.85,.16+.5*s,n2,(h+.37*q+.11)%1,2 if pr else 1)
+            cel=r.choice(('s1','s2','s3')); la=(.42+.24*L)*r.uniform(.85,1.1) if L>1 else L*.55; rameaux_u(M,E,niv,cel,o,a,L,min(la,L*.6),e,d,plie,.16,sn,h,4 if pr else 1 if niv==TUILE else 2)
+            if f<.96: carte(M,E,niv,'rid',o-UP*.04,a+.03,L*.95,min(1.05,.16+L*.31)*r.uniform(.75,1.2)*(1.25 if niv==TUILE else 1),e,d,0,.10,0,h,1,3 if pr else 1,True,r.uniform(-.3,.3))
+            if L<.9 or niv==TUILE and (i+w)%2: continue
+            nr=1.05 if pr else .22 if niv==TUILE else .42
+            for q in range(max(1,round(L*nr))):      # rameaux de côté, de plus en plus courts vers la pointe ; ils pendent
+                sd=(-1)**(q+i+w); s=min(.88,.20+.68*(q+r.uniform(.1,.9))/max(1,round(L*nr))); l2=(.55+.34*L*(1-s))*r.uniform(.8,1.2); a2=a+sd*r.uniform(.55,.95); n2=max(0,min(1,sn+r.uniform(-.22,.12))); rameaux_u(M,E,niv,r.choice(('s1','s2')),G(s)-UP*.02,a2,l2,l2*.50,e-1.0*d*s-r.uniform(.05,.28),d*1.0,.85,.16+.5*s,n2,(h+.37*q+.11)%1,2 if pr else 1)
     if niv==OMBRE: carte(M,E,niv,'s2',axe(H*.94),.4,.9,.2,1.45,0,.5,.7,0,.5,1,1); return M
     for i in range(4 if pr else 3): rameaux_u(M,E,niv,'s2',axe(H*.955),i*6.2832/4+.4,.62,.24,.85,.10,.5,.7,neige*.8,.5,1)
     for i in range(2): carte(M,E,niv,'rid',axe(H*.955),.3+1.6*i,.95,.17,1.50,0,.2,.8,0,.5,1,1)
@@ -318,7 +319,7 @@ def modeles():
     global NEIGES,H; NEIGES=neiges(); E=contours(); out=open(J+('/data/arbres_ultra.bin' if ULTRA else '/data/arbres.bin'),'wb')
     for nom,f in (('épicéa',lambda n:sapin_u(E,n,3,4.2,6,44,.075,.42,.66) if ULTRA else sapin(E,n,3,2.75,6,27,.045,.50,.60)),('épicéa chargé',lambda n:sapin_u(E,n,11,3.75,6,46,.055,.52,.82) if ULTRA else sapin(E,n,11,2.45,6,28,.03,.62,.86)),('pin cembro',lambda n:pin(E,n,7,2.75,.55)),('mélèze',lambda n:nu(E,n,9,2.9,.42))):
         t=[]; H=22. if ULTRA and nom[0]=='é' else 14.
-        for n in ((PRES,MOYEN,OMBRE) if ULTRA else range(4)):
+        for n in ((PRES,MOYEN,OMBRE,TUILE) if ULTRA else range(4)):
             M=f(n); P,N,U,C=(np.array(q,np.float32) for q in (M.P,M.N,M.U,M.C)); s=1/(H*.58); P=np.stack([P[:,0]*s,P[:,2]/H,-P[:,1]*s],1); N=np.stack([N[:,0],N[:,2],-N[:,1]],1); I=np.array(M.I,np.int32); t.append(f'{NOMS[n]} {len(I)//3}'); assert P[:,1].max()<1.08 and np.abs(P[:,[0,2]]).max()<.56,(nom,n,P.max(0),np.abs(P).max(0))
             out.write(np.array([len(P),len(I)],np.int32).tobytes()); [out.write(np.ascontiguousarray(q).tobytes()) for q in (P,N,U,C,I)]
         print(nom,': triangles',', '.join(t))

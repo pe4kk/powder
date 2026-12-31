@@ -43,6 +43,9 @@ void vertex() {
 	v_pin = (essence >= 0 ? essence == 2 : INSTANCE_CUSTOM.r >= 0.0 && INSTANCE_CUSTOM.a < 0.0) ? 1.0 : 0.0; v_h = COLOR.b * 0.96 + 0.02; vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), t = fract(o.x * 0.37 + o.z * 0.61); vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz;
 	v_tas = arbre_seuil(COLOR.g, t, off / max(length(off), 0.3));
 	if (v_pin > 0.5) v_tas = 0.74 - 0.62 * COLOR.g - (fract(t * 7.13) - 0.5) * 0.22;      // pin : neige peinte sur les aiguilles (image t_nor, bleu), sans coussin
+#ifndef PRES
+	v_tas -= 0.10 * (1.0 - plaques);      // Ultra : autant de neige à mi-distance que de près
+#endif
 	v_sol = VERTEX.y * length(MODEL_MATRIX[1].xyz) - 0.4;
 #ifdef CUISSON
 	v_sol = VERTEX.y * 16.0 - 0.4;
@@ -135,7 +138,7 @@ void fragment() {
 		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;
-	ALBEDO = mix(c * mix(0.30, 1.0, occ), abs(COLOR.a - 0.38) < 0.02 ? vec3(0.62, 0.74, 0.88) : abs(COLOR.a - 0.30) < 0.02 ? c * vec3(0.71, 0.775, 0.855) : arbre_neige(occ), s) * creux; AO = mix(0.28, 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ * (1.0 - 0.5 * dessous);
+	ALBEDO = mix(c * mix(mix(0.58, 0.30, plaques), 1.0, occ), abs(COLOR.a - 0.38) < 0.02 ? vec3(0.55, 0.63, 0.735) : abs(COLOR.a - 0.30) < 0.02 ? c * vec3(0.71, 0.775, 0.855) : arbre_neige(occ), s) * creux; AO = mix(mix(0.48, 0.28, plaques), 1.0, occ); AO_LIGHT_AFFECT = 0.35; v_blanc = s; v_bout = occ * occ * (1.0 - 0.5 * dessous);
 #ifdef CUISSON
 	vec3 q = cuit == 0 ? pow(c0 * mix(0.72, 1.15, COLOR.b), vec3(1.0 / 2.2)) : cuit == 1 ? vec3(n.xy * 0.5 + 0.5, 1.0) : vec3(s, occ, 1.0); ALBEDO = pow(q, vec3(2.2));      // pour tools/bake_arbres_loin.gd
 #endif

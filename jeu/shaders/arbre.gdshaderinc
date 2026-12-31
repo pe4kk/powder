@@ -21,7 +21,7 @@ float arbre_seuil(float sn, float t, vec2 cote) {
 // neige posée : au cœur de l'arbre, elle ne voit plus guère le ciel ; sans cet écart, on dirait du papier découpé
 vec3 arbre_neige(float occ) { return A_NEIGE * mix(vec3(0.46, 0.55, 0.68), vec3(1.0), occ); }
 // aiguilles : vert d'épicéa, une nuance par branche (h) et par arbre (t : tirage ; v : clarté)
-vec3 arbre_vert(vec3 c, float h, float t, float v) { float l = dot(c, vec3(0.30, 0.59, 0.11)); return mix(c, l * mix(vec3(0.90, 1.04, 0.76) * 1.12, vec3(0.74, 1.10, 0.62), plaques), mix(0.82, 0.60, plaques)) * mix(0.72, 1.15, h) * mix(vec3(0.92, 1.0, 1.02), vec3(1.05, 1.0, 0.86), t) * (0.7 + 0.3 * v) * 1.25; }
+vec3 arbre_vert(vec3 c, float h, float t, float v) { float l = dot(c, vec3(0.30, 0.59, 0.11)); return mix(c, l * mix(vec3(0.92, 1.04, 0.78) * 1.35, vec3(0.74, 1.10, 0.62), plaques), mix(0.82, 0.60, plaques)) * mix(0.72, 1.15, h) * mix(vec3(0.92, 1.0, 1.02), vec3(1.05, 1.0, 0.86), t) * (0.7 + 0.3 * v) * 1.25; }
 // o : part de soleil reçue (carte d'ombre) ; bout : 1 au bout des branches, 0 au cœur. À contre-jour, l'arbre se fait de l'ombre à lui-même : sans la part qui traverse les bouts, il n'est qu'une tache noire.
 vec3 arbre_lumiere(vec3 n, vec3 l, vec3 vue, float neige, float o, float bout) {
 	float d = dot(n, l), b = max(dot(-vue, l), 0.0); b *= b;
