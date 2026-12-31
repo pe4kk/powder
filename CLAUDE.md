@@ -173,6 +173,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
 - **Nouveaux sons** (2026-12-26 au soir, vidéo avant/après) : « un peu mitigé sur certains, mais ajoute et on verra » ; installés, lui demander lesquels le gênent, garder les anciens à portée.
 - **Refusé pour l'instant** : le mode photo.
 - **Jeu en anglais** (demandé le 2026-12-31, 0.6.0, attendre son avis) : tout ce que lit le joueur est en anglais, **sauf les noms des pistes et des télésièges**. L'élan s'appelle **« Flow »** (choisi le 2026-12-31). Français en option dans les réglages : question posée, pas de réponse ; tout est prêt (`Langue.choisit(false)`).
+- **Touche R** (signalé le 2026-12-31, 0.6.1) : elle ramène toujours au départ choisi ; une piste croisée en descendant ne le remplace jamais. Contrôle : `retour`.
 - **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
 
 ## Organisation du dépôt
