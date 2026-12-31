@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · Légère : la netteté remonte (Aspire)
+
+- **Aspire en 0.3.3**, Légère : Cachette 68 images/s, poudreuse 50, forêt 62, forêt dense 67, station 73, mais 3D bloquée à 60 % avec 13 à 19 ms de carte. Explication la plus probable : la netteté était jugée sur la durée de l'image, donc un à-coup la faisait tomber au plancher, où elle restait une minute.
+- Elle est jugée sur le temps de la carte et va droit à la valeur prévue (`Aisance._nettete`, `_nette`). Contrôles à 0 défaut : `souple` (à-coups ajoutés), `menu`, `etats`, `fige`. **À confirmer sur l'Aspire.**
+
 ## 2026-12-31 · 0.4.0 : nouveaux menus (dessin D)
 
 - Choisi sur maquettes (A onglets, B deux colonnes, C en bas, D mélange). **Réglages** en cinq onglets : Image, Montagne, Skieur, Conduite et son, Touches ; chaque réglage est expliqué en bas, flèches alignées, montagne nette à droite pour voir l'effet. « Rester fluide » et « FSR 2 » sont passés des choix détaillés à l'onglet Image.
