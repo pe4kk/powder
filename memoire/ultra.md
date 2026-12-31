@@ -66,3 +66,4 @@ Demandé d'après sa photo dans le vent. Branche `claude/project-thread-rbmnus`,
 - `cailloux.gd`, `herbe.gdshader` : cailloux de moins de 30 cm et herbe givrée, affichage seulement, à plus de 8 m des pistes, sur les bosses soufflées et au pied des barres.
 - Essayé et corrigé : couleurs trop vives, cassures d'aplomb (on voyait un mur de briques).
 - Reste : piliers lisses vus à 2 m ; chapeaux de neige déchirés sur certains massifs (déjà là avant) ; `_case` prend 2 à 5 ms, à mettre sur un autre cœur ; contrôle `ultra` à passer avec `roche` ; coût sur une vraie carte.
+- Son avis (2026-12-31) : roche « bien », « pas mal » ; cailloux **plus petits**, **nombreux sur les falaises et pentes très raides, très rares sur les pistes et le hors-piste peu pentu** (« c'est hyper rare que ça soit comme ça »). Fait dans `Cailloux.dose` : plein au-delà de 42 degrés, presque rien sous 33.

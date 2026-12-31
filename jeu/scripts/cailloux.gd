@@ -49,17 +49,18 @@ func suit(oeil: Vector3) -> void:
 		_attente.sort_custom(func(a, b): return (a - c).length_squared() > (b - c).length_squared())
 	for q in (12 if _attente.size() > 60 else 1): if not _attente.is_empty(): var k: Vector2i = _attente.pop_back(); _faites[k] = _case(k)
 
-## Combien de cailloux ici, de 0 à 1 : la neige est mince là où le vent la souffle (bosses), et les pierres tombent au pied des barres
+## Combien de cailloux ici, de 0 à 1. Sa règle (2026-12-31) : nombreux sur les falaises et les pentes très raides, très rares ailleurs en hors-piste, aucun sur les pistes
 func dose(x: float, z: float) -> float:
-	var n := _hf.normal(x, z, 6.0); if n.y < 0.55 or n.y > 0.985 or _mask.building(x, z) > 0.02 or _mask.forest(x, z) > 0.55: return 0.0
+	var n := _hf.normal(x, z, 6.0); if n.y < 0.38 or n.y > 0.985 or _mask.building(x, z) > 0.02 or _mask.forest(x, z) > 0.55: return 0.0
 	for d in [Vector2.ZERO, Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9), Vector2(5, 5), Vector2(-5, -5)]: if _mask.piste(x + d.x, z + d.y) > 0.04: return 0.0
 	var h := _hf.height(x, z); var bosse := h - (_hf.height(x + 14, z) + _hf.height(x - 14, z) + _hf.height(x, z + 14) + _hf.height(x, z - 14)) * 0.25; var v := _vent.get_noise_2d(x, z)
-	var souffle := smoothstep(0.15, 0.8, bosse) * smoothstep(-0.02, 0.12, v)
+	var raide := 1.0 - smoothstep(0.74, 0.84, n.y)      # plein à partir de 42 degrés, plus rien sous 33
+	var souffle := maxf(raide * smoothstep(0.1, 0.8, bosse) * smoothstep(-0.05, 0.12, v), smoothstep(0.7, 1.5, bosse) * smoothstep(0.38, 0.46, v) * 0.35)
 	var pied := 0.0; var g := Vector2i(floori(x / Rocks.GCELL), floori(z / Rocks.GCELL))
 	for i in range(-1, 2): for j in range(-1, 2):
 		for id in _r._grid.get(g + Vector2i(i, j), PackedInt32Array()):
-			var e := Vector2(_r.xs[id] - x, _r.zs[id] - z).length(); var t: float = _r.rs[id]; if t > 1.0: pied = maxf(pied, 1.0 - smoothstep(t * 1.3, t * 1.6 + 7.0, e))
-	return clampf(maxf(souffle, pied * smoothstep(-0.15, 0.08, v)), 0.0, 1.0)
+			var e := Vector2(_r.xs[id] - x, _r.zs[id] - z).length(); var t: float = _r.rs[id]; if t > 1.0: pied = maxf(pied, 1.0 - smoothstep(t * 1.3, t * 1.5 + lerpf(2.0, 6.0, raide), e))
+	return clampf(maxf(souffle, pied * lerpf(smoothstep(0.1, 0.3, v) * 0.15, smoothstep(-0.2, 0.08, v), raide)), 0.0, 1.0)
 
 func _case(k: Vector2i) -> Array:
 	var g := RandomNumberGenerator.new(); g.seed = hash(k); var o := Vector2(k) * COTE; var m := o + Vector2.ONE * COTE * 0.5
@@ -68,15 +69,15 @@ func _case(k: Vector2i) -> Array:
 	if tout < 0.15: return []
 	var hm := _hf.height(m.x, m.y); var ou := Vector3(m.x, hm, m.y); var p := PackedFloat32Array(); var t := PackedFloat32Array(); var amas := []
 	for i in 9: amas.append(o + Vector2(g.randf(), g.randf()) * COTE)
-	for i in 620:
-		var a: Vector2 = o + Vector2(g.randf(), g.randf()) * COTE; var herbe := i % 5 == 4
+	for i in 1100:
+		var a: Vector2 = o + Vector2(g.randf(), g.randf()) * COTE; var herbe := i % 8 == 7
 		if g.randf() < 0.82: a = amas[g.randi() % 9] + Vector2(g.randfn(), g.randfn()) * (1.1 if herbe else 1.5)      # en groupes, comme sur les photos : jamais un semis régulier
 		var c := ((a - o) / 4.0).floor(); if g.randf() > ds[clampi(int(c.x), 0, 3) * 4 + clampi(int(c.y), 0, 3)]: continue
 		var n := _hf.normal(a.x, a.y, 1.5); var h := _hf.height(a.x, a.y); var cap := g.randf() * TAU
 		if herbe:
-			var r := g.randf_range(0.55, 1.3); var b := _repere(n.lerp(Vector3.UP, 0.4), cap).scaled_local(Vector3(r, r * g.randf_range(0.7, 1.1), r)); t.append_array(_ligne(b, Vector3(a.x, h - 0.03, a.y) - ou, g.randf(), 0.0))
+			var r := g.randf_range(0.4, 0.85); var b := _repere(n.lerp(Vector3.UP, 0.4), cap).scaled_local(Vector3(r, r * g.randf_range(0.7, 1.1), r)); t.append_array(_ligne(b, Vector3(a.x, h - 0.03, a.y) - ou, g.randf(), 0.0))
 		else:
-			var r := 0.06 + 0.235 * pow(g.randf(), 1.9); var b := _repere(n, cap) * Basis(Vector3(g.randf() - 0.5, 0, g.randf() - 0.5).normalized(), g.randf_range(0.1, 0.75)); var f := r * g.randf_range(0.0, 0.22)
+			var r := 0.035 + 0.155 * pow(g.randf(), 1.9); var b := _repere(n, cap) * Basis(Vector3(g.randf() - 0.5, 0, g.randf() - 0.5).normalized(), g.randf_range(0.1, 0.75)); var f := r * g.randf_range(0.0, 0.22)
 			p.append_array(_ligne(b.scaled_local(Vector3.ONE * r), Vector3(a.x, h - f, a.y) - ou, 0.8 + g.randf() * 1.3, f))
 	var l := []
 	if not p.is_empty(): l.append(_pose(_pierres[g.randi() % 5], p, _mat, ou, true))
