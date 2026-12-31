@@ -17,13 +17,15 @@ const DETAILS := [
 ## niveau de chaque détail : le choix du joueur, sinon la qualité générale q
 static func details(q: int, opts: Dictionary) -> Dictionary:
 	var o := {}
-	for d in DETAILS: var v := int(opts.get("d_" + d[0], -1)); o[d[0]] = v if v >= 0 and v <= 3 else q
+	for d in DETAILS: var v := int(opts.get("d_" + d[0], -1)); o[d[0]] = v if v >= 0 and v <= 3 else depart(d[0], q)
 	return o
+## Légère sur une puce intégrée : résolution « Automatique » d'office (« basse je ne supporte pas », 2026-12-31), voir _nettete
+static func depart(clef: String, q: int) -> int: return 0 if clef == "res" and q == 1 and Arbres.un_passage() else q
 ## ce que le joueur a changé, en clair, pour le test de fluidité : « Résolution basse, Ombres courtes »
 static func changes(q: int, d: Dictionary) -> String:
 	var l := PackedStringArray()
 	for e in DETAILS:
-		if d[e[0]] == q: continue
+		if d[e[0]] == depart(e[0], q): continue
 		var i := 0
 		for k in e[3].size(): if e[3][k] <= d[e[0]]: i = k
 		l.append("%s : %s" % [e[1], str(e[2][i]).to_lower()])
@@ -47,6 +49,7 @@ var nom := ""                # qualité générale, pour le test de fluidité
 var k := 1.0                 # résolution dynamique : facteur en cours
 var cap := 0
 var essaie: Callable         # () -> bool : menu ouvert, on peut essayer les façons de peindre
+var attend: Callable          # () -> bool : l'image se prépare (prepare.gd), ni mesure ni essai
 var hold: Callable           # () -> bool : menu ou plan ouvert, on ne mesure pas
 var _t := 0.0
 var _n := 0
@@ -89,7 +92,7 @@ var _pres := {NATIVE: 0.0, CONTOURS: 0.0}      # façon qui n'a pas tenu -> seco
 const TIENS := "user://facon.json"
 
 func natif(on: bool, env: Environment) -> void:
-	_env = env; _libre = on and level == 0 and petite != null and _oeil != null; _essai = -1; couts = []
+	_env = env; _libre = on and level == 0 and not net and petite != null and _oeil != null; _essai = -1; couts = []
 	if _libre and FileAccess.file_exists(TIENS): var d = JSON.parse_string(FileAccess.get_file_as_string(TIENS)); if d is Dictionary and d.get("clef") == _clef() and d.get("couts") is Array and d.couts.size() == 3: couts = d.couts; _vue = true      # déjà mesuré sur ce PC : pas d'essai à chaque lancement
 	_peins(_debut())
 var sol := 0                 # niveau de « Neige détaillée » : il change le prix de l'image, donc ce qui a été mesuré
@@ -165,7 +168,7 @@ func carte() -> float: return RenderingServer.viewport_get_measured_render_time_
 func dessin() -> float: return RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + (RenderingServer.viewport_get_measured_render_time_cpu(petite.get_viewport_rid()) if petite != null else 0.0)
 
 func _fit() -> void:
-	var w := get_window().size; _size = w; var e := clampf(minf(SCALE[level], sqrt(PIXELS[level] / maxf(1.0, float(w.x) * w.y))) * k, 0.25, 1.0) if facon != NATIVE or petite == null else 1.0
+	var w := get_window().size; _size = w; var e := clampf(minf(SCALE[level], sqrt(PIXELS[level] / maxf(1.0, float(w.x) * w.y))) * k, 0.25, 1.0) if facon != NATIVE or petite == null else 1.0; if net and level == 0: e = nette
 	if petite != null: petite.size = Vector2i((Vector2(w) * e).round()).max(Vector2i(2, 2))
 	if contours != null: contours.taille = w
 	get_viewport().scaling_3d_scale = 1.0 if petite != null else e * (part() if level > 1 else 1.0)
@@ -250,6 +253,7 @@ func label() -> String:
 ## Un palier qui n'a pas tenu n'est retenté qu'une minute plus tard (cinq pour le décor) : pas de va-et-vient. Rien ne baisse quand c'est le processeur qui peine.
 func _process(dt: float) -> void:
 	if level > 1: _tiens(dt); return
+	if attend.is_valid() and attend.call(): _t = 0.0; _n = 0; _g = 0.0; _g3 = 0.0; return
 	if get_window().size != _size: _fit(); if _libre and _vue: _vue = false; couts = []; _peins(AGRANDIE)      # autre taille d'écran, autre prix
 	if contours != null and contours.prete and _rect.texture != contours.image: _rect.texture = contours.image
 	if _libre and not _vue and dt < 0.25 and not _coupe and essaie.is_valid() and essaie.call(): _essaie(); return
@@ -257,6 +261,7 @@ func _process(dt: float) -> void:
 	if dt > 0.25 or (hold.is_valid() and hold.call()): _t = 0.0; _n = 0; _g = 0.0; return
 	for s in _shut: _shut[s] -= dt
 	_sourd -= dt
+	for s in _net_non: _net_non[s] -= dt
 	for f in _pres: _pres[f] -= dt
 	if _wait > 0.0: _wait -= dt; return
 	if _n == 0: mesure(true)
@@ -266,6 +271,7 @@ func _process(dt: float) -> void:
 	if cap > 0: top = minf(top, cap)
 	if cap < 0: top = 75.0
 	var goal := minf(GOAL, top * 0.9); var vif := minf(VIF, top * 0.95); var av := _avant; _avant = 0.0
+	if net: _nettete(ms, gpu, minf(NET_IMAGES, top * 0.9)); return
 	if _choisit(ms, gpu, g3, vif) or facon == NATIVE and petite != null: return
 	if av > 0.0 and ms > av * 0.97 and ms <= 1000.0 / goal: _sourd = 120.0; _good = 0.0; _move(_step + 1)      # moins de pixels et pas plus vite : ce n'est pas l'image qui freine
 	elif ms > 1000.0 / goal:
@@ -293,6 +299,25 @@ func _choisit(ms: float, gpu: float, g3: float, vif: float) -> bool:
 var _aise := 0
 var _rates := 0      # fois où le natif n'a pas tenu : on le réessaie de moins en moins souvent, pour que l'image ne change pas sans arrêt
 func _change(f: int) -> void: _aise = 0; _step = 0; k = 1.0; _good = 0.0; _avant = 0.0; _wait = 1.0; _peins(f)
+
+## Automatique sur une puce intégrée, au-dessus de Très légère : la plus nette qui tienne NET_IMAGES images/s, jusqu'à la taille de l'écran, au lieu de viser 60 avec une image floue (choix du joueur sur l'Aspire, 2026-12-31).
+const NET_IMAGES := 45.0
+const NET_BAS := 0.6
+const NET_PAS := 0.08
+var net := false
+var nette := 0.84                      # part de la définition de l'écran
+var _net_non := {}                     # netteté (en pas) qui n'a pas tenu -> secondes avant de la réessayer
+var _net_bien := 0
+func _nettete(ms: float, gpu: float, but: float) -> void:
+	var c := gpu if gpu > 0.0 else ms; var n := roundi(nette / NET_PAS)
+	if ms > 1030.0 / but:
+		_net_bien = 0
+		if nette > NET_BAS and (gpu <= 0.0 or gpu > ms * 0.55): _net_non[n] = 60.0; nette = maxf(NET_BAS, nette - NET_PAS * (2.0 if ms > 1300.0 / but else 1.0)); _wait = 0.6; _fit()
+		return
+	var plus := minf(1.0, nette + NET_PAS); var prevu := c * (0.35 + 0.65 * plus * plus / (nette * nette))      # au pire, les deux tiers du travail suivent les pixels
+	if nette >= 1.0 or _net_non.get(roundi(plus / NET_PAS), 0.0) > 0.0 or prevu > 960.0 / but: _net_bien = 0; return
+	_net_bien += 1
+	if _net_bien >= 2: _net_bien = 0; nette = plus; _wait = 0.6; _fit()
 
 func _move(s: int) -> void:
 	_step = s; k = pow(0.92, mini(-s, _plancher())); _wait = 0.6; var n := maxi(0, -s - _plancher())
