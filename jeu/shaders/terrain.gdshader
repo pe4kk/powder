@@ -300,7 +300,7 @@ void fragment() {
 	if (dist < 40.0) alb = co_ombres(p, alb);
 	ALBEDO = alb; ROUGHNESS = 0.9; SPECULAR = 0.0; v_sheen = 0.0;
 	v_sunlit = smoothstep(0.31, 0.85, dot(vis, g_mood)) * (1.0 - 0.62 * bshade * mk) * (1.0 - 0.60 * bd.w); v_soft = 1.0 - rock;
-	FOG = g_cloud_low.a > 0.01 && p.y < g_cloud.w + 120.0 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief ; au-dessus d'elle, l'air suffit
+	FOG = g_cloud_low.a < 0.0 || g_cloud_low.a > 0.01 && p.y < g_cloud.w + 120.0 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief ; au-dessus d'elle, l'air suffit
 	if (g_mood.z > 0.5) {      // crépuscule : sommets embrasés, lueur des fenêtres
 		EMISSION = vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock) * (1.0 - g_mood.x);
 		if (in_core && dist < 1800.0) EMISSION += mix(vec3(1.0, 0.36, 0.07), vec3(1.0, 0.56, 0.24), g_mood.x) * alb * 3.2 * texture(glow_map, cu).r * (1.0 - 0.75 * v_sunlit) * (1.0 - 0.90 * g_mood.x);
@@ -402,6 +402,7 @@ void fragment() {
 			float br = v_usage.y * (1.0 - smoothstep(mix(45.0, 90.0, neige_fine), mix(120.0, 240.0, neige_fine), dist));
 			if (br > 0.0) { const mat2 RA = mat2(vec2(0.8480, 0.5299), vec2(-0.5299, 0.8480)); am = textureGrad(piste_amas, RA * p.xz / 26.0, RA * dpx / 26.0, RA * dpy / 26.0).rgb; pg += ((am.rg * 2.0 - 1.0) * 0.6 * RA) * br * 1.5; couv = br * smoothstep(0.02, 0.35, am.b); rac = br * (am.b * 0.9 - 0.30); }
 		}
+		if (g_cloud_low.a < 0.0) couv = max(couv, air_frais() * mix(0.30, 0.92, smoothstep(0.30, 0.66, vnoise(p.xz / 7.0) * 0.6 + vnoise(p.xz / 2.3 + 9.0) * 0.4)));      // fine couche fraîche, par plages
 		// velours seulement où la distance à l'axe est régulière : ailleurs (croisements, virages) il faisait des chevrons
 		float cord = 0.0, vel = 0.0;
 		if (dist < 34.0 && fw < 0.05) {      // au-delà, il est éteint : pas de lecture pour rien
@@ -436,7 +437,7 @@ void fragment() {
 	float porte = 0.0;      // ombre que la neige brassée se porte à elle-même
 	if (neige_fine > 0.5 && !tout_loin) {
 		vec3 nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
-		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE * finesse) / max(abs(dot(n0, v)), 0.12); vec2 rf = cr_relief(p.xz, px, piste, v_ondes, creux); porte = 0.0;
+		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE * finesse) / max(abs(dot(n0, v)), 0.12); vec2 rf = cr_relief(p.xz, px, piste * (1.0 - 0.55 * air_frais()), v_ondes, creux); porte = 0.0;
 		if (ultra > 0.5 && in_core && piste < 0.99) {      // brassée là où des gens sont passés, plus lisse que d'ordinaire là où personne n'est allé
 			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); rf *= mix(1.0, mix(0.55, 0.8, br), 1.0 - piste); creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += cr_brasse(p.xz, px, br, g_sun, creux, porte);
 		}
@@ -515,7 +516,7 @@ void fragment() {
 	float mk = mog * (1.0 - smoothstep(300.0, 420.0, dist));
 	EMISSION *= mix(0.25, 1.0, v_sunlit);      // les serpents de neige ne s'allument qu'au soleil
 	v_sunlit *= (1.0 - 0.62 * bshade * mk) * (1.0 - 0.60 * bd.w); v_sheen = v_soft * (1.0 - 0.85 * mk);      // le flanc est vraiment à l'ombre, sans voile brillant
-	FOG = g_cloud_low.a > 0.01 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // l'air seul varie lentement ; la mer de nuages se calcule au pixel
+	FOG = abs(g_cloud_low.a) > 0.01 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // l'air seul varie lentement ; la mer de nuages se calcule au pixel
 	// crépuscule : les plus hauts sommets restent embrasés quand la vallée est déjà bleue
 	if (g_mood.z > 0.5) EMISSION += vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock) * (1.0 - g_mood.x);
 	// crépuscule, et plus faible la nuit, où rien ne la noie : la lueur des fenêtres se pose sur la neige autour des immeubles (tools/bake_glow.py)

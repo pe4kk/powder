@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.3.2 : nouveaux virages, et « Il vient de neiger »
+
+- **Virages** (« vas-y, mets les virages, on les retravaillera plus tard ») : d'après sa vidéo, jambes bien penchées, buste presque droit, redressement entre deux virages, mains devant ; bâtons calculés pour raser la neige sans entrer dans la chaussure. Affichage seulement.
+- **« Il vient de neiger »**, choix de plus dans les lumières : ciel couvert, flocons, nuages accrochés aux pentes, neige fraîche sur les pistes, arbres chargés dans toutes les qualités, neige qui tombe des branches frôlées. Glisse et chronos identiques.
+- Coût (rendu logiciel) : rien de mesurable en Très légère, 1 à 2 % en Ultra ; pas mesuré en Haute. Contrôles à 0 défaut : `jour`, `vol_qualite`, `menu`, `etats`, `melange`, `ultra`, `batons`.
+- Reste : virages très rapides, le haut d'un bâton frôle le menton un instant, et le coude a un peu plus d'à-coups qu'avant (22 % contre 19). **Rien vu sur une vraie carte graphique.**
+
 ## 2026-12-31 · 0.3.1 · Résolution Automatique : bien plus nette sur l'Aspire
 
 - **Test à refaire** : le texte reçu n'a pas la mention « Powder x.y.z » (présente depuis la 0.2.4), il vient donc d'une copie ancienne ou lancée sans Powder.exe ; les chiffres ci-dessous ne valent pas pour la 0.3.x.
