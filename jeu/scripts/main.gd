@@ -535,20 +535,22 @@ func _habitue(dt: float) -> void:
 	_oeil = lerpf(_oeil, _oeil_vu, 1.0 - exp(-dt / 1.1)); env.tonemap_exposure = _oeil_de * lerpf(0.98, 1.60, _oeil)
 	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); for m in [terrain.material, terrain.vive] + terrain.mats: m.set_shader_parameter("ombre_claire", t)
 ## Ultra : au-dessus de Haute, pour les grosses cartes (Réglages → Qualité ; essai d'une partie : --ultra=ombres,arbres…)
-const ULTRA := "ombres,arbres,teinte,oeil,sol,gerbe,lumiere,roche"
+const ULTRA := "ombres,arbres,teinte,oeil,sol,gerbe,lumiere,roche,creux"
 func _ultra(quoi: String) -> void:
 	var u := quoi.split(","); var vp := aisance.vue()
-	var plein := quoi != ""; sun.light_angular_distance = 0.0; sun.directional_shadow_pancake_size = 20.0
+	var plein := quoi != ""; sky_mat.set_shader_parameter("pur", 0.0); sun.light_angular_distance = 0.0; sun.directional_shadow_pancake_size = 20.0
 	if not plein and not _etait_u: return
 	_etait_u = plein; forest.ultra("arbres" in u); rocks.en_ultra("roche" in u)
 	if "lumiere" in u and not Mood.M[_mood()].has("nuit") and not Mood.M[_mood()].has("frais"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
-		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.62, 0.76, 0.95), 0.55 * j), o.dens * lerpf(0.70, 0.42, j)))
-		sky_mat.set_shader_parameter("nues", Color(minf(o.nues.r, 0.1667), o.nues.g * 0.35, 0.0, o.nues.a))
+		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.50, 0.68, 0.96), 0.55 * j), o.dens * lerpf(0.80, float(args.get("brume", 0.70)), j)))
+		sky_mat.set_shader_parameter("pur", j); sky_mat.set_shader_parameter("nues", Color(minf(o.nues.r, 0.1667), o.nues.g * 0.35, 0.0, o.nues.a))
 		sky_mat.set_shader_parameter("zenith", Mood._v3((o.zenith as Color).darkened(0.24 * j))); sky_mat.set_shader_parameter("middle", Mood._v3((o.middle as Color).darkened(0.16 * j)))      # grand ciel bleu, celui qu'on espère au ski
-		sun.light_energy *= 1.10; env.adjustment_contrast = 1.14; env.adjustment_saturation *= 1.08
+		sun.light_energy *= 1.02; env.adjustment_contrast = 1.14; env.adjustment_saturation *= 1.08
 	if "ombres" in u:      # le soleil a une vraie taille : ombre franche au pied de l'arbre, floue au bout. Sans les 90 m de « pancake », le haut des arbres était rabattu à 20 m et des pans entiers de sol passaient à tort au soleil, en grands polygones. 4096 points suffisent : en 8192, la forêt coûtait presque le double
-		sun.light_angular_distance = 0.32; sun.shadow_blur = 1.0; sun.directional_shadow_pancake_size = 90.0; RenderingServer.directional_shadow_atlas_set_size(4096, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH); sun.directional_shadow_max_distance = 500.0
+		sun.light_angular_distance = 0.0; sun.shadow_blur = 0.6; sun.directional_shadow_pancake_size = 90.0; RenderingServer.directional_shadow_atlas_set_size(4096, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH); sun.directional_shadow_max_distance = 500.0
 		sun.directional_shadow_split_1 = 0.028; sun.directional_shadow_split_2 = 0.10; sun.directional_shadow_split_3 = 0.34
+	if "creux" in u:      # pénombre sous les branches, au pied des arbres et des rochers
+		env.ssao_enabled = true; env.ssao_radius = 2.4; env.ssao_intensity = float(args.get("creux", 4.0)); env.ssao_power = 1.4; env.ssao_light_affect = 0.0; RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 90.0, 260.0)
 	if "rebond" in u:
 		env.ssil_enabled = true; env.ssil_radius = 6.0; env.ssil_intensity = 1.1; env.ssil_sharpness = 0.98; env.ssao_enabled = true; env.ssao_radius = 2.2; env.ssao_intensity = 3.0; env.ssao_power = 1.4; env.ssao_light_affect = 0.0
 		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, false, 0.5, 3, 120.0, 400.0); RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, false, 0.5, 4, 120.0, 400.0)
@@ -556,7 +558,7 @@ func _ultra(quoi: String) -> void:
 		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.0035; env.volumetric_fog_albedo = Color(0.93, 0.96, 1.0); env.volumetric_fog_anisotropy = 0.72; env.volumetric_fog_length = 160.0; env.volumetric_fog_detail_spread = 2.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_sky_affect = 0.0; env.volumetric_fog_gi_inject = 0.0
 		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
 	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0])
-	if "teinte" in u: env.ambient_light_energy *= float(args.get("clarte", 1.65)); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.95, 0.90, 0.88), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
+	if "teinte" in u: env.ambient_light_energy *= float(args.get("clarte", 1.40)); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.90, 0.90, 0.92), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
 	for q in [terrain.material, terrain.vive] + terrain.mats: q.set_shader_parameter("ombre_claire", Vector3(1.11, 1.14, 1.11) if "teinte" in u else Vector3.ONE)
 	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0)

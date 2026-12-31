@@ -7,6 +7,7 @@ uniform sampler2D cumulus : filter_linear, repeat_enable; uniform sampler2D voil
 uniform vec4 nues = vec4(0.3, 0.4, 0.0, 0.0);      // part des cumulus montrés, force des cirrus, des moutons, heure de leur lumière (0 grand bleu, 1 crépuscule) : Mood.M
 uniform vec3 clair = vec3(2.0); uniform vec3 sombre = vec3(0.6);      // sur les nuages : lumière du soleil, lumière du ciel et de la neige
 uniform bool voiles = true;      // Très légère : cumulus seulement
+uniform float pur = 0.0;         // Ultra : air sec d'altitude, le bleu descend jusque près de l'horizon, sans bande blanche
 uniform float derive = 0.0;      // dérive du vent, en tours
 uniform float tour = 0.0;        // matin, midi : le ciel de nuages tourne avec le soleil, leur lumière est calculée pour lui (tools/make_ciel.py)
 uniform float nuit = 0.0;        // étoiles et lune
@@ -21,12 +22,12 @@ vec3 etoiles(vec3 d) {
 void sky() {
 	vec3 d = EYEDIR; float h = max(d.y, 0.0);
 	vec3 low = air_color(d, 40000.0);
-	vec3 c = mix(low, middle, smoothstep(0.0, 0.20, h)); c = mix(c, zenith * mix(vec3(1.0), vec3(0.52, 0.60, 0.74), high), smoothstep(0.12, mix(0.75, 0.60, high), h));
+	vec3 c = mix(low, middle, mix(smoothstep(0.0, 0.20, h), 1.0 - exp(-h * 13.0), pur)); c = mix(c, zenith * mix(vec3(1.0), vec3(0.52, 0.60, 0.74), high), smoothstep(0.12, mix(0.75, 0.60, high), h));
 	float s = max(dot(d, g_sun), 0.0);
 	if (AT_CUBEMAP_PASS) low = sol;      // lumière d'ambiance : ni nuages (inutiles si flous) ni disque (déjà compté par le soleil) ; sous l'horizon, la neige éclairée, pas la brume
 	else {
 	// ce qu'on voit seulement (la lumière du décor n'en dépend pas) : un voile clair au ras de l'horizon, un bleu plus profond en montant
-	float bas = exp(-h * 15.0); c = mix(c, low, bas * 0.45) * mix(vec3(1.0), vec3(0.80, 0.87, 0.94), smoothstep(0.10, 0.70, h));
+	float bas = exp(-h * 15.0); c = mix(c, low, bas * mix(0.45, 0.12, pur)) * mix(vec3(1.0), vec3(0.80, 0.87, 0.94), smoothstep(0.10, 0.70, h));
 	if (g_beau > 0.5) c += g_glow * (pow(s, 24.0) * 0.14 + pow(s, 220.0) * 0.45 + pow(s, 1800.0) * 1.9);      // Haute : soleil plus petit, qui se fond dans son éclat
 	else c += g_glow * (pow(s, 40.0) * 0.35 + pow(s, 400.0) * 0.8);
 	if (nuit > 0.0) {      // pleine lune : un disque pâle et ses taches, un halo fin ; les étoiles s'éteignent autour d'elle et près de l'horizon

@@ -208,9 +208,9 @@ def coussin(M,E,cel,o,a,L,w,e0,d,plie,ao0,sn,h,ss,cols=(-1,-.5,0,.5,1),mini=.38)
 def pied(M,axe,ra,k):
     """Ultra : la neige qui remonte au pied du tronc, plus haut du côté du vent"""
     n=16 if k>5 else 9; G=[]
-    for i,(rr,z) in enumerate(((3.4,.06),(2.3,.21),(1.6,.36),(1.12,.54),(.80,.72))):
+    for i,(rr,z) in enumerate(((2.0,-.42),(1.65,-.04),(1.36,.14),(1.08,.30),(.82,.44))):
         row=[]
-        for j in range(n+1): f=j/n*2*math.pi; q=np.array([math.cos(f),math.sin(f),0]); v=max(0,q@np.array([-.86,.50,0])); b=1+.10*math.sin(3*f+1)+.07*math.sin(5*f); R=(ra*1.45+.02)*rr*(1+.35*v*(i<3)); m=q*.75+UP*(.95 if i<3 else .5); row.append((axe(0)*0+axe(max(z,0))*np.array([1,1,0])+q*R*b+UP*(.22+(z-.22)*(.62+.75*v)*b if i>1 else z),((0,.42,1,1,1)[i],0),m/np.linalg.norm(m),(1,1,0,PIED)))
+        for j in range(n+1): f=j/n*2*math.pi; q=np.array([math.cos(f),math.sin(f),0]); v=max(0,q@np.array([-.86,.50,0])); b=1+.10*math.sin(3*f+1)+.07*math.sin(5*f); R=(ra*1.45+.02)*rr*(1+.35*v*(i<3)); m=q*.75+UP*(.95 if i<3 else .5); row.append((axe(0)*0+axe(max(z,0))*np.array([1,1,0])+q*R*b+UP*(.22+(z-.22)*(.62+.75*v)*b if i>1 else z),((.5,.8,1,1,1)[i],0),m/np.linalg.norm(m),(1,1,0,PIED)))
         G.append(row)
     M.grille(G)
 PAQUET,PIED=.30,.38      # matières d'Ultra (arbre.gdshader) : neige posée sur un rameau, neige au pied du tronc
@@ -219,7 +219,7 @@ def rameaux_u(M,E,niv,cel,o,a,L,w,e0,d,plie,ao0,sn,h,n):
     """Ultra : un rameau et sa neige. La neige est une nappe bombée qui lit la même image que les aiguilles : son bord suit leurs doigts (arbre.gdshader, matière PAQUET)"""
     carte(M,E,niv,cel,o,a,L,w,e0,d,plie,ao0,sn if niv!=PRES else sn*.55,h,1,n)
     if niv!=PRES or sn<.22: return
-    dh=np.array([math.cos(a),math.sin(a),0]); sd=np.array([-math.sin(a),math.cos(a),0]); G=[]; cx,cy=CEL[cel]; env=E[cel]; F=lambda s:o+dh*L*s*math.cos(e0)*(1-.12*s*d)+UP*L*(math.sin(e0)*s-d*s*s+.42*d*s**3.4); T=(.05+.10*sn)*min(1,.4+L*.4); ss=(.06,.36,.68,1.) if L>1.1 else (.08,.52,1.)
+    dh=np.array([math.cos(a),math.sin(a),0]); sd=np.array([-math.sin(a),math.cos(a),0]); G=[]; cx,cy=CEL[cel]; env=E[cel]; F=lambda s:o+dh*L*s*math.cos(e0)*(1-.12*s*d)+UP*L*(math.sin(e0)*s-d*s*s+.42*d*s**3.4); T=(.07+.17*sn)*min(1,.4+L*.4); ss=(.06,.36,.68,1.) if L>1.1 else (.08,.52,1.)
     for i,s in enumerate(ss):
         ev=max(env[int((ss[max(0,i-1)]+s)*16):int((ss[min(len(ss)-1,i+1)]+s)*16)+1]); row=[]
         for v in (-1,-.45,.45,1):
