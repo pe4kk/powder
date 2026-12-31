@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.5.5 · L'élan d'une grosse figure arrive en deux secondes
+
+- Choisi par l'utilisateur. Avant, 10 points par seconde : huit secondes pour + 75 %. Maintenant tout est là en deux secondes, quel que soit le total (`ELAN_VIENT`, `_elan_v`). Les petits gains (moins de 20 % d'un coup) arrivaient déjà plus vite : rien ne change pour eux.
+- Mesuré : `elan_vrai`, + 38 % après une seconde et + 75 % après deux, sur piste et en poudreuse. `sauts_payants` sur quatre pistes : temps identiques avant et après, les robots ne font que de petites figures ; médailles inchangées. Le gain de temps d'un gros enchaînement n'est pas mesuré.
+- Contrôles à 0 défaut : `fete`, `gain`, `figures_cables`, `melange`.
+
 ## 2026-12-31 · 0.5.4 : Ultra, neige des gros rochers et pénombre (installé avec son accord sur images)
 
 - Gros rochers : plus de plaques blanches ni de « ballons » de neige ; le manteau est arrondi (`Rocks._manteau`), troué sur les faces trop raides pour montrer la vraie roche, et son pied s'évase dans la pente. Même grain et mêmes ombres que la neige du sol.
