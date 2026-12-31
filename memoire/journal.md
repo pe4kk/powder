@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.5.3 · La jauge d'élan dit le vrai gain du moment
+
+- Sa question, à 35 km/h avec « + 75 % » affiché : « t'es sûr que je vais 75 % plus vite ? ». Mesuré (`elan_vrai`, pente régulière) : oui, mais pas tout de suite. L'élan vient de 10 points par seconde, donc + 10 % au bout d'une seconde, + 40 % après quatre, + 75 % après huit. La jauge, elle, sautait au total dès la réception.
+- La jauge suit maintenant `elan_k`, ce qui s'applique vraiment : elle monte avec la vitesse et redescend avec elle, au lieu de disparaître quand il reste du gain. La glisse, les temps et les médailles ne changent pas.
+- Contrôles à 0 défaut : `fete` (jauge ajoutée), `rejeu`, `gain`, `etats`. Proposé, attendre sa réponse : un élan qui arrive en deux secondes environ.
+
 ## 2026-12-31 · 0.5.2 · Le test de fluidité dit « Ultra »
 
 - Signalé : qualité Ultra choisie, le test de fluidité écrivait « Haute ». Seul le nom était faux (niveau ramené à 3 avant d'être écrit, `_apply_options`) : Ultra était bien allumée en rendu complet.
