@@ -8,7 +8,7 @@ Le détail est dans git (`git log`).
 - D'après sa capture (rendu léger). **Soleil** : en rendu simplifié aucune couleur ne dépasse 2, le disque y plafonnait en pastille grise et plate, étirée au bord de l'écran ; l'éclat monte maintenant sans bord (`sky.gdshader`, toutes les qualités sauf Haute et Ultra, qui avaient déjà le leur).
 - **Nuages** : trois dix-huitièmes des cumulus au plus, voiles d'altitude réduits de moitié, moutons retirés, dans toutes les qualités (`nues` dans `Mood.M`) ; « Il vient de neiger » inchangé, Ultra identique.
 - **Neige détaillée sur Non** (et Très légère) : les pans de 8 m s'effacent aux trois quarts à moins de 50 m et reviennent jusqu'à 260 m (`terrain.gdshader`, version LEGER).
-- Contrôles : `vol_qualite`, `ultra`, `jour` à 0 défaut ; images avant/après en Légère, rendu simplifié. Coût non mesuré : aucun calcul lourd ajouté. Haute non regardée en image.
+- Contrôles : `vol_qualite`, `ultra`, `jour` à 0 défaut ; images avant/après en Légère, rendu simplifié. Coût non mesuré : aucun calcul lourd ajouté. Haute regardée ensuite en image : ciel et soleil corrects.
 
 ## 2026-12-31 · 0.5.5 · L'élan d'une grosse figure arrive en deux secondes
 
