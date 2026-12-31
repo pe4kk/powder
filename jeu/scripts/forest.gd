@@ -155,6 +155,7 @@ func restyle(meshes: Array) -> void:
 	for i in _near_was.size(): _near_was[i] = PackedInt32Array()
 	_last_eye = Vector3(1e6, 0, 0); _more = true
 	for o in _open.values(): o.near = true
+	_allege_ombres()
 
 ## arbres réalistes (qualité Haute, voir arbres.gd) ou sapins à facettes : mêmes places, mêmes niveaux, mais d'autres matières. De loin, une image par arbre ;
 ## l'ombre vient de losanges pleins, un groupe par morceau de carré, sauf tout près (RS) où l'arbre projette ses vraies aiguilles.
@@ -226,7 +227,7 @@ func _tree_xf(id: int) -> Transform3D:
 ## Les ombres 1 et 2 passent par la forme soudée du même modèle (trois fois moins de sommets) et par un shader sans pixels à trier : même ombre, moins cher.
 ## Un arbre hors champ dont l'ombre ne peut pas entrer dans l'image n'est pas envoyé du tout.
 func _pick(eye: Vector3, dir: Vector3) -> void:
-	if _more or Vector2(eye.x - _at.x, eye.z - _at.y).length_squared() > 36.0: _stream(eye)
+	if _more or Vector2(eye.x - _at.x, eye.z - _at.y).length_squared() > 36.0: _stream(eye); _suit_doubles(eye)
 	var m2 := 8.5 if vrai else 7.0; var pres2 := (R2 + m2) * (R2 + m2); var long := 0.0 if sun == null else clampf(14.0 * Vector2(sun.global_basis.z.x, sun.global_basis.z.z).length() / maxf(0.05, sun.global_basis.z.y), 0.0, 90.0)      # longueur de l'ombre d'un sapin
 	var far := R2 + m2 if not solo else OMBRE + long; var far2 := far * far; var m1 := 8.5 if vrai else 6.0; var near2 := (R1 + m1) * (R1 + m1) if R1 > 0.0 else -1.0; var cast2 := (RS + 7.0) * (RS + 7.0) if vrai else RS * RS; var half := _hf.half
 	# champ de vision vu de dessus, élargi de 15° et de M mètres : f.q > -M et |r.q| < T f.q + M
@@ -312,7 +313,7 @@ func _casters(eye: Vector3, f: Vector2, T: float, l: Vector2) -> void:
 				elif b2 < 0.0: hi = minf(hi, -p2 / b2)
 				on = lo <= hi
 			if t.on == on: continue
-			t.on = on; var how := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; t.mi.cast_shadow = how
+			t.on = on; var how := _porte(t); t.mi.cast_shadow = how; for x in _doubles.get(k, []): x.visible = on
 			if _open.has(k):
 				for g in _open[k].groups:
 					if g.om != null: g.om.visible = on
@@ -368,7 +369,7 @@ func _grow(key: Vector2i, n: int) -> void:
 		var g: PackedInt32Array = t.runs[k]
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _meshes[g[0]]; mm.instance_count = g[2] - g[1]
 		mm.set_instance_transform(0, Transform3D()); mm.buffer = _buf.slice(g[1] * 16, g[2] * 16)      # premier appel : garde une copie côté processeur (secousses sans relire la carte)
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _plain; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if t.on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _plain; mi.cast_shadow = _porte(t); add_child(mi)
 		var om: MultiMeshInstance3D = null
 		if vrai:      # la relève se fait arbre par arbre, dans les shaders
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = SHOW0 + 80.0; om = MultiMeshInstance3D.new(); om.multimesh = MultiMesh.new(); om.multimesh.transform_format = MultiMesh.TRANSFORM_3D; om.multimesh.use_custom_data = true
@@ -550,6 +551,63 @@ func ultra(on: bool) -> void:
 		_belles = []
 	for m in [_mat, _fade, _plain, _near_mat[0], _near_mat[1], jeune]: m.set_shader_parameter("plaques", 0.0 if on else 1.0)
 	restyle(_famille)
+
+## les quatre silhouettes de loin, à la largeur du sapin vu de près, pour porter l'ombre des petits sapins du bord des pistes
+func silhouettes() -> Array:
+	return assortis(range(SP).map(func(i):
+		var a: Array = SapinLoin.models(0)[i].surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; for k in v.size(): v[k] *= Vector3(W_NEAR[i], 1.0, W_NEAR[i])
+		a[Mesh.ARRAY_VERTEX] = v; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m))
+## Moyenne et Légère : au-delà du modèle de près, l'ombre d'un sapin vient de sa silhouette de loin (119 triangles au lieu de 520 à 1 770), les quatre essences d'un morceau de carré en un seul appel de dessin.
+## Même place, même largeur qu'à la relève du niveau « loin » (W_NEAR), donc la même ombre au sol ; seulement jusqu'à la portée des ombres (OMBRE_LOIN lit la table de sapin_loin.gdshader).
+const OMBRE_LOIN := """shader_type spatial;
+global uniform vec3 g_eye;
+uniform sampler2D table : filter_nearest, repeat_disable;
+uniform vec4 w_near = vec4(1.0);
+uniform float large = 0.0;
+uniform float r_tile = 200.0;
+uniform float r_pres = 60.0;
+void vertex() {
+	int sp = (INSTANCE_CUSTOM.r < 0.0 ? 1 : 0) + (INSTANCE_CUSTOM.a < 0.0 ? 2 : 0); vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz);
+	float wide = mix(w_near[sp], 1.0, smoothstep(r_tile, r_tile + 260.0, d)) * (1.0 + large * smoothstep(250.0, 1900.0, d));
+	VERTEX = d < r_pres ? vec3(0.0) : texelFetch(table, ivec2(VERTEX_ID, sp * 2), 0).xyz * vec3(wide, 1.0, wide);
+	if (VERTEX.y < 0.075) { vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y)); }
+}"""
+var portee_ombres := 0.0            # réglage « Ombres » : distance de la dernière ombre (main.gd)
+func ombres(portee: float) -> void:
+	if portee == portee_ombres: return
+	portee_ombres = portee; _more = true; _allege_ombres()
+var _legeres := false               # en place
+var _mat_ombre: ShaderMaterial
+var _doubles := {}                  # carré -> morceaux qui portent l'ombre
+func _allege_ombres() -> void:
+	var on := _nu == false and not vrai and _detail and portee_ombres > 0.0
+	if _mat_ombre == null: _mat_ombre = ShaderMaterial.new(); _mat_ombre.shader = Shader.new(); _mat_ombre.shader.code = OMBRE_LOIN
+	if on: for k in ["table", "w_near", "large", "r_tile"]: _mat_ombre.set_shader_parameter(k, _far_mat[0].get_shader_parameter(k))
+	_mat_ombre.set_shader_parameter("r_pres", R2)
+	if on == _legeres: return
+	_legeres = on; _cast_t = 0.0; _more = true
+	for l in _doubles.values(): for x in l: x.queue_free()
+	_doubles.clear()
+	for t in _tiles.values(): t.mi.cast_shadow = _porte(t)
+	for k in _open: for g in _open[k].groups: if g.om == null: g.mi.cast_shadow = _porte(_tiles[k])
+func _porte(t: Dictionary) -> int: return GeometryInstance3D.SHADOW_CASTING_SETTING_ON if t.on and not _legeres else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## les doubles des carrés à portée d'ombre : créés à l'approche, quelques-uns à la fois, rendus au loin
+func _suit_doubles(eye: Vector3) -> void:
+	if not _legeres: return
+	var c := _tile_of(eye.x, eye.z); var bout := portee_ombres + 40.0; var n := ceili(bout / TILE) + 1; var garde := {}
+	for tz in range(c.y - n, c.y + n + 1):
+		for tx in range(c.x - n, c.x + n + 1):
+			var k := Vector2i(tx, tz); if not _tiles.has(k): continue
+			var a := Vector2(tx * TILE - _hf.half + _hf.cx, tz * TILE - _hf.half + _hf.cz); var d := Vector2(clampf(eye.x, a.x, a.x + TILE), clampf(eye.z, a.y, a.y + TILE)).distance_to(Vector2(eye.x, eye.z))
+			if d < bout + 60.0: garde[k] = true
+			if d > bout or _doubles.has(k): continue
+			var t: Dictionary = _tiles[k]; var l := []; var i := 0
+			while i < t.runs.size():      # un morceau de 64 m : toutes ses essences se suivent dans _buf
+				var j := i; while j + 1 < t.runs.size() and t.runs[j + 1][3] == t.runs[i][3] and t.runs[j + 1][4] == t.runs[i][4]: j += 1
+				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _far_mesh[0]; mm.instance_count = t.runs[j][2] - t.runs[i][1]; mm.buffer = _buf.slice(t.runs[i][1] * 16, t.runs[j][2] * 16)
+				var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat_ombre; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; mi.visible = t.on; add_child(mi); l.append(mi); i = j + 1
+			_doubles[k] = l
+	for k in _doubles.keys(): if not garde.has(k): for x in _doubles[k]: x.queue_free(); _doubles.erase(k)
 
 const BACK := 1400.0                # début du niveau « fond »
 const BLANC := Vector4(0.30, 0.62, 0.18, 0.08)      # neige ajoutée là où le niveau « loin » relève la « tuile » : mesuré de côté, 30, 59, 23 et 15 % de l'arbre est blanc de près, 12 à 15 % sur les modèles de loin

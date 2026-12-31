@@ -115,6 +115,7 @@ func _draw(e: Dictionary) -> void:
 	var o := Transform3D(Basis(), e.o); r = o * r * o.affine_inverse()
 	var g := r * t; g.origin -= e.node.position if e.node is MultiMeshInstance3D else Vector3.ZERO
 	(e.mm as MultiMesh).set_instance_transform(e.i, g)
+	if e.mm.has_meta("ombre"): e.mm.get_meta("ombre").set_instance_transform(e.i, g)      # double qui porte l'ombre (Station._double)
 	if e.k in ["Disque", "Fleche"]:                       # le texte est peint sur le panneau : il tombe avec
 		if e.labels == null:
 			e.labels = []
