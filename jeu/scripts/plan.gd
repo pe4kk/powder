@@ -118,6 +118,11 @@ func prepare() -> void:
 		for i in [6, 7, 5, 8, 9, 10, 4, 3, 2, 1, 0]:                            # la petite carte et l'ouverture d'abord
 			if _stop: return
 			_publish.call_deferred(i, _layout(ZOOMS[i])))
+## la langue a changé : les noms du plan sont recalculés, les anciens restent en attendant
+var _langue := Langue.on
+func relangue() -> void:
+	if _langue == Langue.on: return
+	_langue = Langue.on; stop(); _stop = false; _found_n = -1; prepare()
 func _publish(i: int, d: Dictionary) -> void: _done[i] = d; ready_.emit(i)
 func wait() -> void: if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 func stop() -> void: _stop = true; wait()
@@ -130,7 +135,7 @@ func _layout(m: float) -> Dictionary:
 	if _near.is_empty(): _grid()
 	_occ = {}; _m = m; _out = []; var arrows := []; var r := icon(m)
 	if m >= MIDDLE:
-		for e in SECTORS: _flat(e[0], e[1], 34, Color(1.0, 0.95, 0.82), "secteur", [Vector2(0, 0)], true)
+		for e in SECTORS: _flat(Langue.dit(e[0]), e[1], 34, Color(1.0, 0.95, 0.82), "secteur", [Vector2(0, 0)], true)
 	for q in marks: _block(q, 13.0 * r)
 	for d in dots: _block(d[0], 12.0 * r)
 	for l in places: if _known.has(l.n) or l.k != "secret": _block(Vector2(l.x, l.z), 11.0 * r)
@@ -160,7 +165,7 @@ func _layout(m: float) -> Dictionary:
 			for c in cables: if c.n == nm and c.b.distance_to(d[0]) < 60.0: nm = c.short
 			_flat(nm, d[0], 21, COL.remontee, "sommet", _around(nm, 21, 25.0))
 		for l in places:
-			if _known.has(l.n) and (m < CLOSE or l.k != "trouvaille"): _flat(l.n, Vector2(l.x, l.z), 20, Color(0.45, 0.24, 0.0), "trouvé", _around(l.n, 20, 22.0))
+			if _known.has(l.n) and (m < CLOSE or l.k != "trouvaille"): _flat(Langue.dit(l.n), Vector2(l.x, l.z), 20, Color(0.45, 0.24, 0.0), "trouvé", _around(Langue.dit(l.n), 20, 22.0))
 	if m < CLOSE:
 		for c in cables: _cable(c)
 		for t in towns: if not _known.has(t[1]): _flat(t[1], t[0], 19, COL.lieu, "lieu-dit", [Vector2(0, 7)] + _around(t[1], 19, 8.0))
@@ -292,7 +297,7 @@ func _along(c: Dictionary, fs: int, where: float, reach: float) -> int:      # 0
 func _cable(c: Dictionary) -> void:
 	var p := PackedVector2Array(); var cv := Curve2D.new(); for q in c.p: cv.add_point(q)
 	for i in int(cv.get_baked_length() / 6.0) + 1: p.append(cv.sample_baked(i * 6.0))
-	if p.size() > 2: _along({"n": c.full, "col": COL.remontee, "p": p, "kind": "cable"}, 18, 0.5, 0.5)
+	if p.size() > 2: _along({"n": Langue.dit(c.full), "col": COL.remontee, "p": p, "kind": "cable"}, 18, 0.5, 0.5)
 
 # ---------------------------------------------------------------- dessin
 ## taille des pictogrammes : plus petits de loin, pour laisser la place aux noms

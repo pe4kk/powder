@@ -125,7 +125,10 @@ var args := {}
 var frames := 0
 
 const _LUES := ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]
+func _exit_tree() -> void: Langue.fin()
+
 func _ready() -> void:
+	Langue.choisit(Langue.depart())
 	var _t0 := Time.get_ticks_msec(); (func(): _boot = (Time.get_ticks_msec() - _t0) / 1000.0).call_deferred()
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
@@ -173,7 +176,7 @@ func _ready() -> void:
 	for g in JSON.parse_string(FileAccess.get_file_as_string("res://data/itineraires.json")):
 		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
 		wild.append([str(g.nom), gl]); for i in gl.size() - 1: _wild.append([gl[i], gl[i + 1], str(g.nom)])
-	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades, wild); add_child(chrono); chrono.save = not args.has("sim"); radar = Radar.new(core, station, font_bold); add_child(radar); radar.save = chrono.save
+	chrono = Chrono.new(features, core, mask, station, font_bold, tops, glades, wild); add_child(chrono); chrono.refait = _refait; chrono.save = not args.has("sim"); radar = Radar.new(core, station, font_bold); add_child(radar); radar.save = chrono.save
 	voie = Voie.new(core, mask, chrono.lines, tex.sun_core); add_child(voie)
 	home_spot = _first_spot()
 	skier.place(spawn.x, spawn.z, spawn_yaw)
@@ -1791,7 +1794,7 @@ func _brancher_reseau() -> void:
 	reseau.regle = func(h: float): station.regler(h)
 	reseau.gare = station; station.cache = func() -> bool: return menu.visible and menu.page != "home" or map_view.visible or _fade.color.a > 0.9
 	rejeu = Rejeu.new(); rejeu.m = self; add_child(rejeu); essai = Essayage.new(); essai.m = self; add_child(essai)
-	spect = Spectateur.new(); spect.m = self; add_child(spect); spect.nom = _label(40, Color.WHITE, police); spect.nom.visible = false; ui.add_child(spect.nom)
+	spect = Spectateur.new(); spect.m = self; add_child(spect); spect.nom = _label(40, Color.WHITE, police); spect.nom.visible = false; spect.nom.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; ui.add_child(spect.nom)
 	reseau.annonce.connect(_nouvelle)
 	reseau.change.connect(func(): if menu.visible and menu.page == "amis" and not menu.ecrit(): menu.open("amis"))
 
@@ -1891,7 +1894,7 @@ static func _pour_cent(x: float) -> String: return ("+ %.1f %%" % (x * 100.0)).r
 ## n = à quel point elle se fête (Figures.niveau) : plus grande, plus chaude, plus longtemps, et un accord de plus en plus plein
 func _figure(t: String, n := 0, sous := "") -> void:
 	var c: Color = Figures.TEINTES[n]; hud_fig.text = t; hud_sous.text = sous; _fig_n = n; _fig_age = 0.0; _fig_t = [2.0, 2.4, 2.8, 3.3, 4.2, 5.6][n]
-	var taille: int = [54, 58, 66, 76, 88, 104][n]; var w := police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x; taille = mini(taille, int(taille * 1200.0 / w)); w = minf(w, 1200.0)
+	var taille: int = [54, 58, 66, 76, 88, 104][n]; var w := police.get_string_size(Langue.dit(t), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x; taille = mini(taille, int(taille * 1200.0 / w)); w = minf(w, 1200.0)
 	hud_fig.add_theme_font_size_override("font_size", taille); hud_fig.add_theme_color_override("font_color", c); hud_fig.add_theme_color_override("font_outline_color", Color(0.08, 0.12, 0.27, 0.16 + 0.05 * n)); hud_fig.reset_size()
 	var m: ShaderMaterial = hud_fig.material; m.set_shader_parameter("fin", Figures.TEINTES[2] if n == 4 else c); m.set_shader_parameter("large", w); m.set_shader_parameter("aurore", 1.0 if n == 5 else 0.0)
 ## fêtée : le nom, ce qu'elle rapporte, et son accord ; un nouveau rang, plus rare, garde le sien
@@ -1910,12 +1913,17 @@ func _message(t: String, dur: float) -> void:
 
 func _restart(quiet := false) -> void:
 	if slalom.state != "off": _start_slalom(); return
-	if not quiet and not chrono.live.is_empty(): _start_race(chrono.live[-1].line); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
-	if not quiet and not chrono.retry.is_empty(): _start_race(chrono.retry); return
+	var l: Dictionary = chrono.live[-1].line if not chrono.live.is_empty() else chrono.retry
+	if not quiet and not l.is_empty() and _refait(l): _start_race(l); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
 	_hint_t = 0.0
 	if quiet: _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
 	_depart(home_spot[0], home_spot[1])
 	_message("D" + String(home_spot[3]).substr(1), 4.0)
+
+## R refait-il cette piste ? Oui si on l'a choisie comme départ, ou si le départ choisi est plus bas qu'elle (monté en télésiège). Une piste croisée en descendant, elle, ne remplace jamais le départ choisi (contrôle : tests/retour.gd)
+func _refait(l: Dictionary) -> bool:
+	var d: Vector2 = l.p[maxi(0, l.s0 - 4)]; var h := Vector2(home_spot[0].x, home_spot[0].z)
+	return h.distance_to(d) < 2.0 or core.height(h.x, h.y) < core.height(d.x, d.y)
 
 ## départ juste au-dessus de la ligne d'une piste chronométrée
 func _start_race(l: Dictionary) -> void:

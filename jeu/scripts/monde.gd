@@ -58,7 +58,7 @@ func _init(h: HeightField, st: Station) -> void:
 			sets[q[0]].append(q)
 		for nm in sets: _put(nm, kit[nm], sets[nm], i)
 		if l.m.size() > 0 and l.m[0][0] == "Panneau":
-			var q: Array = l.m[0]; var f := Vector3(sin(q[3]), 0, cos(q[3])); var t := Label3D.new(); t.text = l.n; t.font = station.font; t.font_size = 64; t.pixel_size = minf(0.0052, 1.75 / maxf(1.0, station.font.get_string_size(l.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)); t.outline_size = 0; t.modulate = Color(0.93, 0.90, 0.82); t.double_sided = false; t.visibility_range_end = 90.0
+			var q: Array = l.m[0]; var f := Vector3(sin(q[3]), 0, cos(q[3])); var t := Label3D.new(); t.text = l.n; t.font = station.font; t.font_size = 64; t.pixel_size = minf(0.0052, 1.75 / maxf(1.0, Langue.large(station.font, l.n, 64))); t.outline_size = 0; t.modulate = Color(0.93, 0.90, 0.82); t.double_sided = false; t.visibility_range_end = 90.0
 			t.position = Vector3(q[1], hf.height(q[1], q[2]) + 1.92, q[2]) + f * 0.16; t.rotation.y = q[3]; add_child(t)
 	_stars(kit["Etoile"], d.etoiles); _heaven(kit)
 

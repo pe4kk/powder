@@ -1,5 +1,5 @@
 extends SceneTree
-# menu.gd [préfixe] : vraies touches et vraie souris dans les menus : chaque ligne atteinte, une seule choisie à la fois, ← et → changent la valeur dans les deux sens, clic sur la flèche gauche ; avec un préfixe, images
+# menu.gd [préfixe] : vraies touches et vraie souris dans les menus : chaque ligne atteinte, une seule choisie à la fois, ← et → changent la valeur dans les deux sens, clic sur la flèche gauche ; avec un préfixe, images ; --anglais : en anglais
 var m; var bad := 0
 func ok(b: bool, t: String) -> void: bad += int(not b); print("MENU ", "ok      " if b else "DÉFAUT  ", t)
 func key(k: int) -> void:
@@ -47,7 +47,7 @@ func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; root.disable_3d = true
 	if DisplayServer.get_name() == "headless": root.size = Vector2i(1920, 1080)      # le plus bas des écrans courants : sans cela la page a toute la place qu'elle veut (« Limite d'élan » était coupée, 0.2.6)
 	for i in 5: await process_frame
-	var vite: bool = not OS.get_cmdline_user_args().is_empty()      # avec images : seulement la souris et les vues, les listes sont vérifiées sans écran
+	var vite: bool = Array(OS.get_cmdline_user_args()).any(func(x): return not x.begins_with("--"))      # avec images : seulement la souris et les vues, les listes sont vérifiées sans écran
 	for p in [] if vite else ["home", "pause", "options", "image", "montagne", "skieur", "conduite", "touches", "carnet", "figures", "exploits", "amis"]:
 		m._menu("home"); await process_frame
 		if p == "pause": m._menu("resume"); await process_frame; await key(KEY_ESCAPE)

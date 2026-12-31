@@ -41,7 +41,7 @@ func _barre(x0: float, x1: float, y: float, e: float, c: Color) -> void:      # 
 ## chaque figure est un morceau de la barre ; le trait dessous est le temps qui lui reste, puis le morceau s'en va
 func _draw() -> void:
 	var c := teinte(plein).lerp(Color.WHITE, _eclat * 0.7); c.a = _a; var blanc := Color(1, 1, 1, _a); var nuit := Color(0.08, 0.12, 0.27, 0.30 * _a)
-	_texte(Vector2(0, 40), "+ %d %%" % roundi(plein * Skier.ELAN_PLEIN * 100.0), gras, roundi(44 + 6 * _eclat), c); _texte(Vector2(-L + police.get_string_size("Élan", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, 38), "Élan", police, 30, blanc)
+	_texte(Vector2(0, 40), Langue.dit("+ %d %%" % roundi(plein * Skier.ELAN_PLEIN * 100.0)), gras, roundi(44 + 6 * _eclat), c); _texte(Vector2(-L + police.get_string_size(Langue.dit("Flow"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, 38), Langue.dit("Flow"), police, 30, blanc)
 	_barre(-L - 4, 4, 62, 20, nuit); _barre(-L, 0, 62, 12, Color(1, 1, 1, 0.35 * _a))
 	var tot := 0.0; for p in parts: tot += p[0]
 	var x := -L; var f := minf(plein, 1.0) / maxf(tot, 0.0001)

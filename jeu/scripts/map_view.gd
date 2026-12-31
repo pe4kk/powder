@@ -69,7 +69,9 @@ func _init(t: Texture2D, lift_list: Array, is_mini := false) -> void:
 		resized.connect(refresh)
 		_top = Control.new(); _top.mouse_filter = Control.MOUSE_FILTER_IGNORE; _top.set_anchors_preset(Control.PRESET_FULL_RECT); _top.draw.connect(_draw_top); add_child(_top)
 
-func _notification(what: int) -> void: if what == NOTIFICATION_VISIBILITY_CHANGED: _drag = false
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED: _drag = false
+	elif what == NOTIFICATION_TRANSLATION_CHANGED and plan != null: plan.relangue(); refresh()
 func _exit_tree() -> void: if plan != null: plan.stop()
 
 ## la même chose que la molette, au clavier (+ −, Page haut et bas) et à la manette (gâchettes)
@@ -238,7 +240,7 @@ func _draw_top() -> void:
 		if _hover.x < 0.0 or dh != sel: _tag(p, _lift_tag(sel))
 	_arrow(_top)
 	_top.draw_rect(Rect2(0, 0, size.x, 74), Color(0.045, 0.085, 0.14))
-	_top.draw_string(font, Vector2(36, 49), "Clique où tu veux : tu pars de là    (ronds blancs : sommets, verts : forêt, losanges : pistes chronométrées, ? : lieux à découvrir)    molette : zoom    M : fermer", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
+	_top.draw_string(font, Vector2(36, 49), Langue.dit("Clique où tu veux : tu pars de là    (ronds blancs : sommets, verts : forêt, losanges : pistes chronométrées, ? : lieux à découvrir)    molette : zoom    M : fermer"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
 	if _hover.y <= BAR or _drag: return
 	if not rh.is_empty(): _tag(_hover, chrono.card(rh.line)); return
 	if dh >= 0:
@@ -254,7 +256,7 @@ func _lift_tag(i: int) -> String:
 	return str(lifts[i].name)
 
 func _tag(at: Vector2, t: String) -> void:
-	var ls := t.split("\n"); var w := 0.0
+	var ls := Langue.dit(t).split("\n"); var w := 0.0
 	for l in ls: w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
 	var o := at + Vector2(24 if at.x + w + 50.0 < size.x else -36.0 - w, 9 if at.y + 30.0 * ls.size() < size.y else -30.0 * (ls.size() - 1))
 	_top.draw_rect(Rect2(o - Vector2(12, 28), Vector2(w + 24, 10 + 30 * ls.size())), Color(0.045, 0.085, 0.14, 0.94))

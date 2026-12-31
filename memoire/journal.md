@@ -3,6 +3,26 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.6.2 · L'anglais devient une option, français au départ
+
+- Demandé : « tu peux pas juste mettre l'anglais en option dans les paramètres ? ». Réglages → Image → « Langue / Language » : Français (au départ, aussi pour ceux qui ont eu la 0.6.0 en anglais) ou English. Le changement est immédiat, plan compris, et gardé d'une partie à l'autre.
+- L'élan s'appelle « Flow » aussi en français, puisqu'il a choisi ce nom. Les mots « d'élan » du carnet ont suivi.
+- Contrôles à 0 défaut : `anglais` (essaie la vraie ligne du menu et le plan dans les deux sens), `menu` dans les deux langues, `fete`, `sans_fin`. Vu en images : accueil et réglages dans les deux langues. Pas essayé sous Windows.
+- Le lanceur reste en français.
+
+## 2026-12-31 · 0.6.1 · R ramène au départ choisi, même après avoir croisé une piste
+
+- Signalé : départ choisi plus haut, on arrive sur une piste, R téléportait en haut de cette piste. Cause : franchir sa ligne de chrono la faisait passer avant le départ choisi, et le remplaçait pour de bon.
+- Maintenant R ramène au départ choisi, en course, en chute et juste après l'arrivée. Il refait la piste seulement si on l'a choisie sur le plan, ou si le départ choisi est plus bas (monté assis en télésiège). « R : recommencer » ne s'affiche à l'arrivée que dans ces cas (`_refait` dans `main.gd`).
+- Contrôles à 0 défaut : `retour` (nouveau, 4 défauts avant), `etats`, `chrono_ami`, `anglais`.
+
+## 2026-12-31 · 0.6.0 · Le jeu en anglais, et l'élan devient « Flow »
+
+- Demandé : « traduit tout le jeu en anglais (sauf le nom des pistes et des télésièges) », et un autre nom pour l'élan : il a choisi **Flow**. Menus, réglages, figures, exploits, rangs, messages, chutes, plan, panneaux et vitrines sont traduits ; heures et nombres aussi (16:45, 12,500, 1.8 km).
+- Comment : les textes restent en français dans le code et sont traduits à l'affichage (`langue.gd`, 936 lignes dans `anglais.gd`) ; sauvegardes, réglages et échanges entre amis ne changent pas. Un ami en ancienne version continue de lire en français.
+- Contrôles à 0 défaut : `anglais` (nouveau), `menu` et `fete` dans les deux langues, `sans_fin`, `chrono_ami`, `nouveau`, `sauvegardes`, `essayage`. Vu en images : menus, jeu, plan. Pas essayé sous Windows.
+- Reste : le lanceur en anglais n'est pas publié (voir `CLAUDE.md`) ; français en option s'il le veut ; « TS » et « TK » sur le plan sont gardés.
+
 ## 2026-12-31 · 0.5.9 · Gros rochers entiers, dans toutes les qualités
 
 - Signalé sur image : des rochers « traversés », en éclats noirs au ras de la neige. Cause : dans `roches.bin`, un des quatre modèles de gros rocher était à l'envers (`recalc_face_normals` de Blender) de tout près jusqu'à 200 m ; la carte jetait son devant. Vieux défaut, visible en Légère, Moyenne, Haute et Ultra. Refait seul, les sept autres modèles sont identiques, les collisions aussi.

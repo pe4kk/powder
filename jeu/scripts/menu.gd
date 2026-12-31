@@ -132,7 +132,7 @@ func open(p: String, data := {}) -> void:
 		"options":
 			first = _cycle("Qualité", Aisance.NAMES, "quality"); _cycle("Rester fluide", ["Non", "Oui"], "tenir"); _cycle("FSR 2", ["Non", "Qualité", "Équilibré", "Rapide"], "fsr")
 			_cycle("Limite d'images", Aisance.CAPS.map(func(c): return "Écran" if c == 0 else "Sans limite" if c < 0 else "%d par seconde" % c), "cap"); _cycle("Compteur d'images", ["Non", "Oui"], "fps")
-			var det := _lien("Choix détaillés", "image"); var flu := _lien("Tester la fluidité", "bench"); _reglages()
+			var det := _lien("Choix détaillés", "image"); var flu := _lien("Tester la fluidité", "bench"); _cycle("Langue / Language", ["Français", "English"], "langue"); _reglages()
 			if avant == "image": first = det
 			if avant == "bench": first = flu
 		"image":      # la montagne reste visible à droite : chaque choix se voit tout de suite
@@ -179,7 +179,7 @@ const REGLAGES := [["Image", "options"], ["Montagne", "montagne"], ["Skieur", "s
 const CARNET := [["Le domaine", "carnet"], ["Figures", "figures"], ["Exploits", "exploits"]]
 # les mêmes que dans main.gd (_inputs) : tout changer ensemble
 const TOUCHES := [["Tourner", "← →", "Stick gauche"], ["Schuss", "↑", "Gâchette droite"], ["Freiner", "↓", "Gâchette gauche"], ["Sauter", "Espace", "A"], ["En l'air : tourner", "← →", "Stick gauche"], ["En l'air : saltos", "↑ ↓", "Gâchettes"], ["En l'air : grab", "Espace ou V", "A ou clic stick droit"],
-	["Prendre la remontée", "E", "RB"], ["Revenir sur la piste", "T", "LB"], ["Repartir d'en haut", "R", "X"], ["Plan", "M", "Select"], ["Caméra", "C", "Y"], ["Revoir son saut", "B, puis Espace et C", "Croix haut"], ["Regarder un ami", "F", ""], ["Son", "N", ""], ["Plein écran", "F11", ""]]
+	["Prendre la remontée", "E", "RB"], ["Revenir sur la piste", "T", "LB"], ["Repartir d'en haut", "R", "X"], ["Plan des pistes", "M", "Select"], ["Caméra", "C", "Y"], ["Revoir son saut", "B, puis Espace et C", "Croix haut"], ["Regarder un ami", "F", ""], ["Son", "N", ""], ["Plein écran", "F11", ""]]
 const COL := 1010.0                      # largeur d'une ligne de réglage
 var page_avant := ""
 var _tete: HBoxContainer                # les onglets
@@ -244,13 +244,13 @@ func _rang(t: String) -> Button:
 func _famille(t: String, n: String) -> Button:
 	var b := _rang(t); b.custom_minimum_size = Vector2(450, 80)
 	b.focus_entered.connect(func(): b.add_theme_font_size_override("font_size", 44)); b.focus_exited.connect(func(): b.add_theme_font_size_override("font_size", 38))
-	b.draw.connect(func(): var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 44 if on else 38).x + 20.0; b.draw_string_outline(f, Vector2(x, 51), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 7, OMBRE); b.draw_string(f, Vector2(x, 51), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE if on else PALE))
+	b.draw.connect(func(): var on := b.has_focus(); var f: Font = bold if on else theme.default_font; var x := f.get_string_size(Langue.dit(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 44 if on else 38).x + 20.0; b.draw_string_outline(f, Vector2(x, 51), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 7, OMBRE); b.draw_string(f, Vector2(x, 51), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE if on else PALE))
 	return b
 
 # à quoi sert chaque réglage (les choix détaillés ont leur phrase dans Aisance.DETAILS)
 const NOTES := {"quality": "Règle toute l'image d'un coup, de la plus rapide à la plus belle.", "tenir": "Moyenne et Haute : si le jeu passe sous 40 images par seconde, l'image devient un peu moins fine, juste ce qu'il faut.",
 	"fsr": "Moyenne et Haute : l'image est calculée plus petite, puis reconstruite. Plus d'images par seconde ; Rapide est le moins net.", "cap": "Le plus d'images par seconde que le jeu a le droit d'afficher. Écran : autant que ton écran.", "fps": "Affiche en haut à gauche combien d'images par seconde fait le jeu.",
-	"image": "Régler un par un les ombres, les sapins, la neige, le décor…", "bench": "Mesure la fluidité sur ton PC. Le skieur descend tout seul pendant le test.", "pseudo": "Le nom que tes amis voient au-dessus de toi.",
+	"langue": "Les noms des pistes et des remontées restent les mêmes.", "image": "Régler un par un les ombres, les sapins, la neige, le décor…", "bench": "Mesure la fluidité sur ton PC. Le skieur descend tout seul pendant le test.", "pseudo": "Le nom que tes amis voient au-dessus de toi.",
 	"mood": "L'heure de la journée. La montagne change tout de suite, à droite.", "jour": "L'heure peut avancer pendant que tu montes sur les remontées.", "montre": "L'heure en petit, au-dessus de la carte.", "trees": "L'essence des sapins de toute la forêt.", "perce": "Les arbres s'effacent quand ils cachent le skieur.",
 	"voie": "Comment le chemin des itinéraires se dessine sur la neige.", "traces": "Voir sur la neige les traces des autres joueurs, et leur laisser les tiennes.",
 	"cam": "À quelle distance la caméra suit le skieur.", "souris": "Ce que fait la souris pendant que tu skies.", "sens": "À quelle vitesse le skieur répond quand tu tournes.", "shake": "L'image tremble un peu à grande vitesse et aux réceptions.", "slow": "Un léger ralenti sur les grosses figures du snowpark.", "volume": "Le volume de tous les sons du jeu."}
@@ -294,7 +294,7 @@ func _page_amis() -> Button:
 	var r := button("Retour", "back"); return b if b != null else r
 
 ## un pseudo de montagne, tant qu'on n'a pas choisi le sien : deux amis ne s'appellent plus tous les deux « Skieur »
-static func au_hasard() -> String: return "%s %d" % [["Flocon", "Chamois", "Bouquetin", "Marmotte", "Mélèze", "Edelweiss", "Avalanche", "Poudreuse", "Lagopède", "Névé", "Cristal", "Piolet"].pick_random(), randi_range(2, 99)]
+static func au_hasard() -> String: return "%s %d" % [(["Snowflake", "Chamois", "Ibex", "Marmot", "Larch", "Edelweiss", "Avalanche", "Powder", "Ptarmigan", "Glacier", "Crystal", "Ice axe"] if Langue.on else ["Flocon", "Chamois", "Bouquetin", "Marmotte", "Mélèze", "Edelweiss", "Avalanche", "Poudreuse", "Lagopède", "Névé", "Cristal", "Piolet"]).pick_random(), randi_range(2, 99)]
 
 ## tenues et masques gagnés : étoiles, collection ou rang
 func wear_ok(i: int) -> bool: var w: Array = Monde.WEAR[i]; return Monde.FREE_WEAR or stars >= int(w[1]) and (w.size() < 3 or (figures != null and figures.rank() >= int(w[2])))
@@ -326,7 +326,7 @@ func _feuille() -> void:
 		if d == 0: return
 		_sheet.accept_event(); _fsel = clampi(_fsel + d, 0, n - 1); _defile = clampf(_defile, _hauts(_fsel + 1) - _sheet.size.y, _hauts(_fsel)); _sheet.queue_redraw())
 const LARG := 560.0                     # place du texte d'une figure
-func _dit_long(e: Array) -> bool: return theme.default_font.get_string_size(e[4], HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x > LARG
+func _dit_long(e: Array) -> bool: return theme.default_font.get_string_size(Langue.dit(e[4]), HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x > LARG
 ## hauteur des k premières lignes : celles dont l'explication tient sur deux lignes sont plus hautes
 func _hauts(k: int) -> float:
 	var h := 0.0
@@ -340,11 +340,11 @@ func _draw_figures() -> void:
 		var e: Array = l[i]; var long := _dit_long(e); var ok: bool = figures.done.has(e[0]); var ici := on and i == _fsel
 		if ok: _sheet.draw_polyline(PackedVector2Array([Vector2(46, y + 30), Vector2(55, y + 40), Vector2(74, y + 17)]), Color.WHITE, 6.0, true)
 		if ici: _chevron(_sheet, Vector2(23, y + 29), 1.0, true)
-		var ft: Font = bold if ok or ici else f; _sheet.draw_string(ft, Vector2(94, y + 42), e[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE if ok or ici else Color(1, 1, 1, 0.84))
-		_sheet.draw_multiline_string(f, Vector2(94, y + 76), e[4], HORIZONTAL_ALIGNMENT_LEFT, LARG, 27, 2 if long else 1, Color(1, 1, 1, 0.80))
+		var ft: Font = bold if ok or ici else f; _sheet.draw_string(ft, Vector2(94, y + 42), Langue.dit(e[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE if ok or ici else Color(1, 1, 1, 0.84))
+		_sheet.draw_multiline_string(f, Vector2(94, y + 76), Langue.dit(e[4]), HORIZONTAL_ALIGNMENT_LEFT, LARG, 27, 2 if long else 1, Color(1, 1, 1, 0.80))
 		var t: String = Figures.LEVELS[e[2]]
 		if ok: var d: Array = figures.done[e[0]]; t = ("%s points" % Figures.spaced(d[1]) if d[1] > 0 else "%d fois" % d[0])
-		_sheet.draw_string(f, Vector2(_sheet.size.x - 310.0, y + 41), t, HORIZONTAL_ALIGNMENT_RIGHT, 300.0, 30, Color.WHITE if ok else Color(1, 1, 1, 0.84)); y += 124.0 if long else 94.0
+		_sheet.draw_string(f, Vector2(_sheet.size.x - 310.0, y + 41), Langue.dit(t), HORIZONTAL_ALIGNMENT_RIGHT, 300.0, 30, Color.WHITE if ok else Color(1, 1, 1, 0.84)); y += 124.0 if long else 94.0
 
 func _gap(h: int) -> void:
 	var c := Control.new(); c.custom_minimum_size.y = h; _box.add_child(c)
@@ -368,6 +368,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 		if key.begins_with("d_"): var p := _detail(key); return maxi(0, p[3].rfind(p[3].filter(func(v): return v <= maxi(_niveau(key), p[3][0]))[-1]))
 		match key:
 			"fps": return int(opts.fps)
+			"langue": return int(Langue.on)
 			"shake": return int(opts.shake)
 			"slow": return clampi(int(opts.get("slow", 1)), 0, 1)
 			"traces": return clampi(int(opts.get("traces", 1)), 0, 1)
@@ -390,8 +391,8 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"sens": return [0.75, 1.0, 1.3].find(snappedf(opts.sens, 0.01)) if [0.75, 1.0, 1.3].has(snappedf(opts.sens, 0.01)) else 1
 			"cap": return maxi(0, Aisance.CAPS.find(int(opts.get("cap", 0))))
 		return clampi(int(opts.quality) + 1, 0, 4)
-	var valeur := func() -> String: return str(names[idx.call()]) + (" modifiée" if key == "quality" and modifiee() else "")
-	for v in names: _large = maxf(_large, bold.get_string_size(str(v) + (" modifiée" if key == "quality" else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x)      # place de la plus longue valeur : les flèches ne bougent pas quand elle change, et sont alignées dans toute la page
+	var valeur := func() -> String: return Langue.dit(str(names[idx.call()]) + (" modifiée" if key == "quality" and modifiee() else ""))
+	for v in names: _large = maxf(_large, Langue.large(bold, str(v) + (" modifiée" if key == "quality" else ""), 38))      # place de la plus longue valeur : les flèches ne bougent pas quand elle change, et sont alignées dans toute la page
 	var gauche := func() -> float: return b.size.x - _large - 96.0 if DESSIN > 0 else b.size.x - bold.get_string_size(valeur.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x - 86.0      # où commence la valeur, flèche comprise
 	b.draw.connect(func():
 		if DESSIN > 0: _valeur(b, names, idx.call(), valeur.call(), _large); return
@@ -407,6 +408,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			var p := _detail(key); var n: int = p[3][i]; opts.erase(key); if p[3].filter(func(v): return v <= maxi(_niveau(key), p[3][0]))[-1] != n: opts[key] = n
 		else: match key:
 			"fps": opts.fps = i == 1
+			"langue": opts.langue = i; Langue.choisit(i == 1)
 			"shake": opts.shake = i == 1
 			"slow": opts.slow = i
 			"perce": opts.perce = i
@@ -465,8 +467,8 @@ func _valeur(b: Button, names: Array, i: int, v: String, large: float) -> void:
 		var n := names.size(); var pas := minf(22.0, (large + 40.0) / n); var g := c - pas * n * 0.5
 		for k in n: b.draw_rect(Rect2(g + k * pas + 2.0, b.size.y - 8.0, pas - 4.0, 5.0 if k == i else 3.0), Color.WHITE if k == i else Color(1, 1, 1, 0.42))
 	if DESSIN == 3:
-		var a := str(names[posmod(i + 1, names.size())]); b.draw_string_outline(theme.default_font, Vector2(x1 + 24.0, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, OMBRE); b.draw_string(theme.default_font, Vector2(x1 + 24.0, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, PALE)
-		a = str(names[posmod(i - 1, names.size())]); var w := theme.default_font.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x; b.draw_string_outline(theme.default_font, Vector2(x0 - 24.0 - w, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, OMBRE); b.draw_string(theme.default_font, Vector2(x0 - 24.0 - w, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, PALE)
+		var a := Langue.dit(str(names[posmod(i + 1, names.size())])); b.draw_string_outline(theme.default_font, Vector2(x1 + 24.0, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, OMBRE); b.draw_string(theme.default_font, Vector2(x1 + 24.0, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, PALE)
+		a = Langue.dit(str(names[posmod(i - 1, names.size())])); var w := theme.default_font.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x; b.draw_string_outline(theme.default_font, Vector2(x0 - 24.0 - w, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 6, OMBRE); b.draw_string(theme.default_font, Vector2(x0 - 24.0 - w, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, PALE)
 ## trait en pointe, tourné vers la droite (1) ou la gauche (-1) ; pâle quand la ligne n'est pas choisie : on voit d'avance ce qui se règle
 func _chevron(c: CanvasItem, p: Vector2, sens: float, on: bool) -> void:
 	var r := 13.0 if on else 9.0; var t := PackedVector2Array([p + Vector2(-r * 0.35 * sens, -r), p + Vector2(r * 0.5 * sens, 0), p + Vector2(-r * 0.35 * sens, r)])
