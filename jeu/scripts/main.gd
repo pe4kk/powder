@@ -433,6 +433,7 @@ func _cliffs(m: ShaderMaterial) -> void:
 
 ## quatre niveaux (0 très légère, 1 légère, 2 moyenne, 3 haute ; --qualite=0..3) : ce qui coûte cher baisse, le décor reste le même
 var aisance: Aisance
+var prepare := Prepare.new()
 ## la journée avance en remontant (Réglages, Lumière) : l'ambiance choisie est l'heure du premier départ, 1000 m de montée font une heure. Le soir dure un moment, puis, à un départ, un nouveau matin commence. La nuit et la mer de nuages ne bougent pas
 const JOUR := 1000.0
 var _heure := -1.0           # 9.5 matin … 17.75 crépuscule ; -1 : heure fixe
@@ -570,6 +571,7 @@ const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 42
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; bench.foret = forest; bench.solides = solids; bench.rochers = rocks; aisance.allege = _secours; aisance.pose = _palier; aisance.occupe = _plan_ou_loupe
+		aisance.attend = func(): return prepare.on
 		aisance.essaie = func(): return menu.visible and not map_view.visible
 		aisance.hold = func(): return menu.visible or map_view.visible or args.has("shot") or args.has("perf")
 	if rayons != null: rayons.teinte = Mood.rayon(_mood())
@@ -582,7 +584,7 @@ func _quality(q: Dictionary) -> void:
 	vive.regle(6 if Arbres.un_passage() or q.neige < 3 else [6, 8, 8, 8][q.sol], q.ombres > 1)      # puce intégrée : 8 ms pour ce seul carré, mesurées sur l'Aspire ; trois fois moins de sommets, le détail reste calculé au pixel
 	for e in [[cloud.draw_pass_1.surface_get_material(0), "nuage"], [_mat_jet, "jet"]]: _souple_sol(e[0], e[1], ap)
 	Mood.apply(_mood(), env, sky_mat, sun, [terrain.material, terrain.vive] + terrain.mats + rocks.mats, tracks.material)
-	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.sol = q.sol; var full := RenderingServer.get_current_rendering_method() == "forward_plus"; aisance.fsr = int(q.get("fsr", 0)) if full and q.res > 1 else 0; aisance.setup(q.res); var vp := aisance.vue(); var f2: bool = aisance.fsr > 0
+	sky_mat.set_shader_parameter("voiles", q.neige > 0); aisance.loin = q.decor; aisance.sol = q.sol; aisance.net = q.res == 0 and q.neige > 0 and Arbres.un_passage(); var full := RenderingServer.get_current_rendering_method() == "forward_plus"; aisance.fsr = int(q.get("fsr", 0)) if full and q.res > 1 else 0; aisance.setup(q.res); var vp := aisance.vue(); var f2: bool = aisance.fsr > 0
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if f2 else Viewport.SCALING_3D_MODE_FSR if q.res in [1, 2] and full else Viewport.SCALING_3D_MODE_BILINEAR; terrain.finesse(aisance.grain())
 	if RenderingServer.get_current_rendering_method() == "mobile": get_tree().root.anisotropic_filtering_level = Viewport.ANISOTROPY_2X; vp.anisotropic_filtering_level = Viewport.ANISOTROPY_2X      # puce sans carte graphique (avant : override.cfg)
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][0 if f2 else q.bords]      # FSR 2 lisse déjà les bords, d'une image à l'autre
@@ -704,7 +706,7 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("map") and not menu.visible and not bench.on: _toggle_map(not map_view.visible)
 		if Input.is_action_just_pressed("reset") and not menu.visible and not map_view.visible and not bench.on: _restart()
 		if Input.is_action_just_pressed("camera") and not menu.visible and not map_view.visible: cam_mode = (cam_mode + 1) % 3; _message(["Caméra proche", "Caméra large", "Première personne"][cam_mode], 1.0)
-		var frozen := menu.visible or map_view.visible
+		var frozen := menu.visible or map_view.visible or prepare.on
 		var hold := frozen or slalom.state == "count" or spect.on(); _attend = hold
 		var inp := {
 			"steer": _steer_axis(dt), "tuck": Input.get_action_strength("tuck"),
@@ -1607,6 +1609,7 @@ func _place(c: Control, preset: int, off: Vector2) -> void:
 
 func _build_ui() -> void:
 	var cl := CanvasLayer.new(); add_child(cl)
+	add_child(prepare); prepare.pose(self, police)
 	ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(ui)
 	# vitesse seule, en bas à droite ; la figure au milieu de l'écran
@@ -1756,13 +1759,16 @@ func _menu(id: String) -> void:
 		"pseudo": menu.open(id)
 		"code": DisplayServer.clipboard_set(reseau.code if reseau.code != "" else reseau.code_maison)
 		"bench", "loupe":
-			slalom.stop(); menu.close(); bench.skier = skier; _first_run = false; _hint_t = 0.0
+			slalom.stop(); menu.close(); if prepare.on: await prepare.fini
+			bench.skier = skier; _first_run = false; _hint_t = 0.0
 			if id == "loupe": bench.detail(self)
 			else: bench.start()
 		"invisible": DisplayServer.clipboard_set("Powder %s · %s · %s · %d × %d\n%s%s" % [ProjectSettings.get_setting("application/config/version", "?"), RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(), get_window().size.x, get_window().size.y, _q, "\n" + reseau.refaire(camera)])
 		"copy": DisplayServer.clipboard_set(menu.result); _message("Copié", 1.0)
 		"back": menu.open("options") if menu.page in ["bench", "image"] else menu.open("skieur") if menu.page == "pseudo" else menu.open(menu._from, {"start": home_spot[3], "slalom": slalom.state != "off", "best": slalom.best.get("time", 0.0)})
-		"apply": _apply_options()
+		"apply":
+			var de := [_q, _essence]; _apply_options()
+			if de != [_q, _essence]: prepare.lance()
 		"home": slalom.stop(); _restart(true); menu.open("home", {"best": slalom.best.get("time", 0.0)})
 		"quit": get_tree().quit()
 

@@ -9,6 +9,12 @@ Le détail est dans git (`git log`).
 - **Carnet** en trois onglets : Le domaine, Figures, Exploits. Figures écrites bien plus gros, familles et avancement toujours visibles, liste qui défile.
 - Accueil et pause : voile plus sombre à gauche, montagne nette ; les touches ont leur page (aussi ouverte depuis la pause). Tab, ou LB et RB, change d'onglet ; Échap revient sur la ligne d'où l'on venait.
 - Contrôles à 0 défaut : `menu` (onglets, manette et listes ajoutés), `essayage`, `amis`, `regard`, `hasard`, `sauvegardes`. Images en 16/9 et 16/10. **Pas essayé avec une vraie manette ni sur une vraie carte graphique.**
+## 2026-12-31 · 0.3.3 · Changer de qualité ne fige plus Powder ; Légère nette d'office sur l'Aspire
+
+- **« Powder ne répond pas »** (deux fois sur l'Aspire, en passant en Moyenne, 0.3.1) : reproduit. La carte prépare 80 à 160 programmes neufs dans la même image. `prepare.gd` cache la montagne et la remontre sorte par sorte, une image à la fois, avec « Préparation de l'image … % ». Rendu logiciel, sans cache : blocage le plus long 62 s avant (Légère), 5 à 9 s après ; la durée totale ne baisse pas. L'image finale est identique au pixel près. **Pas mesuré sur l'Aspire.** Le lancement du jeu n'est pas concerné.
+- **Aspire en 0.3.1**, Légère (3D à 57 %) : Cachette 62 images/s, poudreuse 54, forêt 66, forêt dense 73, station 78. Moyenne (3D à 50 %, palier 4 / 4) : 49, 38, 40, 47, 50. La correction de la 0.3.1 n'agissait pas : choisir « Légère » remet la résolution « Basse ».
+- Légère sur une puce intégrée : résolution « Automatique » d'office, la plus nette qui tienne 45 images/s (`Aisance._nettete`, de 60 à 100 % de l'écran). Très légère et les PC à carte graphique ne changent pas. Moyenne reste floue sur l'Aspire : elle est trop lourde pour lui.
+- Contrôles à 0 défaut : `fige` (nouveau), `souple` (cinq puces ajoutées), `menu`, `etats`, `vol_qualite`, `ultra`, `masquage`.
 
 ## 2026-12-31 · 0.3.2 : nouveaux virages, et « Il vient de neiger »
 

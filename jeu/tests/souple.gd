@@ -27,6 +27,15 @@ func _initialize() -> void:
 		r = joue(pc(su), 120.0, func(_t): return [5.0, 8.0, 24.0]); dit(r[1] < 0.8, "31 images/s : descend au plancher, %.0f, netteté %.2f%s" % [r[0], r[1], q])
 		r = joue(pc(su), 300.0, func(t): return [5.0, 5.0, 14.5 if fmod(t, 40.0) < 20.0 else 6.0]); dit(r[2] <= 26, "forêt puis piste toutes les 20 s, cinq minutes : %d changements%s" % [r[2], q])
 	var g := joue(pc(), 120.0, func(_t): return [5.0, 3.0, 5.0]); dit(g[1] > 1.15, "très à l'aise : plus net, %.2f" % g[1])
+	# puce intégrée, au-dessus de Très légère : la plus nette qui tienne 45 images/s ; [part fixe, part des pixels à la taille de l'écran]
+	for cas in [["Aspire, station", [9.0, 7.5], 0.99, 57.0], ["Aspire, poudreuse", [10.9, 20.0], 0.6, 44.0], ["Aspire, Cachette", [7.5, 17.0], 0.8, 43.0], ["puce très faible", [25.0, 30.0], 0.59, 25.0], ["puce à l'aise", [3.0, 5.0], 0.99, 59.0]]:
+		for su in [true, false]:
+			var a := pc(su); a.net = true; var t := 0.0; var ch := 0; var n0 := a.nette; var fin := []
+			while t < 300.0:
+				a.gpu = cas[1][0] + cas[1][1] * a.nette * a.nette; var ms := maxf(16.67, a.gpu); a._process(ms / 1000.0); t += ms / 1000.0
+				if a.nette != n0: ch += 1; n0 = a.nette
+				if t > 150.0: fin.append(1000.0 / ms)
+			var im: float = fin.reduce(func(x, y): return x + y) / fin.size(); dit(a.nette >= cas[2] and im >= cas[3] and ch <= 14, "%s, netteté d'abord : %d %% de l'écran, %.0f images/s, %d changements%s" % [cas[0], roundi(a.nette * 100.0), im, ch, "" if su else " (temps de la carte inconnu)"])
 	# façons de peindre : prix de chacune [native, contours, agrandie] ; charge(t) -> durée de la montagne en façon agrandie, à la netteté de départ
 	for cas in [["Aspire, forêt et poudreuse", [10.2, 8.5, 6.5], func(_t): return 11.0, 0, 50.0, 0], ["Aspire, piste et station", [10.2, 8.5, 6.5], func(_t): return 8.0, 0, 57.0, 0], ["Aspire, passage lourd", [10.2, 8.5, 6.5], func(t): return 17.0 if fmod(t, 120.0) < 20.0 else 9.0, -1, 50.0, 14], ["bonne puce", [9.0, 4.0, 3.2], func(_t): return 3.2, 0, 57.0, 2], ["puce moyenne", [22.0, 9.5, 7.5], func(_t): return 7.5, 1, 57.0, 2], ["puce faible, contours chers", [40.0, 36.0, 12.0], func(_t): return 12.0, 2, 57.0, 2],
 			["puce faible", [55.0, 22.0, 17.0], func(_t): return 17.0, -1, 48.0, 14], ["puce très faible", [80.0, 34.0, 26.0], func(_t): return 26.0, 2, 40.0, 6], ["natif juste en forêt, dix minutes", [13.0, 5.5, 4.4], func(t): return 6.6 if fmod(t, 60.0) < 25.0 else 3.6, -1, 57.0, 12]]:
