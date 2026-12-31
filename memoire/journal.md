@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · 0.6.4 · Le backflip part à chaque appui sur S
+
+- Signalé : « parfois j'appuie sur S et le backflip ne se lance pas ». Ce n'était pas son clavier. Trois cas mesurés sur 212 sauts : S appuyé un peu avant de quitter le sol (0 salto lancé), S appuyé pendant que Z est encore tenu (rien tant que Z n'est pas lâché, et parfois un salto avant non voulu, avec chute), appui très bref (rien, ou un salto commencé puis annulé).
+- Maintenant : ↓ compte jusqu'à 0,3 s avant le décollage d'un saut préparé (0,1 s pour ↑ et sans Espace) ; la dernière touche appuyée l'emporte (`_salto_axis` dans `main.gd`) ; un appui bref fait le tour entier si le saut dure au moins une seconde environ. Z ou S tenus depuis longtemps ne lancent toujours rien.
+- Contrôles : `salto_touche` (nouveau) 208 à 212 sur 212 partout, 0 chute ; `figures_cables`, `melange`, `defauts`, `elan_vrai` comme avant. Reste : sur un tout petit saut, le salto est toujours refusé, faute de temps.
+
 ## 2026-12-31 · 0.6.3 · Les traces de ski gardées ne s'effacent plus
 
 - Signalé : les traces des parties passées s'estompent sans raison. Trois causes, mesurées sur les vraies traces du relais (277 km) : la qualité retirait les plus vieilles (36 % en Légère, 66 % en Très légère) ; sur piste, dès que deux passages plus récents avaient pris la même allée de 8 m, l'ancien disparaissait, secteur par secteur, donc coupé net (41 km sur 113) ; un vieux passage relu sur le relais passait pour neuf et chassait les récents d'un secteur plein.
