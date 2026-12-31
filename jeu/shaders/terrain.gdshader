@@ -462,8 +462,9 @@ void fragment() {
 		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE * finesse) / max(abs(dot(n0, v)), 0.12); vec2 rf = cr_relief(p.xz, px, piste * (1.0 - 0.55 * air_frais()), v_ondes, creux); porte = 0.0;
 		if (ultra > 0.5) rf *= mix(1.0, 0.42, piste);      // piste damée : lisse entre ses rayures
 		if (ultra > 0.5 && in_core && piste < 0.99) {      // brassée là où des gens sont passés, plus lisse que d'ordinaire là où personne n'est allé
-			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); br = max(br, 0.62 * v_couvert * (1.0 - piste) * smoothstep(-0.05, 0.35, cr_g(p.xz / 2.3 + 40.0).x));      // sous les arbres : ce qui est tombé des branches
-			rf *= mix(1.0, mix(0.50, 0.8, br), 1.0 - piste); creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += pq_brasse(p.xz, dFdx(p.xz) * 0.62, dFdy(p.xz) * 0.62, px, br, g_sun, creux, porte);
+			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); br = max(br, 0.80 * v_couvert * (1.0 - piste) * smoothstep(-0.05, 0.35, cr_g(p.xz / 2.3 + 40.0).x));      // sous les arbres : ce qui est tombé des branches
+			rf *= mix(1.0, mix(0.50, 0.8, br), 1.0 - piste); float lo = 1.0 - smoothstep(60.0, 160.0, dist); if (lo > 0.01) rf += (cr_g(p.xz / 3.1 + 17.0).yz * 0.13 + cr_g(p.xz / 1.15 + 5.0).yz * 0.075 * (1.0 - smoothstep(25.0, 60.0, dist))) * lo * (1.0 - piste);      // ondulations douces d'un à trois mètres : la poudreuse épouse ce qu'elle recouvre
+		 creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += pq_brasse(p.xz, dFdx(p.xz) * 0.62, dFdy(p.xz) * 0.62, px, br, g_sun, creux, porte);
 		}
 		float gh = 0.0, gk = ultra * (1.0 - smoothstep(9.0, 26.0, dist));
 		if (gk > 0.01) {      // grains : agrégats d'un centimètre d'abord, puis les grains eux-mêmes en s'approchant

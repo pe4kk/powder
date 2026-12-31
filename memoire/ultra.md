@@ -65,6 +65,14 @@ Fait : sapins refaits, neige brassée en mottes, ombres sans formes anguleuses, 
 
 **Troisième essai du 2026-12-31** (branche `claude/project-thread-gzq5xv`) : `t_aig` (aiguilles, près de 15 m) et `t_grain` (grain de la neige, près de 26 m) lus en Ultra seulement ; `aiguilles.png` et `grain.png` par `tools/make_aiguilles.py` et `tools/make_grain.py`, puis import. Grain : garder peu de grosses bosses dans la tuile, sinon la neige à l'ombre se couvre de taches bleues. Ciel : ne pas l'éclaircir, à côté de la version en ligne il paraît terne. Reste : mesure sur sa RTX 4060 Ti (but 90 images/s), rameaux des mélèzes un peu en masse, pins sombres.
 
+**Quatrième essai du 2026-12-31** (branche `claude/project-thread-gzq5xv`, images envoyées, **pas installé sans son accord**), pour « un rendu splendide, comme dans la vraie vie » :
+- ombres nettes (`light_angular_distance` à 0, `shadow_blur` 0,6) : elles reprennent la forme des sapins ; le soleil large les effaçait presque ;
+- ciel : `pur` dans `sky.gdshader`, un seul dégradé jusqu'à l'horizon, plus de bande blanche ;
+- `creux` dans `ULTRA` : pénombre d'écran sous les branches ; ne pas dépasser 3,4 ni mettre de détail fin, sinon trait noir dans les traces ;
+- neige des branches en paquets de 30 cm (`bp` dans `arbre.gdshader`), aiguilles plus vertes ; plus de monticule au pied, le tronc est planté plus bas (−0,75 m) ;
+- à l'ombre, moins bleu (photos : bleu/rouge 1,3, vert/rouge 1,14) ; traces sur piste moins bleues (`bleu` dans `tracks.gdshader`) ; ondulations de 1 à 3 m hors-piste.
+Peinture en rendu logiciel, contre la 0.5.0 : piste + 1 à 3 %, forêt + 10 % environ, surtout `creux`. Jugé à l'aveugle par un agent neuf (avant les dernières retouches) : préféré sur 8 vues sur 8, dont 5 nettement. Restes : grande calotte plate et congère lisse des massifs (2716, 3330), neige des pins cembro encore plate de tout près.
+
 ## Rochers et cailloux (2026-12-31, installés avec son accord)
 
 D'après sa photo dans le vent ; partie `roche` de `ULTRA`.

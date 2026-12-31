@@ -10,7 +10,7 @@ func photo() -> Dictionary:
 	for k in ["light_energy", "light_angular_distance", "shadow_blur", "directional_shadow_max_distance", "directional_shadow_split_1", "directional_shadow_pancake_size"]: o[k] = m.sun.get(k)
 	for k in ["zenith", "middle", "nues", "pur"]: o[k] = m.sky_mat.get_shader_parameter(k)
 	for q in [["ultra", 0.0], ["ombre_claire", Vector3.ONE]]: for t in [m.terrain.material, m.terrain.vive]: var v = t.get_shader_parameter(q[0]); o[q[0] + str(t == m.terrain.vive)] = v if v != null else q[1]
-	var b = n.get_shader_parameter("blanc"); o.blanc = b if b != null else 0.0; o.amount = m.cloud.amount; o.belles = m.forest._belles.is_empty(); o.expo = snappedf(e.tonemap_exposure, 0.0001); o.panache = m._panache; return o
+	var tb = m.tracks.material.get_shader_parameter("bleu"); o.bleu = tb if tb != null else 1.0; var b = n.get_shader_parameter("blanc"); o.blanc = b if b != null else 0.0; o.amount = m.cloud.amount; o.belles = m.forest._belles.is_empty(); o.expo = snappedf(e.tonemap_exposure, 0.0001); o.panache = m._panache; return o
 func ecart(a: Dictionary, b: Dictionary) -> Array: return a.keys().filter(func(k): return not (is_equal_approx(a[k], b[k]) if a[k] is float else a[k] == b[k])).map(func(k): return "%s : %s puis %s" % [k, a[k], b[k]])
 func regle(q: int) -> void:
 	m.menu.opts.quality = q; m._apply_options(); for i in 4: await process_frame

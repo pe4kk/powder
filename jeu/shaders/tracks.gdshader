@@ -5,6 +5,7 @@ render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabl
 #include "res://shaders/carte.gdshaderinc"
 uniform vec4 carre = vec4(0.0);      // carré de neige vive (neige_vive.gd) : milieu, demi-côté
 float hors_carre(vec2 p) { vec2 d = abs(p - carre.xy); return carre.z > 0.0 ? smoothstep(carre.z - 1.4, carre.z - 0.3, max(d.x, d.y)) : 1.0; }
+uniform float bleu = 1.0;      // Ultra : moins, le sillon se lit par son relief, jamais comme un trait d'encre bleue
 uniform vec3 sun_dir = vec3(0.5, 0.5, 0.5);
 instance uniform float mien = 0.0;      // nos propres traces : en poudreuse, le sillon creusé les remplace (sillage.gdshader, et neige_vive.gd de près) ; sur piste, elles restent partout. Longueur de UV2 : 1 + part de poudreuse
 varying float v_dist; varying vec2 v_xz;
@@ -39,8 +40,8 @@ void fragment() {
 		f += clamp(mix(1.0, shade, 0.75), 0.55, 1.22) * (1.0 - 0.10 * (1.0 - smoothstep(0.20, 0.55, ax)))      /* fond tassé, à l'ombre de ses bords : la trace se lit même quand le soleil la prend en long */;
 	}
 	f /= float(n);
-	float g = max(mix(1.0, f, k), 0.56);      // l'ombre du sillon prend le bleu du ciel, comme toutes les autres ombres sur la neige
-	ALBEDO = g < 1.0 ? pow(vec3(g), vec3(1.30, 1.0, 0.55)) : vec3(g);
+	float g = max(mix(1.0, f, k), mix(0.70, 0.56, bleu));      // l'ombre du sillon prend le bleu du ciel, comme toutes les autres ombres sur la neige
+	ALBEDO = g < 1.0 ? pow(vec3(g), vec3(1.0 + 0.30 * bleu, 1.0, 1.0 - 0.45 * bleu)) : vec3(g);
 #if CURRENT_RENDERER == RENDERER_MOBILE
 	ALBEDO *= 2.0;      // le rendu simplifié divise ses couleurs par deux avant de les ranger : une multiplication en sortait deux fois trop sombre
 #endif
