@@ -61,13 +61,13 @@ vec3 loin_teinte(vec3 p, vec3 s, float px, vec2 soleil, float clair, float bas, 
 	float terre = 0.0;
 	if (bas > 0.0) { float l = bas + (gros - 0.5) * 260.0 + 220.0 * dot(n.xz, soleil) + d * 90.0; terre = (1.0 - smoothstep(l - 170.0, l + 110.0, p.y)) * 0.86; alb = mix(alb, mix(vec3(0.115, 0.105, 0.058), vec3(0.190, 0.155, 0.095), gros), terre); }
 	vec3 rc = mix(vec3(0.050, 0.049, 0.053), vec3(0.165, 0.150, 0.138), clamp(0.42 + 0.55 * (gros - 0.5) + 0.35 * d + 0.10 * banc, 0.0, 1.0)); rc = mix(rc, alb, 0.10 + 0.10 * (1.0 - net));      // roche sèche, un peu poudrée
-	alb = mix(alb, rc, roche);
+	roche *= 1.0 - 0.30 * air_frais(); alb = mix(alb, rc, roche);
 #ifdef LEGER
 	vec3 fo = LO_SAPIN * (0.88 + 0.30 * gros) * vec3(1.07, 1.015, 0.94);
 #else
 	vec3 fo = LO_SAPIN * (0.72 + 0.62 * gros) * mix(vec3(1.0), vec3(1.25, 1.05, 0.80), smoothstep(0.45, 0.7, lo_b(p.xz / 310.0).x) * 0.6);
 #endif
-	fo = mix(fo, vec3(0.42, 0.47, 0.54), smoothstep(1300.0, 2150.0, p.y) * 0.075);      // sapins, mélèzes roux par taches, givrés en altitude
+	fo = mix(fo, vec3(0.42, 0.47, 0.54), smoothstep(1300.0, 2150.0, p.y) * 0.075 + 0.30 * air_frais());      // sapins, mélèzes roux par taches, givrés en altitude
 	alb = mix(alb, fo, bois);
 	n = normalize(n + vec3(g.x, 0.0, g.y) * (0.05 + 0.62 * roche) * (1.0 - bois) * smoothstep(0.02, 0.25, 1.0 - n.y + roche * 0.3)); matiere = vec3(roche, bois, terre * (1.0 - bois));
 	return alb;

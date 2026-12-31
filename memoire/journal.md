@@ -9,6 +9,12 @@ Le détail est dans git (`git log`).
 - **Aspire en 0.3.1**, Légère (3D à 57 %) : Cachette 62 images/s, poudreuse 54, forêt 66, forêt dense 73, station 78. Moyenne (3D à 50 %, palier 4 / 4) : 49, 38, 40, 47, 50. La correction de la 0.3.1 n'agissait pas : choisir « Légère » remet la résolution « Basse ».
 - Légère sur une puce intégrée : résolution « Automatique » d'office, la plus nette qui tienne 45 images/s (`Aisance._nettete`, de 60 à 100 % de l'écran). Très légère et les PC à carte graphique ne changent pas. Moyenne reste floue sur l'Aspire : elle est trop lourde pour lui.
 - Contrôles à 0 défaut : `fige` (nouveau), `souple` (cinq puces ajoutées), `menu`, `etats`, `vol_qualite`, `ultra`, `masquage`.
+## 2026-12-31 · 0.3.2 : nouveaux virages, et « Il vient de neiger »
+
+- **Virages** (« vas-y, mets les virages, on les retravaillera plus tard ») : d'après sa vidéo, jambes bien penchées, buste presque droit, redressement entre deux virages, mains devant ; bâtons calculés pour raser la neige sans entrer dans la chaussure. Affichage seulement.
+- **« Il vient de neiger »**, choix de plus dans les lumières : ciel couvert, flocons, nuages accrochés aux pentes, neige fraîche sur les pistes, arbres chargés dans toutes les qualités, neige qui tombe des branches frôlées. Glisse et chronos identiques.
+- Coût (rendu logiciel) : rien de mesurable en Très légère, 1 à 2 % en Ultra ; pas mesuré en Haute. Contrôles à 0 défaut : `jour`, `vol_qualite`, `menu`, `etats`, `melange`, `ultra`, `batons`.
+- Reste : virages très rapides, le haut d'un bâton frôle le menton un instant, et le coude a un peu plus d'à-coups qu'avant (22 % contre 19). **Rien vu sur une vraie carte graphique.**
 
 ## 2026-12-31 · 0.3.1 · Résolution Automatique : bien plus nette sur l'Aspire
 

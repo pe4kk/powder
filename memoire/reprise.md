@@ -3,7 +3,7 @@
 Écrit le 2026-12-30, avant que l'utilisateur range Powder dans un projet Claude (« je ne veux rien perdre »).
 Le détail de chaque demande est dans `CLAUDE.md`. Supprimer ce fichier quand la liste ci-dessous est livrée.
 
-**État** : 0.3.0 livrée le 2026-12-31 ; restent les points 1, 10 et 11.
+**État** : 0.3.2 livrée le 2026-12-31 ; reste le point 1 (ami invisible), et les **virages à retravailler plus tard** avec lui (il l'a dit le 2026-12-31).
 
 ## Programme du jeudi 31 décembre, 13 h 05 (heure française)
 
@@ -12,10 +12,8 @@ Une tâche programmée, « Powder : reprise des changements », attachée à l'a
 **Une seule conversation doit la faire** : vérifier dans `chantiers.md` et `direct.md` que personne n'a commencé.
 
 1. Ami invisible en multijoueur, même tout près. Rien reproduit. Où regarder : `reseau.gd`, `a.corps.visible` (création, `poses` vide, moins de 1 200 m).
-10. Virages et animations d'après sa vidéo : film avant/après, rien installé sans son avis.
-11. Ses photos des Arcs : images avant/après, rien installé sans son avis.
 
-Points 2 à 7 livrés le 2026-12-31 (0.2.11), 8 et 9 aussi (0.3.0).
+Points 2 à 7 livrés le 2026-12-31 (0.2.11), 8 et 9 aussi (0.3.0), 10 et 11 aussi (0.3.2).
 
 ## Ce qui n'est pas dans le dépôt
 
