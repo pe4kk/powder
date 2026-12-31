@@ -58,3 +58,7 @@ Jamais dans le dépôt (des gens y sont reconnaissables). À exploiter seulement
 - **Roche** : brune à gris-brun, en bancs inclinés, neige posée en bandes sur les replats ; éboulis de petits cailloux dessous ; herbe rousse qui perce sur les bosses soufflées. Aiguille calcaire claire au-dessus de Fond Blanc.
 - **Ciel** : bleu profond, presque marine en haut, clair à l'horizon, sans nuage ; lune de jour. Fond de vallée brun, sans neige.
 - **Objets** : canons à neige (perche claire inclinée, socle rouge rembourré), filets rouges, jalons, disque de piste (nom en arc, numéro au centre, secteur dessous : Comborcière 4 Arc 1600, Refuge 7 Arc 2000, Fond Blanc 8 Arc 1600), poteau de bois à flèches, gare en dôme gris et portique « Marmottes 32 ».
+
+## 2026-12-31 : sapins, mottes, ombres
+
+Fait : sapins refaits, neige brassée en mottes, ombres sans formes anguleuses, gerbe bleutée (détail dans le journal). À l'œil, reste : sous-bois trop uniformément à l'ombre (moins de taches de soleil qu'avant), pins cembro en masses sombres, neige brassée moins visible de loin, mesure sur une vraie RTX 4060 Ti 8 Go (but 90 images/s).

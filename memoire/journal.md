@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2026-12-31 · Ultra : sapins, neige brassée, ombres (branche à part, pas encore sur `main`)
+
+- **Sapins** plus grands dans toutes les qualités (médiane 19 → 24 m), modèles d'Ultra refaits à quatre distances, neige qui suit les aiguilles, mélèzes givrés. **Neige brassée** en mottes (`paquets.png`). **Gerbe** bleutée à l'ombre.
+- **Ombres** : les grandes formes anguleuses venaient d'un réglage de Godot (`pancake`), corrigé.
+- Coût de peinture en forêt, rendu logiciel : Ultra 7 105 → 4 089 ms (- 42 %), Haute + 7 % (sapins plus grands), Très légère inchangée. **Jamais mesuré sur une vraie carte.**
+- 0 défaut : `arbres`, `feuillage`, `masquage`, `arbres_absents`, `ultra`, `vol_qualite`, `menu`, `etats`, `souple`, `melange` ; `camera_foret` : comme avant. Restent 60 sapins qui touchent un câble (54 avant), et un sous-bois plus uniformément à l'ombre.
+
 ## 2026-12-31 · 0.2.11 : première partie du programme de jeudi
 
 - **Chrono** : hors des bosses, déborder ne l'arrête plus (contrôle `deborde` : avant, l'Aiguille Rouge s'arrêtait à cause des 3 s à côté). Longer un champ de bosses l'arrête toujours.
