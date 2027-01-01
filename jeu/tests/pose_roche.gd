@@ -4,7 +4,7 @@ extends SceneTree
 const LIEUX := [[1331.0, 793.0, -2.41, 13.0], [1360.0, 830.0, 1.73, 1.5], [4745.0, 5892.0, 0.0, 12.0], [4745.0, 5892.0, 1.57, 12.0], [4745.0, 5892.0, -1.57, 12.0], [4745.0, 5892.0, 3.1, 12.0]]
 var m; var s: Skier; var R: Rocks; var _f := {}
 func _initialize() -> void:
-	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.set_physics_process(false); m.menu.close(); m.monde.save = false; s = m.skier; R = m.rocks
+	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.set_physics_process(false); m.menu.close(); m.monde.save = false; s = m.skier; R = m.rocks; if "--scans" in OS.get_cmdline_user_args(): R.finish(); R._habille(true)      # rochers d'Ultra
 	for l in LIEUX: _essai(Vector2(l[0], l[1]), l[2], l[3], true)
 	var rng := RandomNumberGenerator.new(); rng.seed = 5; var n := 0; var t := [0, 0, 0, 0.0]; var t0 := Time.get_ticks_msec()
 	while n < 400 and Time.get_ticks_msec() - t0 < 60000:
@@ -30,7 +30,7 @@ func _essai(p: Vector2, cap: float, v: float, dit: bool) -> Array:
 func _dessus(q: Vector3) -> float:
 	var out: float = maxf(m.core.height(q.x, q.z), m.solids.paroi(q.x, q.z))
 	for i in R._near.get(Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)), PackedInt32Array()):
-		var r: float = R._raw[i * 6 + 2]; var fr := R._frame(i); var k: int = R._forme(i) if R.has_method("_forme") else int(R._raw[i * 6 + 5]); if not _f.has(k): _f[k] = R._modeles[0][k].get_faces()
+		var r: float = R._raw[i * 6 + 2]; var fr := R._frame(i); var k: int = R._forme(i) if R.has_method("_forme") else int(R._raw[i * 6 + 5]); if not _f.has(k): _f[k] = (R._scan if R.scans else R._modeles)[0][k].get_faces()
 		var a: Vector3 = (fr[0] as Basis) * (q + Vector3(0, 0.9, 0) - fr[2]) / r; var d: Vector3 = (fr[0] as Basis) * Vector3.DOWN; var f: PackedVector3Array = _f[k]
 		for t in range(0, f.size(), 3):
 			var h = Geometry3D.ray_intersects_triangle(a, d, f[t], f[t + 1], f[t + 2]); if h != null: out = maxf(out, q.y + 0.9 - (h - a).length() * r)
@@ -41,7 +41,7 @@ func _devant(q: Vector3, d: Vector3) -> bool:
 	if m.forest.nearest(q.x, q.z, 3.0).d < 1.2: return true      # un arbre
 	d = Vector3(d.x, 0, d.z).normalized()
 	for i in R._near.get(Vector2i(floori(q.x / 8.0), floori(q.z / 8.0)), PackedInt32Array()):
-		var r: float = R._raw[i * 6 + 2]; var fr := R._frame(i); var k: int = R._forme(i) if R.has_method("_forme") else int(R._raw[i * 6 + 5]); if not _f.has(k): _f[k] = R._modeles[0][k].get_faces()
+		var r: float = R._raw[i * 6 + 2]; var fr := R._frame(i); var k: int = R._forme(i) if R.has_method("_forme") else int(R._raw[i * 6 + 5]); if not _f.has(k): _f[k] = (R._scan if R.scans else R._modeles)[0][k].get_faces()
 		var f: PackedVector3Array = _f[k]
 		for up in [0.2, 0.5, 0.9, 1.4]: for an in [-0.8, 0.0, 0.8]:
 			var a: Vector3 = (fr[0] as Basis) * (q + Vector3(0, up, 0) - d * 0.6 - fr[2]) / r; var e: Vector3 = (fr[0] as Basis) * d.rotated(Vector3.UP, an)

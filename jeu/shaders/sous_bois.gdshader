@@ -6,7 +6,7 @@ render_mode cull_disabled;
 #include "res://shaders/cristal.gdshaderinc"
 #define ULTRA
 #include "res://shaders/roche.gdshaderinc"
-uniform float penombre = 0.0; uniform sampler2D ombrage : filter_linear, repeat_disable;
+
 global uniform vec3 g_mood;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
 uniform float fin = 64.0;

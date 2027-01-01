@@ -204,11 +204,43 @@ func en_ultra(on: bool, semis := true) -> void:      # semis : cailloux et herbe
 	if cailloux != null: cailloux.regle(on and semis)
 	if on and semis and cailloux == null: cailloux = Cailloux.new(self); add_child(cailloux); cailloux.regle(true)
 	if on == ultra: return
-	ultra = on; if on and _fins.is_empty():
+	ultra = on; if on and _fins.is_empty() and OS.get_cmdline_user_args().has("--sans_scans"):
 		var t := []; t.resize(16); var src := range(16).map(func(q): return (_modeles[q >> 3][q & 7] as ArrayMesh).surface_get_arrays(0))
 		var g := WorkerThreadPool.add_group_task(func(q: int): t[q] = _manteau(_finement(_poudre(src[q]), 1e3 if q > 7 else 0.24 if q < 4 else 0.07, (0.12 if q & 7 < 4 else 0.045) * (2.0 if q > 7 else 1.0))), 16, -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
 		for a in t: var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); _fins.append(m); if OS.get_cmdline_user_args().has("--compte"): print("ROCHER ", a[Mesh.ARRAY_VERTEX].size(), " ", a[Mesh.ARRAY_INDEX].size() / 3)
 	if not _regle.is_empty(): accorde.callv(_regle)
+## Ultra : huit rochers d'après de vraies pierres scannées (tools/make_scans.py, scan.gdshader) prennent la place des anciens, à l'image comme au contact. Mêmes places, mêmes relais d'une finesse à l'autre.
+var scans := false
+var _scan := [[], [], [], []]
+var _scan_vol := [PackedFloat32Array(), PackedFloat32Array()]      # volumes : blocs, falaises
+var _scan_mats := {}                # matière d'origine -> la sienne
+func _lire_scans() -> void:
+	var f := FileAccess.open("res://data/scans.bin", FileAccess.READ)
+	for k in 8: for e in 4:
+		var n := f.get_32(); var ni := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_TANGENT] = f.get_buffer(n * 16).to_float32_array(); a[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array(); a[Mesh.ARRAY_COLOR] = f.get_buffer(n * 16).to_color_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(ni * 4).to_int32_array()
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); _scan[e].append(m)
+	for g in 2: var im := Image.create_from_data([NX * NY, NX2 * NY2][g], [NX, NX2][g] * 4, false, Image.FORMAT_RH, FileAccess.get_file_as_bytes("res://data/%s.f16" % ["scans_sdf", "scans_grands"][g])); im.convert(Image.FORMAT_RF); _scan_vol[g] = im.get_data().to_float32_array()
+	for k in [M_PRES, M_MOYEN, M_LOIN, M_FOND, M_PETITS, M_OMBRE, M_MASSIF, M_MASSIF + 1, M_MASSIF + 2, M_OMBRE_PRES]:
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/scan.gdshader"); m.set_shader_parameter("couleur", load("res://data/scans_col.webp")); m.set_shader_parameter("pente", load("res://data/scans_nor.webp")); _scan_mats[k] = m; mats.append(m)
+func relit_scans() -> void:
+	_scan = [[], [], [], []]
+	for m in _scan_mats.values(): mats.erase(m)
+	_scan_mats.clear(); _habille(true)      # tests/atelier.gd
+func _habille(on: bool) -> void:
+	scans = on
+	if on and _scan_mats.is_empty(): _lire_scans()
+	for k: int in _scan_mats: for u in ["core_h", "sun_core", "fin", "plage", "serre", "maille", "snow_sun", "snow_cool", "ombre_claire", "t_grain", "penombre", "ombrage"]: var v: Variant = mats[k].get_shader_parameter(u); if v != null: _scan_mats[k].set_shader_parameter(u, v)
+	for m in [M_PRES, M_MOYEN, M_LOIN, M_FOND, M_PETITS, M_OMBRE]: for g in _groupes[m]: _vet(g, _mat(m, int(g.get_meta("k"))), [0, 1, 2, 3, 3, 0, 0, 2][m])
+	for g in _ombres_pres: _vet(g, M_OMBRE_PRES, 2)
+	for q in 2: for g in _relais[q]: _vet(g, _mat(M_MOYEN + q, 9), 1 + q)
+func relais() -> Array:
+	var l: Array = _ombres_pres.duplicate()
+	for m in [M_PRES, M_MOYEN, M_LOIN, M_FOND, M_PETITS, M_OMBRE]: l.append_array(_groupes[m])
+	return l      # tests/ultra.gd
+func _vet(g: MultiMeshInstance3D, m: int, finesse: int) -> void:
+	g.material_override = _scan_mats[m] if scans else mats[m]
+	if scans: var k: int = g.get_meta("k"); g.multimesh.mesh = _scan[finesse + (1 if finesse == 2 and m == M_OMBRE or m == M_MASSIF + 2 else 0)][_modele(k)]
+	elif m == M_FOND or m == M_PETITS: g.multimesh.mesh = _modeles[3][_modele(g.get_meta("k"))]      # accorde ne les repose pas
 func accorde(n: int, neige: int, leger: bool) -> void:
 	_simple = neige == 0; _regle = [n, neige, leger]
 	var dessin: String = ["\n#define LEGER", "", "", "\n#define FIN"][neige] + ("\n#define ULTRA" if ultra and neige > 0 else "")
@@ -236,13 +268,15 @@ func accorde(n: int, neige: int, leger: bool) -> void:
 		for e in _groupes[M_MOYEN + q]: if int(e.get_meta("k")) > 8: e.visible = _bords[q].x < 0.0 and not (_meles and e.has_meta("mele"))
 		for j in PARTS * 4: var e: MultiMeshInstance3D = _relais[q][j]; e.multimesh.mesh = _modeles[1 + q + d][4 + j % 4]; e.visible = e.visible and _bords[q].x >= 0.0
 	for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); g.multimesh.mesh = _modeles[d + (0 if k < 4 or (k > 8 and _simple) else 1 if k < 8 else d)][_modele(k)]      # les massifs ont quatre fois plus de faces : un cran de moins sur les petites machines
-	if ultra and not leger and not _simple:
+	if ultra and not leger and not _simple and not _fins.is_empty():
 		for g in _groupes[M_MOYEN]: var k: int = g.get_meta("k"); if k < 4: g.multimesh.mesh = _fins[8 + _modele(k)]
 		for j in PARTS * 4: _relais[0][j].multimesh.mesh = _fins[12 + j % 4]
-	if ultra and not leger and not _simple: for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); if k < 4 or k > 8: g.multimesh.mesh = _fins[_modele(k)]
+	if ultra and not leger and not _simple and not _fins.is_empty(): for g in _groupes[M_PRES]: var k: int = g.get_meta("k"); if k < 4 or k > 8: g.multimesh.mesh = _fins[_modele(k)]
 	for e in [[M_MOYEN, 1 + d], [M_OMBRE, 2 + d], [M_LOIN, 2 + d]]: for g in _groupes[e[0]]: g.multimesh.mesh = _modeles[3 if e[0] == M_OMBRE and int(g.get_meta("k")) > 8 else e[1]][_modele(g.get_meta("k"))]      # l'ombre d'un massif au-delà de 36 m : le modèle le plus simple, elle est redessinée à chaque passe
 	for j in PARTS * 4: _ombres_pres[j].multimesh.mesh = _modeles[1 + d][4 + j % 4]
 	_groupes[M_TALUS_PRES][0].multimesh.mesh = _talus[d]
+	var vrais := ultra and not leger and not _simple and not OS.get_cmdline_user_args().has("--sans_scans")
+	if vrais or scans: _habille(vrais)
 
 ## Très légère : les massifs y ont les mêmes modèles et la même matière que les blocs ; chaque carré les peint donc ensemble, en un seul appel de dessin au lieu de deux
 var _meles := false
@@ -368,7 +402,7 @@ const STEP2 := 0.044
 const NX2 := 81
 const NY2 := 67
 func _sdf(k: int, q: Vector3) -> float:
-	var grand := k > 3; var nx := NX2 if grand else NX; var ny := NY2 if grand else NY; var pas := STEP2 if grand else STEP; var vol := _vol2 if grand else _vol
+	var grand := k > 3; var nx := NX2 if grand else NX; var ny := NY2 if grand else NY; var pas := STEP2 if grand else STEP; var vol: PackedFloat32Array = (_scan_vol[1 if grand else 0]) if scans else _vol2 if grand else _vol
 	var g := (q - LO) / pas
 	var lim := Vector3(nx, ny, nx) - Vector3.ONE * 1.001
 	if g.x < 0.0 or g.y < 0.0 or g.z < 0.0 or g.x > lim.x or g.y > lim.y or g.z > lim.z:      # hors du volume : celle du bord, plus le chemin jusqu'à lui (une valeur fixe rendait les cailloux de 30 à 60 cm sensibles à toute hauteur : on montait au ciel en sautant par-dessus)

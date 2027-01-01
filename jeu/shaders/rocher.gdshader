@@ -256,6 +256,7 @@ void fragment() {
 		ao *= mix(0.45, 1.0, smoothstep(0.0, 0.9, COLOR.a));      // pierre à l'abri du manteau
 #endif
 		c *= fec * 1.45 * mix(0.45, 1.0, clamp(ao, 0.0, 1.0));
+		c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.62) * vec3(0.90, 0.89, 0.88);      // parois et cailloux de la même roche que les pierres scannées (scan.gdshader), moins orange
 #endif
 		c *= mix(vec3(1.0), vec3(1.22, 1.08, 0.94), 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot(n, g_sun)));      // à l'ombre, un gris moins bleu
 #ifndef PAROI
@@ -304,6 +305,9 @@ void fragment() {
 #endif
 		c = mix(c, sn, s); nr = normalize(mix(nr, nw, s));
 	}
+#ifdef ULTRA
+	AO = ro_penombre(v_w.xz, v_w.y - ro_h(v_w.xz), dist);
+#endif
 	ALBEDO = c; v_neige = s; NORMAL = normalize((VIEW_MATRIX * vec4(nr, 0.0)).xyz);
 #if defined(ULTRA) && !defined(PAROI)
 	if (tient < 0.0) discard;

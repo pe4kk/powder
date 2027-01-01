@@ -570,6 +570,7 @@ func _ultra(quoi: String, dose := 1.0) -> void:
 	if "teinte" in u: env.ambient_light_energy *= lerpf(1.0, 1.40, dose); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.90, 0.90, 0.92), 0.6 if dose >= 1.0 else 0.12)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
 	if "roche" in u: for q in rocks.mats: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 	for q in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: q.set_shader_parameter("ombre_claire", Vector3.ONE.lerp(Vector3(1.22, 1.13, 1.07), dose) if "teinte" in u else Vector3.ONE)
+	for q in rocks.mats: q.set_shader_parameter("penombre", 1.0 if "creux" in u else 0.0); if "creux" in u: q.set_shader_parameter("ombrage", Annexe.tex("ombrage"))
 	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("grain_h", 1.0 if "neige" in u and not "sol" in u else 0.0); if "neige" in u: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0); q.set_shader_parameter("penombre", 1.0 if "creux" in u else 0.0)

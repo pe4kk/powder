@@ -2,7 +2,7 @@ extends SceneTree
 # cailloux.gd [--graine=1] [--duree=60] : Espace martelé, schuss tenu, au milieu des blocs, en skiant et en chutant.
 # LÉVITE : il monte pendant un dixième de seconde plus vite que son élan (colonne invisible au-dessus d'un caillou). COLONNE : un bloc repousse encore 3 m au-dessus de lui.
 func _initialize() -> void:
-	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; await process_frame; m.set_process(false); m.menu.close(); var s: Skier = m.skier; var hf: HeightField = m.core; m.monde.save = false
+	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; await process_frame; m.set_process(false); m.menu.close(); var s: Skier = m.skier; var hf: HeightField = m.core; m.monde.save = false; if "--scans" in OS.get_cmdline_user_args(): m.rocks.finish(); m.rocks._habille(true)      # rochers d'Ultra
 	var cells := {}; var pts := []; var rng := RandomNumberGenerator.new(); rng.seed = int(m.args.get("graine", 1)); var R: Rocks = m.rocks; var col := 0; var vus := 0
 	for i in R.xs.size():
 		var r := R._raw[i * 6 + 2]; if not hf.inside(R.xs[i], R.zs[i], 90.0): continue

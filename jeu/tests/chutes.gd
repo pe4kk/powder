@@ -67,6 +67,7 @@ func _note(why: String, txt: String) -> void:
 func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; await process_frame; m.set_process(false); m.menu.close(); s = m.skier; hf = m.core; so = m.solids; m.monde.save = false
 	var a := OS.get_cmdline_user_args(); var part := [0, 1]
+	if "--scans" in a: m.rocks.finish(); m.rocks._habille(true)      # rochers d'Ultra
 	for x in a: if x.contains("/") and not x.begins_with("--"): part = [int(x.split("/")[0]), int(x.split("/")[1])]
 	rng.seed = int(m.args.get("graine", 1)) * 1000 + part[0]; var ks := String(m.args.get("sorte", "sapins,rochers,parois,murs,gares,pylones,filets,rails,cables,toits,raides,creux")).split(","); var each := float(m.args.get("duree", 60)) * 1000.0 / ks.size()
 	for k in ks:
@@ -125,7 +126,7 @@ func _suivre(doll: Ragdoll) -> void:
 		if shake > 90 and not seen.has("t"): seen.t = 1; _note("tremble", "à %.2f s, points à %.1f m/s, com %s" % [tm, mv / DT, c1])
 	if tm > 9.0: _note("9 s de chute", "fin à %.0f km/h, com %.1f m au-dessus du sol, en %s" % [doll.vel.length() * 3.6, doll.com.y - doll._floor(doll.com), doll.com.round()])
 	# --- relevé
-	var f := s.pos; var h := doll.com.y - f.y
+	var f: Vector3 = s._debout if s._debout != Vector3.INF else s.pos; var h := doll.com.y - f.y      # là où il finit debout : il y glisse pendant qu'il se relève
 	if h > 1.6 or h < -0.4: _note("relevé loin du corps", "corps à %.1f m des pieds (toit ou rocher : %d), en %s" % [h, so.ground(f.x, f.z, f.y + 0.35)[1], f])
 	var why := ""
 	for y in [0.7, 1.25, 1.6]: if why == "": why = _dedans(f + Vector3(0, y, 0))

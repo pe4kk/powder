@@ -53,7 +53,7 @@ func touche(n: String, v: float) -> void:
 	else: Input.action_release(n)
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args(); var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
-	m.menu.opts.quality = 2; m._apply_options(); m.menu.close(); m._first_run = false; m.rocks.finish(); var s: Skier = m.skier; var c = m.core
+	m.menu.opts.quality = 3 if "--q3" in a else 2; m._apply_options(); m.menu.close(); m._first_run = false; m.rocks.finish(); var s: Skier = m.skier; var c = m.core
 	var ui := "--ui" in a; var net := "--net" in a      # --net : les 14 images d'avant sont peintes en entier (FSR 2 se sert des précédentes) ; --fsr=1..3
 	var oe := Oeil.new(); oe.m = m; oe.process_priority = 1000; root.add_child(oe)
 	if not ui: for l in m.get_children(): if l is CanvasLayer and l != m.aisance.get("_toile"): l.visible = false

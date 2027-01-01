@@ -25,6 +25,8 @@ vec3 ro_sol(vec2 p) { const float o = 2.0; return normalize(vec3(ro_h(p - vec2(o
 uniform sampler2D t_grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 ombre_claire = vec3(1.0);      // la même que celle du sol : à l'ombre, neige claire et gris-bleu
 const vec2 RO_PLAT = vec2(0.20, 0.60);
+uniform float penombre = 0.0; uniform sampler2D ombrage : filter_linear, repeat_disable;
+float ro_penombre(vec2 p, float haut, float dist) { return penombre <= 0.0 || dist > 260.0 || haut > 3.0 ? 1.0 : 1.0 - 0.78 * penombre * textureLod(ombrage, core_uv(p), 0.0).r * (1.0 - smoothstep(140.0, 260.0, dist)) * (1.0 - smoothstep(0.3, 3.0, haut)); }      // au pied des rochers, le même manque de ciel que sur la neige du sol (terrain.gdshader), sinon leur neige y paraît allumée
 #else
 const vec2 RO_PLAT = vec2(0.40, 0.80);
 #endif

@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.9.5 · Falaises en vraies pierres scannées (Ultra), et passages entre les rochers
+
+- Accepté sur images (« Oui, mets en ligne »). En Ultra, les huit modèles de rochers viennent de deux vraies pierres scannées (Poly Haven, CC0), à l'image comme au contact ; parois et cailloux moins orange ; à l'ombre, la neige au pied des rochers n'est plus trop claire.
+- Sa demande : « skier un peu entre » et « descendre de la pointe ». 5 197 passages ouverts (`make_couloirs.py`) : 11 996 rochers rapetissés, 3 981 retirés, dans toutes les qualités. Les dix sommets se descendent au robot (`pointe`, dans toutes les qualités), une chute de temps en temps sur les plus raides.
+- Prix (peinture, rendu logiciel, même partie) : + 4 % au pied des Arandelières, − 18 % sous l'Aiguille Rouge, avec 20 % de triangles en plus. Jamais mesuré sur une vraie carte graphique.
+- Vérifié : roches, cailloux, chutes, pose_roche, tri_rochers, ultra, vol_qualite, etats, menu, masquage, melange, couloirs. Reste : certaines faces étirées de tout près ; une remontée brusque (1,6 m) sur un rocher vue une fois en plus de 400 essais. `test_fluidite` : le skieur du test reste coincé en forêt une fois sur deux, déjà le cas en 0.9.4 (forêts serrées), à corriger.
+
 ## 2027-01-01 · 0.9.4 · Des forêts serrées comme aux Arcs, où l'on peut skier
 
 - Demandé : forêts plus denses, et l'ambiance de ses quatre photos de sous-bois. Densité choisie sur images : la moitié de moins que le premier essai. Puis : « agrandir un peu les arbres » (+ 10 %, `grandit`).
