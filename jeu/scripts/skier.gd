@@ -540,7 +540,7 @@ func step(dt: float, inp: Dictionary) -> void:
 
 ## bosses : ce sont les vrais chocs qui secouent, du creux à la face de la suivante. Les jambes en avalent une part ; au-delà, chacun déséquilibre un peu plus, et c'est sur un choc de trop qu'on tombe.
 ## Aucune touche ne fait tomber : le schuss raidit seulement les jambes. De vrais virages (le skieur change de direction, pas seulement de touche) les assouplissent et remettent d'aplomb.
-const AVALE := 2.5                                                  # choc (m/s) que les jambes avalent, droites sur les skis
+const AVALE := 2.25                                                 # choc (m/s) que les jambes avalent, droites sur les skis
 func _moguls(dt: float, inp: Dictionary) -> void:
 	var sh := speed(); var hv := Vector3(vel.x, 0, vel.z); var cap := atan2(vel.x, vel.z)
 	if _since <= dt * 1.5 or sh < 2.0: _cap_vir = cap                  # nouveau virage : on repart de sa direction

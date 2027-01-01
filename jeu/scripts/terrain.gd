@@ -25,7 +25,7 @@ var vive_o: ShaderMaterial
 var _light := false
 var _fond := false
 var _ombre := true
-const PISTE := ["piste_amas", "piste_etat"]      # neige des pistes vue de près (tools/make_piste.py) ; pas chargée en version légère
+const PISTE := ["piste_amas", "piste_etat", "raclures"]      # neige des pistes vue de près (tools/make_piste.py) ; pas chargée en version légère
 const STRIP := 8
 var rings: Array = []     # par niveau : [[MeshInstance3D, Rect2i], …]
 var _last: Array[Vector2] = []

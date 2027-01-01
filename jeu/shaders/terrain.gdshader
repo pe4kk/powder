@@ -25,6 +25,17 @@ uniform sampler2D groom : filter_linear, repeat_disable;              // R dista
 // neige des pistes vue de près (tools/make_piste.py) : deux images qui se répètent, posées selon le sens de la descente, et ce qui se passe à chaque endroit du domaine
 uniform sampler2D piste_amas : filter_linear_mipmap_anisotropic, repeat_enable;        // 26 m : neige brassée en petits tas. RG pente, B épaisseur
 uniform float ultra = 0.0;      // qualité Ultra
+uniform sampler2D raclures : filter_linear_mipmap_anisotropic, repeat_enable;      // champs de bosses : dérapages, carres et mottes, 6 m de côté, les skis vont vers +x (tools/make_raclures.py). RG pente, B hauteur, A mottes
+// la tuile est tournée dans le sens des skis (d), par douzièmes de tour : deux lectures fondues, jamais d'étirement
+vec4 raclee(vec2 p, vec2 dx, vec2 dy, vec2 d) {
+	float k = atan(d.y, d.x) / 0.5235988 + 12.0, i = floor(k), f = smoothstep(0.30, 0.70, k - i); vec4 r = vec4(0.0);
+	for (int e = 0; e < 2; e++) {
+		float w = e == 0 ? 1.0 - f : f, q = mod(i + float(e), 6.0), a = q * 0.5235988; if (w < 0.01) continue;
+		vec2 c = vec2(cos(a), sin(a)); mat2 m = mat2(vec2(c.x, -c.y), vec2(c.y, c.x)) / 6.0;      // du monde à la tuile
+		vec4 t = textureGrad(raclures, m * p + q * vec2(0.37, 0.61), m * dx, m * dy); vec2 g = t.rg * 2.0 - 1.0; r += w * vec4(c * g.x + vec2(-c.y, c.x) * g.y, t.b - 0.5, t.a);
+	}
+	return r;
+}
 uniform float grain_h = 0.0;      // Haute : le grain d'Ultra, à la place des petites taches floues
 uniform sampler2D brasse : filter_linear, repeat_disable;      // où des gens sont passés dans la poudreuse (tools/make_brasse.py)
 uniform float penombre = 0.0; uniform sampler2D ombrage : filter_linear, repeat_disable;      // Ultra : part du ciel cachée par les branches basses et les gros rochers
@@ -354,13 +365,14 @@ void fragment() {
 	vec3 n = tout_loin ? lo_pente(p.xz) : in_core && (level_info.x <= 2.0 || (m.r < 0.04 && dist < 600.0)) ? normalize(v_nrm) : normalize(vec3(H(p.xz - vec2(st, 0)) - H(p.xz + vec2(st, 0)), 2.0 * st, H(p.xz - vec2(0, st)) - H(p.xz + vec2(0, st))));
 	if (dist > 2900.0 && !tout_loin) n = normalize(mix(n, lo_pente(p.xz), smoothstep(2900.0, 3400.0, dist)));
 	// bosses : relief fin ajouté à la normale, creux bleutés et crêtes claires
-	float mog = 0.0, bh = 0.0, bshade = 0.0, marche = 0.0, net = 0.0, ebou = 0.0, mord = 0.0; vec4 bd = vec4(0.0); vec3 bq = vec3(0.0, 0.0, 9.0); vec2 aval = vec2(0.0); vec2 brel = vec2(0.0); vec3 nc = n;
+	float mog = 0.0, bh = 0.0, bshade = 0.0, marche = 0.0, net = 0.0, ebou = 0.0, mord = 0.0; vec4 bd = vec4(0.0); vec3 bq = vec3(0.0, 0.0, 9.0); vec2 aval = vec2(0.0); vec2 brel = vec2(0.0), glisse = vec2(0.0); vec3 nc = n;      // glisse : sens où passent les skis dans les bosses
 	vec2 mu = v_mog > 0.01 && in_core ? mogul_uv(p.xz) : vec2(-1.0);
 	if (mu.x >= 0.0) {
 		vec2 iz = 1.0 / vec2(textureSize(mogul, 0)); float bs = clamp(dist * 0.0025, 0.5, 1.4);
 		vec2 m0 = textureLod(mogul, (mu - vec2(bs, 0.0)) * iz, 0.0).ra, m1 = textureLod(mogul, (mu + vec2(bs, 0.0)) * iz, 0.0).ra, m2 = textureLod(mogul, (mu - vec2(0.0, bs)) * iz, 0.0).ra, m3 = textureLod(mogul, (mu + vec2(0.0, bs)) * iz, 0.0).ra, mb = (m0 + m1 + m2 + m3) * 0.25;
 		mog = mb.y; bh = mb.x * 1.6;
 		vec2 bg = vec2(m0.x - m1.x, m2.x - m3.x) * (0.8 / bs) * (1.0 - smoothstep(300.0, 420.0, dist));
+		if (mog > 0.05) { vec2 pe_ = n.xz / max(length(n.xz), 0.02), lo = vec2(-bg.y, bg.x); glisse = pe_ * 0.30 + lo * clamp(dot(lo, pe_) * 7.0, -1.0, 1.0) * 1.6; }      // le long des creux, du côté qui descend
 		marche = (1.0 - smoothstep(0.0, 0.1, mog)) * smoothstep(0.0, 0.05, bh); n = normalize(n / n.y + vec3(bg.x, 0.0, bg.y) * mix(1.5, 0.75, marche)); nc = mix(n, nc, marche);
 		// bord de piste : la dameuse a coupé la poudreuse (voir bord()) ; hauteur de la marche lue de part et d'autre
 		float gl = length(bg); n = normalize(mix(n, nc, (1.0 - smoothstep(0.05, 0.13, gl)) * (1.0 - smoothstep(0.66, 0.90, m.r))));      // derrière le bord, la pente meurt si doucement que les 256 paliers de l'image y dessinaient un quadrillage
@@ -485,12 +497,15 @@ void fragment() {
 			gk *= mix(1.0, 0.7, piste) * (1.0 + grain_h * mix(mix(-0.60, -0.85, piste), 0.6, clair * (1.0 - v_couvert))); rf += gp * 0.42 * gk; gh *= gk; creux = clamp(creux - gh * 0.25, 0.0, 1.0);
 		}
 		vec2 pe = cr_rase(rf, dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
-		if (mog > 0.05 && dist < 150.0) {      // bosses : neige brassée par les skis qui dérapent, surtout dans les creux et sur les dos raclés
+		float rac_ = 0.0;
+		if (mog > 0.05 && dist < 220.0) {      // bosses : neige travaillée par les skis, qui suivent les creux ; raclée et luisante au fond, plus de mottes en haut
+			vec4 rc = raclee(p.xz, dpx, dpy, glisse); float lo = mog * (1.0 - smoothstep(110.0, 220.0, dist)), fond = 1.0 - smoothstep(0.10, 0.60, bh);
 			const mat2 RB = mat2(vec2(0.8480, 0.5299), vec2(-0.5299, 0.8480)); vec2 ag = textureGrad(piste_amas, RB * p.xz / 13.0, RB * dpx / 13.0, RB * dpy / 13.0).rg * 2.0 - 1.0;
-			pe += (ag * RB) * mog * (1.0 - smoothstep(50.0, 150.0, dist)) * mix(0.75, 0.30, smoothstep(0.15, 0.75, bh)) * mix(0.55, 1.0, clair);
+			pe = pe * (1.0 - 0.5 * mog) + (rc.xy * mix(0.42, 0.75, fond) * mix(0.55, 1.15, smoothstep(0.30, 0.70, vnoise(p.xz / 3.3 + 11.0))) + (ag * RB) * 0.35) * lo * mix(0.36, 1.0, clair); rac_ = rc.z * lo; creux = mix(creux, 0.60, 0.5 * mog * fond);
+			alb0 *= 1.0 + fond * lo * mix(0.35, 1.0, clair) * vec3(0.06, 0.03, 0.0);      // alb0 divise : fonds un peu bleutés
 		}
 		nw = normalize(nb - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
-		alb *= 1.0 + gh * vec3(0.27, 0.23, 0.17);
+		alb *= 1.0 + gh * vec3(0.27, 0.23, 0.17) + rac_ * vec3(0.30, 0.25, 0.18);
 		if (mog > 0.0) alb *= mix(vec3(1.0), mix(vec3(0.62, 0.75, 0.94), vec3(0.80, 0.88, 0.98), clair), bshade * mog);      // à l'ombre, plus appuyé : sans lui, on ne voit pas les bosses arriver
 		// à l'ombre, la lumière du ciel est la même partout : c'est la teinte seule qui montre le relief, d'où un modelé plus appuyé ; la pente générale compte peu, sinon elle écrase le détail
 		float cl = clair * (1.0 - 0.65 * v_couvert), mo = dot(nb.xz, normalize(g_sun.xz)) * 0.6 * (1.0 - net) - dot(pe + pg * 0.6 * (1.0 - cl), normalize(g_sun.xz)) * mix(3.2, 1.7, cl);      // cl : sous les arbres aussi

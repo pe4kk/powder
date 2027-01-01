@@ -12,6 +12,13 @@ Le détail est dans git (`git log`).
 - Prix : chargement + 2 s, mémoire + 0,9 Go (mesuré sans écran). FLUIDITE
 - Vérifié : VERIFS
 - À savoir : deux à trois personnes de trop près d'une cabane à Arc 1800 (`passants`, 1 défaut) ; façades inventées ; pas joué à la main, jamais essayé sur un vrai PC ni à plusieurs.
+## 2027-01-01 · 0.8.1 · Bosses refaites d'après de vraies photos, et bosses sur Edelweiss
+
+- Demandé : « les bosses sont pas comme dans la vraie vie », « les bosses s'empilent ». Accepté sur images et film (« rajoute tout »).
+- Chaque champ part de bosses bien espacées, puis des centaines de skieurs simulés le creusent et y déposent la neige (`champ_bosses.py`) : buttes arrondies, creux qui se rejoignent, marques de skis dans le sens du passage (`make_raclures.py`). Bosses collées : 89 paires avant, 158 maintenant sur tout le domaine, mais deux champs ne se posent plus jamais l'un sur l'autre. Edelweiss en a dans sa partie la plus pentue (130 m de long).
+- `AVALE` 2,5 → 2,25 : les nouvelles formes pardonnaient trop au tout schuss.
+- Vérifié : `bosses_droit`, `vol_qualite` (0 défaut), `sol` (bon), images en Haute. Coût en Haute face aux bosses : + 2,6 % en rendu logiciel, pas mesuré sur une vraie carte. Pas de marques de skis en Très légère, pas regardée en image. Pas joué à la main.
+- Reste : médailles des pistes à bosses, à refaire une seule fois avec Peisey (fil « lieux ») ; la façon de skier dans les bosses (« on ne skie pas comme ça dedans normalement »), en cours.
 
 ## 2027-01-01 · 0.8.0 · Slalom et chronos : ce qui clochait, trouvé et corrigé
 
