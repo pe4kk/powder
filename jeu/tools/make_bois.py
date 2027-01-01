@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 d, cache = sys.argv[1], sys.argv[2]; P = lambda n: os.path.join(d, n); os.makedirs(cache, exist_ok=True); rng = np.random.default_rng(31)
 X0, Z0, N = -4096, -2048, 10240      # annexe (Peisey) comprise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import annexe
-CIMES, PLEIN = [float(v) for v in (sys.argv[3] if len(sys.argv) > 3 else "4.1,4.5").split(",")]; SORTIE = sys.argv[4] if len(sys.argv) > 4 else P("bois.f32"); PAS = 4.6; URL = "https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&STYLES=&CRS=EPSG:2154&BBOX=%d,%d,%d,%d&WIDTH=2048&HEIGHT=2048&FORMAT=image/geotiff"
+CIMES, PLEIN = [float(v) for v in (sys.argv[3] if len(sys.argv) > 3 else "5.2,6.0").split(",")]; SORTIE = sys.argv[4] if len(sys.argv) > 4 else P("bois.f32"); PAS = 4.6; URL = "https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&STYLES=&CRS=EPSG:2154&BBOX=%d,%d,%d,%d&WIDTH=2048&HEIGHT=2048&FORMAT=image/geotiff"
 H = np.zeros((N, N), "f4")
 for i in range(5):
     for j in range(5):
@@ -69,7 +69,7 @@ def garde(q, pris, e):
     for a in range(len(q)):
         if not sup[a]: sup[vois.get(a, [])] = True
     return q[~sup]
-OUVRE = [float(v) for v in (sys.argv[5] if len(sys.argv) > 5 else "22,3.5").split(",")]; V = passages(OUVRE[0]); print(len(V), "passages,", int(sum(len(v) for v in V) * 4 / 1000), "km"); v = np.concatenate([q for v in V for q in (v, (v[1:] + v[:-1]) / 2)]); voies.append((cKDTree(v), OUVRE[1]))
+OUVRE = [float(v) for v in (sys.argv[5] if len(sys.argv) > 5 else "22,3.3").split(",")]; V = passages(OUVRE[0]); print(len(V), "passages,", int(sum(len(v) for v in V) * 4 / 1000), "km"); v = np.concatenate([q for v in V for q in (v, (v[1:] + v[:-1]) / 2)]); voies.append((cKDTree(v), OUVRE[1]))
 if len(sys.argv) > 6: json.dump([v.round(1).tolist() for v in V], open(sys.argv[6], "w"))
 a = garde(pk, T, CIMES); b = garde(plein, np.concatenate([T, a]), PLEIN); B = np.concatenate([a, b]); B[:, 2] *= .87      # même échelle que forest.f32, dont les cimes sont rabotées (grandit() dans forest.gd)
 np.concatenate([[[len(a), 0, 0]], B]).astype("<f4").tofile(SORTIE);      # première ligne : nombre de cimes relevées, qui viennent avant les arbres de complément

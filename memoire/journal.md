@@ -3,6 +3,16 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.9.3 · Des forêts aussi serrées qu'aux Arcs, où l'on peut skier
+
+- Demandé : forêts plus denses, et l'ambiance de ses quatre photos de sous-bois. Image acceptée, « un petit peu moins touffue, il faut quand même qu'on puisse aller dedans ».
+- 377 000 arbres ajoutés d'après le relevé laser (`make_bois.py`), Peisey compris : 156 par hectare en pleine forêt (211 sur l'image, une cinquantaine avant). Troncs nus en bois serré, arbustes givrés, 1 117 km de passages qui descendent entre les arbres. Rien de plus sur les pistes, couloirs, itinéraires, ni sur l'élan et la réception des trois grands sauts.
+- Coussins de neige et troncs couchés : au pied des arbres seulement, on les aurait traversés.
+- Dans les bois, hors couloirs (`dans_bois`, robot au clavier, 200 m) : 64 descentes sur 80 sans accroc à 30 km/h, 35 à 40 km/h (47 et 23 avec la densité de l'image).
+- Prix (rendu logiciel) : Très légère + 3 % en forêt, rien sur piste ; Haute de 0 à 10 % en forêt ; Légère plus rapide qu'avant (mesuré sur l'essai) ; premier lancement plus long d'une dizaine de secondes ici. Ultra pas mesurée.
+- Médailles refaites sur les 59 parcours de forêt et de hors-piste.
+@@VERIF@@
+
 ## 2027-01-01 · 0.9.2 · Un ping sur le plan, et les grands sauts en points noirs
 
 - Demandé : « un système de ping sur la map, qu'on verra quand on joue », et des « points noirs discrets » là où sauter pour les octuples corks.
