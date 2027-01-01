@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.9.1 · Un ping sur le plan, et les grands sauts en points noirs
+
+- Demandé : « un système de ping sur la map, qu'on verra quand on joue », et des « points noirs discrets » là où sauter pour les octuples corks.
+- Clic droit sur le plan (P, ou Y à la manette) : ping ; clic droit dessus : enlevé. En jouant, une épingle rose à sa place dans la montagne et la distance, au bord de l'image si l'endroit n'y est pas ; aussi sur la petite carte. Éteint quand on arrive, revenu quand on repart d'en haut. Le clic gauche ne change pas.
+- Trois points noirs : Gurraz, Arandelières, Planay. Viser l'un d'eux montre le chemin du robot ; cliquer dessus fait partir du départ conseillé, ping posé sur le saut.
+- Vérifié : `ping` (nouveau), `menu`, `anglais`, `plan`, `carte`, `discret`, `retour`, images du plan et du jeu en rendu simplifié. Pas essayé : vraie manette, ping partagé entre amis (chacun le sien), vraie carte graphique. Chemins relevés à l'œil sur le plan du robot (à quelques mètres près) ; envols et départs exacts.
+
 ## 2027-01-01 · Essais seulement · Où poser un octuple cork, sans triche
 
 - Demandé : repérer et essayer les meilleurs endroits pour de très grands sauts, « vise l'octuple cork », départ plus haut pour gagner l'élan, « pas de triche ». Le jeu ne change pas.

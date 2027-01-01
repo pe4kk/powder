@@ -30,6 +30,7 @@ var jet: GPUParticles3D            # poudreuse : paquets de neige qui partent de
 var cloud: GPUParticles3D          # poudreuse : nuage léger qui reste derrière
 var map_view: MapView
 var mini_map: MapView
+var repere: Repere                     # le ping du plan, vu en jouant
 var cam_zoom := 1.0
 var _snowy := 0.0
 var features: Dictionary
@@ -700,6 +701,7 @@ func _process(dt: float) -> void:
 			for e in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
 				if Input.is_action_just_pressed(e[0]): map_view.move_sel(e[1])
 			if Input.is_action_just_pressed("ui_accept") and map_view.sel >= 0: _spawn_at_lift(map_view.sel)
+			if Input.is_action_just_pressed("ping"): map_view.pinguer_ici()
 		if Input.is_action_just_pressed("lift") and not spect.on() and not menu.visible and not map_view.visible and not slalom.pris() and not bench.on: _ride()
 		if Input.is_action_just_pressed("replace") and not spect.on() and skier.crash_t <= 0.0 and skier.grounded and not menu.visible and not map_view.visible and slalom.state != "count" and not bench.on: _replace_here()
 		if bench.on:
@@ -991,7 +993,7 @@ func _pilot() -> Dictionary:
 
 func _inputs() -> void:
 	var keys := {"left": [KEY_LEFT, KEY_A, KEY_Q], "right": [KEY_RIGHT, KEY_D], "tuck": [KEY_UP, KEY_W, KEY_Z], "brake": [KEY_DOWN, KEY_S],
-		"jump": [KEY_SPACE], "reset": [KEY_R], "replace": [KEY_T], "camera": [KEY_C], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "lift": [KEY_E], "grab2": [KEY_V], "spectateur": [KEY_F], "revoir": [KEY_B], "fullscreen": [KEY_F11]}
+		"jump": [KEY_SPACE], "reset": [KEY_R], "replace": [KEY_T], "camera": [KEY_C], "quit": [KEY_ESCAPE], "map": [KEY_M], "mute": [KEY_N], "lift": [KEY_E], "grab2": [KEY_V], "spectateur": [KEY_F], "revoir": [KEY_B], "ping": [KEY_P], "fullscreen": [KEY_F11]}
 	for act in keys:
 		if not InputMap.has_action(act): InputMap.add_action(act, 0.15)
 		for k in keys[act]:
@@ -1004,7 +1006,7 @@ func _inputs() -> void:
 	for act in pads:
 		var j := InputEventJoypadMotion.new(); j.axis = pads[act][0]; j.axis_value = pads[act][1]; InputMap.action_add_event(act, j)
 	var b := InputEventJoypadButton.new(); b.button_index = JOY_BUTTON_A; InputMap.action_add_event("jump", b)
-	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER], ["lift", JOY_BUTTON_RIGHT_SHOULDER], ["grab2", JOY_BUTTON_RIGHT_STICK], ["revoir", JOY_BUTTON_DPAD_UP]]:
+	for e in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["quit", JOY_BUTTON_START], ["camera", JOY_BUTTON_Y], ["ping", JOY_BUTTON_Y], ["reset", JOY_BUTTON_X], ["map", JOY_BUTTON_BACK], ["brake", JOY_BUTTON_B], ["replace", JOY_BUTTON_LEFT_SHOULDER], ["lift", JOY_BUTTON_RIGHT_SHOULDER], ["grab2", JOY_BUTTON_RIGHT_STICK], ["revoir", JOY_BUTTON_DPAD_UP]]:
 		var jb := InputEventJoypadButton.new(); jb.button_index = e[1]; InputMap.action_add_event(e[0], jb)
 
 ## vue de côté pour les captures
@@ -1637,6 +1639,7 @@ func _build_ui() -> void:
 	hud_panel = VBoxContainer.new(); hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud_panel.add_theme_constant_override("separation", -8); hud_panel.visible = false; _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-70, 44))
 	hud_title = _label(34, Color.WHITE, police); hud_time = _label(84, Color.WHITE, police_gras); hud_info = _label(32, Color.WHITE, police)
 	for l in [hud_title, hud_time, hud_info]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud_panel.add_child(l)
+	repere = Repere.new(police); ui.add_child(repere); ui.move_child(repere, 0)      # le ping, sous tout le reste
 	jauge = Jauge.new(police, police_gras); _place(jauge, Control.PRESET_TOP_RIGHT, Vector2(-70, 44))
 	hud_fps = _label(28, Color.WHITE); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(114, 26)); hud_fps.z_index = 1      # au-dessus du menu : on lit l'effet de chaque choix
 	# découvertes, nouvelles figures : une ligne en haut, au milieu
@@ -1663,9 +1666,11 @@ func _build_ui() -> void:
 	for l in chrono.lines: if l.has("glade") or l.has("free"): plan.add_line(l.name, "foret" if l.has("glade") else "freeride", l.p)
 	for l in lifts: plan.dots.append([l.top, str(l.name)])
 	for r in map_view.races: plan.marks.append(r.at)
+	for g in MapView.GRANDS: plan.marks.append(g.at)
 	plan.places = monde.places; plan.found = monde.found; plan.prepare(); plan.ready_.connect(func(_i): map_view.refresh(); mini_map.refresh())
 	if args.has("shot"): plan.wait()
 	map_view.closed.connect(func(): _toggle_map(false))
+	map_view.pingue.connect(func(): mini_map.ping = map_view.ping; mini_map.queue_redraw(); repere.pose(map_view.ping, _ground(map_view.ping.x, map_view.ping.y) if map_view.ping != Vector2.INF else 0.0); audio.play("gate", 0.3))
 	ui.add_child(map_view)
 	menu = GameMenu.new(police, police_gras); menu.figures = figures; menu.bilan = _feats; menu.action.connect(_menu); ui.add_child(menu); _brancher_reseau()
 	slalom.finished.connect(func(r):
@@ -2366,5 +2371,6 @@ func _update_hud(dt: float) -> void:
 	var at := Vector2(foy.x, foy.z)      # redessinée seulement quand elle a bougé d'un tiers de pixel ou tourné d'un degré
 	if at.distance_squared_to(mini_map.center) > (0.5 if _q.res > 1 else 4.0) or absf(angle_difference(cap, mini_map.player_yaw)) > 0.02:
 		mini_map.center = at; mini_map.player = foy; mini_map.player_yaw = cap; mini_map.queue_redraw()
+	repere.suivre(camera, foy, not hide and not map_view.visible and not slalom.pris() and not bench.on, dt)
 	if map_view.visible:
 		map_view.player = skier.pos; map_view.player_yaw = skier.heading()

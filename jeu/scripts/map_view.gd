@@ -1,5 +1,6 @@
 ## Plan des pistes plein écran (M) et mini-carte. Le fond est data/map.jpg (2 m/px, tout le terrain) ; pistes, remontées et noms : scripts/plan.gd.
 ## Molette, + et −, ou gâchettes : zoom ; glisser : déplacer ; clic : téléportation, n'importe où (les ronds sont des départs tout prêts).
+## Clic droit (P, ou Y à la manette) : un ping, qu'on voit ensuite en jouant (repere.gd) ; encore un clic droit dessus l'enlève. Points noirs : les sauts où un octuple cork passe (GRANDS).
 ## Trois couches : le fond ; deux feuilles (tracés, puis pictogrammes et noms) qu'on fait glisser sans les redessiner ; par-dessus, ce qui suit la souris. Coût : tests/carte.gd.
 class_name MapView
 extends Control
@@ -8,6 +9,14 @@ signal teleport(lift_index: int)
 signal teleport_at(world: Vector2)      # clic n'importe où sur la carte
 signal race(line: Dictionary)          # clic sur le losange d'une piste chronométrée
 signal closed
+signal pingue                          # le ping vient d'être posé, déplacé ou enlevé
+## les grands sauts : où s'envoler, puis d'où partir et le chemin du robot qui y a posé un octuple cork sans triche (tests/grands_sauts.gd, 0.9.0 ; à revoir si la glisse ou le relief change)
+const GRANDS := [
+	{"n": "Col de la Gurraz", "at": Vector2(4924, 5566), "vol": Vector2(5035, 5433), "flow": 51, "de": [Vector2(4756, 5915), Vector2(4756, 5868), Vector2(4740, 5832), Vector2(4756, 5790), Vector2(4794, 5733), Vector2(4881, 5668), Vector2(4891, 5601)]},
+	{"n": "Arandelières", "at": Vector2(3434, 3588), "vol": Vector2(3284, 3482), "flow": 69, "de": [Vector2(3787, 4092), Vector2(3746, 4043), Vector2(3710, 3999), Vector2(3690, 3942), Vector2(3668, 3896), Vector2(3702, 3827), Vector2(3697, 3795), Vector2(3663, 3753), Vector2(3618, 3721), Vector2(3557, 3657)]},
+	{"n": "Planay", "at": Vector2(5373, 115), "vol": Vector2(5563, 5), "flow": 85, "de": [Vector2(4669, 596), Vector2(4808, 519), Vector2(4851, 464), Vector2(4906, 402), Vector2(4971, 373), Vector2(5035, 337), Vector2(5148, 313), Vector2(5234, 270), Vector2(5301, 234), Vector2(5320, 175)]}]
+var grand := {}                  # celui qu'on vise : son chemin se montre
+var ping := Vector2.INF
 var wild: Array = []             # grands itinéraires hors-piste (lignes du chrono)
 var neuf := false               # une des premières parties : la légende en haut
 var places: Array = []           # lieux nommés (scripts/monde.gd)
@@ -99,6 +108,30 @@ func _frame() -> void:
 
 ## piste sous la souris
 func _aim() -> void: _on = plan.pick(screen_to_world(_hover), maxf(14.0 * mpp, 26.0)) if plan != null and _hover.y > BAR and not _drag else {}
+
+## le saut visé : son point noir, puis, une fois montré, tout son chemin, pour pouvoir aller jusqu'au départ
+func _saut(p: Vector2) -> Dictionary:
+	for g in GRANDS: if world_to_screen(g.at).distance_to(p) < 13.0: return g
+	if not grand.is_empty():
+		var l: Array = grand.de + [grand.at]
+		for i in l.size() - 1: if Geometry2D.get_closest_point_to_segment(p, world_to_screen(l[i]), world_to_screen(l[i + 1])).distance_to(p) < 16.0: return grand
+	return {}
+
+## pose le ping à ce point de l'écran (accroché au saut, au sommet ou au départ de piste qui s'y trouve) ; le même endroit l'enlève
+func pinguer(p: Vector2) -> void:
+	if ping != Vector2.INF and (world_to_screen(ping).distance_to(p) < 14.0 or Rect2(world_to_screen(ping) - Vector2(15, 46), Vector2(30, 52)).has_point(p)): ping = Vector2.INF
+	else:
+		var w := screen_to_world(p); var i := _dot(p); var rc := _race(p)
+		for g in GRANDS: if world_to_screen(g.at).distance_to(p) < 13.0: w = g.at; i = -1; rc = {}
+		if not rc.is_empty(): w = rc.at
+		elif i >= 0: w = lifts[i].top
+		ping = w.clamp(mid - Vector2(half, half) + Vector2(20, 20), mid + Vector2(half, half) - Vector2(20, 20))
+	pingue.emit(); _top.queue_redraw()
+func pinguer_ici() -> void:      # au clavier ou à la manette : le sommet choisi, sinon sous la souris
+	if sel >= 0 and (_hover.x < 0.0 or _dot(_hover) != sel): pinguer(world_to_screen(lifts[sel].top))
+	elif _hover.y > BAR: pinguer(_hover)
+
+func _noir(ci: CanvasItem, p: Vector2, q: float) -> void: ci.draw_circle(p, q + 1.6, Color(1, 1, 1, 0.9), true, -1.0, true); ci.draw_circle(p, q, Color(0.03, 0.04, 0.06), true, -1.0, true)
 func _xf() -> Transform2D: return Transform2D(0.0, Vector2.ONE / mpp, 0.0, size / 2.0 - center / mpp)
 
 func world_to_screen(w: Vector2) -> Vector2: return size / 2.0 + (w - center) / mpp
@@ -155,6 +188,7 @@ func _mini_traces() -> void:
 	ci.draw_rect(Rect2(-bord, size + bord * 2.0), Color(0.70, 0.76, 0.85)); _carte(ci, Color(0.86, 0.89, 0.96))      # au-delà du terrain : fond uni
 	if plan != null: plan.draw_lines(ci, xf, view, mpp, true)
 	_glades(size.x / 2.0 + m, ci); _wilds(size.x / 2.0 + m, ci)
+	for g in GRANDS: if view.has_point(g.at): _noir(ci, world_to_screen(g.at), 4.0)
 	if plan != null: plan.draw_labels(ci, xf, view, mpp, ["piste", "freeride"])
 	center = now
 
@@ -192,6 +226,7 @@ func _sheet(i: int) -> void:
 		var b := float(chrono.best.get(rc.line.name, {}).get("time", 0.0)); var md := chrono.medal(rc.line.name, b) if b > 0.0 else ""
 		for e in [[13.0, Color(0.05, 0.09, 0.15)], [11.0, Chrono.MCOL.get(md, Color.WHITE)], [6.5, rc.col]]:
 			var k: float = e[0] * ik; ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -k), p + Vector2(k, 0), p + Vector2(0, k), p + Vector2(-k, 0)]), e[1])
+	for g in GRANDS: if r.has_point(world_to_screen(g.at)): _noir(ci, world_to_screen(g.at), maxf(4.2, 6.5 * ik))
 	plan.draw_labels(ci, xf, view, mpp)
 
 func _place(i: int) -> void: var k: float = _ref[i][1] / mpp; _sheets[i].scale = Vector2(k, k); _sheets[i].position = size / 2.0 * (1.0 - k) + (_ref[i][0] - center) / mpp
@@ -218,13 +253,19 @@ func _arrow(ci: CanvasItem) -> void:
 		if mini and o.distance_to(size / 2.0) > size.x / 2.0 - 9.0: o = size / 2.0 + (o - size / 2.0).limit_length(size.x / 2.0 - 9.0); ci.draw_circle(o, 6.0, Color.WHITE, true, -1.0, true); ci.draw_circle(o, 4.2, Color(0.05, 0.50, 0.42), true, -1.0, true); continue
 		ci.draw_circle(o, m * 1.6, Color(1, 1, 1, 0.85), true, -1.0, true); ci.draw_colored_polygon(PackedVector2Array([o + u * m * 1.3, o - u * m * 0.8 + v * m * 0.8, o - u * m * 0.4, o - u * m * 0.8 - v * m * 0.8]), Color(0.05, 0.50, 0.42))
 		if not mini: var w := font.get_string_size(a[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x; ci.draw_string_outline(font, o + Vector2(-w / 2.0, -m * 2.0), a[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.WHITE); ci.draw_string(font, o + Vector2(-w / 2.0, -m * 2.0), a[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.03, 0.36, 0.30))
+	if ping != Vector2.INF:
+		var o := world_to_screen(ping); var loin := mini and o.distance_to(size / 2.0) > size.x / 2.0 - 22.0
+		if loin: o = size / 2.0 + (o - size / 2.0).limit_length(size.x / 2.0 - 9.0); ci.draw_circle(o, 7.0, Color.WHITE, true, -1.0, true); ci.draw_circle(o, 5.2, Repere.COL, true, -1.0, true)
+		else: Repere.epingle(ci, o, 7.0 if mini else 12.0)
 	var pp := world_to_screen(Vector2(player.x, player.z)); var f := Vector2(sin(player_yaw), cos(player_yaw)); var sd := Vector2(-f.y, f.x); var k := 9.0 if mini else 12.0
 	if not mini: ci.draw_circle(pp, k * 1.9, Color(1, 1, 1, 0.85))
 	ci.draw_colored_polygon(PackedVector2Array([pp + f * k * 1.4, pp - f * k * 0.8 + sd * k * 0.8, pp - f * k * 0.4, pp - f * k * 0.8 - sd * k * 0.8]), Color(0.95, 0.15, 0.1))
 
 func _draw_top() -> void:
 	var w := Plan.line_width(mpp); var dh := _dot(_hover) if _hover.y > BAR else -1; var rh := _race(_hover) if _hover.y > BAR and not _drag else {}
-	var on := _on
+	grand = _saut(_hover) if _hover.y > BAR and not _drag else {}
+	var on := _on if grand.is_empty() else {}
+	if not grand.is_empty(): rh = {}; dh = -1; _chemin()
 	if not rh.is_empty(): on = {"n": rh.line.name, "diff": rh.line.diff}
 	elif dh >= 0: on = {}
 	if not on.is_empty():                                                      # toute la piste visée, d'un bout à l'autre
@@ -236,9 +277,10 @@ func _draw_top() -> void:
 		var p := world_to_screen(lifts[sel].top); _top.draw_circle(p, 15.0, Color(1.0, 0.48, 0.12)); _top.draw_arc(p, 15.0, 0, TAU, 28, Color(0.05, 0.09, 0.15), 3.0, true)
 		if _hover.x < 0.0 or dh != sel: _tag(p, _lift_tag(sel))
 	_arrow(_top)
+	if not grand.is_empty(): _tag(_hover, "Octuple cork   ·   %s\nClic : départ conseillé   ·   %d %% de Flow à prendre en route" % [grand.n, grand.flow])
 	_top.draw_rect(Rect2(0, 0, size.x, 74), Color(0.045, 0.085, 0.14))
-	_top.draw_string(font, Vector2(36, 49), Langue.dit("Clique où tu veux : tu pars de là" if not neuf else "Clique où tu veux : tu pars de là    (ronds blancs : sommets, verts : forêt, jaunes : lieux, losanges : pistes chronométrées)    molette : zoom    M : fermer"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
-	if _hover.y <= BAR or _drag: return
+	_top.draw_string(font, Vector2(36, 49), Langue.dit("Clic : tu pars de là        Clic droit : ping" if not neuf else "Clic : tu pars de là        Clic droit : ping    (ronds blancs : sommets, verts : forêt, jaunes : lieux, losanges : pistes chronométrées)    molette : zoom    M : fermer"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
+	if _hover.y <= BAR or _drag or not grand.is_empty(): return
 	if not rh.is_empty(): _tag(_hover, chrono.card(rh.line)); return
 	if dh >= 0:
 		if lifts[dh].has("line"): for l in chrono.lines: if l.name == lifts[dh].name: _tag(_hover, chrono.card(l)); return
@@ -246,6 +288,20 @@ func _draw_top() -> void:
 	for e in [[6.0, Color(0.05, 0.09, 0.15)], [3.0, Color(1.0, 0.48, 0.12)]]: _top.draw_arc(_hover, 13.0, 0, TAU, 28, e[1], e[0], true)
 	_top.draw_circle(_hover, 3.0, Color(1.0, 0.48, 0.12))
 	_tag(_hover, (plan.about(on) + "\n" if not on.is_empty() else "") + str(info.call(screen_to_world(_hover), "" if on.is_empty() else "Ici") if info.is_valid() else ""))
+
+## du départ conseillé au point noir, puis le vol
+func _chemin() -> void:
+	var l := PackedVector2Array(); for q in grand.de + [grand.at]: l.append(world_to_screen(q))
+	var c := Color(0.03, 0.04, 0.06); var a: Vector2 = l[-1]; var b := world_to_screen(grand.vol); var d := (b - a).normalized(); var n := Vector2(-d.y, d.x)
+	for e in [[5.5, Color(1, 1, 1, 0.9)], [2.4, c]]:
+		_top.draw_polyline(l, e[1], e[0], true); _top.draw_dashed_line(a, b, e[1], e[0], 9.0, true, true); _top.draw_polyline(PackedVector2Array([b - d * 9.0 + n * 7.0, b, b - d * 9.0 - n * 7.0]), e[1], e[0], true)
+	_top.draw_circle(l[0], 8.5, c, true, -1.0, true); _top.draw_circle(l[0], 5.8, Color.WHITE, true, -1.0, true); _noir(_top, a, 7.0)
+
+## clic sur un grand saut : on part du départ conseillé, le ping sur l'endroit d'où s'envoler
+func _part_du_haut(g: Dictionary) -> void:
+	ping = g.at; pingue.emit()
+	for i in lifts.size(): if not lifts[i].has("line") and lifts[i].top.distance_to(g.de[0]) < 45.0: teleport.emit(i); return
+	teleport_at.emit(g.de[0])
 
 ## « Télésiège Bois de l'Ours » : une remontée ne doit pas passer pour la piste du même nom
 func _lift_tag(i: int) -> String:
@@ -279,12 +335,16 @@ func _gui_input(e: InputEvent) -> void:
 		var mb := e as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			if mb.pressed: _hover = mb.position; _zoom(mb.button_index == MOUSE_BUTTON_WHEEL_UP, mb.position)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			if mb.pressed and not _drag and mb.position.y > BAR: _hover = mb.position; pinguer(mb.position)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_drag = true; _moved = false; _drag_from = mb.position; _drag_center = center
 			else:
 				var held := _drag and visible; _drag = false      # plan fermé bouton enfoncé : Godot envoie un faux relâcher, qui ne choisit rien
 				if held and not _moved and mb.position.y > BAR:      # le bandeau du haut cache la carte : rien à choisir dessous
+					var g := _saut(mb.position)
+					if not g.is_empty(): _part_du_haut(g); return
 					var i := _dot(mb.position)
 					var rc := _race(mb.position)
 					if not rc.is_empty(): race.emit(rc.line)
