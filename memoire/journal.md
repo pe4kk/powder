@@ -3,6 +3,15 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.8.0 · Slalom et chronos : ce qui clochait, trouvé et corrigé
+
+- **Médailles inégales** : sur 47 pistes sur 107, la meilleure de six descentes d'un robot au clavier n'avait pas le bronze, et sur d'autres il avait l'or. 69 pistes corrigées (bronze et argent surtout ; l'or reste dur). Forêts et itinéraires inchangés.
+- **Départ lancé** : franchir la ligne à 95 km/h faisait gagner jusqu'à 7 s (Piste à Steph 22,9 → 16,2 s), et R ne permettait plus de battre ce temps. Compté maintenant (« Départ lancé : + 1,9 s »), mesuré sur les 152 parcours ; les vieux records pris lancés reçoivent la même correction (l'ancien temps reste dans « brut »).
+- **Affichage** : sur dix parcours, un autre chrono prenait la place du nôtre (jusqu'à 25 s). Sans record, l'écart avec la prochaine médaille s'affiche aux intermédiaires. Un lacet coupé coûte du temps au lieu d'arrêter la course ; un très gros l'arrête toujours.
+- **Hors-piste** (sa demande) : ligne rouge à la limite (90 m, 26 m en forêt), visible seulement quand on s'en approche ; le chemin reste allumé pendant la course ; chrono rouge au-delà, à la place de « Reviens sur la piste ».
+- **Slalom** : 37 portes au lieu de 32, à 30 m sur le plat et 42 m dans le raide (plus de coups de frein forcés), refait après les virages vifs de la 0.7.5. Flèche du haut tenue jusqu'en bas : plus jamais de médaille (6 essais). Porte manquée : 3 s ; au-delà de deux, pas de médaille. Robots au clavier : appliqué 109 à 117 s, très engagé 91 à 98 s. Médailles 95 / 106 / 118 s. Les anciens records du slalom ne comptent plus. Morey : bronze 37,5 s (trop dur).
+- Vérifié : `slalom`, `vedette` (nouveaux), `coupe`, `retour`, `voie`, `chrono_ami`, `etats`, `hasard 1`, `melange`, `menu`, `anglais`, `sauvegardes` ; images de la limite. Pas joué à la main ; coût de la ligne pas mesuré sur une vraie carte.
+- À savoir : si bosses, pistes ou relief changent, refaire médailles et départs lancés. `raccourci` signale 82 pistes longées dans la poudreuse (79 avant) : permis exprès hors des bosses depuis la 0.2.11.
 ## 2027-01-01 · 0.7.6 · Snowpark : de la place entre les modules
 
 - Demandé : « le snowpark est pas bien, les bosses s'empilent ». Cause mesurée : les modules ajoutés le 23 décembre étaient posés dans la réception des précédents (ligne noire : 10 m entre le step-up et la spine, 3 m entre la spine et le rail).
