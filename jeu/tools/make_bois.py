@@ -1,0 +1,43 @@
+"""Forêt aussi serrée qu'aux Arcs : ajoute aux sapins de forest.f32 ceux que le relevé laser de l'IGN montre et qui manquent (LiDAR HD, hauteur des arbres au mètre, licence ouverte).
+Usage : python make_bois.py data/ CACHE  -> data/bois.f32 (x, z, hauteur) ; forest.f32 n'est jamais modifié, l'outil est donc relançable (après make_glades, make_itineraires, place_rocks, ou si pistes et remontées changent)
+Rien sur une piste ni à son bord, dans un couloir, un itinéraire, sous une remontée, dans un saut, contre un bâtiment ou un rocher : ce qu'on skiait ouvert le reste."""
+import numpy as np, json, os, sys, subprocess
+from PIL import Image
+from scipy.ndimage import median_filter, gaussian_filter, maximum_filter, distance_transform_edt
+from scipy.spatial import cKDTree
+d, cache = sys.argv[1], sys.argv[2]; P = lambda n: os.path.join(d, n); os.makedirs(cache, exist_ok=True); rng = np.random.default_rng(31)
+X0, N = -2048, 8192; PAS = 4.6; URL = "https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&STYLES=&CRS=EPSG:2154&BBOX=%d,%d,%d,%d&WIDTH=2048&HEIGHT=2048&FORMAT=image/geotiff"
+H = np.zeros((N, N), "f4")
+for i in range(4):
+    for j in range(4):
+        x, z = X0 + i * 2048, X0 + j * 2048; f = os.path.join(cache, "m_%d_%d.tif" % (x, z)); e, n = 996300 + x, 6506100 - z
+        if not os.path.exists(f): subprocess.run(["curl", "-sSf", "-m", "180", "-o", f, URL % (e, n - 2048, e + 2048, n)], check=True)
+        H[j * 2048:j * 2048 + 2048, i * 2048:i * 2048 + 2048] = np.array(Image.open(f))
+H[(H < 0) | (H > 48)] = 0; H = median_filter(H, 3)
+m = np.asarray(Image.open(P("core_mask_low.png")).convert("RGBA")); k = N // m.shape[0]; loin = lambda c, s: np.kron(distance_transform_edt(c < s) * k, np.ones((k, k), "f4"))
+libre = (loin(m[..., 0], 24) > 5.5) & (loin(m[..., 3], 20) > 12)
+F = json.load(open(P("features.json"))); L = []
+def ligne(pts, w):
+    for a, b in zip(pts, pts[1:]):
+        a, b = np.array(a[:2], float), np.array(b[:2], float); n = max(2, int(np.hypot(*(b - a)) / 2)); q = np.linspace(a, b, n); L.append(np.column_stack([q, np.full(n, w)]))
+for n in ("couloirs.json", "itineraires.json"):
+    for q in json.load(open(P(n))): ligne(q["pts"], 7.5)
+for q in F["lifts"] + F["funiculars"]: ligne(q["pts"], 9.)
+for n in ("sauts.json", "kickers.json"):
+    for q in json.load(open(P(n))): ligne([[q["x"] - np.sin(q["yaw"]) * 25, q["z"] - np.cos(q["yaw"]) * 25], [q["x"] + np.sin(q["yaw"]) * 45, q["z"] + np.cos(q["yaw"]) * 45]], 11.)
+L = np.concatenate(L); voies = [(cKDTree(L[L[:, 2] == w, :2]), w) for w in np.unique(L[:, 2])]
+T = np.concatenate([np.fromfile(P(n), "<f4").reshape(-1, 3) for n in ("forest.f32", "groves.f32")]); R = np.fromfile(P("rocks.f32"), "<f4").reshape(-1, 6); R = R[R[:, 2] > .5]; kr = cKDTree(R[:, :2])
+S = gaussian_filter(H, .8); j, i = np.nonzero((S == maximum_filter(S, 5)) & (H > 4.5)); pk = np.column_stack([i + .5 + X0, j + .5 + X0, H[j, i]])      # les vraies cimes
+g = np.mgrid[0:int(N / PAS), 0:int(N / PAS)].reshape(2, -1).T[:, ::-1] * PAS + rng.uniform(0, PAS, (int(N / PAS) ** 2, 2)); gi = np.minimum(g.astype(int), N - 1); hh = H[gi[:, 1], gi[:, 0]]; c = hh > 7; u = rng.random(c.sum())
+plein = np.column_stack([g[c] + X0, hh[c] * np.where(u > .22, rng.uniform(.78, 1.0, c.sum()), rng.uniform(.22, .55, c.sum()))])      # sous une même couronne, le laser confond plusieurs troncs : on complète, avec quelques jeunes
+ok = lambda q: libre[np.clip((q[:, 1] - X0).astype(int), 0, N - 1), np.clip((q[:, 0] - X0).astype(int), 0, N - 1)] & np.all([kd.query(q[:, :2])[0] > w for kd, w in voies], 0) & (kr.query(q[:, :2])[0] > R[kr.query(q[:, :2])[1], 2] + 1.2)
+def garde(q, pris, e):
+    """retire ce qui est à moins de e mètres d'un arbre déjà là, puis entre eux, les plus hauts d'abord"""
+    q = q[ok(q)]; q = q[cKDTree(pris[:, :2]).query(q[:, :2])[0] > e]; q = q[np.argsort(-q[:, 2])]; v = cKDTree(q[:, :2]).query_pairs(e, output_type="ndarray"); sup = np.zeros(len(q), bool); vois = {}
+    for a, b in v: vois.setdefault(a, []).append(b)
+    for a in range(len(q)):
+        if not sup[a]: sup[vois.get(a, [])] = True
+    return q[~sup]
+a = garde(pk, T, 3.6); b = garde(plein, np.concatenate([T, a]), 4.0); B = np.concatenate([a, b]); B[:, 2] *= .87      # même échelle que forest.f32, dont les cimes sont rabotées (grandit() dans forest.gd)
+B.astype("<f4").tofile(P("bois.f32")); tout = np.concatenate([T, B]); dense = maximum_filter(H, 1) > 7; print(len(T), "déjà là +", len(a), "cimes +", len(b), "complément =", len(tout))
+q = tout[:, :2] - X0; n = 64; c = np.histogram2d(q[:, 1], q[:, 0], bins=N // n, range=[[0, N], [0, N]])[0] / n / n * 1e4; cov = (H > 7).reshape(N // n, n, N // n, n).mean((1, 3)); print("pleine forêt : %.0f arbres/ha (médiane %.0f)" % (c[cov > .7].mean(), np.median(c[cov > .7])))

@@ -515,6 +515,7 @@ func _beau(on: bool) -> void:
 	if args.has("ultra"): _ultra(String(args.ultra))
 	elif complet and int(menu.opts.quality) == 3 and not args.has("qualite"): _ultra(ULTRA)
 	else: _ultra("" if not complet or _q.neige < 3 else "arbres" if Mood.M[_mood()].has("nuit") else HAUTE, 0.35 if Mood.M[_mood()].has("frais") else 0.7)
+	forest.sous_bois((64.0 if int(menu.opts.quality) == 3 else 44.0) if complet and _q.sapins == 3 and not args.has("sans_bois") else 0.0, rocks.mats[Rocks.M_PRES])
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)

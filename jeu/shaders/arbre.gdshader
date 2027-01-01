@@ -8,6 +8,7 @@ render_mode cull_disabled, alpha_to_coverage;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
 #include "res://shaders/arbre.gdshaderinc"
+#include "res://shaders/bois.gdshaderinc"
 uniform vec3 g_mood;
 global uniform vec3 g_eye;
 uniform sampler2D sun_core : filter_linear, repeat_disable;
@@ -54,6 +55,7 @@ void vertex() {
 	v_sol = VERTEX.y * 16.0 - 0.4;
 #endif
 #ifndef JEUNE
+	if (COLOR.a > 0.25 && COLOR.a < 0.36 || COLOR.a > 0.40) VERTEX = bois_monte(VERTEX, bois_nu(INSTANCE_CUSTOM.a));
 	VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.02, 0.10, VERTEX.y));
 #endif
 #ifdef FONDU
@@ -72,7 +74,7 @@ void vertex() {
 #endif
 	if (!IN_SHADOW_PASS) {
 		v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL); v_air = air_objet(o, CAMERA_POSITION_WORLD);
-		v_arbre = vec4(smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)), abs(INSTANCE_CUSTOM.r), t, 0.0);
+		v_arbre = vec4(smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)), abs(INSTANCE_CUSTOM.r), t, bois_nu(INSTANCE_CUSTOM.a));
 	}
 }
 #define AIG(u) vec2(-(u).y * 14.0, (u).x * 28.0)      // la tuile fait 0,5 m, une branche 3,5 m environ
@@ -143,7 +145,7 @@ void fragment() {
 		n = normalize(n - cote * q.x * 4.0 + vec3(0.0, q.y * 2.0, 0.0));
 #endif
 		c = c0 * 0.95 * mix(vec3(1.0), vec3(0.92, 1.12, 0.84), 0.6 * smoothstep(0.55, 0.72, bruit));      // lichens
-		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle - (1.0 - plaques) * (1.45 - 1.0 * air_noise(vec2(UV.x * 5.0, v_sol * 0.9))) + 0.22 * air_frais()), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
+		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle - (1.0 - plaques) * (1.45 - 1.0 * air_noise(vec2(UV.x * 5.0, v_sol * 0.9))) + 0.22 * air_frais() - 1.3 * v_arbre.w * (1.0 - 0.35 * air_frais())), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
 #ifdef PRES
 		if (plaques < 0.5 && s > 0.0) { vec3 b = air_noise_d(vec2(UV.x * 16.0, v_sol * 5.0)), b2 = air_noise_d(vec2(UV.x * 60.0, v_sol * 22.0)); creux = mix(1.0, 0.66 + 0.30 * b.x + 0.16 * b2.x, s); n = normalize(n - (cote * b.y + vec3(0.0, b.z, 0.0)) * 0.35 * s - (cote * b2.y + vec3(0.0, b2.z, 0.0)) * 0.12 * s); }      // neige collée au tronc : bosselée, jamais une plaque lisse
 #endif

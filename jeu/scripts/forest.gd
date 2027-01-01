@@ -4,7 +4,7 @@ class_name Forest
 extends Node3D
 
 ## Forêt au loin : 0 comme relevée, 1 un peu plus dense, 2 nettement plus dense. Ne change rien à moins de 300 m : ni les arbres qu'on touche, ni leur collision.
-const DENSE := 1
+const DENSE := 0
 const EXTRA := [0, 1, 2]            # sapins d'appoint essayés autour de chaque vrai sapin (voir _fill)
 const LARGE := [0.0, 0.16, 0.34]    # élargissement des silhouettes au plus loin
 const SHADE := [0.0, 0.38, 0.66]    # ombre du sous-bois au loin (sous_bois, dans terrain.gdshader)
@@ -53,9 +53,11 @@ const NEEDLES := """if (UV.x > -1.0) { float ph = (UV.x - UV.y * 1.1) / 0.021, f
 const PLIE := ["//INCLURE", "#include \"res://shaders/branches.gdshaderinc\"", "//BRANCHES", "VERTEX = branches(MODEL_MATRIX, VERTEX);"]
 const CAST := """shader_type spatial;
 #include "res://shaders/branches.gdshaderinc"
+#include "res://shaders/bois.gdshaderinc"
 global uniform vec3 g_eye;
 uniform float r_out = 60.0;
 void vertex() {
+	VERTEX = bois_facette(VERTEX, bois_nu(INSTANCE_CUSTOM.a), length(VERTEX.xz) < 0.05 && VERTEX.y < 0.35);
 	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y));
 	VERTEX = branches(MODEL_MATRIX, VERTEX); if (distance(MODEL_MATRIX[3].xz, g_eye.xz) >= r_out) VERTEX = vec3(0.0);
 }"""
@@ -65,6 +67,7 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	raw.append_array(FileAccess.get_file_as_bytes("res://data/groves.f32").to_float32_array())      # bosquets d'altitude (tools/place_rocks.py)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--serre="): _mask = mask; raw = _serre_bois(raw, Array(a.get_slice("=", 1).split(",")).map(func(v): return float(v)))
+	if not OS.get_cmdline_user_args().has("--sans_bois"): raw.append_array(FileAccess.get_file_as_bytes("res://data/bois.f32").to_float32_array())      # forêt serrée comme en vrai (tools/make_bois.py)
 	count = raw.size() / 3
 	xs.resize(count); zs.resize(count); hs.resize(count); bs.resize(count); rs.resize(count)
 	for i in count:
@@ -79,7 +82,7 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	for i in count:
 		var fx := clampf((xs[i] - hf.cx + hf.half) / 32.0 - 0.5, 0.0, 254.0); var fz := clampf((zs[i] - hf.cz + hf.half) / 32.0 - 0.5, 0.0, 254.0); var c := int(fx); var j := int(fz); fx -= c; fz -= j; var o := j * 256 + c
 		wood[o] += (1.0 - fx) * (1.0 - fz); wood[o + 1] += fx * (1.0 - fz); wood[o + 256] += (1.0 - fx) * fz; wood[o + 257] += fx * fz
-	woods = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_RF, wood.to_byte_array()))
+	_serres = wood; woods = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_RF, wood.to_byte_array()))
 
 ## Essai (--serre=x,z,rayon[,pas]) : la forêt aussi serrée qu'aux Arcs, autour d'un seul endroit. Le relevé ne garde que les cimes les plus hautes : un arbre pour 120 m2, contre un pour 25 environ sur les photos.
 ## De vrais arbres, qu'on touche ; rien sur les pistes, les couloirs, les itinéraires, les remontées, les sauts ni près des bâtiments. Tirage fixe : la même forêt chez tous les joueurs.
@@ -415,11 +418,12 @@ const FEUILLE := [[0.27, 0.29, 0.25, 0.23, 0.20, 0.17, 0.145, 0.115, 0.08, 0.035
 const DENSE_F := [0.9, 1.0, 1.0, 0.6]             # le mélèze n'a pas d'aiguilles en hiver
 ## [rayon du tronc à cette altitude (0 : au-dessus de la cime), part du feuillage traversée de 0 à 1] pour un corps debout en p
 func touche(i: int, p: Vector3, debout := true) -> Vector2:
-	var k := _rank[i] * 16; var h := _buf[k + 5]; var y := (p.y - _buf[k + 7]) / h
+	var k := _rank[i] * 16; var h := _buf[k + 5]; var y := (p.y - _buf[k + 7]) / h; var nu := floorf(absf(_buf[k + 15]) * 0.5) / 30.0
 	if y > 1.0: return Vector2.ZERO
 	var w := sqrt(_buf[k] * _buf[k] + _buf[k + 8] * _buf[k + 8]); var l := Vector2(p.x - _buf[k + 3], p.z - _buf[k + 11]).length(); var sp := essence if essence >= 0 else (1 if _buf[k + 12] < 0.0 else 0) + (2 if _buf[k + 15] < 0.0 else 0); var f := 0.0
 	for q in [0.5, 1.3] if debout else [0.0]:
-		var u := clampf(y + q / h, 0.0, 1.0) * 10.0; var a := mini(int(u), 9); var r: float = lerpf(FEUILLE[sp][a], FEUILLE[sp][a + 1], u - a) * w
+		var ym: float = (y + q / h - nu) / (1.0 - nu); if ym < 0.0: continue
+		var u := clampf(ym, 0.0, 1.0) * 10.0; var a := mini(int(u), 9); var r: float = lerpf(FEUILLE[sp][a], FEUILLE[sp][a + 1], u - a) * w * (1.0 - 0.55 * nu)
 		if l < r: var e := 1.0 - l / r; f += e * (0.4 + 0.6 * e)
 	return Vector2(lerpf(TRONC[0], TRONC[1], clampf(y, 0.0, 1.0)) * w, f * DENSE_F[sp] * (0.5 if debout else 1.0))
 
@@ -484,6 +488,7 @@ func _tile_of(x: float, z: float) -> Vector2i:
 ## les branches entre la caméra et le skieur s'effacent ; réservé aux carrés de forêt où ils se trouvent (le reste garde le shader simple)
 var perce := true                   # Réglages → « Voir à travers les arbres » ; Non : seules les branches collées à l'œil (à peine plus d'un mètre) s'effacent, on traverse le feuillage pour de bon
 func see_through(eye: Vector3, focus: Vector3) -> void:
+	if sous != null: sous.suit(eye)
 	if _fade == null: return
 	RenderingServer.global_shader_parameter_set("g_eye", eye); var vu := focus + (eye - focus).limit_length(0.7) * clampf(_allure * 0.25 - 0.4, 0.0, 1.0)      # en marche, les branches qu'il touche restent visibles ; à l'arrêt, elles s'effacent pour qu'on le voie
 	if not perce: focus = eye + (focus - eye).normalized() * 0.8; vu = focus
@@ -598,6 +603,7 @@ func silhouettes() -> Array:
 ## Moyenne et Légère : au-delà du modèle de près, l'ombre d'un sapin vient de sa silhouette de loin (119 triangles au lieu de 520 à 1 770), les quatre essences d'un morceau de carré en un seul appel de dessin.
 ## Même place, même largeur qu'à la relève du niveau « loin » (W_NEAR), donc la même ombre au sol ; seulement jusqu'à la portée des ombres (OMBRE_LOIN lit la table de sapin_loin.gdshader).
 const OMBRE_LOIN := """shader_type spatial;
+#include "res://shaders/bois.gdshaderinc"
 global uniform vec3 g_eye;
 uniform sampler2D table : filter_nearest, repeat_disable;
 uniform vec4 w_near = vec4(1.0);
@@ -607,7 +613,7 @@ uniform float r_pres = 60.0;
 void vertex() {
 	int sp = (INSTANCE_CUSTOM.r < 0.0 ? 1 : 0) + (INSTANCE_CUSTOM.a < 0.0 ? 2 : 0); vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz);
 	float wide = mix(w_near[sp], 1.0, smoothstep(r_tile, r_tile + 260.0, d)) * (1.0 + large * smoothstep(250.0, 1900.0, d));
-	VERTEX = d < r_pres ? vec3(0.0) : texelFetch(table, ivec2(VERTEX_ID, sp * 2), 0).xyz * vec3(wide, 1.0, wide);
+	VERTEX = d < r_pres ? vec3(0.0) : bois_facette(texelFetch(table, ivec2(VERTEX_ID, sp * 2), 0).xyz * vec3(wide, 1.0, wide), bois_nu(INSTANCE_CUSTOM.a), VERTEX_ID < 9);
 	if (VERTEX.y < 0.075) { vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y)); }
 }"""
 var portee_ombres := 0.0            # réglage « Ombres » : distance de la dernière ombre (main.gd)
@@ -700,7 +706,7 @@ func _layout() -> void:
 			# teinte ; pente du terrain au pied ; nuance de vert. Les signes de la première et de la dernière disent l'espèce aux modèles de loin
 			_buf[o + 12] = (0.82 + float((id * 104729) % 100) / 100.0 * 0.32) * (-1.0 if sp & 1 else 1.0)
 			_buf[o + 13] = clampf((hf.height(x + 1.5, z) - hf.height(x - 1.5, z)) / 3.0, -1.0, 1.0); _buf[o + 14] = clampf((hf.height(x, z + 1.5) - hf.height(x, z - 1.5)) / 3.0, -1.0, 1.0)
-			_buf[o + 15] = (0.95 + float((id * 13) % 10) / 90.0) * (-1.0 if sp & 2 else 1.0)
+			_buf[o + 15] = (0.95 + float((id * 13) % 10) / 90.0 + 2.0 * _nu_rang(id)) * (-1.0 if sp & 2 else 1.0)
 		lu = order.to_byte_array(); lu.append_array(_buf.to_byte_array()); HeightField.garde_brut(CACHE, key, lu)
 	_rank.resize(count); _px.resize(count); _pz.resize(count); var last := -1; var t := {}
 	for r in count:
@@ -718,8 +724,20 @@ func _layout() -> void:
 static func _penche(id: int, h: float) -> Basis:
 	var u := float((id * 48271) % 997) / 997.0; var v := float((id * 31337) % 991) / 991.0; var a := atan2(0.50, 0.86) + (v - 0.5) * 4.6
 	return Basis(Vector3(sin(a), 0, -cos(a)), deg_to_rad(0.3 + 1.5 * u * u if u < 0.92 else lerpf(5.6, 2.5, smoothstep(9.0, 20.0, h))))
+## bois serré : rang de 0 à 15 du bas de tronc nu (shaders/bois.gdshaderinc) ; rien en lisière, sur un arbre seul ou un jeune
+var _serres := PackedFloat32Array()
+func _nu_rang(id: int) -> int:
+	var fx := clampf((xs[id] - _hf.cx + _hf.half) / 32.0 - 0.5, 0.0, 254.0); var fz := clampf((zs[id] - _hf.cz + _hf.half) / 32.0 - 0.5, 0.0, 254.0); var c := int(fx); var j := int(fz); fx -= c; fz -= j; var o := j * 256 + c
+	var d := lerpf(lerpf(_serres[o], _serres[o + 1], fx), lerpf(_serres[o + 256], _serres[o + 257], fx), fz); var u := float((id * 7907) % 101) / 100.0
+	return roundi(15.0 * smoothstep(7.0, 15.0, d) * smoothstep(8.0, 16.0, hs[id]) * lerpf(0.35, 0.95, u))
+func serre(x: float, z: float) -> float:      # 0 : lisière ou clairière, 1 : bois serré
+	var c := clampi(int((x - _hf.cx + _hf.half) / 32.0), 0, 255); var j := clampi(int((z - _hf.cz + _hf.half) / 32.0), 0, 255); return smoothstep(5.0, 14.0, _serres[j * 256 + c])
+var sous: SousBois                  # arbustes, brindilles et troncs couchés (sous_bois.gd), Haute et Ultra
+func sous_bois(p: float, neige: ShaderMaterial) -> void:
+	if sous == null and p > 0.0: sous = SousBois.new(self); add_child(sous)
+	if sous != null: sous.regle(p, neige)
 const CACHE := "foret.bin"
-const LAYOUT := 5                   # à augmenter si ce calcul change
+const LAYOUT := 6                   # à augmenter si ce calcul change
 
 # --- sapins d'appoint : purement visuels, dessinés seulement par les niveaux de loin (sapin_loin.gdshader les fait pousser entre 305 et 715 m de l'œil)
 var _mask: Mask

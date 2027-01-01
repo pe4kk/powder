@@ -42,12 +42,13 @@ static func shader_loin(simple: bool) -> Shader:
 
 ## ombre des arbres au niveau « tuile » : des losanges pleins, sans image à lire ; tout près, l'arbre fait la sienne, aiguilles comprises
 const OMBRE := """shader_type spatial;
+#include "res://shaders/bois.gdshaderinc"
 #include "res://shaders/arbre.gdshaderinc"
 global uniform vec3 g_eye;
 uniform float r_pres = 26.0;
 uniform float r_loin = 120.0;
 void vertex() {
-	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz);
+	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz); if (COLOR.a > 0.25) VERTEX = bois_monte(VERTEX, bois_nu(INSTANCE_CUSTOM.a));
 	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.02, 0.10, VERTEX.y));
 	if (COLOR.b * 0.96 + 0.02 >= smoothstep(r_pres - 4.0, r_pres + 4.0, d) || arbre_relais(d, r_loin, fract(o.x * 0.37 + o.z * 0.61)) >= 0.5) VERTEX = vec3(0.0);
 }"""

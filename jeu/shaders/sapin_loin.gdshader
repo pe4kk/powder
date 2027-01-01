@@ -6,6 +6,7 @@
 shader_type spatial;
 #include "res://shaders/carte.gdshaderinc"
 #include "res://shaders/air.gdshaderinc"
+#include "res://shaders/bois.gdshaderinc"
 global uniform vec3 g_mood;
 global uniform float g_beau;          // 1 en qualité Haute
 uniform sampler2D sun_core : filter_linear, repeat_disable;
@@ -25,11 +26,11 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), r = abs(INSTANCE_CUSTOM.r), add = floor(r * 0.5);      // add : 0 pour un vrai sapin, sinon le rang du départ
 	float grow = add < 0.5 ? 1.0 : (IN_SHADOW_PASS ? 0.0 : smoothstep(0.0, 260.0, d - 280.0 - add * 25.0));
 	float wide = mix(w_near[sp], 1.0, smoothstep(r_tile, r_tile + 260.0, d)) * (1.0 + large * smoothstep(250.0, 1900.0, d));
-	VERTEX = q0.xyz * vec3(wide, 1.0, wide) * grow; NORMAL = q1.xyz;
+	VERTEX = bois_facette(q0.xyz * vec3(wide, 1.0, wide), bois_nu(INSTANCE_CUSTOM.a), VERTEX_ID < 9 && q0.y < 0.35 && length(q0.xz) < 0.05) * grow; NORMAL = q1.xyz;
 	int c = int(q0.w + 0.5); COLOR = vec4(float(c & 255), float((c >> 8) & 255), float((c >> 16) & 255), 255.0) / 255.0;
 	if (!IN_SHADOW_PASS && add < 0.5 && VERTEX_ID > 8 && fract(float(VERTEX_ID / 3) * 0.6180 + dot(o.xz, vec2(0.731, 0.417))) < blanc[sp] * (1.0 - smoothstep(r_tile + 70.0, r_tile + 260.0, d))) COLOR.rgb = vec3(0.76, 0.80, 0.865);
 	if (g_cloud_low.a < 0.0 && VERTEX_ID > 8 && fract(float(VERTEX_ID / 3) * 0.7549 + dot(o.xz, vec2(0.317, 0.531))) < 0.36 * air_frais() && COLOR.g > COLOR.r) COLOR.rgb = vec3(0.76, 0.80, 0.865);      // il vient de neiger
-	float v = r - add * 2.0; v_tint = vec3(v, v * abs(INSTANCE_CUSTOM.a), v * 0.98);
+	float v = r - add * 2.0; v_tint = vec3(v, v * bois_vert(INSTANCE_CUSTOM.a), v * 0.98);
 	if (VERTEX.y < 0.075) { vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y)); }      // seul le pied suit la pente
 	if (!IN_SHADOW_PASS) {
 	v_air = air_objet(o, CAMERA_POSITION_WORLD); v_sunlit = smoothstep(0.31, 0.85, dot(textureLod(sun_core, core_uv(o.xz), 0.0).rgb, g_mood)); } }
