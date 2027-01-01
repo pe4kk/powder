@@ -45,10 +45,10 @@ func build(tex: Dictionary, st: Node) -> void:
 	var m := SurfaceTool.new(); var s := SurfaceTool.new(); var so_ := SurfaceTool.new(); var lu := SurfaceTool.new(); for e: SurfaceTool in [m, s, so_, lu]: e.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var blanc := Color(0.95, 0.96, 0.97); var orange := Color(0.96, 0.36, 0.05); var bl := Color(0.84, 0.88, 0.94); var A := _arche(0.0); var X := _arche(0.30); var N := int(long / 1.1)
 	for i in N:      # dedans : blanc, en anneaux à peine marqués
-		var u0 := -SORT + (long + 2.0 * SORT) * i / N; var u1 := -SORT + (long + 2.0 * SORT) * (i + 1) / N; var o0 := _ombre(u0); var o1 := _ombre(u1); var g := 0.0 if i % 2 else 0.05
+		var u0 := -SORT + (long + 2.0 * SORT) * i / N; var u1 := -SORT + (long + 2.0 * SORT) * (i + 1) / N; var o0 := _ombre(u0); var o1 := _ombre(u1); var g := 1.0 if i % 2 else 0.955      # une teinte, pas un décalage : on voyait dehors par les fentes
 		for k in A.size() - 1:
-			var c: Vector2 = A[k]; var d: Vector2 = A[k + 1]; var v0 := 0.90 + 0.10 * clampf(c.y / h, 0.0, 1.0); var v1 := 0.90 + 0.10 * clampf(d.y / h, 0.0, 1.0)
-			_quad(m, [_p(u0, c.x, c.y - g), _p(u0, d.x, d.y - g), _p(u1, d.x, d.y - g), _p(u1, c.x, c.y - g)], [blanc * (o0 * v0), blanc * (o0 * v1), blanc * (o1 * v1), blanc * (o1 * v0)])
+			var c: Vector2 = A[k]; var d: Vector2 = A[k + 1]; var v0 := g * (0.90 + 0.10 * clampf(c.y / h, 0.0, 1.0)); var v1 := g * (0.90 + 0.10 * clampf(d.y / h, 0.0, 1.0))
+			_quad(m, [_p(u0, c.x, c.y), _p(u0, d.x, d.y), _p(u1, d.x, d.y), _p(u1, c.x, c.y)], [blanc * (o0 * v0), blanc * (o0 * v1), blanc * (o1 * v1), blanc * (o1 * v0)])
 		if i % 4 == 2: _quad(lu, [_p(u0 - 0.4, -0.08, h - 0.07), _p(u0 + 0.4, -0.08, h - 0.07), _p(u0 + 0.4, 0.08, h - 0.07), _p(u0 - 0.4, 0.08, h - 0.07)], [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
 	for i in 16:      # neige tassée au sol, qui dépasse un peu dehors
 		var u0 := -2.6 + (long + 5.2) * i / 16; var u1 := -2.6 + (long + 5.2) * (i + 1) / 16

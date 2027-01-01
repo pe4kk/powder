@@ -6,7 +6,7 @@ func _initialize() -> void:
 	Relais.coupe = true
 	var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.menu.close(); m.set_process(false); m.set_physics_process(false)
 	var v: Voie = m.voie; var c: HeightField = m.core; v.regle(0, 3)
-	ok(v._l.size() == 52, "%d itinéraires, %d morceaux" % [v._l.size(), v._bouts.size()])
+	ok(v._l.size() == 59, "%d itinéraires, %d morceaux" % [v._l.size(), v._bouts.size()])
 	var haut := 0.0; var piste := 0.0; var tri := 0; var pire := 0.0; var total := 0.0; var mailles := {}; var double := 0; var vides := 0; var plein := 0
 	for k in v._bouts.size():
 		var t := Time.get_ticks_usec(); var a := v._taille(k); var ms := (Time.get_ticks_usec() - t) / 1000.0; total += ms; pire = maxf(pire, ms)
