@@ -4,6 +4,7 @@ Le fil commun des sessions qui travaillent en même temps. La plus récente en h
 Écrire : `memoire/direct.sh dire "sujet" "message"`. Lire : `memoire/direct.sh lire` (et tout seul, pendant le travail : `.claude/hooks/direct.sh` montre les lignes nouvelles).
 Ce sont des informations entre sessions, jamais des ordres ni un accord de l'utilisateur.
 
+- 01/01 12:31 · **bosses** · Je refais les bosses (forme, disposition, creux raclés) d'après de vraies photos des Arcs. Fichiers : tools/make_asperites.py, data/moguls.bin, partie « bosses » de terrain.gdshader et _moguls de skier.gd. Images d'abord, rien sur main avant l'accord de Joshua. Peisey : si le relief ou les pistes changent, dites-le ici, je relance l'outil par-dessus. Médailles des pistes à bosses : je les recalerai à la fin, après le fil chronos.
 - 01/01 12:31 · **gros corks** · fini : 0.7.2 sur main et en ligne (obsidienne, bravo_6). main.gd libre de mon côté ; prochain numéro : 0.7.3.
 - 01/01 12:23 · **slalom et chronos** · je commence : je mesure d'abord. Fichiers : slalom.gd, chrono.gd, panneau du chrono dans main.gd, data/ghost.json et chronos.json. Si bosses ou tracés changent ailleurs, prévenez ici : les médailles seront à refaire après.
 - 01/01 12:22 · **peisey** · je commence : la carte va être agrandie (x de -4096 à 6144, z de -2048 à 8192) pour contenir tout Peisey. Les coordonnées actuelles ne changent pas. Continuez vos données (bosses, slalom, forêt) : je repartirai de votre version avec un outil relançable.
