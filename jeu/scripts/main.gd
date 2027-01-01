@@ -511,7 +511,10 @@ func _beau(on: bool) -> void:
 	env.glow_hdr_threshold = 1.25
 	Mood.vraie(_mood(), env, sky_mat, sun)
 	poussiere.visible = _q.neige > 2; vent.regle(_q.neige)
-	_ultra(String(args.ultra) if args.has("ultra") else ULTRA if int(menu.opts.quality) == 3 and not args.has("qualite") and RenderingServer.get_current_rendering_method() == "forward_plus" else "")
+	var complet := RenderingServer.get_current_rendering_method() == "forward_plus"
+	if args.has("ultra"): _ultra(String(args.ultra))
+	elif complet and int(menu.opts.quality) == 3 and not args.has("qualite"): _ultra(ULTRA)
+	else: _ultra(HAUTE if complet and _q.neige > 2 and not Mood.M[_mood()].has("nuit") else "", 0.35 if Mood.M[_mood()].has("frais") else 0.7)
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
@@ -523,6 +526,7 @@ func _secours(n: int) -> void:
 ## Ultra : l'œil s'habitue (mesuré sur de vraies photos de ski) : ombre plus sombre à côté du soleil, claire et bleutée quand tout est à l'ombre
 var _etait_u := false
 var _panache := 0.0      # Ultra : la poudre vole autour des jambes même tout droit
+var _dose := 1.0         # part d'Ultra prise par Haute
 var _oeil_de := 0.0
 var _oeil := 0.0
 var _oeil_vu := 0.0
@@ -535,15 +539,18 @@ func _habitue(dt: float) -> void:
 		for q in [[4.0, 0.0], [10.0, -5.0], [10.0, 5.0], [22.0, -11.0], [22.0, 0.0], [22.0, 11.0], [45.0, -20.0], [45.0, 20.0]]:
 			var a: Vector3 = p + f * q[0] + f.cross(Vector3.UP) * q[1]; a.y = _ground(a.x, a.z) + 0.5; s += 1.0 - forest.sunlit(a, d) * (1.0 - _shade_k)
 		_oeil_vu = smoothstep(0.35, 1.0, s / 8.0)
-	_oeil = lerpf(_oeil, _oeil_vu, 1.0 - exp(-dt / 1.1)); env.tonemap_exposure = _oeil_de * lerpf(0.98, 1.60, _oeil)
-	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); for m in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: m.set_shader_parameter("ombre_claire", t)
+	_oeil = lerpf(_oeil, _oeil_vu, 1.0 - exp(-dt / 1.1)); env.tonemap_exposure = _oeil_de * lerpf(1.0, lerpf(0.98, 1.60, _oeil), _dose)
+	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); t = Vector3.ONE.lerp(t, _dose); for m in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: m.set_shader_parameter("ombre_claire", t)
 ## Ultra : au-dessus de Haute, pour les grosses cartes (Réglages → Qualité ; essai d'une partie : --ultra=ombres,arbres…)
+## Haute en prend une part (rendu complet seulement) : à l'ombre des arbres, la neige y était bien plus sombre et plus bleue que sur ses photos, et une bande grise bordait l'horizon. Surtout des réglages : presque rien à calculer
+const HAUTE := "arbres,teinte,oeil,lumiere"
 const ULTRA := "ombres,arbres,teinte,oeil,sol,gerbe,lumiere,roche,creux"
-func _ultra(quoi: String) -> void:
+func _ultra(quoi: String, dose := 1.0) -> void:
 	var u := quoi.split(","); var vp := aisance.vue()
 	var plein := quoi != ""; sky_mat.set_shader_parameter("pur", 0.0); sun.light_angular_distance = 0.0; sun.directional_shadow_pancake_size = 20.0
 	if not plein and not _etait_u: return
-	_etait_u = plein; forest.ultra("arbres" in u); rocks.en_ultra("roche" in u)
+	_etait_u = plein; forest.ultra("arbres" in u and (dose >= 1.0 or not Arbres.un_passage()), dose < 1.0);      # en Haute, pas sur une puce intégrée : deux fois plus de triangles
+	rocks.en_ultra("roche" in u)
 	if "lumiere" in u and not Mood.M[_mood()].has("nuit") and not Mood.M[_mood()].has("frais"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
 		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.50, 0.68, 0.96), 0.55 * j), o.dens * lerpf(0.80, 0.70, j)))
 		sky_mat.set_shader_parameter("pur", j); sky_mat.set_shader_parameter("nues", Color(minf(o.nues.r, 0.1667), o.nues.g * 0.7, 0.0, o.nues.a))
@@ -559,10 +566,11 @@ func _ultra(quoi: String) -> void:
 		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.0035; env.volumetric_fog_albedo = Color(0.93, 0.96, 1.0); env.volumetric_fog_anisotropy = 0.72; env.volumetric_fog_length = 160.0; env.volumetric_fog_detail_spread = 2.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_sky_affect = 0.0; env.volumetric_fog_gi_inject = 0.0
 		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
 	tracks.material.set_shader_parameter("bleu", 0.45 if "sol" in u else 1.0)
-	if "arbres" in u: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0])
-	if "teinte" in u: env.ambient_light_energy *= 1.40; env.ambient_light_color = env.ambient_light_color.lerp(Color(0.90, 0.90, 0.92), 0.6)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
+	if "arbres" in u and dose >= 1.0: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0])
+	elif _q.sapins == 3 and not args.has("sapins"): forest.reach([13.0, 52.0, 95.0, 560.0, 3200.0, 18.0, 1.0] if "arbres" in u and not Arbres.un_passage() else SAPINS[3])      # en Haute, les modèles d'Ultra ont deux fois plus de triangles de près : ils cèdent la place plus tôt aux moyens, pour le même prix
+	if "teinte" in u: env.ambient_light_energy *= lerpf(1.0, 1.40, dose); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.90, 0.90, 0.92), 0.6 if dose >= 1.0 else 0.12)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
 	if "roche" in u: for q in rocks.mats: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
-	for q in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: q.set_shader_parameter("ombre_claire", Vector3(1.22, 1.13, 1.07) if "teinte" in u else Vector3.ONE)
+	for q in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: q.set_shader_parameter("ombre_claire", Vector3.ONE.lerp(Vector3(1.22, 1.13, 1.07), dose) if "teinte" in u else Vector3.ONE)
 	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0); q.set_shader_parameter("penombre", 1.0 if "creux" in u else 0.0)
 		if "creux" in u: q.set_shader_parameter("ombrage", load("res://data/ombrage.png"))      # pénombre sous les branches (make_ombrage.py)
@@ -570,7 +578,7 @@ func _ultra(quoi: String) -> void:
 	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 420 if "gerbe" in u else 150
 	if cloud.amount != nb: cloud.amount = nb      # même valeur ou non, le moteur relance le nuage à zéro
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("blanc", _panache)
-	_oeil_de = env.tonemap_exposure if "oeil" in u and not Mood.M[_mood()].has("nuit") else 0.0; _oeil_t = 0.0
+	_dose = dose; _oeil_de = env.tonemap_exposure if "oeil" in u and not Mood.M[_mood()].has("nuit") else 0.0; _oeil_t = 0.0
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 var _essence := -1
 func _jeunes() -> void: station.restyle(forest.assortis(forest._arbres if forest.vrai else _trees).slice(0, 3), forest.jeune if forest.vrai else _tree_mat, [] if forest.vrai or args.has("ombres_avant") else forest.silhouettes().slice(0, 3))      # petits sapins du bord des pistes

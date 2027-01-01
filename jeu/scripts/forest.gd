@@ -573,10 +573,13 @@ func build(base: Material, meshes: Array) -> void:
 
 ## qualité Ultra : les arbres proches portent leur neige en paquets, sur le tronc et à leur pied
 var _belles := []
-func ultra(on: bool) -> void:
+func _ultra_met(u: Array, place: Array, peu: bool) -> void:      # en Haute : de près et à moyenne distance seulement ; ombres et fond gardent les arbres ordinaires, deux fois plus légers
+	for i in u.size():
+		if i < 8 or not peu: _arbres[place[i]] = u[i]
+func ultra(on: bool, peu := false) -> void:
 	if not vrai or on == not _belles.is_empty(): return
 	const PLACE := [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3]      # près, moyen, ombre, tuile
-	if on: _belles = PLACE.map(func(i): return _arbres[i]); var u := Arbres.ultra(); for i in u.size(): _arbres[PLACE[i]] = u[i]
+	if on: _belles = PLACE.map(func(i): return _arbres[i]); var u := Arbres.ultra(); _ultra_met(u, PLACE, peu)
 	else:
 		for i in _belles.size(): _arbres[PLACE[i]] = _belles[i]
 		_belles = []

@@ -258,6 +258,9 @@ void fragment() {
 		c *= fec * 1.45 * mix(0.45, 1.0, clamp(ao, 0.0, 1.0));
 #endif
 		c *= mix(vec3(1.0), vec3(1.22, 1.08, 0.94), 1.0 - v_sunlit * smoothstep(-0.05, 0.25, dot(n, g_sun)));      // à l'ombre, un gris moins bleu
+#ifndef PAROI
+		c *= 1.0 + 0.55 * smoothstep(45.0, 130.0, dist) * (1.0 - 0.6 * v_sunlit);
+#endif
 		// neige sur les replats, vrais et photographiés : elle suit les bancs ; loin, le bord s'adoucit au lieu de scintiller
 #ifdef PAROI
 		d = (texture(bancs, p / 23.0, 2.6).xy - 0.5) * 3.2;      // la neige suit les bancs, jamais le grain : une tache à peine plus grande qu'un point de l'écran clignoterait
@@ -269,7 +272,7 @@ void fragment() {
 #endif
 		float e = mix(n.y, normalize(nb).y, 0.62) - TIENT + (air_noise(v_w.xz / 17.0) - 0.5) * 0.16;
 #ifndef PAROI
-		e -= 0.10;
+		e -= 0.10 - 0.20 * smoothstep(45.0, 130.0, dist);      // les modèles simples de loin n'ont plus leurs petits replats : sans cela, des éclats noirs sans neige
 #endif
 #ifdef ULTRA
 		float parse = air_noise(q0.xz * 0.8 + q0.y * 0.5) * 0.6 + air_noise(vec2(q0.x + q0.z, q0.y) * 4.5) * 0.4;      // soufflée : des marches pleines, d'autres nues

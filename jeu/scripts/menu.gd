@@ -157,7 +157,7 @@ func open(p: String, data := {}) -> void:
 		"touches":
 			var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 70); g.add_theme_constant_override("v_separation", 1); _box.add_child(g)
 			for r in [["", "Clavier", "Manette"]] + TOUCHES:
-				for i in 3: var l := Label.new(); l.text = r[i]; l.add_theme_font_size_override("font_size", 31); l.add_theme_color_override("font_color", PALE if r[0] == "" or i == 2 else Color.WHITE); g.add_child(l); if i == 1 and r[0] != "": l.add_theme_font_override("font", bold)
+				for i in 3: var l := Label.new(); l.text = r[i]; l.add_theme_font_size_override("font_size", 30); l.add_theme_color_override("font_color", PALE if r[0] == "" or i == 2 else Color.WHITE); g.add_child(l); if i == 1 and r[0] != "": l.add_theme_font_override("font", bold)
 			_bas(["Tab", "sujet suivant"])
 		"amis": first = _page_amis()
 		"pseudo":

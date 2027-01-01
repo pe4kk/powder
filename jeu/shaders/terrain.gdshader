@@ -326,7 +326,7 @@ void fragment() {
 	FOG = g_cloud_low.a < 0.0 || g_cloud_low.a > 0.01 && p.y < g_cloud.w + 120.0 ? air(p, CAMERA_POSITION_WORLD) : v_air;      // mer de nuages : elle garde son relief ; au-dessus d'elle, l'air suffit
 	if (g_mood.z > 0.5) {      // crépuscule : sommets embrasés, lueur des fenêtres
 		EMISSION = vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock) * (1.0 - g_mood.x);
-		if (in_core && dist < 1800.0) EMISSION += mix(vec3(1.0, 0.36, 0.07), vec3(1.0, 0.56, 0.24), g_mood.x) * alb * 3.2 * texture(glow_map, cu).r * (1.0 - 0.75 * v_sunlit) * (1.0 - 0.90 * g_mood.x);
+		if (in_core && dist < 1800.0) EMISSION += mix(vec3(1.0, 0.36, 0.07), vec3(1.0, 0.56, 0.24), g_mood.x) * alb * 1.7 * texture(glow_map, cu).r * (1.0 - 0.75 * v_sunlit) * (1.0 - 0.80 * g_mood.x);
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 }
@@ -555,7 +555,7 @@ void fragment() {
 	if (g_mood.z > 0.5) EMISSION += vec3(1.0, 0.30, 0.17) * 0.55 * smoothstep(2700.0, 4000.0, p.y) * smoothstep(-0.1, 0.6, dot(n, g_sun)) * (1.0 - 0.6 * rock) * (1.0 - g_mood.x);
 	// crépuscule, et plus faible la nuit, où rien ne la noie : la lueur des fenêtres se pose sur la neige autour des immeubles (tools/bake_glow.py)
 	if (g_mood.z > 0.5 && in_core && dist < 1800.0) {
-		EMISSION += mix(vec3(1.0, 0.36, 0.07), vec3(1.0, 0.56, 0.24), g_mood.x) * alb * 3.2 * texture(glow_map, core_uv(p.xz)).r * (1.0 - 0.75 * v_sunlit) * (1.0 - 0.90 * g_mood.x);
+		EMISSION += mix(vec3(1.0, 0.36, 0.07), vec3(1.0, 0.56, 0.24), g_mood.x) * alb * 1.7 * texture(glow_map, core_uv(p.xz)).r * (1.0 - 0.75 * v_sunlit) * (1.0 - 0.80 * g_mood.x);
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	v_eclat = rock < 0.5 && drift < 0.3 && in_core ? cr_eclats(p, v, nw, dist, mix(60.0, 200.0, neige_fine), g_sun, dpx, dpy, CR_ECHELLE) * (1.0 - 0.45 * piste) : vec3(0.0);

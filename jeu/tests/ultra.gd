@@ -23,5 +23,6 @@ func _initialize() -> void:
 		m._apply_options(); for i in 4: await process_frame
 		var u2 := photo(); for k in ["expo", "rochers", "ombre_clairefalse", "ombre_clairetrue"]: u.erase(k)      # l'œil s'habitue peu à peu
 		dit(ecart(u, u2).is_empty(), "%s : Ultra deux fois %s" % [Mood.NAMES[l], ecart(u, u2)])
-		await regle(2); var h2 := photo(); dit(m.aisance.nom.begins_with("Haute"), "puis « %s »" % m.aisance.nom); dit(ecart(h, h2).is_empty(), "%s : retour en Haute %s" % [Mood.NAMES[l], ecart(h, h2)])
+		await regle(2); var h2 := photo(); for k in ["expo", "rochers", "ombre_clairefalse", "ombre_clairetrue"]: if (h2[k] - h[k]).length() < 0.03 if h[k] is Vector3 else absf(h2[k] / h[k] - 1.0) < 0.05: h2[k] = h[k]      # en Haute aussi, l'œil s'habitue : proche suffit
+		dit(m.aisance.nom.begins_with("Haute"), "puis « %s »" % m.aisance.nom); dit(ecart(h, h2).is_empty(), "%s : retour en Haute %s" % [Mood.NAMES[l], ecart(h, h2)])
 	print("ULTRA bilan : %d défauts" % mal); quit()
