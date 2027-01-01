@@ -1,7 +1,7 @@
 extends SceneTree
 # grands_sauts.gd --but=x,z --sortie=/tmp/x.json [--sec=110] [--large=22] [--g=graine] [--de=Aiguille_Rouge|plan] [--clic=1 : aussi les départs par un clic sur le plan] [--seuil=0.15]
 # Cherche, depuis un vrai départ du jeu et sans rien donner (ni élan, ni vitesse), un enchaînement de touches qui mène à un octuple cork près de « but ». Les touches sont gardées : les rejouer par _depart() redonne la même descente, tant que glisse et relief ne changent pas.
-# Trouvés en 0.8.1 : 4924,5566 (Col de la Gurraz, --de=plan), 3431,3589 (Arandelières, --de=Aiguille_Rouge), 5373,113 (Planay, --de=plan). Le hasard compte : essayer plusieurs graines. DUREE=200 tests/banc.sh grands_sauts …
+# Trouvés en 0.9.0 : 4924,5566 (Col de la Gurraz, --de=plan), 3431,3589 (Arandelières, --de=Aiguille_Rouge), 5373,113 (Planay, --de=plan). Le hasard compte : essayer plusieurs graines. DUREE=200 tests/banc.sh grands_sauts …
 const DT := 1.0 / 120.0
 const SAUF := ["hf", "mask", "forest", "rocks", "station", "solids", "parc", "doll"]
 var m; var s: Skier; var st := 0.0; var noms := []; var rec := PackedByteArray(); var rng := RandomNumberGenerator.new()
