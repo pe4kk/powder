@@ -61,7 +61,7 @@ def bench(h):
         T[J, I] += tt * ww; W[J, I] += ww; NAR[J, I] += ww * road(p); HW[J, I] += hw[k] * ww; B[J, I] = np.maximum(B[J, I], b)
     B *= np.clip(distance_transform_edt(m[..., 3] < .3) * 2.0 / 8 - .25, 0, 1); z = W > 0
     # l'écart au relief naturel est lissé (~8 m) : le relief fin de la piste reste doux, seule la limite avec le hors-piste est franche
-    dl = np.zeros((N, N)); dl[z] = T[z] / W[z] - h[z]; q_ = z * 1.0; lis = lambda sg: gaussian_filter(dl * q_, sg) / np.maximum(gaussian_filter(q_, sg), 1e-9); nr = gaussian_filter(np.where(z, NAR / np.maximum(W, 1e-12), 0), 2); dl = lis(4) * (1 - nr) + lis(1.2) * nr; o = h + dl * B * z; hw = np.full((N, N), 20.0); hw[z] = HW[z] / W[z]
+    dl = np.zeros((N, N)); dl[z] = T[z] / W[z] - h[z]; q_ = z * 1.0; lis = lambda sg: gaussian_filter(dl * q_, sg) / np.maximum(gaussian_filter(q_, sg), 1e-9); nr = gaussian_filter(np.where(z, NAR / np.maximum(W, 1e-12), 0), 2); dl = lis(4) * (1 - nr) + lis(1.2) * nr; o = h + dl * B * z * ZONE.get("plat", 1.0); hw = np.full((N, N), 20.0); hw[z] = HW[z] / W[z]
     print("terrassement : %.1f ha, déblai/remblai moyen %.2f m, max %.1f m" % ((np.abs(o - h) > .2).sum() * 4e-4, np.abs(o - h)[B > .5].mean(), np.abs(o - h).max())); return o, hw
 h, HWM = bench(h)
 # --- piste damée : ruban de ~40 m autour de l'axe (les surfaces OSM faisaient des boulevards de 100 m), bord un peu irrégulier
@@ -71,6 +71,9 @@ for p in feat["pistes"]:
 axis = distance_transform_edt(np.asarray(im) < 128) * 2.0
 wob = gaussian_filter(rng.standard_normal((N, N)), 9); wob = wob / wob.std() * 1.6
 keep = np.clip((HWM + wob - axis) / 4.0 + 0.5, 0, 1); keep[(m[..., 1] < 0.05) & (m[..., 3] > 0.05)] = 1
+if "plat" in ZONE:      # zone d'après le vrai terrain : la piste garde la largeur relevée sur la carte, jusqu'à 34 m de son axe
+    ar = Image.new("L", (N, N), 0); da = ImageDraw.Draw(ar); [da.polygon([((x + 2048) / 2, (z + 2048) / 2) for x, z in p["pts"]], fill=255) for p in feat["pistes"] if p["area"] and len(p["pts"]) > 2]
+    keep = np.maximum(keep, np.asarray(ar) / 255. * np.clip((34 + wob - axis) / 4 + .5, 0, 1)) 
 R = np.minimum(m[..., 0], keep)
 # l'axe de chaque piste est toujours damé (5 m de chaque côté), et sans sapin
 R = np.maximum(R, np.clip((np.minimum(HWM, 8.0) - 1.5 - axis) / 3.0 + 0.5, 0, 1) * (m[..., 3] < .3))

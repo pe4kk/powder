@@ -9,7 +9,7 @@ var _i := 0
 var _reste := 0.0
 var mat := ShaderMaterial.new()
 func _init() -> void:
-	mat.shader = load("res://shaders/buee.gdshader"); mat.set_shader_parameter("sun_core", load("res://data/sun_core.png"))
+	mat.shader = load("res://shaders/buee.gdshader"); mat.set_shader_parameter("sun_core", Annexe.tex("sun_core"))
 	var q := QuadMesh.new(); q.size = Vector2(2, 2); q.material = mat; multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_custom_data = true; multimesh.mesh = q; multimesh.instance_count = N; multimesh.visible_instance_count = 0
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; top_level = true; custom_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
 	for i in N: _b.append([Vector3.ZERO, Vector3.ZERO, 9.0, 0.0, 0.0])

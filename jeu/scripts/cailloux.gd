@@ -19,11 +19,11 @@ var _attente: Array[Vector2i] = []
 var _vent := FastNoiseLite.new()
 
 func _init(r: Rocks) -> void:
-	_r = r; _hf = r._hf; _mask = Mask.new("res://data/core_mask_low.png", _hf); set_meta("bouge", true); _vent.seed = 5; _vent.frequency = 1.0 / 70.0; _vent.fractal_octaves = 3
+	_r = r; _hf = r._hf; _mask = Mask.domaine; set_meta("bouge", true); _vent.seed = 5; _vent.frequency = 1.0 / 70.0; _vent.fractal_octaves = 3
 	var g := RandomNumberGenerator.new(); g.seed = 11
 	for k in 5: _pierres.append(_pierre(g))
 	for k in 3: _touffes.append(_touffe(g))
-	_mat_h.shader = load("res://shaders/herbe.gdshader"); _mat_h.set_shader_parameter("sun_core", load("res://data/sun_core.png")); _mat_h.set_shader_parameter("core_h", _hf.texture); _mat_h.set_shader_parameter("fin", HERBE)
+	_mat_h.shader = load("res://shaders/herbe.gdshader"); _mat_h.set_shader_parameter("sun_core", Annexe.tex("sun_core")); _mat_h.set_shader_parameter("core_h", _hf.texture); _mat_h.set_shader_parameter("fin", HERBE)
 
 func regle(on: bool) -> void:
 	visible = on; _fini()

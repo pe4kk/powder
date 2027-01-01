@@ -165,7 +165,7 @@ func _joue(niv: Array, demi: int, fl: int, grab: bool, saute: Callable, max_t :=
 	return {"r": "rien", "why": "pas de saut", "t": 0.0, "lib": 9.0, "tot": tot}
 
 func _figures() -> void:
-	var n := int(m.args.get("essais", 40)); rng.seed = 7; var tb: Array = m.parc.mods.filter(func(e): return e.kind == "table"); var kicks: Array = m._kicks; var sauts: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")).filter(func(k): return k.lieu != "vagues")
+	var n := int(m.args.get("essais", 40)); rng.seed = 7; var tb: Array = m.parc.mods.filter(func(e): return e.kind == "table"); var kicks: Array = m._kicks; var sauts: Array = Annexe.json("sauts").filter(func(k): return k.lieu != "vagues")
 	var dem := {"180": [1, 0, false], "360": [2, 0, false], "540": [3, 0, false], "720": [4, 0, false], "900": [5, 0, false], "1080": [6, 0, false], "grab": [0, 0, true], "360 grab": [2, 0, true], "salto": [0, 1, false], "salto grab": [0, 1, true], "cork 360": [2, 1, false], "cork 720": [4, 1, false], "double salto": [0, 2, false], "2 cork 720": [4, 2, false]}
 	var only := str(m.args.get("ou", "")); var injuste := {}
 	for ou: String in ["petit saut sur la piste", "tremplin de piste", "saut naturel", "table bleue", "table rouge", "table noire"]:

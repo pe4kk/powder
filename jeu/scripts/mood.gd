@@ -77,7 +77,7 @@ static func ombres(j: int, attend := true) -> void:
 		if not attend and not WorkerThreadPool.is_task_completed(_tache): return
 		WorkerThreadPool.wait_for_task_completion(_tache); _tache = -1; _verse(_pretes[0], _pretes[1]); _pretes = []
 	if j == jeu: return
-	if _origine.is_empty(): _origine = OMBRES.map(func(f): return (load(f) as Texture2D).get_image())
+	if _origine.is_empty(): _origine = OMBRES.map(func(f): return Annexe.image("sun_core") if f == OMBRES[0] else (load(f) as Texture2D).get_image())
 	if j == 2: _verse(j, _origine); return
 	_tache = WorkerThreadPool.add_task(func(): _pretes = [j, _lit(j)])
 	if attend: ombres(j)
@@ -86,10 +86,10 @@ static func _lit(j: int) -> Array:
 	for i in OMBRES.size():
 		var b := f.get_buffer(f.get_32()); var im: Image = _origine[i]
 		if im.is_compressed(): o.append(Image.create_from_data(im.get_width(), im.get_height(), false, im.get_format(), b.decompress(im.get_data_size(), FileAccess.COMPRESSION_ZSTD)))
-		else: var n := Image.new(); n.load_webp_from_buffer(b); n.convert(im.get_format()); o.append(n)
+		else: var n := Image.new(); n.load_webp_from_buffer(b); n.convert(im.get_format()); o.append(n if i > 0 else Annexe.colle(n, "sun_core_" + ["matin", "jour"][j]))
 	return o
 static func _verse(j: int, l: Array) -> void:
-	for i in OMBRES.size(): RenderingServer.texture_2d_update((load(OMBRES[i]) as Texture2D).get_rid(), l[i], 0)
+	for i in OMBRES.size(): RenderingServer.texture_2d_update((Annexe.tex("sun_core") if i == 0 else load(OMBRES[i]) as Texture2D).get_rid(), l[i], 0)
 	jeu = j
 
 static func sun_dir(i: int) -> Vector3:

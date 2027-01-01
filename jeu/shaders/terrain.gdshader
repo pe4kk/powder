@@ -107,7 +107,7 @@ float H(vec2 p) {
 // place de p dans la planche (texels), ou x < 0 s'il n'y a rien ; jusqu'à 1,5 m autour, on reste dans la même page. Valeurs aux mètres entiers, comme HeightField.
 vec2 mogul_uv(vec2 p) {
 	vec2 q = p - CORE_AT + core_half; ivec2 k = ivec2(floor(q / 64.0));
-	if (k.x < 0 || k.y < 0 || k.x > 127 || k.y > 127) return vec2(-1.0);
+	if (k.x < 0 || k.y < 0 || k.x > 159 || k.y > 159) return vec2(-1.0);
 	ivec2 b = ivec2(texelFetch(mogul_at, k, 0).rg * 255.0 + 0.5); int i = b.x + b.y * 256 - 1;
 	return i < 0 ? vec2(-1.0) : vec2(float(i % 60), float(i / 60)) * 68.0 + q - vec2(k) * 64.0 + 2.5;
 }

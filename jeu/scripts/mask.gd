@@ -2,6 +2,7 @@
 class_name Mask
 extends RefCounted
 
+static var domaine: Mask      # celui du jeu : 100 Mo, une fois suffit
 var px: PackedByteArray
 var n := 2048
 var half := 4096.0
@@ -9,9 +10,10 @@ var cx := 0.0
 var cz := 0.0
 
 func _init(path: String, hf: HeightField) -> void:
+	if hf.n == Annexe.N: domaine = self
 	half = hf.half; cx = hf.cx; cz = hf.cz
-	var img := (load(path) as Texture2D).get_image()      # par load() : dans le jeu exporté, le .png d'origine n'existe plus (import sans « fix_alpha_border », sinon les valeurs changent)
-	img.convert(Image.FORMAT_RGBA8)
+	var img := Annexe.image(path.get_file().get_basename(), true) if hf.n == Annexe.N else (load(path) as Texture2D).get_image()      # par load() : dans le jeu exporté, le .png d'origine n'existe plus (import sans « fix_alpha_border », sinon les valeurs changent)
+	if img.get_format() != Image.FORMAT_RGBA8: img.convert(Image.FORMAT_RGBA8)
 	n = img.get_width()
 	px = img.get_data()
 

@@ -62,8 +62,8 @@ void vertex() {
 
 func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--foret="): dense = clampi(int(a.get_slice("=", 1)), 0, 2)
-	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
-	raw.append_array(FileAccess.get_file_as_bytes("res://data/groves.f32").to_float32_array())      # bosquets d'altitude (tools/place_rocks.py)
+	var raw := Annexe.floats(path.get_file(), 3)
+	raw.append_array(Annexe.floats("groves.f32", 3))      # bosquets d'altitude (tools/place_rocks.py)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--serre="): _mask = mask; raw = _serre_bois(raw, Array(a.get_slice("=", 1).split(",")).map(func(v): return float(v)))
 	count = raw.size() / 3
 	xs.resize(count); zs.resize(count); hs.resize(count); bs.resize(count); rs.resize(count)
@@ -75,11 +75,11 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 		_grid[k].append(i)
 	_hf = hf; _mask = mask
 	# sapins par carré de 32 m, étalés sur quatre carrés : l'ombre du sous-bois au loin (terrain.gdshader) suit les vrais arbres, pas le masque
-	var wood := PackedFloat32Array(); wood.resize(256 * 256)
+	var wood := PackedFloat32Array(); var nw := Annexe.N / 16; wood.resize(nw * nw)
 	for i in count:
-		var fx := clampf((xs[i] - hf.cx + hf.half) / 32.0 - 0.5, 0.0, 254.0); var fz := clampf((zs[i] - hf.cz + hf.half) / 32.0 - 0.5, 0.0, 254.0); var c := int(fx); var j := int(fz); fx -= c; fz -= j; var o := j * 256 + c
-		wood[o] += (1.0 - fx) * (1.0 - fz); wood[o + 1] += fx * (1.0 - fz); wood[o + 256] += (1.0 - fx) * fz; wood[o + 257] += fx * fz
-	woods = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_RF, wood.to_byte_array()))
+		var fx := clampf((xs[i] - hf.cx + hf.half) / 32.0 - 0.5, 0.0, nw - 2.0); var fz := clampf((zs[i] - hf.cz + hf.half) / 32.0 - 0.5, 0.0, nw - 2.0); var c := int(fx); var j := int(fz); fx -= c; fz -= j; var o := j * nw + c
+		wood[o] += (1.0 - fx) * (1.0 - fz); wood[o + 1] += fx * (1.0 - fz); wood[o + nw] += (1.0 - fx) * fz; wood[o + nw + 1] += fx * fz
+	woods = ImageTexture.create_from_image(Image.create_from_data(nw, nw, false, Image.FORMAT_RF, wood.to_byte_array()))
 
 ## Essai (--serre=x,z,rayon[,pas]) : la forêt aussi serrée qu'aux Arcs, autour d'un seul endroit. Le relevé ne garde que les cimes les plus hautes : un arbre pour 120 m2, contre un pour 25 environ sur les photos.
 ## De vrais arbres, qu'on touche ; rien sur les pistes, les couloirs, les itinéraires, les remontées, les sauts ni près des bâtiments. Tirage fixe : la même forêt chez tous les joueurs.
@@ -757,7 +757,7 @@ func _fill() -> void:
 
 ## carrés de 6 m à laisser vides : couloirs, itinéraires, remontées, sauts (les pistes et leurs abords se lisent dans le masque)
 func _paths() -> Dictionary:
-	var out := {}; var lines := []; var read := func(p: String): return JSON.parse_string(FileAccess.get_file_as_string("res://data/" + p))
+	var out := {}; var lines := []; var read := func(p: String): return Annexe.json(p.get_basename())
 	for q in read.call("couloirs.json") + read.call("itineraires.json"): lines.append([q.pts, 10.0])
 	var fe: Dictionary = read.call("features.json")
 	for q in fe.lifts + fe.funiculars: lines.append([q.pts, 8.0])

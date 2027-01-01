@@ -36,10 +36,12 @@ func _init(core: HeightField, mid: HeightField, far: HeightField, tex: Dictionar
 	material = ShaderMaterial.new()
 	material.shader = load("res://shaders/terrain.gdshader")
 	_tex = {"core_h": core.texture, "mid_h": mid.texture, "mid_half": mid.half}; _tex.merge(tex); for k in Loin.IMAGES: _tex[k] = load("res://data/%s.jpg" % k)
-	for k in PISTE: _tex[k] = load("res://data/%s.png" % k)
+	for k in PISTE: _tex[k] = _neige(k)
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	_h = [core, mid, far]; add_child(loin)
 	_rings(); _vive()
+
+static func _neige(k: String) -> Texture2D: return Annexe.tex(k) if k == "piste_etat" else load("res://data/%s.png" % k)      # « état » : une carte du domaine ; « amas » : un motif
 
 ## finesse du maillage (qualité) ; on : version légère, matériau allégé (LEGER dans terrain.gdshader) ; fond : montagnes du fond allégées ; ombre : le terrain porte la sienne
 func setup(n: int, on: bool, fond := on, ombre := not on, ap := false) -> void:
@@ -47,8 +49,8 @@ func setup(n: int, on: bool, fond := on, ombre := not on, ap := false) -> void:
 	apart = ap; _light = on; _fond = fond; _ombre = ombre; N = n; Q = N / 4
 	var sh: Shader = load("res://shaders/terrain.gdshader")
 	if on: var l := Shader.new(); l.code = sh.code.replace("shader_type spatial;", "shader_type spatial;\n#define LEGER"); sh = l
-	material.shader = _a_part(sh); _tex.core_mask = _allege() if on else load("res://data/core_mask_low.png")
-	for k in PISTE: _tex[k] = null if on else load("res://data/%s.png" % k)
+	material.shader = _a_part(sh); _tex.core_mask = _allege() if on else Annexe.tex("core_mask_low")
+	for k in PISTE: _tex[k] = null if on else _neige(k)
 	for k in _tex: material.set_shader_parameter(k, _tex[k])
 	_plein_o = null; vive_o = null
 	if apart: _plein_o = ShaderMaterial.new(); _plein_o.shader = sh; vive_o = ShaderMaterial.new(); for k in _tex: _plein_o.set_shader_parameter(k, _tex[k])
@@ -91,7 +93,7 @@ func _allege() -> Texture2D:
 func _ordered() -> bool: return apart or RenderingServer.get_current_rendering_method() != "forward_plus"
 
 func _rings() -> void:
-	LEVELS = 1; while N * BASE * pow(2.0, LEVELS - 1) * 0.5 < 8330.0: LEVELS += 1
+	LEVELS = 1; while N * BASE * pow(2.0, LEVELS - 1) * 0.5 < Annexe.DEMI * 2.0 + 140.0: LEVELS += 1
 	mats = [material]
 	if _ordered():
 		mats = []
@@ -217,7 +219,7 @@ func update(cam: Vector3) -> void:
 			for b in rings[l]:
 				var mi: MeshInstance3D = b[0]
 				if first: mi.set_instance_shader_parameter("level_info", Vector4(s, e, 0, 0))
-				if l > 4: var r: Rect2i = b[1]; mi.visible = Rect2(c + Vector2(r.position) * s, Vector2(r.size) * s).grow(2.0 * s).intersects(Rect2(-2048, -2048, 8192, 8192)); if not mi.visible: continue      # tout entier hors de la zone skiable
+				if l > 4: var r: Rect2i = b[1]; mi.visible = Rect2(c + Vector2(r.position) * s, Vector2(r.size) * s).grow(2.0 * s).intersects(Annexe.rect()); if not mi.visible: continue      # tout entier hors de la zone skiable
 				if me:
 					mi.position = Vector3(c.x, 0.0, c.y); Aisance.saute(mi)
 					mi.custom_aabb = _bounds(l, b, s, c)
