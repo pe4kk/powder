@@ -9,7 +9,7 @@ func passe(l: Dictionary) -> void:
 	place(l.a[0] - l.a[1] * 4.0, l.a[1], 10.0)
 	for i in 120: await process_frame; if not m.chrono.live.is_empty(): break
 func finit(l: Dictionary) -> void:
-	m.chrono.live[-1].k = l.s1 - 2; place(l.b[0] - l.b[1] * 4.0, l.b[1], 12.0)
+	m.chrono.live[-1].k = l.s1 - 2; m.chrono.live[-1].loin = l.s1; place(l.b[0] - l.b[1] * 4.0, l.b[1], 12.0)
 	for i in 120: await process_frame; if not m.chrono.retry.is_empty(): break
 func tape() -> void:
 	for v in [true, false]:

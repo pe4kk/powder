@@ -25,4 +25,8 @@ func _initialize() -> void:
 		dit(ecart(u, u2).is_empty(), "%s : Ultra deux fois %s" % [Mood.NAMES[l], ecart(u, u2)])
 		await regle(2); var h2 := photo(); for k in ["expo", "rochers", "ombre_clairefalse", "ombre_clairetrue"]: if (h2[k] - h[k]).length() < 0.03 if h[k] is Vector3 else absf(h2[k] / h[k] - 1.0) < 0.05: h2[k] = h[k]      # en Haute aussi, l'œil s'habitue : proche suffit
 		dit(m.aisance.nom.begins_with("Haute"), "puis « %s »" % m.aisance.nom); dit(ecart(h, h2).is_empty(), "%s : retour en Haute %s" % [Mood.NAMES[l], ecart(h, h2)])
+	# de Haute à Ultra et retour : ombres et fond de la forêt changent aussi
+	m.menu.opts.mood = 0; await regle(2); var f: Forest = m.forest
+	if f.vrai and not f._belles.is_empty(): var a0: Array = f._arbres.duplicate(); await regle(3); dit(f._arbres[20] != a0[20] and f._arbres[0] != a0[0], "Ultra prend tous ses arbres"); await regle(2); dit(f._arbres == a0 or f._arbres[20] == a0[20] and f._arbres[0] == a0[0], "Haute reprend ses ombres légères")
+	else: print("ULTRA        arbres : à vérifier avec un écran (rendu complet)")
 	print("ULTRA bilan : %d défauts" % mal); quit()

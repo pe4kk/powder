@@ -256,12 +256,13 @@ func _tree_xf(id: int) -> Transform3D:
 ## Par espèce, cinq groupes : 0 moyen vu, sans ombre ; 1 son ombre ; 2 ombre d'un arbre hors champ ; 3 ombre au modèle « tuile » (au-delà de RS) ; 4 très détaillé.
 ## Les ombres 1 et 2 passent par la forme soudée du même modèle (trois fois moins de sommets) et par un shader sans pixels à trier : même ombre, moins cher.
 ## Un arbre hors champ dont l'ombre ne peut pas entrer dans l'image n'est pas envoyé du tout.
+const PAS_VUE := 1.5                # le tri se refait tous les 1,5 m : plus il est frais, moins il faut de marge, donc d'arbres détaillés envoyés pour rien (marge = demi-fondu 5 m + PAS_VUE + 0,5)
 func _pick(eye: Vector3, dir: Vector3) -> void:
 	if _more or Vector2(eye.x - _at.x, eye.z - _at.y).length_squared() > 36.0: _stream(eye); _suit_doubles(eye)
-	var m2 := 8.5 if vrai else 7.0; var pres2 := (R2 + m2) * (R2 + m2); var long := 0.0 if sun == null else clampf(14.0 * Vector2(sun.global_basis.z.x, sun.global_basis.z.z).length() / maxf(0.05, sun.global_basis.z.y), 0.0, 90.0)      # longueur de l'ombre d'un sapin
-	var far := R2 + m2 if not solo else OMBRE + long; var far2 := far * far; var m1 := 8.5 if vrai else 6.0; var near2 := (R1 + m1) * (R1 + m1) if R1 > 0.0 else -1.0; var cast2 := (RS + 7.0) * (RS + 7.0) if vrai else RS * RS; var half := _hf.half
+	var m2 := 7.0; var pres2 := (R2 + m2) * (R2 + m2); var long := 0.0 if sun == null else clampf(14.0 * Vector2(sun.global_basis.z.x, sun.global_basis.z.z).length() / maxf(0.05, sun.global_basis.z.y), 0.0, 90.0)      # longueur de l'ombre d'un sapin
+	var far := R2 + m2 if not solo else OMBRE + long; var far2 := far * far; var m1 := 7.0 if vrai else 6.0; var near2 := (R1 + m1) * (R1 + m1) if R1 > 0.0 else -1.0; var trop2 := maxf(0.0, R1 - 7.0) * maxf(0.0, R1 - 7.0) if vrai and R1 > 0.0 else -1.0; var cast2 := (RS + 7.0) * (RS + 7.0) if vrai else RS * RS; var half := _hf.half
 	# champ de vision vu de dessus, élargi de 15° et de M mètres : f.q > -M et |r.q| < T f.q + M
-	const M := 9.0
+	const M := 7.5
 	var flat := Vector2(dir.x, dir.z); var c := flat.length(); var f := flat / maxf(c, 0.001); var tv := 1.0; var th := 1.8; var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam != null: tv = tan(deg_to_rad(cam.fov) * 0.5); var sz := get_viewport().get_visible_rect().size; th = tv * sz.x / maxf(1.0, sz.y)
 	var open := c - absf(dir.y) * tv; var ang := atan(th / open) + 0.26 if open > 0.15 else PI
@@ -287,7 +288,7 @@ func _pick(eye: Vector3, dir: Vector3) -> void:
 						if d2 > pres2 and not porte: continue
 					if all or (a > -M and absf(w) < T * maxf(a, 0.0) + M):
 						if d2 < near2: _near_ids[s + 4].append(k)
-						if d2 <= pres2: _near_ids[s].append(k)
+						if d2 <= pres2 and d2 > trop2: _near_ids[s].append(k)
 						if porte: _near_ids[s + (1 if d2 < cast2 and not (vrai and solo) else 3)].append(k)
 						continue
 					if not porte: continue
@@ -493,7 +494,7 @@ func see_through(eye: Vector3, focus: Vector3) -> void:
 		if _open.has(key): _grow(key, 1)
 		if not _open.has(key) or _open[key].groups.size() == _tiles[key].runs.size(): _growing.pop_front()
 	if sun != null and not sun.global_basis.z.is_equal_approx(_last_sun): _last_sun = sun.global_basis.z; _reach.clear(); _cast_t = 0.0; _more = true      # l'ambiance a changé
-	if _more or _last_eye.distance_squared_to(eye) > 9.0 or _last_dir.dot(dir) < 0.978 or absf(_last_fov - (cam.fov if cam != null else 0.0)) > 6.0: _last_eye = eye; _last_dir = dir; _last_fov = cam.fov if cam != null else 0.0; _pick(eye, dir)
+	if _more or _last_eye.distance_squared_to(eye) > PAS_VUE * PAS_VUE or _last_dir.dot(dir) < 0.978 or absf(_last_fov - (cam.fov if cam != null else 0.0)) > 6.0: _last_eye = eye; _last_dir = dir; _last_fov = cam.fov if cam != null else 0.0; _pick(eye, dir)
 	var a := Vector2(minf(eye.x, focus.x), minf(eye.z, focus.z)) - Vector2(5, 5); var b := Vector2(maxf(eye.x, focus.x), maxf(eye.z, focus.z)) + Vector2(5, 5)
 	var box := Rect2(a, b - a); var k0 := _tile_of(a.x, a.y); var k1 := _tile_of(b.x, b.y)
 	for g in _faded:
@@ -573,12 +574,15 @@ func build(base: Material, meshes: Array) -> void:
 
 ## qualité Ultra : les arbres proches portent leur neige en paquets, sur le tronc et à leur pied
 var _belles := []
+var _peu := false
 func _ultra_met(u: Array, place: Array, peu: bool) -> void:      # en Haute : de près et à moyenne distance seulement ; ombres et fond gardent les arbres ordinaires, deux fois plus légers
 	for i in u.size():
 		if i < 8 or not peu: _arbres[place[i]] = u[i]
 func ultra(on: bool, peu := false) -> void:
-	if not vrai or on == not _belles.is_empty(): return
+	if not vrai or on == not _belles.is_empty() and (not on or peu == _peu): return
+	_peu = peu
 	const PLACE := [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3]      # près, moyen, ombre, tuile
+	if on and not _belles.is_empty(): for i in _belles.size(): _arbres[PLACE[i]] = _belles[i]      # de Haute à Ultra, ou l'inverse : on repart des arbres ordinaires
 	if on: _belles = PLACE.map(func(i): return _arbres[i]); var u := Arbres.ultra(); _ultra_met(u, PLACE, peu)
 	else:
 		for i in _belles.size(): _arbres[PLACE[i]] = _belles[i]
@@ -676,9 +680,8 @@ func _nest(t: Vector2i) -> int: return (t.y & 2) * 4 + (t.x & 2) * 2 + (t.y & 1)
 ## range les sapins par carrés et calcule une fois pour toutes leur place et leur teinte (gardé dans user:// : 0,6 s au premier lancement seulement)
 func _layout() -> void:
 	var hf := _hf; var half := hf.half; var n := int(2.0 * half / TILE); var m := int(TILE / SUB)
-	var key := "%d %d %d %d" % [LAYOUT, count, hash(xs) ^ hash(zs) * 31 ^ hash(hs) * 961, hash(hf.data) ^ hash(hf._bd)]; var order: PackedInt64Array; var f := FileAccess.open(CACHE, FileAccess.READ)
-	if f != null and f.get_pascal_string() == key:
-		order = f.get_buffer(count * 8).to_int64_array(); _buf = f.get_buffer(count * 64).to_float32_array()
+	var key := "%d %d %d %d" % [LAYOUT, count, hash(xs) ^ hash(zs) * 31 ^ hash(hs) * 961, hf.empreinte()]; var order: PackedInt64Array; var lu := HeightField.relis_brut(CACHE, key)
+	if lu.size() == count * 72: order = lu.slice(0, count * 8).to_int64_array(); _buf = lu.slice(count * 8).to_float32_array()
 	if _buf.size() != count * 16:
 		order.resize(count); var ys := PackedFloat32Array(); ys.resize(count)
 		for i in count:
@@ -698,8 +701,7 @@ func _layout() -> void:
 			_buf[o + 12] = (0.82 + float((id * 104729) % 100) / 100.0 * 0.32) * (-1.0 if sp & 1 else 1.0)
 			_buf[o + 13] = clampf((hf.height(x + 1.5, z) - hf.height(x - 1.5, z)) / 3.0, -1.0, 1.0); _buf[o + 14] = clampf((hf.height(x, z + 1.5) - hf.height(x, z - 1.5)) / 3.0, -1.0, 1.0)
 			_buf[o + 15] = (0.95 + float((id * 13) % 10) / 90.0) * (-1.0 if sp & 2 else 1.0)
-		f = FileAccess.open(CACHE, FileAccess.WRITE)
-		if f != null: f.store_pascal_string(key); f.store_buffer(order.to_byte_array()); f.store_buffer(_buf.to_byte_array()); f.close()
+		lu = order.to_byte_array(); lu.append_array(_buf.to_byte_array()); HeightField.garde_brut(CACHE, key, lu)
 	_rank.resize(count); _px.resize(count); _pz.resize(count); var last := -1; var t := {}
 	for r in count:
 		var e := order[r]; _rank[e & 0xffffff] = r; _px[r] = _buf[r * 16 + 3]; _pz[r] = _buf[r * 16 + 11]
@@ -716,14 +718,14 @@ func _layout() -> void:
 static func _penche(id: int, h: float) -> Basis:
 	var u := float((id * 48271) % 997) / 997.0; var v := float((id * 31337) % 991) / 991.0; var a := atan2(0.50, 0.86) + (v - 0.5) * 4.6
 	return Basis(Vector3(sin(a), 0, -cos(a)), deg_to_rad(0.3 + 1.5 * u * u if u < 0.92 else lerpf(5.6, 2.5, smoothstep(9.0, 20.0, h))))
-const CACHE := "user://foret.bin"
+const CACHE := "foret.bin"
 const LAYOUT := 5                   # à augmenter si ce calcul change
 
 # --- sapins d'appoint : purement visuels, dessinés seulement par les niveaux de loin (sapin_loin.gdshader les fait pousser entre 305 et 715 m de l'œil)
 var _mask: Mask
 var _add := PackedFloat32Array()    # même forme que _buf, rangés comme leurs voisins
 var _add_at := PackedInt32Array()   # rang d'un vrai sapin -> nombre d'appoints avant lui
-const ADD_CACHE := "user://foret_loin.bin"
+const ADD_CACHE := "foret_loin.bin"
 const ADD_LAYOUT := 5               # à augmenter si ce calcul change
 
 ## Le relevé compte 47 sapins par hectare en pleine forêt : la neige se voit entre eux. On resserre donc les groupes, autour des vrais sapins seulement :
@@ -731,10 +733,8 @@ const ADD_LAYOUT := 5               # à augmenter si ce calcul change
 func _fill() -> void:
 	_add_at.resize(count + 1); _add_at.fill(0)
 	if EXTRA[dense] == 0: return
-	var key := "%d %d %d %d %d" % [ADD_LAYOUT, dense, count, hash(_buf), hash(_mask.px)]; var f := FileAccess.open(ADD_CACHE, FileAccess.READ)
-	if f != null and f.get_pascal_string() == key:
-		var n := f.get_32(); _add_at = f.get_buffer((count + 1) * 4).to_int32_array(); _add = f.get_buffer(n * 64).to_float32_array()
-		if _add_at.size() == count + 1 and _add.size() == n * 16: return
+	var key := "%d %d %d %d %d" % [ADD_LAYOUT, dense, count, hash(_buf), hash(_mask.px)]; var lu := HeightField.relis_brut(ADD_CACHE, key); var la := (count + 1) * 4
+	if lu.size() >= la and (lu.size() - la) % 64 == 0: _add_at = lu.slice(0, la).to_int32_array(); _add = lu.slice(la).to_float32_array(); return
 	var keep := _paths(); var n := 0; _add_at.resize(count + 1); _add.resize(count * EXTRA[dense] * 16)
 	for r in count:
 		_add_at[r] = n; var o := r * 16; var x := _buf[o + 3]; var z := _buf[o + 11]; var h := _buf[o + 5]
@@ -753,8 +753,7 @@ func _fill() -> void:
 			_add[p + 8] = -sin(b) * wide; _add[p + 9] = 0.0; _add[p + 10] = cos(b) * wide; _add[p + 11] = pz
 			_add[p + 12] = (0.80 + 0.30 * u + 2.0 * (1 + int(w * 41.0) % 7)) * (-1.0 if sp & 1 else 1.0); _add[p + 13] = _buf[o + 13]; _add[p + 14] = _buf[o + 14]; _add[p + 15] = (0.95 + 0.1 * v) * (-1.0 if sp & 2 else 1.0); n += 1
 	_add_at[count] = n; _add.resize(n * 16)
-	f = FileAccess.open(ADD_CACHE, FileAccess.WRITE)
-	if f != null: f.store_pascal_string(key); f.store_32(n); f.store_buffer(_add_at.to_byte_array()); f.store_buffer(_add.to_byte_array()); f.close()
+	lu = _add_at.to_byte_array(); lu.append_array(_add.to_byte_array()); HeightField.garde_brut(ADD_CACHE, key, lu)
 
 ## carrés de 6 m à laisser vides : couloirs, itinéraires, remontées, sauts (les pistes et leurs abords se lisent dans le masque)
 func _paths() -> Dictionary:

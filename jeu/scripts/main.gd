@@ -514,7 +514,7 @@ func _beau(on: bool) -> void:
 	var complet := RenderingServer.get_current_rendering_method() == "forward_plus"
 	if args.has("ultra"): _ultra(String(args.ultra))
 	elif complet and int(menu.opts.quality) == 3 and not args.has("qualite"): _ultra(ULTRA)
-	else: _ultra(HAUTE if complet and _q.neige > 2 and not Mood.M[_mood()].has("nuit") else "", 0.35 if Mood.M[_mood()].has("frais") else 0.7)
+	else: _ultra("" if not complet or _q.neige < 3 else "arbres" if Mood.M[_mood()].has("nuit") else HAUTE, 0.35 if Mood.M[_mood()].has("frais") else 0.7)
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
@@ -550,7 +550,7 @@ func _ultra(quoi: String, dose := 1.0) -> void:
 	var plein := quoi != ""; sky_mat.set_shader_parameter("pur", 0.0); sun.light_angular_distance = 0.0; sun.directional_shadow_pancake_size = 20.0
 	if not plein and not _etait_u: return
 	_etait_u = plein; forest.ultra("arbres" in u and (dose >= 1.0 or not Arbres.un_passage()), dose < 1.0);      # en Haute, pas sur une puce intégrée : deux fois plus de triangles
-	rocks.en_ultra("roche" in u)
+	rocks.en_ultra("roche" in u, dose >= 1.0)
 	if "lumiere" in u and not Mood.M[_mood()].has("nuit") and not Mood.M[_mood()].has("frais"):      # comme sur les photos de ski : air limpide, ciel profond, soleil franc
 		var o: Dictionary = Mood.M[_mood()]; var j := smoothstep(8.0, 20.0, o.el); RenderingServer.global_shader_parameter_set("g_haze", Mood._v((o.haze as Color).lerp(Color(0.50, 0.68, 0.96), 0.55 * j), o.dens * lerpf(0.80, 0.70, j)))
 		sky_mat.set_shader_parameter("pur", j); sky_mat.set_shader_parameter("nues", Color(minf(o.nues.r, 0.1667), o.nues.g * 0.7, 0.0, o.nues.a))
@@ -2345,7 +2345,7 @@ func _update_hud(dt: float) -> void:
 		if slalom.state == "count": hud_msg.text = str(ceili(slalom.count)) + "\n" + slalom.goals(); _msg_t = 0.05
 		elif slalom.time < 0.8: hud_msg.text = "Partez !"; _msg_t = 0.05
 		elif slalom.split_t > 0.0: hud_msg.text = slalom.split_msg; _msg_t = 0.05
-	if _first_run and not menu.visible and not map_view.visible and slalom.state == "off": _first_run = false; _rappel()      # première fois sur les skis, d'où qu'on parte
+	if _first_run and not menu.visible and not map_view.visible: _first_run = false; _rappel()      # première fois sur les skis, d'où qu'on parte
 	_hint_t -= dt; hud.modulate.a = clampf(_hint_t, 0.0, 1.0); hud.visible = not hide and _hint_t > 0.0
 	hud_fps.visible = bench.on or bool(menu.opts.fps) or menu.page == "image"
 	if hud_fps.visible: hud_fps.text = bench.label() if bench.on else "%d images/s" % Engine.get_frames_per_second()
@@ -2354,6 +2354,7 @@ func _update_hud(dt: float) -> void:
 		_msg_t -= dt
 		if _msg_t <= 0.0: hud_msg.text = ""
 	hud_msg.visible = hud_msg.text != "" and not hide
+	hud.position.y = maxf(250.0, hud_msg.position.y + hud_msg.get_minimum_size().y + 12.0) if hud_msg.visible else 250.0      # le rappel des touches, sous le message
 	hud_msg.position.y = maxf(110.0, hud_find.position.y + hud_find.size.y + 8.0) if hud_find.visible else 110.0      # jamais l'un sur l'autre
 	if hud_msg.offset_left != 0.0 or hud_msg.offset_right != 0.0: hud_msg.offset_left = 0.0; hud_msg.offset_right = 0.0
 	var cap: float = spect.ami().cap if vu and spect.ami() != null else skier.heading()

@@ -265,8 +265,8 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 			var d: float = l.p[k].distance_to(p)
 			if d < bd: bd = d; bk = k
 		if not l.has("glade") and not l.has("free"):      # lacet coupé : le tracé avance bien plus que le skieur
-			var fait: float = _prev.distance_to(p); r.coupe = maxf(0.0, r.coupe + (bk - r.k) * 6.0 - fait * 1.15)
-			r.neuve = minf(60.0, r.neuve + fait) if sk.mask.piste(p.x, p.y) < 0.3 else maxf(0.0, r.neuve - fait * 0.3)      # mètres skiés à côté, il y a peu : passer au plus court sur la neige damée est permis
+			var fait: float = _prev.distance_to(p); r.coupe = maxf(0.0, r.coupe + (maxi(0, bk - int(r.get("loin", l.s0))) * 6.0 if sk.crash_t <= 0.0 else 0.0) - fait * 1.15); r.loin = maxi(bk, int(r.get("loin", l.s0)))
+			r.neuve = (minf(60.0, r.neuve + fait) if sk.crash_t <= 0.0 else r.neuve) if sk.mask.piste(p.x, p.y) < 0.3 else maxf(0.0, r.neuve - fait)      # mètres skiés à côté, il y a peu : passer au plus court sur la neige damée est permis
 		r.k = bk; var bosses: bool = not l.has("glade") and not l.has("free") and _bosses(l, bk)
 		r.away = r.away + dt if bd > (26.0 if l.has("glade") else 90.0 if l.has("free") else LEAVE if bosses else LARGE) or sk.pos.y > r.top + 8.0 else 0.0
 		if not l.has("glade") and not l.has("free") and sk.crash_t <= 0.0:

@@ -3,6 +3,15 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.7.0 · Test complet : trois agents, deux tours
+
+- Demandé : un juge de l'image, un du plaisir de jeu, un de la fluidité, très exigeants, corrections entre les tours. Notes (tour 1 → 2) : arbres 5 → 7,5, lumière et ciel 6,5 → 8, roche 5 → 5,5, chrono 5,5 → 7 avant la dernière correction, prise en main 7 → 8, à-coups 7,5 → 8, chargement 6 → 7.
+- Jeu : couper un lacet arrête le chrono (`_triche`), le jeu est libre dès la fin d'un slalom, messages jamais l'un sur l'autre, rappel des touches les cinq premières parties, appui bref sur Espace gardé, ligne Menu dans les touches.
+- Image : la Haute prend les sapins d'Ultra de près, l'œil qui s'habitue à l'ombre, le ciel sans bande grise ; flocons fins, pins de loin enneigés, rochers lointains moins noirs, gerbe d'Ultra plus blanche. Passer de Haute à Ultra en jeu prend bien tous ses arbres.
+- Fluidité : plus de gel à l'écriture des traces, rochers, câbles et jalons gardés d'un lancement à l'autre (fichiers vérifiés), immeubles sur trois cœurs, 30 images/s quand la fenêtre n'est pas devant, 21 Mo de moins à télécharger.
+- Mesures en rendu logiciel : forêt en Haute + 1 à 6 % avant le tri plus serré des arbres (- 15 % de triangles sur eux). Roche d'Ultra en Haute essayée et écartée : + 30 % devant les rochers. Contrôles neufs : `coupe`, `honnete`. Rien essayé sur une vraie carte ni sous Windows.
+- Reste : Vallée de l'Arc 3, serrer le virage de 20 m dans la neige arrête le chrono ; rochers proches encore en triangles ; sapins flottants près du skieur ; talons des skis enfouis à l'arrêt ; records gagnés avant en coupant, gardés.
+
 ## 2026-12-31 · 0.6.5 · Pylônes : on touche ce qu'on voit
 
 - Signalé par son cousin. Comparés aux modèles dessinés, 465 objets : la collision de **tous** les pylônes montait jusqu'au ciel (on butait dans le vide en passant au-dessus), celle du matelas aussi (30 cm de trop au-delà de 2,2 m). Les vieux pylônes penchés avaient une boîte droite (mur invisible d'un côté, traversé de l'autre). Au snowpark, arceaux d'entrée et panneaux des lignes étaient de gros cylindres sans fin, et l'on traversait les deux poteaux des panneaux.

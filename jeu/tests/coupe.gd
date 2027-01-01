@@ -21,8 +21,7 @@ func _initialize() -> void:
 		if l.has("glade") or l.has("free"): continue
 		var g: Array = c.guide.get(l.name, {}).get("ghost", []); var pts := PackedVector2Array([l.a[0] - l.a[1] * 10.0]); for e in g: pts.append(Vector2(e[0], e[2]))
 		pts.append(l.b[0] + l.b[1] * 15.0)
-		if not g.is_empty(): var r := passe(l, pts, 15.0); pire = maxf(pire, r[1]); n += 1; if r[1] > 50.0: print("COUPE        %s : %.0f m pris sur la piste" % [l.name, r[1]])
-		if not g.is_empty(): var r := [false, 0.0]; if r[0]: ok(not r[0], "%s, course d'exemple : %.0f m d'avance au plus" % [l.name, r[1]])
+		if not g.is_empty(): var r := passe(l, pts, 15.0); pire = maxf(pire, r[1]); n += 1; if r[0]: ok(false, "%s, course d'exemple arrêtée : %.0f m d'avance au plus" % [l.name, r[1]])
 		# le plus gros lacet de la piste, coupé tout droit
 		var gros := [0.0, 0, 0]
 		for k in range(l.s0 + 4, l.s1 - 18, 2):

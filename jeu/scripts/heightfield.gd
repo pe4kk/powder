@@ -46,14 +46,24 @@ func rampe(f: Dictionary) -> Dictionary:
 ## calculs de chargement gardés d'un lancement à l'autre (user://), comme les sapins (forest.gd) : même clef -> même résultat, relu au lieu d'être refait ; fichier absent, coupé ou périmé : on recalcule
 var _empreinte := 0
 func empreinte() -> int:
-	if _empreinte == 0: _empreinte = hash([hash(data), hash(_bd)])
+	if _empreinte == 0: _empreinte = hash([hash(data), hash(_bd), hash(_bp), 0 if parc == null else hash(FileAccess.get_file_as_string("res://data/parc.json"))])      # tout ce que lit height() : le snowpark aussi
 	return _empreinte
 static func relis(nom: String, clef: String) -> Variant:
-	var f := FileAccess.open("user://" + nom, FileAccess.READ); if f == null or f.get_pascal_string() != clef: return null
-	var l := f.get_32(); return bytes_to_var(f.get_buffer(l)) if f.get_length() - f.get_position() == l else null
-static func garde(nom: String, clef: String, v: Variant) -> void:
-	var f := FileAccess.open("user://" + nom, FileAccess.WRITE); if f == null: return
-	var b := var_to_bytes(v); f.store_pascal_string(clef); f.store_32(b.size()); f.store_buffer(b); f.close()
+	var b := relis_brut(nom, clef); return null if b.is_empty() else bytes_to_var(b)
+static func garde(nom: String, clef: String, v: Variant) -> void: garde_brut(nom, clef, var_to_bytes(v))
+## la même chose en octets. Le contenu a sa somme de contrôle : un fichier abîmé au milieu, de la bonne longueur, serait sinon cru à chaque lancement (forêt ou rochers faux, pour toujours)
+static func relis_brut(nom: String, clef: String) -> PackedByteArray:
+	var f := FileAccess.open("user://" + nom, FileAccess.READ); if f == null or f.get_pascal_string() != clef: return PackedByteArray()
+	var l := f.get_32(); var h := f.get_32(); if f.get_length() - f.get_position() != l: return PackedByteArray()
+	var b := f.get_buffer(l); return b if hash(b) == h else PackedByteArray()
+static func garde_brut(nom: String, clef: String, b: PackedByteArray) -> void:
+	var t := PackedByteArray(); var u := clef.to_utf8_buffer(); t.resize(4); t.encode_u32(0, u.size()); t.append_array(u); var k := t.size(); t.resize(k + 8); t.encode_u32(k, b.size()); t.encode_u32(k + 4, hash(b)); t.append_array(b); pose("user://" + nom, t)
+## écrit d'abord à côté, et ne prend la place de l'ancien que si tout y est : coupure, disque plein ou deuxième Powder ouvert (un nom par partie) ne laissent jamais un fichier à moitié écrit
+static func pose(f: String, b: PackedByteArray) -> bool:
+	var t := "%s.neuf%d" % [f, OS.get_process_id() % 8]; var w := FileAccess.open(t, FileAccess.WRITE); if w == null: return false
+	var bon := w.store_buffer(b); w.flush(); bon = bon and w.get_error() == OK; w.close()
+	if bon and FileAccess.get_size(t) == b.size() and DirAccess.rename_absolute(t, f) == OK: return true
+	DirAccess.remove_absolute(t); return false
 
 # petites formes de neige (bosses, aspérités et rebords des pistes) : relief ajouté à 1 m de résolution, valeurs aux mètres entiers comme les sommets
 # du terrain affiché, seulement là où il y en a : des pages de 64 m rangées dans une planche (data/moguls.bin, tools/make_asperites.py), et un index

@@ -200,14 +200,14 @@ func _poudre(a: Array) -> Array:
 		for x in range(-1, 2): for y in range(-1, 2): for z in range(-1, 2): for e: Vector3 in g.get(k + Vector3i(x, y, z), PackedVector3Array()): d = minf(d, e.distance_to(v[i]))
 		c[i].a = d / R
 	a[Mesh.ARRAY_COLOR] = c; return a
-func en_ultra(on: bool) -> void:
+func en_ultra(on: bool, semis := true) -> void:      # semis : cailloux et herbe, en Ultra seulement
+	if cailloux != null: cailloux.regle(on and semis)
+	if on and semis and cailloux == null: cailloux = Cailloux.new(self); add_child(cailloux); cailloux.regle(true)
 	if on == ultra: return
 	ultra = on; if on and _fins.is_empty():
 		var t := []; t.resize(16); var src := range(16).map(func(q): return (_modeles[q >> 3][q & 7] as ArrayMesh).surface_get_arrays(0))
 		var g := WorkerThreadPool.add_group_task(func(q: int): t[q] = _manteau(_finement(_poudre(src[q]), 1e3 if q > 7 else 0.24 if q < 4 else 0.07, (0.12 if q & 7 < 4 else 0.045) * (2.0 if q > 7 else 1.0))), 16, -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
 		for a in t: var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); _fins.append(m); if OS.get_cmdline_user_args().has("--compte"): print("ROCHER ", a[Mesh.ARRAY_VERTEX].size(), " ", a[Mesh.ARRAY_INDEX].size() / 3)
-	if on and cailloux == null: cailloux = Cailloux.new(self); add_child(cailloux)
-	if cailloux != null: cailloux.regle(on)
 	if not _regle.is_empty(): accorde.callv(_regle)
 func accorde(n: int, neige: int, leger: bool) -> void:
 	_simple = neige == 0; _regle = [n, neige, leger]

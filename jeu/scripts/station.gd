@@ -55,7 +55,7 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	for l in features["lifts"]: _lift(l)
 	if _cables_neufs: HeightField.garde("cables.bin", clef, _cables)
 	for i in lines.size(): lines[i].no = i      # le même numéro chez tout le monde
-	_job2 = WorkerThreadPool.add_task(func(): _near_shapes = _shapes(features["buildings"], 512.0, true), true)      # pendant que les jalons se posent ; attendu par finish_near()
+	_batit(features["buildings"])      # pendant que les jalons se posent ; attendu par finish_near()
 	_job = WorkerThreadPool.add_task(func(): _far = _shapes(features["farBuildings"], 2048.0, false), true)      # 0,6 s de calcul pur : sur un autre cœur, posé par finish()
 	_marks(features["pistes"]); finish_near(); _life()
 
@@ -678,7 +678,7 @@ func _calme(dt: float) -> void:
 
 # ------------------------------------------------------------------ bâtiments
 func finish_near() -> void:
-	WorkerThreadPool.wait_for_task_completion(_job2); _place(_near_shapes, 512.0, true); _near_shapes = []; reliefs = Reliefs.new(self, _morceaux, _murs[0]); reliefs.mats.assign(_murs); _morceaux = []; add_child(reliefs); decor = Decor.new(self); add_child(decor)
+	WorkerThreadPool.wait_for_group_task_completion(_job2); _assemble(); _place(_near_shapes, 512.0, true); _near_shapes = []; reliefs = Reliefs.new(self, _morceaux, _murs[0]); reliefs.mats.assign(_murs); _morceaux = []; add_child(reliefs); decor = Decor.new(self); add_child(decor)
 	for i in _stacks.size(): solids.box(Transform3D(Basis(Vector3.UP, _caps[i]), _stacks[i]), Vector2.ZERO, Vector2(0.55, 0.55), -0.6, 1.95, "Cheminée !", true)
 var reliefs: Reliefs                    # épaisseur des façades proches
 var decor: Decor                        # entrées, vitrines, bancs, balcons habités, cheminées, voitures
@@ -699,8 +699,28 @@ const GENRES := [[Color(0.122, 0.066, 0.037, 0.0), Color(0.152, 0.083, 0.045, 0.
 	[Color(0.235, 0.125, 0.066, 0.7), Color(0.170, 0.092, 0.051, 0.7), Color(0.265, 0.150, 0.082, 0.7), Color(0.200, 0.128, 0.080, 0.7)]]
 const NEIGE_TOIT := Color(0.90, 0.93, 0.98)
 
+## bâtiments proches : trois cœurs, chacun ses carrés (3 s sur un seul : c'était le plus long du chargement). Les résultats sont remis dans l'ordre de la liste : même monde, au nœud près
+const LOTS := 3
+var _lots := {}                        # carré -> lot
+var _sorties := [[], [], []]           # par lot : [numéro, morceaux, cheminées, leurs caps, cases, maison] de chaque bâtiment
+func _batit(l: Array) -> void:
+	var poids := {}; var charge := [0, 0, 0]
+	for b in l: var q: Array = b["pts"][0]; var k := Vector2i(floori(q[0] / 512.0), floori(q[1] / 512.0)); poids[k] = poids.get(k, 0) + b["pts"].size()
+	var ks := poids.keys(); ks.sort_custom(func(a, b): return poids[a] > poids[b] if poids[a] != poids[b] else a < b)
+	for k in ks: var j := charge.find(charge.min()); _lots[k] = j; charge[j] += poids[k]
+	_near_shapes = [[], [], []]; _job2 = WorkerThreadPool.add_group_task(func(j: int): _near_shapes[j] = _shapes(l, 512.0, true, j), LOTS, -1, true)
+func _assemble() -> void:
+	var t: Array = _sorties[0] + _sorties[1] + _sorties[2]; t.sort_custom(func(a, b): return a[0] < b[0]); _sorties = []
+	for e in t:
+		_morceaux.append_array(e[1]); _stacks.append_array(e[2]); _caps.append_array(e[3])
+		for ck in e[4]:
+			if not _polys.has(ck): _polys[ck] = []
+			_polys[ck].append(e[5])
+	_near_shapes = _near_shapes[0] + _near_shapes[1] + _near_shapes[2]; _near_shapes.sort_custom(func(a, b): return a[4] < b[4])
+
 ## formes seulement (ni nœud ni carte graphique : peut tourner sur un autre cœur) : [case, façades, toits]
-func _shapes(list: Array, chunk: float, solid: bool) -> Array:
+func _shapes(list: Array, chunk: float, solid: bool, lot := -1) -> Array:
+	var rang := {}
 	var walls := {}
 	var roofs := {}
 	var decks := {}
@@ -733,7 +753,10 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 		var h: float = clampf(float(b.get("h", 7.0)), 3.0, 45.0)
 		var top := maxf(lo + h, hi + 2.4)
 		var key := Vector2i(floori(c.x / chunk), floori(c.y / chunk))
+		if lot >= 0 and _lots.get(key, 0) != lot: continue
+		var mo := []; var st := PackedVector3Array(); var cap := PackedFloat32Array(); var cases := []
 		if not walls.has(key):
+			rang[key] = idx
 			walls[key] = SurfaceTool.new(); walls[key].begin(Mesh.PRIMITIVE_TRIANGLES); walls[key].set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 			roofs[key] = SurfaceTool.new(); roofs[key].begin(Mesh.PRIMITIVE_TRIANGLES)
 			decks[key] = SurfaceTool.new(); decks[key].begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -774,9 +797,9 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 				W.set_custom(0, cu); _quad(W, v, Vector3(n2.x, 0, n2.y), [Vector2(run, -1.0), Vector2(run + l, -1.0), Vector2(run + l, yb - lo), Vector2(run, ya - lo)], col, Vector2(f.fac, f.n)); run += l
 			if not solid: continue
 			f.merge({"h": house, "o": Vector3(q.x, lo, q.y), "x": Vector3(d.x, 0, d.y), "z": Vector3(n2.x, 0, n2.y), "t0": coins[i], "t1": coins[(i + 1) % poly.size()], "col": col})
-			if L > 5.0: _balconies(decks[key], f, q, d, o)
+			if L > 5.0: _balconies(decks[key], f, q, d, o, mo)
 			var par := maxi(1, floori(14.0 / f.larg)); var ia := 0
-			while true: var ib := mini(ia + par, f.n); _morceaux.append(["mur", q + d * clampf(f.deb + (ia + ib) * 0.5 * f.larg, 0.0, L), f, ia, ib]); ia = ib; if ia >= f.n: break
+			while true: var ib := mini(ia + par, f.n); mo.append(["mur", q + d * clampf(f.deb + (ia + ib) * 0.5 * f.larg, 0.0, L), f, ia, ib]); ia = ib; if ia >= f.n: break
 		# toit : dalle de neige débordante
 		var ov := Geometry2D.offset_polygon(poly, 0.9, Geometry2D.JOIN_MITER)
 		var rp: PackedVector2Array = ov[0] if ov.size() > 0 else poly
@@ -792,7 +815,7 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 			var cp := c + Vector2(-axis.y, axis.x) * (ci - 0.5) * minf(9.0, ext * 0.5) + axis * minf(1.6, ext * 0.25)
 			if not Geometry2D.is_point_in_polygon(cp, poly): continue
 			var cy: float = rz.call(cp) + 0.4; var hw := 0.55
-			if solid: _stacks.append(Vector3(cp.x, cy, cp.y)); _caps.append(atan2(axis.x, axis.y))
+			if solid: st.append(Vector3(cp.x, cy, cp.y)); cap.append(atan2(axis.x, axis.y))
 			var ax := axis * hw; var ay := Vector2(-axis.y, axis.x) * hw; var cc := [-ax - ay, ax - ay, ax + ay, ay - ax]
 			for q4 in 4:
 				var ca: Vector2 = cp + cc[q4]; var cb: Vector2 = cp + cc[(q4 + 1) % 4]; var nn: Vector2 = (cc[q4] + cc[(q4 + 1) % 4]).normalized()
@@ -815,7 +838,7 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 			if solid and q.distance_to(r) > 0.3:
 				var L := q.distance_to(r); var d := (r - q) / L; var nd := Vector2(n3.x, n3.z).dot(axis); var x := 0.0
 				var f := {"h": house, "o": Vector3(q.x, 0, q.y), "x": Vector3(d.x, 0, d.y), "z": n3, "L": L, "t0": cr[i], "t1": cr[(i + 1) % rp.size()], "fac": idx * 32 + i % 32, "egout": absf(nd) > 0.8 if gable else nd > 0.8}
-				while x < L - 0.01: var xb := x + 14.0 if L - x > 17.0 else L; _morceaux.append(["bord", q + d * (x + xb) * 0.5, f, x, xb]); x = xb
+				while x < L - 0.01: var xb := x + 14.0 if L - x > 17.0 else L; mo.append(["bord", q + d * (x + xb) * 0.5, f, x, xb]); x = xb
 			var cuts := [q]
 			var uq := (q - c).dot(axis); var ur := (r - c).dot(axis)
 			if gable and uq * ur < 0.0: cuts.append(q.lerp(r, uq / (uq - ur)))
@@ -834,11 +857,10 @@ func _shapes(list: Array, chunk: float, solid: bool) -> Array:
 			for q in rp: bb = bb.expand(q)
 			for i in range(floori(bb.position.x / 24.0), floori(bb.end.x / 24.0) + 1):
 				for j in range(floori(bb.position.y / 24.0), floori(bb.end.y / 24.0) + 1):
-					var ck := Vector2i(i, j)
-					if not _polys.has(ck): _polys[ck] = []
-					_polys[ck].append(house)
+					cases.append(Vector2i(i, j))
+			_sorties[lot].append([idx, mo, st, cap, cases, house])
 	for l in [walls, roofs, decks]: for key in l: if l != decks or l[key].has_meta("plein"): l[key].index()      # sommets partagés : un tiers de calcul et de mémoire en moins
-	return walls.keys().map(func(key): return [key, walls[key].commit_to_arrays(), roofs[key].commit_to_arrays(), decks[key].commit_to_arrays()])
+	return walls.keys().map(func(key): return [key, walls[key].commit_to_arrays(), roofs[key].commit_to_arrays(), decks[key].commit_to_arrays(), rang[key]])
 
 ## allongement, par mètre d'épaisseur, pour que les murs épaissis se rejoignent à chaque coin (négatif dans un angle rentrant)
 static func _coins(p: PackedVector2Array) -> PackedFloat32Array:
@@ -846,7 +868,7 @@ static func _coins(p: PackedVector2Array) -> PackedFloat32Array:
 	return out
 
 ## balcons de bois en relief, calés sur les travées et les étages (Reliefs.facade) : dalle, garde-corps coiffé de neige, joues ; à barreaux dans les villages (balcon.gdshader)
-func _balconies(D: SurfaceTool, f: Dictionary, A: Vector2, d: Vector2, o: Vector3) -> void:
+func _balconies(D: SurfaceTool, f: Dictionary, A: Vector2, d: Vector2, o: Vector3, mo: Array) -> void:
 	var n3: Vector3 = f.z; var t3: Vector3 = f.x; var style: float = f.style; var lo: float = f.o.y; var bar := Vector2(float(f.genre > 0), 0.0)
 	var wood := (Color(0.225, 0.130, 0.076) if f.genre > 0 else Color(0.260, 0.158, 0.096)) * lerpf(0.75, 1.25, fposmod(style * 13.0, 1.0)); wood.a = 1.0; var snow := NEIGE_TOIT; var dep := 1.05; var sombre := wood * 0.55; sombre.a = 1.0
 	for fl in range(1, 16):
@@ -857,7 +879,7 @@ func _balconies(D: SurfaceTool, f: Dictionary, A: Vector2, d: Vector2, o: Vector
 			if e - s < 1 or not Reliefs.balcon(f, gx, fl): continue
 			var run: float = f.deb + s * f.larg + 0.10; var fin: float = f.deb + e * f.larg - 0.10; var a := A + d * run; var b := A + d * fin
 			if minf(Reliefs.toit(f, run), Reliefs.toit(f, fin)) < fl * 2.9 + 2.7 or maxf(_ground(a.x, a.y), _ground(b.x, b.y)) > y - 1.6: continue
-			D.set_meta("plein", true); _morceaux.append(["balcon", (a + b) * 0.5, {"o": Vector3(a.x, y, a.y), "x": t3, "z": n3, "L": fin - run, "genre": f.genre, "bois": wood}])
+			D.set_meta("plein", true); mo.append(["balcon", (a + b) * 0.5, {"o": Vector3(a.x, y, a.y), "x": t3, "z": n3, "L": fin - run, "genre": f.genre, "bois": wood}])
 			var p := Vector3(a.x, y, a.y) - o; var q := Vector3(b.x, y, b.y) - o; var u := n3 * dep
 			var up := func(k: float) -> Vector3: return Vector3(0, k, 0)
 			var lg := a.distance_to(b); var pl := func(v: float) -> Array: return [Vector2(run, 0), Vector2(run + lg, 0), Vector2(run + lg, v), Vector2(run, v)]
@@ -982,11 +1004,14 @@ func roof(p: Vector2, y: float) -> float:
 	return out
 
 # ------------------------------------------------------------------ balisage
+## bord de piste et place prise, pour chacun des 15 700 emplacements de jalon : un octet chacun (mètres jusqu'au bord, puis 128 si rien ne s'y pose), gardé d'un lancement à l'autre
+const JALONS := 1                # à augmenter si ce calcul change
 func _marks(pistes: Array) -> void:
+	var clef := "%d %d %d" % [JALONS, hash(pistes), hash(mask.px)]; var lus := HeightField.relis_brut("jalons.bin", clef); var neufs := PackedByteArray(); var rang := 0; var connu := not lus.is_empty()
 	var used := {}
 	var sets := {}
 	var segs := {}                    # axes de toutes les pistes : aucun jalon au milieu d'un croisement
-	for w in pistes.size():
+	for w in 0 if connu else pistes.size():
 		if pistes[w].get("area", false): continue
 		var a: Array = pistes[w]["pts"]
 		for i in a.size() - 1:
@@ -1030,12 +1055,15 @@ func _marks(pistes: Array) -> void:
 				for side in [-1.0, 1.0]:
 					var w: Vector2 = Vector2(-d.y, d.x) * side            # +1 : droite en descendant
 					var e := 3.0
-					while e < 42.0 and mask.piste(c.x + w.x * e, c.y + w.y * e) > 0.45: e += 1.0
-					e = minf(e, 22.0)
+					if connu: e = lus[rang] & 127
+					else:
+						while e < 22.0 and mask.piste(c.x + w.x * e, c.y + w.y * e) > 0.45: e += 1.0
 					var q: Vector2 = c + w * (e + 0.6)
 					edges.append([q, w])
 					var g := Vector2i(floori(q.x / 11.0), floori(q.y / 11.0))
-					if used.has(g) or mask.building(q.x, q.y) > 0.2 or crossing.call(q): continue
+					var pris: bool = lus[rang] > 127 if connu else used.has(g) or mask.building(q.x, q.y) > 0.2 or crossing.call(q); rang += 1
+					if not connu: neufs.append(int(e) | (128 if pris else 0))
+					if pris: continue
 					used[g] = true
 					var pos := Vector3(q.x, _ground(q.x, q.y) - hf.bump(q.x, q.y) * 0.5, q.y)      # planté dans le rebord : de loin, où le terrain ne le montre plus, il ne flotte pas
 					if side > 0.0 and next >= disque and String(p["name"]) != "":
@@ -1061,6 +1089,7 @@ func _marks(pistes: Array) -> void:
 			put.call("Poteau", Transform3D(Basis(), pos), col)
 			put.call("Fleche", Transform3D(Basis(Vector3.UP, face).scaled_local(Vector3(1.25, 1.35, 1)), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.11), col)
 			_text(String(p["name"]), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.17, face, 0.0036, 130.0, Color.WHITE)
+	if not connu: HeightField.garde_brut("jalons.bin", clef, neufs)
 	# tremplins : deux petits fanions à la lèvre, sans plus
 	var jumps: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json"))
 	var built: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")) + jumps.filter(func(k): return k.lieu == "piste")

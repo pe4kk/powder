@@ -152,20 +152,24 @@ func _avance(s: int) -> Array:
 	_livre.seek(ou); return passages(_livre.get_buffer(n).decompress(brut, FileAccess.COMPRESSION_DEFLATE))
 
 var _ecrit := -1
+var _rates := -1      # secteur qui n'a pas pu être écrit
 ## un secteur à la fois, sauf en quittant : jamais d'à-coup
 func garde(tout := false) -> void:
 	if not actif: return
 	if not tout and _ecrit >= 0 and not WorkerThreadPool.is_task_completed(_ecrit): return
+	if _ecrit >= 0: WorkerThreadPool.wait_for_task_completion(_ecrit); _ecrit = -1
+	if _rates >= 0 and _sect.has(_rates): _sect[_rates].sale = true
+	_rates = -1
 	for s in _sect:
 		var e: Dictionary = _sect[s]; if not e.sale: continue
 		var b := PackedByteArray(); for p in e.p: b.append_array(p)
-		e.sale = false; if _ecrit >= 0: WorkerThreadPool.wait_for_task_completion(_ecrit); _ecrit = -1
-		if not tout: _ecrit = WorkerThreadPool.add_task(_pose.bind(DOSSIER + "%d.bin" % s, b), false, "traces gardées"); return      # le disque (et l'antivirus) hors du fil du jeu
-		_pose(DOSSIER + "%d.bin" % s, b)
+		e.sale = false
+		if not tout: _ecrit = WorkerThreadPool.add_task(_depose.bind(s, b), false, "traces gardées"); return      # le disque (et l'antivirus) hors du fil du jeu
+		_depose(s, b)
 	if tout: _pose(DOSSIER + "envoi.bin", _envoi)
-static func _pose(f: String, b: PackedByteArray) -> void:                # d'abord à côté : une coupure de courant ne laisse pas un fichier à moitié écrit
-	var w := FileAccess.open(f + ".neuf", FileAccess.WRITE); if w == null: return
-	w.store_buffer(b); w.close(); DirAccess.rename_absolute(f + ".neuf", f)
+static func _pose(f: String, b: PackedByteArray) -> bool: return HeightField.pose(f, b)
+func _depose(s: int, b: PackedByteArray) -> void:
+	if not _pose(DOSSIER + "%d.bin" % s, b): _rates = s      # disque plein, fichier tenu par un autre programme : l'ancien reste, on réessaiera
 
 # ---------------------------------------------------------------- montrer
 func suit(p: Vector3, dt: float) -> void:
