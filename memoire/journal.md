@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.7.1 · Neige comparée à ses photos
+
+- Demandé après le test complet : la neige (piste et poudreuse) à côté de ses photos. Planche photo / avant / après envoyée, acceptée.
+- En Haute : grain fin au lieu de taches bleues floues (`grain_h` dans `terrain.gdshader`), presque éteint à l'ombre où il faisait sale ; traces aux bords en miettes blanches (`miettes` dans `tracks.gdshader`, Ultra aussi). Gerbe à l'ombre blanche et bleutée, toutes qualités.
+- Vérifié : `ultra`, `vol_qualite`, vues au soleil, à l'ombre, en forêt, au crépuscule. Prix en poudreuse, rendu logiciel : 1 % au plus ; rien mesuré sur une vraie carte.
+- Exprès pas copié : les rayures de sa photo de piste (il préfère le damage net).
+
 ## 2027-01-01 · 0.7.0 · Test complet : trois agents, deux tours
 
 - Demandé : un juge de l'image, un du plaisir de jeu, un de la fluidité, très exigeants, corrections entre les tours. Notes (tour 1 → 2) : arbres 5 → 7,5, lumière et ciel 6,5 → 8, roche 5 → 5,5, chrono 5,5 → 7 avant la dernière correction, prise en main 7 → 8, à-coups 7,5 → 8, chargement 6 → 7.
