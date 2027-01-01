@@ -4,7 +4,7 @@ Usage : make_ombrage.py data      (à refaire si forest.f32, bois.f32 ou rocks.f
 import sys,numpy as np
 from PIL import Image
 D=sys.argv[1]; N=8192; A=np.ones((N,N),'f4'); ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
-f=np.concatenate([np.fromfile(D+'/'+n,'<f4').reshape(-1,3)[k:] for n,k in (('forest.f32',0),('bois.f32',1))]); h=np.minimum(f[:,2],30); h=h*(1+.25*ss(5,16,h)); T=np.stack([f[:,0],f[:,1],np.clip(.17*h,.7,4.2),.35+.45*ss(3,12,h)],1)
+f=np.concatenate([np.fromfile(D+'/'+n,'<f4').reshape(-1,3)[k:] for n,k in (('forest.f32',0),('bois.f32',1))]); h=np.minimum(f[:,2],30); h=h*(1+.38*ss(5,16,h)); T=np.stack([f[:,0],f[:,1],np.clip(.17*h,.7,4.2),.35+.45*ss(3,12,h)],1)
 r=np.fromfile(D+'/rocks.f32','<f4').reshape(-1,6); r=r[r[:,2]>1.2]; T=np.concatenate([T,np.stack([r[:,0],r[:,1],r[:,2]*1.15,r[:,2]*0+.42],1)])
 o=np.arange(-40,41)+0.; X,Y=np.meshgrid(o,o)
 for x,z,R,k in T:

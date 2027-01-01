@@ -17,6 +17,7 @@ const GRANDS := [
 	{"n": "Planay", "at": Vector2(5373, 115), "vol": Vector2(5563, 5), "flow": 85, "de": [Vector2(4669, 596), Vector2(4808, 519), Vector2(4851, 464), Vector2(4906, 402), Vector2(4971, 373), Vector2(5035, 337), Vector2(5148, 313), Vector2(5234, 270), Vector2(5301, 234), Vector2(5320, 175)]}]
 var grand := {}                  # celui qu'on vise : son chemin se montre
 var ping := Vector2.INF
+var pings: Array = []            # ceux des amis : [position, couleur, nom]
 var wild: Array = []             # grands itinéraires hors-piste (lignes du chrono)
 var neuf := false               # une des premières parties : la légende en haut
 var places: Array = []           # lieux nommés (scripts/monde.gd)
@@ -253,10 +254,11 @@ func _arrow(ci: CanvasItem) -> void:
 		if mini and o.distance_to(size / 2.0) > size.x / 2.0 - 9.0: o = size / 2.0 + (o - size / 2.0).limit_length(size.x / 2.0 - 9.0); ci.draw_circle(o, 6.0, Color.WHITE, true, -1.0, true); ci.draw_circle(o, 4.2, Color(0.05, 0.50, 0.42), true, -1.0, true); continue
 		ci.draw_circle(o, m * 1.6, Color(1, 1, 1, 0.85), true, -1.0, true); ci.draw_colored_polygon(PackedVector2Array([o + u * m * 1.3, o - u * m * 0.8 + v * m * 0.8, o - u * m * 0.4, o - u * m * 0.8 - v * m * 0.8]), Color(0.05, 0.50, 0.42))
 		if not mini: var w := font.get_string_size(a[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x; ci.draw_string_outline(font, o + Vector2(-w / 2.0, -m * 2.0), a[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.WHITE); ci.draw_string(font, o + Vector2(-w / 2.0, -m * 2.0), a[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.03, 0.36, 0.30))
-	if ping != Vector2.INF:
-		var o := world_to_screen(ping); var loin := mini and o.distance_to(size / 2.0) > size.x / 2.0 - 22.0
-		if loin: o = size / 2.0 + (o - size / 2.0).limit_length(size.x / 2.0 - 9.0); ci.draw_circle(o, 7.0, Color.WHITE, true, -1.0, true); ci.draw_circle(o, 5.2, Repere.COL, true, -1.0, true)
-		else: Repere.epingle(ci, o, 7.0 if mini else 12.0)
+	for e in pings + ([[ping, Repere.COL, ""]] if ping != Vector2.INF else []):
+		var o := world_to_screen(e[0]); var loin := mini and o.distance_to(size / 2.0) > size.x / 2.0 - 22.0
+		if loin: o = size / 2.0 + (o - size / 2.0).limit_length(size.x / 2.0 - 9.0); ci.draw_circle(o, 7.0, Color.WHITE, true, -1.0, true); ci.draw_circle(o, 5.2, e[1], true, -1.0, true)
+		else: Repere.epingle(ci, o, 7.0 if mini else 12.0, 1.0, e[1])
+		if not mini and e[2] != "": var w := font.get_string_size(e[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x; ci.draw_string_outline(font, o + Vector2(-w / 2.0, 24), e[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 7, Color.WHITE); ci.draw_string(font, o + Vector2(-w / 2.0, 24), e[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, (e[1] as Color).darkened(0.35))
 	var pp := world_to_screen(Vector2(player.x, player.z)); var f := Vector2(sin(player_yaw), cos(player_yaw)); var sd := Vector2(-f.y, f.x); var k := 9.0 if mini else 12.0
 	if not mini: ci.draw_circle(pp, k * 1.9, Color(1, 1, 1, 0.85))
 	ci.draw_colored_polygon(PackedVector2Array([pp + f * k * 1.4, pp - f * k * 0.8 + sd * k * 0.8, pp - f * k * 0.4, pp - f * k * 0.8 - sd * k * 0.8]), Color(0.95, 0.15, 0.1))

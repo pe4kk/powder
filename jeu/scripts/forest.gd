@@ -112,9 +112,9 @@ func _serre_bois(raw: PackedFloat32Array, o: Array) -> PackedFloat32Array:
 			raw.append_array([p.x, p.y, haut / poids * (lerpf(0.72, 1.02, u) if u > 0.3 else lerpf(0.25, 0.65, u / 0.3))]); range_.call(raw.size() / 3 - 1)      # surtout des arbres mûrs, un peu de jeunes dessous
 	return raw
 
-## Le relevé de l'IGN (un point tous les 2 m) rabote les cimes, et les arbres paraissaient petits à côté du skieur : les grands gagnent jusqu'à un quart de hauteur (médiane 19 -> 24 m, les plus hauts 37), les petits de moins de 5 m rien.
+## Le relevé de l'IGN (un point tous les 2 m) rabote les cimes, et les arbres paraissaient petits à côté du skieur : les grands gagnent jusqu'à 38 % de hauteur (médiane 19 -> 26 m, les plus hauts 41 ; un quart jusqu'à la 0.9.3), les petits de moins de 5 m rien.
 ## Leur largeur grandit deux fois moins (un dixième) : la place entre eux reste la même
-static func grandit(h: float) -> float: return h * (1.0 + 0.25 * smoothstep(5.0, 16.0, h))
+static func grandit(h: float) -> float: return h * (1.0 + 0.38 * smoothstep(5.0, 16.0, h))
 
 ## sapin le plus « pénétré » autour d'un point
 func nearest(x: float, z: float, r: float) -> Dictionary:

@@ -4,7 +4,7 @@ extends Node
 
 signal finished(text: String)
 const PLACES := [["Sommet de la Cachette", 377.0, 807.0, -1.75], ["Poudreuse", 690.0, 390.0, -1.0], ["Forêt", -397.0, 440.0, 3.14], ["Forêt dense", 154.0, -1345.0, 0.0], ["Station", -560.0, -560.0, -2.6]]
-static var BIAIS := [0.0, 0.6, 0.3, 0.0, 0.0]      # écart au cap de la plus grande pente : un côté sans barre rocheuse ni fourré (cherché par tests/test_fluidite.gd --biais)
+static var BIAIS := [0.0, 0.6, 0.3, -0.3, 0.0]      # écart au cap de la plus grande pente : un côté sans barre rocheuse ni fourré (cherché par tests/test_fluidite.gd --biais)
 const WARM := 1.5
 const LAST := 6.0
 var on := false

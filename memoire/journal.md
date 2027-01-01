@@ -3,15 +3,19 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2027-01-01 · 0.9.3 · Des forêts aussi serrées qu'aux Arcs, où l'on peut skier
+## 2027-01-01 · 0.9.4 · Des forêts serrées comme aux Arcs, où l'on peut skier
 
-- Demandé : forêts plus denses, et l'ambiance de ses quatre photos de sous-bois. Image acceptée, « un petit peu moins touffue, il faut quand même qu'on puisse aller dedans ».
-- 377 000 arbres ajoutés d'après le relevé laser (`make_bois.py`), Peisey compris : 156 par hectare en pleine forêt (211 sur l'image, une cinquantaine avant). Troncs nus en bois serré, arbustes givrés, 1 117 km de passages qui descendent entre les arbres. Rien de plus sur les pistes, couloirs, itinéraires, ni sur l'élan et la réception des trois grands sauts.
+- Demandé : forêts plus denses, et l'ambiance de ses quatre photos de sous-bois. Densité choisie sur images : la moitié de moins que le premier essai. Puis : « agrandir un peu les arbres » (+ 10 %, `grandit`).
+- 218 000 arbres ajoutés d'après le relevé laser (`make_bois.py`), Peisey compris : 110 par hectare en pleine forêt (211 au premier essai, une cinquantaine avant). Troncs nus en bois serré, arbustes givrés, passages qui descendent entre les arbres. Rien de plus sur les pistes, couloirs, itinéraires, ni sur l'élan et la réception des trois grands sauts.
 - Coussins de neige et troncs couchés : au pied des arbres seulement, on les aurait traversés.
-- Dans les bois, hors couloirs (`dans_bois`, robot au clavier, 200 m) : 64 descentes sur 80 sans accroc à 30 km/h, 35 à 40 km/h (47 et 23 avec la densité de l'image).
-- Prix (rendu logiciel) : Très légère + 3 % en forêt, rien sur piste ; Haute de 0 à 10 % en forêt ; Légère plus rapide qu'avant (mesuré sur l'essai) ; premier lancement plus long d'une dizaine de secondes ici. Ultra pas mesurée.
-- Médailles refaites sur les 59 parcours de forêt et de hors-piste.
 @@VERIF@@
+
+## 2027-01-01 · 0.9.3 · Le ping se partage entre amis, avec une colonne de lumière
+
+- Demandé : « pk pas » pour voir les pings des amis, et « une lumière au dessus du ping, un peu comme dans fortnite ».
+- Chaque ami a son ping, à sa couleur et avec son pseudo : dans la montagne, sur le plan et sur la petite carte. Celui qui rejoint la partie voit ceux déjà posés. Une ancienne version du jeu les ignore sans erreur.
+- Colonne de lumière de 420 m au-dessus de chaque ping, qui s'efface quand on arrive dessus.
+- Vérifié : `ping_amis` (nouveau, trois joueurs, vrais échanges), `ping`, `reseau`, `amis`, `amis_etats`, `chrono_ami`, `masquage`, `menu`, `anglais`, `discret` ; images de jour et de nuit, rendu complet et simplifié. Pas essayé : deux vrais PC par le relais, vraie carte graphique. En plein jour la lumière est plus pâle que la nuit ; deux pings très proches mêlent leurs textes.
 
 ## 2027-01-01 · 0.9.2 · Un ping sur le plan, et les grands sauts en points noirs
 
