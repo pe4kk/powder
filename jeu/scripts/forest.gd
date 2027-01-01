@@ -17,7 +17,7 @@ var hs := PackedFloat32Array()
 var bs := PackedFloat32Array()      # hauteur relevée par l'IGN, avant grandit() : elle donne la largeur
 var rs := PackedFloat32Array()
 var count := 0
-var _releves := 1 << 30            # les arbres suivants ne sont pas relevés : ils complètent les bois serrés
+var _releves := 1 << 30            # les arbres suivants ne sont pas relevés : ils complètent les bois serrés (et la moitié la plus basse des cimes : au loin, elle ne se voit pas)
 var _grid := {}
 var _hf: HeightField
 const GCELL := 8.0
@@ -40,6 +40,7 @@ var sun: DirectionalLight3D
 ## tomber dans ces 50 m la projettent, un par un, avec le modèle « tuile ».
 const OMBRE := 52.0
 var _nu := false                    # « Très légère »
+var _peu_vu := false                # sapins à facettes relevés tôt par leur silhouette : celle-ci est allégée
 var solo := false                   # et la famille choisie a des modèles de près
 var _ombre_mat: ShaderMaterial
 const FADE := """uniform vec3 eye;
@@ -68,7 +69,7 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	raw.append_array(FileAccess.get_file_as_bytes("res://data/groves.f32").to_float32_array())      # bosquets d'altitude (tools/place_rocks.py)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--serre="): _mask = mask; raw = _serre_bois(raw, Array(a.get_slice("=", 1).split(",")).map(func(v): return float(v)))
-	if not OS.get_cmdline_user_args().has("--sans_bois"): var l := FileAccess.get_file_as_bytes("res://data/bois.f32").to_float32_array(); _releves = raw.size() / 3 + int(l[0]); raw.append_array(l.slice(3))      # forêt serrée comme en vrai (tools/make_bois.py)
+	if not OS.get_cmdline_user_args().has("--sans_bois"): var l := FileAccess.get_file_as_bytes("res://data/bois.f32").to_float32_array(); _releves = raw.size() / 3 + int(l[0] * 0.5); raw.append_array(l.slice(3))      # forêt serrée comme en vrai (tools/make_bois.py)
 	count = raw.size() / 3; _releves = mini(_releves, count)
 	xs.resize(count); zs.resize(count); hs.resize(count); bs.resize(count); rs.resize(count)
 	for i in count:
@@ -173,8 +174,8 @@ func restyle(meshes: Array) -> void:
 	for m in [_mat, _fade, _plain, _near_mat[0], _near_mat[1]] + _far_mat + ([jeune] if jeune != null else []): m.set_shader_parameter("essence", essence)
 	for l in 3:
 		if vrai: Arbres.carre(_far_mesh[l]); _far_mat[l].set_shader_parameter("large", LARGE[dense]); continue
-		_fuse(assortis(SapinLoin.models(3 if l == 0 and _nu else l)) if real else meshes.slice(SP * mini(l + 1, 2), SP * mini(l + 2, 3)), _far_mesh[l], _far_mat[l])
-		_far_mat[l].set_shader_parameter("w_near", _un(W_NEAR) if real else Vector4.ONE); _far_mat[l].set_shader_parameter("blanc", _un(BLANC) if real else Vector4.ZERO); _far_mat[l].set_shader_parameter("large", 0.24 if _nu and _releves < count else LARGE[dense])      # Très légère : moins d'arbres au fond, un peu plus larges
+		_fuse(assortis(SapinLoin.models(3 if l == 0 and _peu_vu else l)) if real else meshes.slice(SP * mini(l + 1, 2), SP * mini(l + 2, 3)), _far_mesh[l], _far_mat[l])
+		_far_mat[l].set_shader_parameter("w_near", _un(W_NEAR) if real else Vector4.ONE); _far_mat[l].set_shader_parameter("blanc", _un(BLANC) if real else Vector4.ZERO); _far_mat[l].set_shader_parameter("large", 0.24 if not vrai and _releves < count else LARGE[dense])      # sapins à facettes : moins d'arbres au fond, un peu plus larges
 	for t in _open.values():
 		for e in t.groups: e.mm.mesh = meshes[e.sp]
 	_detail = meshes.size() > SP * 3; solo = _nu and _detail; _cast_t = 0.0; var fins := silhouettes(3) if solo and not vrai else []      # Très légère : l'ombre vient d'une silhouette de 50 facettes, dix fois moins que le modèle « tuile »
@@ -667,14 +668,14 @@ func reach(d: Array) -> void:
 	for t in _tiles.values(): t.mi.visibility_range_begin = 0.0 if v else d[2]; t.mi.visibility_range_end = d[3] + SIDE; t.far.visibility_range_begin = d[3]; t.far.visibility_range_end = back + SIDE * 2.0; t.back.visibility_range_begin = back; t.back.visibility_range_end = d[4]
 	for m in _far_mat: m.set_shader_parameter("r_tile", SHOW0)
 	var bare: bool = d[0] == 0.0      # « Très légère » : des silhouettes plus larges, et au loin seulement les cimes relevées, sans les arbres de complément (make_bois.py)
-	for n in _far_all: n[0].visible_instance_count = n[1] if bare else -1
+	for n in _far_all: n[0].visible_instance_count = n[1] if not v else -1
 	_near_mat[0].set_shader_parameter("r_out", R1); _near_mat[1].set_shader_parameter("r_in", R1); _near_mat[1].set_shader_parameter("r_out", R2); cast_mat.set_shader_parameter("r_out", R2)
-	_nu = bare; restyle(_famille)
+	_nu = bare; _peu_vu = not v and d[2] < 125.0; restyle(_famille)
 	for m in [_mat, _fade, _plain] + _far_mat + ([_ombre_vraie] if _ombre_vraie != null else []): m.set_shader_parameter("r_loin", SHOW0)
 	if _ombre_vraie != null: _ombre_vraie.set_shader_parameter("r_pres", RS)
 	for m in _near_mat: m.set_shader_parameter("r_ombre", RS)
 
-## tous les arbres de quelques carrés, toutes espèces, en un seul groupe : d'abord les arbres relevés, puis ceux de complément et d'appoint, que Très légère ne dessine pas de loin
+## tous les arbres de quelques carrés, toutes espèces, en un seul groupe : d'abord les arbres relevés, puis ceux de complément et d'appoint, que seule la Haute dessine de loin
 var _tris := {}                     # carré -> [arbres relevés, les autres], le temps de tout construire
 func _tri(t: Dictionary) -> Array:
 	if _tris.has(t.k): return _tris[t.k]
@@ -685,7 +686,7 @@ func _tri(t: Dictionary) -> Array:
 func _far_group(l_: Array, l: int, from: float, to: float) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _far_mesh[l]; var buf := PackedFloat32Array(); var reste := PackedFloat32Array()
 	for t in l_: var q := _tri(t); buf.append_array(q[0]); reste.append_array(q[1])
-	var n := buf.size() / 16; buf.append_array(reste); mm.instance_count = buf.size() / 16; mm.buffer = buf; _far_all.append([mm, n])
+	var n := buf.size() / 16; buf.append_array(reste); mm.instance_count = buf.size() / 16; mm.buffer = buf; _far_all.append([mm, n if l > 0 else -1])
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _far_mat[l]; mi.visibility_range_begin = from; mi.visibility_range_end = to
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 	return mi

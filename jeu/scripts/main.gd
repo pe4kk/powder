@@ -515,13 +515,13 @@ func _beau(on: bool) -> void:
 	if args.has("ultra"): _ultra(String(args.ultra))
 	elif complet and int(menu.opts.quality) == 3 and not args.has("qualite"): _ultra(ULTRA)
 	else: _ultra("" if not complet or _q.neige < 3 else "arbres" if Mood.M[_mood()].has("nuit") else HAUTE, 0.35 if Mood.M[_mood()].has("frais") else 0.7)
-	forest.sous_bois((64.0 if int(menu.opts.quality) == 3 else 44.0) if complet and _q.sapins == 3 and not args.has("sans_bois") else 0.0, rocks.mats[Rocks.M_PRES], terrain.material)
+	forest.sous_bois((64.0 if int(menu.opts.quality) == 3 else 44.0) if complet and _q.sapins == 3 and not args.has("sans_bois") and not args.has("sans_sous") else 0.0, rocks.mats[Rocks.M_PRES], terrain.material)
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
 var _fournies := 1.0
 func _secours(n: int) -> void:
-	if _q.sapins == 0: forest.reach([0.0, 12.0, 34.0, 130.0, 2000.0, 10.0] if n > 0 else SAPINS[0])      # un détail relevé exprès par le joueur reste comme il l'a choisi
+	if _q.sapins == 0: forest.reach([0.0, 12.0, 34.0, 100.0, 2000.0, 10.0] if n > 0 else SAPINS[0])      # un détail relevé exprès par le joueur reste comme il l'a choisi
 	if _q.monde == 0: crowd.few = 0.2 if n > 0 else 0.4
 	_fournies = 0.5 if n > 1 else 1.0
 ## Ultra : l'œil s'habitue (mesuré sur de vraies photos de ski) : ombre plus sombre à côté du soleil, claire et bleutée quand tout est à l'ombre
@@ -568,7 +568,7 @@ func _ultra(quoi: String, dose := 1.0) -> void:
 		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
 	tracks.material.set_shader_parameter("bleu", 0.45 if "sol" in u or "neige" in u else 1.0); tracks.material.set_shader_parameter("miettes", 0.55 if "neige" in u else 0.0)
 	if "arbres" in u and dose >= 1.0: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0])
-	elif _q.sapins == 3 and not args.has("sapins"): forest.reach([13.0, 52.0, 95.0, 560.0, 3200.0, 18.0, 1.0] if "arbres" in u and not Arbres.un_passage() else SAPINS[3])      # en Haute, les modèles d'Ultra ont deux fois plus de triangles de près : ils cèdent la place plus tôt aux moyens, pour le même prix
+	elif _q.sapins == 3 and not args.has("sapins"): forest.reach([12.0, 42.0, 78.0, 560.0, 3200.0, 15.0, 1.0] if "arbres" in u and not Arbres.un_passage() else SAPINS[3])      # en Haute, les modèles d'Ultra ont deux fois plus de triangles de près : ils cèdent la place plus tôt aux moyens, pour le même prix
 	if "teinte" in u: env.ambient_light_energy *= lerpf(1.0, 1.40, dose); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.90, 0.90, 0.92), 0.6 if dose >= 1.0 else 0.12)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
 	if "roche" in u: for q in rocks.mats: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 	for q in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: q.set_shader_parameter("ombre_claire", Vector3.ONE.lerp(Vector3(1.22, 1.13, 1.07), dose) if "teinte" in u else Vector3.ONE)
@@ -584,7 +584,7 @@ func _ultra(quoi: String, dose := 1.0) -> void:
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 var _essence := -1
 func _jeunes() -> void: station.restyle(forest.assortis(forest._arbres if forest.vrai else _trees).slice(0, 3), forest.jeune if forest.vrai else _tree_mat, [] if forest.vrai or args.has("ombres_avant") else forest.silhouettes().slice(0, 3))      # petits sapins du bord des pistes
-const SAPINS := [[0.0, 16.0, 46.0, 170.0, 2400.0, 12.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 8.0], [20.0, 52.0, 200.0, 560.0, 3200.0, 24.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
+const SAPINS := [[0.0, 16.0, 46.0, 130.0, 2400.0, 12.0], [12.0, 34.0, 80.0, 220.0, 3000.0, 8.0], [18.0, 44.0, 120.0, 320.0, 3200.0, 24.0], [18.0, 44.0, 80.0, 560.0, 3200.0, 24.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; bench.foret = forest; bench.solides = solids; bench.rochers = rocks; aisance.allege = _secours; aisance.pose = _palier; aisance.occupe = _plan_ou_loupe

@@ -20,7 +20,7 @@ var _ici := Vector2i(1 << 20, 0)
 func _init(f: Forest) -> void:
 	_f = f; _hf = f._hf; _mask = f._mask; _libres = f._paths(); set_meta("bouge", true)
 	var g := RandomNumberGenerator.new(); g.seed = 23
-	for k in 5: _gaules.append(_gaule(g, 7, 1.0))
+	for k in 5: _gaules.append(_gaule(g, 6, 1.0))
 	for k in 3: _brins.append(_gaule(g, 3, 0.55))
 	for k in 4: _troncs.append(_tronc(g))
 	for k in 5: _tas.append(_coussin(g))
@@ -51,11 +51,11 @@ func _case(k: Vector2i) -> Array:
 	for i in 52:
 		var a: Vector2 = nid + Vector2(g.randfn(), g.randfn()) * 2.6 if i < 11 and touffu else o + Vector2(g.randf(), g.randf()) * COTE; var s := 0 if i < 11 and touffu or i == 12 else 1 if i < 23 else 2 if i < 26 else 3; var u := g.randf(); var cap := g.randf() * TAU; var t := g.randf()
 		if s == 3: a = nid.lerp(a, 0.35) if i % 3 == 0 else a      # les coussins se touchent par endroits
-		if i < 11 and not touffu or s == 2 and u > 0.34 * serre + 0.05 or s == 1 and u > 0.7 or s == 3 and u > 0.9 * serre or not _ok(a, 5.0 if s == 2 else 3.0): continue
+		if i < 11 and not touffu or s == 2 and u > 0.40 * smoothstep(0.4, 0.9, serre) or s == 1 and u > 0.7 or s == 3 and u > 0.9 * serre or not _ok(a, 5.0 if s == 2 else 3.0): continue
 		var h := _hf.height(a.x, a.y); var b: Basis
 		if s == 2:
-			var n := _hf.normal(a.x, a.y, 3.0); var d := Vector3(cos(cap), 0, sin(cap)); var y1 := _hf.height(a.x + d.x * 2.5, a.y + d.z * 2.5); var y0 := _hf.height(a.x - d.x * 2.5, a.y - d.z * 2.5); d.y = (y1 - y0) / 5.0 + g.randf_range(-0.05, 0.07); d = d.normalized(); var w := d.cross(n).normalized(); var r := g.randf_range(0.17, 0.29)
-			b = Basis(d * g.randf_range(4.5, 8.0), w.cross(d) * r, w * r); h = (y0 + y1) * 0.5 + r * 0.05; if absf(_hf.height(a.x, a.y) - (y0 + y1) * 0.5) > 0.22 or absf(d.y) > 0.5: continue      # un creux ou une bosse dessous : il serait en l'air
+			var n := _hf.normal(a.x, a.y, 3.0); var d := Vector3(cos(cap), 0, sin(cap)); var y1 := _hf.height(a.x + d.x * 2.5, a.y + d.z * 2.5); var y0 := _hf.height(a.x - d.x * 2.5, a.y - d.z * 2.5); d.y = (y1 - y0) / 5.0 + g.randf_range(-0.02, 0.02); d = d.normalized(); var w := d.cross(n).normalized(); var r := g.randf_range(0.17, 0.29)
+			b = Basis(d * g.randf_range(4.5, 8.0), w.cross(d) * r, w * r); h = (y0 + y1) * 0.5 - r * 0.25; if absf(_hf.height(a.x, a.y) - (y0 + y1) * 0.5) > 0.22 or absf(d.y) > 0.5: continue      # un creux ou une bosse dessous : il serait en l'air
 		elif s == 3: var n := _hf.normal(a.x, a.y, 2.0); var x := n.cross(Vector3(sin(cap), 0, cos(cap))).normalized(); var e := 0.7 + 1.9 * u * u / maxf(serre, 0.3); b = Basis(x * e * g.randf_range(0.8, 1.35), Vector3(n.x * 0.4, 1, n.z * 0.4) * minf(e * 0.55, 0.75) * g.randf_range(0.55, 1.0), x.cross(n) * e); h -= 0.02
 		else: var e := g.randf_range(0.8, 2.3) if s == 0 else g.randf_range(0.35, 0.95); b = Basis(Vector3.UP, cap).scaled(Vector3(e * 0.8, e, e * 0.8)); h -= 0.05
 		l[s].append_array(PackedFloat32Array([b.x.x, b.y.x, b.z.x, a.x - ou.x, b.x.y, b.y.y, b.z.y, h - ou.y, b.x.z, b.y.z, b.z.z, a.y - ou.z, t, [0.0, 0.0, 1.0, 2.0][s], 0.0, 0.0]))
@@ -75,7 +75,7 @@ func _gaule(g: RandomNumberGenerator, n: int, large: float) -> ArrayMesh:
 	var v := PackedVector3Array(); var no := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
 	for i in n:
 		var a := TAU * (i + g.randf()) / n; var p := Vector3(cos(a), 0, sin(a)) * g.randf() * 0.10; var d := (Vector3(cos(a), 0, sin(a)) * g.randf_range(0.08, 0.5) * large + Vector3.UP).normalized(); var l := g.randf_range(0.55, 1.05); var e := 0.0070 / large * 0.9
-		_rame(g, v, no, c, ix, p, d, l, e, 6, 0)
+		_rame(g, v, no, c, ix, p, d, l, e, 5, 0)
 	return _maille(v, no, c, ix)
 func _rame(g: RandomNumberGenerator, v: PackedVector3Array, no: PackedVector3Array, c: PackedColorArray, ix: PackedInt32Array, p: Vector3, d: Vector3, l: float, e: float, m: int, niv: int) -> void:
 	var teinte := g.randf(); var x := d.cross(Vector3(0.31, 0.2, 0.93)).normalized(); var base := v.size(); var branches := []
@@ -83,25 +83,25 @@ func _rame(g: RandomNumberGenerator, v: PackedVector3Array, no: PackedVector3Arr
 		var t := float(j) / m; var r := e * (1.0 - 0.72 * t)
 		for k in 3: var q := x.rotated(d, TAU * k / 3.0); v.append(p + q * r); no.append(q); c.append(Color(0, clampf(p.y, 0, 1), teinte))
 		if j < m: for k in 3: var s := base + j * 3; var k2 := (k + 1) % 3; ix.append_array([s + k, s + k2, s + 3 + k, s + k2, s + 3 + k2, s + 3 + k])
-		if niv < 2 and j > 0 and j < m: for z in (2 if niv == 0 else 1): branches.append([p, t])
+		if niv < 2 and j > 0 and j < m: for z in (2 if niv == 0 and j % 2 == 1 else 1): branches.append([p, t])
 		p += d * l / m; d = (d + Vector3(g.randfn(), g.randf_range(-0.6, 0.25) if niv else 0.15, g.randfn()) * (0.13 if niv == 0 else 0.24)).normalized()
-	for b in branches: var a := g.randf() * TAU; var w := (d * 0.75 + Vector3(cos(a), g.randf_range(-0.1, 0.5), sin(a)) * 0.9).normalized(); _rame(g, v, no, c, ix, b[0], w, l * (0.42 if niv == 0 else 0.45) * (1.15 - 0.6 * b[1]) * g.randf_range(0.6, 1.2), e * 0.55, 3 if niv == 0 else 1, niv + 1)
+	for b in branches: var a := g.randf() * TAU; var w := (d * 0.75 + Vector3(cos(a), g.randf_range(-0.1, 0.5), sin(a)) * 0.9).normalized(); _rame(g, v, no, c, ix, b[0], w, l * (0.42 if niv == 0 else 0.45) * (1.15 - 0.6 * b[1]) * g.randf_range(0.6, 1.2), e * 0.55, 2 if niv == 0 else 1, niv + 1)
 ## tronc couché, de -0,5 à 0,5 en x ; rayon 1 ; sa neige en coussin, qui déborde et se casse par endroits
 func _tronc(g: RandomNumberGenerator) -> ArrayMesh:
 	var v := PackedVector3Array(); var no := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var f := g.randf() * 9.0; const N := 12; const K := 8
 	for i in N + 1:
 		var t := float(i) / N; var r := 1.0 - 0.45 * t + 0.05 * sin(t * 9.0 + f)
-		for k in K + 1: var a := TAU * k / K; var q := Vector3(0, cos(a), sin(a)); v.append(Vector3(t - 0.5, q.y * r, q.z * r)); no.append(q); c.append(Color(0, t, float(k) / K))
+		for k in K + 1: var a := TAU * k / K; var q := Vector3(0, cos(a), sin(a)); v.append(Vector3(t - 0.5, q.y * r + sin(t * 2.6 + f) * 0.35, q.z * r + sin(t * 3.7 + f) * 0.8)); no.append(q); c.append(Color(0, t, float(k) / K))
 	for i in N: for k in K: var s := i * (K + 1) + k; ix.append_array([s, s + K + 1, s + 1, s + 1, s + K + 1, s + K + 2])
 	var b := v.size(); var M := 7
 	for i in N * 2 + 1:
 		var t := float(i) / (N * 2); var r := 1.0 - 0.45 * t; var bout := sqrt(clampf(minf(t, 1.0 - t) * 9.0, 0.0, 1.0)); var ep := (1.35 + 0.35 * sin(t * 13.0 + f) + 0.22 * sin(t * 31.0 + f * 2.0)) * bout; var la := (1.28 + 0.16 * sin(t * 17.0 + f * 3.0)) * r * (0.5 + 0.5 * bout)
-		for k in M: var u := float(k) / (M - 1) * 2.0 - 1.0; var z := u * la; v.append(Vector3(t - 0.5, r * 0.15 + (r * 0.55 + ep) * pow(1.0 - absf(u) ** 2.6, 0.55), z)); no.append(Vector3(0, 1.0 - 0.75 * absf(u), u * 0.95).normalized()); c.append(Color(1, t, 0.5))
+		for k in M: var u := float(k) / (M - 1) * 2.0 - 1.0; var z := u * la; v.append(Vector3(t - 0.5, r * 0.15 + (r * 0.55 + ep) * pow(1.0 - absf(u) ** 2.6, 0.55) + sin(t * 2.6 + f) * 0.35, z + sin(t * 3.7 + f) * 0.8)); no.append(Vector3(0, 1.0 - 0.75 * absf(u), u * 0.95).normalized()); c.append(Color(1, t, 0.5))
 	for i in N * 2: for k in M - 1: var s := b + i * M + k; ix.append_array([s, s + 1, s + M, s + 1, s + M + 1, s + M])
 	return _maille(v, no, c, ix)
 ## coussin de neige posé sur ce qu'elle a recouvert (souche, pierre, arbuste) : rayon 1, hauteur 1, le bord rejoint le sol sans marche
 func _coussin(g: RandomNumberGenerator) -> ArrayMesh:
-	var v := PackedVector3Array(); var no := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); const R := 8; const S := 20; var f := g.randf() * 9.0; var o := Vector2(g.randf_range(-0.25, 0.25), g.randf_range(-0.25, 0.25))
+	var v := PackedVector3Array(); var no := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); const R := 6; const S := 13; var f := g.randf() * 9.0; var o := Vector2(g.randf_range(-0.25, 0.25), g.randf_range(-0.25, 0.25))
 	var h := func(p: Vector2) -> float: var a := p.angle(); var r := p.length() * (1.0 + 0.10 * sin(a * 2.0 + f) + 0.07 * sin(a * 3.0 + f * 2.0)); var q := (p - o * (1.0 - r)).length(); return pow(clampf(1.0 - pow(q, 2.2), 0.0, 1.0), 2.0) * (1.0 + 0.10 * sin(p.x * 4.0 + f) * cos(p.y * 3.7 + f))
 	for i in R + 1: for k in S + 1:
 		var t := float(i) / R; var a := TAU * k / S; var p := Vector2(cos(a), sin(a)) * t; var y: float = h.call(p); const E := 0.04
