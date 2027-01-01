@@ -19,7 +19,7 @@ func _initialize() -> void:
 			if not fini or vu == 0 or dy > 0.6: mal += 1
 	# par-dessus, en travers
 	for e in 5:
-		var c := t.a.lerp(t.b, 0.1 + 0.2 * e); var d := -t.n; var o := c - d * 14.0
+		var c := t.a.lerp(t.b, 0.18 + 0.16 * e); var d := -t.n; var o := c - d * 14.0
 		s.place(o.x, o.y, atan2(d.x, d.y)); s.vel = Vector3(d.x, 0, d.y) * 9.0; var pire := 9.0
 		for i in 120 * 4:
 			s.step(1.0 / 120.0, {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false})

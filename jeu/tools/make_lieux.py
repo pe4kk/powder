@@ -15,11 +15,11 @@ def lidar(x0, z0, w, h):
     if not os.path.exists(f): subprocess.run(["curl", "-sf", "-m", "150", "https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&LAYERS=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&BBOX=%d,%d,%d,%d&WIDTH=%d&HEIGHT=%d&FORMAT=image/x-bil;bits=32" % (996300 + x0, 6506100 - z0 - h, 996300 + x0 + w, 6506100 - z0, w, h), "-o", f], check=True)
     return np.fromfile(f, "<f4").reshape(h, w).astype("f8")
 F = J("features.json"); pis = {p["id"]: np.array(p["pts"], float) for p in F["pistes"]}
-TUN = dict(a=[-334.6, -245.6], b=[-314.6, -286.4], ya=1747.5, yb=1744.2, l=3.0, h=3.6)      # axe du tunnel, portail haut puis bas ; hauteurs recalées plus bas
+TUN = dict(a=[-332.2, -250.5], b=[-317.0, -281.5], ya=1747.5, yb=1744.2, l=3.0, h=4.0)      # axe du tunnel, portail haut puis bas ; hauteurs recalées plus bas
 # nom : rectangle (x, z, côtés), axes, rayon entier, rayon nul, lissage de la neige (m)
-CB = [[827, 2056], [810, 2027], [786, 2000], [766, 1989], [732, 1973], [702, 1961], [679, 1945], [648, 1926], [626, 1914], [605, 1867], [603, 1850], [594, 1788], [570, 1706], [548, 1671]]
+CB = [[885, 1991], [868, 1996], [851, 2001], [812, 2004], [786, 2000], [766, 1989], [732, 1973], [702, 1961], [679, 1945], [648, 1926], [626, 1914], [605, 1867], [603, 1850], [594, 1788], [570, 1706], [548, 1671]]
 BL = [[862, 1962], [883, 1992], [855, 2026], [827, 2056], [788, 2082], [725, 2119], [694, 2150]]
-ZONES = {"Tuffes": ([760, 3420, 940, 1060], [pis["226708644"][1:]], 26, 48, 1.5), "Clair Blanc": ([420, 1540, 620, 720], [np.array(CB), np.array(BL)], 28, 46, 1.8),
+ZONES = {"Tuffes": ([760, 3420, 940, 1060], [pis["226708644"][1:]] + [np.array(p["pts"], float) for p in F["pistes"] if p["name"] == "Plagnettes" and not p["area"]], 62, 104, 1.5), "Clair Blanc": ([420, 1540, 620, 720], [np.array(CB), np.array(BL)], 28, 46, 1.8),
          "tunnel": ([-460, -420, 280, 340], [np.array([[-346, -196], [-342, -216], [-336, -240], [-324, -266], [-314, -288], [-306, -303], [-296, -312]])], 15, 27, .7)}
 def fil(q, pas=2.0): return np.concatenate([np.linspace(a, b, max(2, int(math.dist(a, b) / pas) + 1)) for a, b in zip(q, q[1:])])
 base = dict(np.load(BASE)) if os.path.exists(BASE) else {}; neuf = {}; DH = np.zeros_like(H); WT = np.zeros_like(H)
@@ -35,10 +35,10 @@ for nom, (r, axes, r0, r1, lis) in ZONES.items():
     if nom == "Clair Blanc":      # entrée de 11 m, qui s'ouvre en descendant ; la bleue garde la largeur de son chemin
         q = fil(np.array(CB, float)); dd, k = cKDTree(q).query(np.stack([X, Z], -1)); lg = 5.5 + 8 * ss(20, 120, k * 2.0) + 9 * ss(200, 260, k * 2.0); a = ss(-2, 2, lg + wob - dd); db, kb = dl(BL); b = ss(-2, 2, 8.5 + 9 * ss(34, 14, kb * 2.0) * (X > 868) + 11 * ss(150, 190, kb * 2.0) + .5 * wob - db)
         ici = 1 - ss(30, 40, np.minimum(dd, dl(BL)[0])); ici *= np.where((Z < 1975) & (X > 840), 0, 1); loin = 1 - ss(0, 30, np.hypot(X - 548, Z - 1671) - 18); ici *= 1 - loin; M[s][..., 0] = (R * (1 - ici) + 255 * np.maximum(a, b) * ici).astype("u1")
-    if nom == "Tuffes": gg = g[j0 // 2:(j0 + h) // 2, i0 // 2:(i0 + w) // 2]; k = W[::2, ::2] > .6; gg[..., 1][k] = np.minimum(gg[..., 1][k], .5)      # jamais damée : pas de marques de dameuse
+    if nom == "Tuffes": gg = g[j0 // 2:(j0 + h) // 2, i0 // 2:(i0 + w) // 2]; k = cKDTree(fil(axes[0])).query(np.stack([X, Z], -1))[0][::2, ::2] < 34; gg[..., 1][k] = np.minimum(gg[..., 1][k], .5)      # jamais damée : pas de marques de dameuse
     if nom == "tunnel":
         a, b = np.array(TUN["a"]), np.array(TUN["b"]); t = (b - a) / math.dist(a, b); nn = np.array([-t[1], t[0]]); u = (X - a[0]) * t[0] + (Z - a[1]) * t[1]; v = (X - a[0]) * nn[0] + (Z - a[1]) * nn[1]; long = math.dist(a, b)
-        sur = lambda p: float(map_coordinates(L, [[p[1] - r[1] - .5], [p[0] - r[0] - .5]], order=1)[0]); ya = sur(a - t * 5) + .25; yb = sur(b + t * 5) + .25
+        sur = lambda p: float(map_coordinates(L, [[p[1] - r[1] - .5], [p[0] - r[0] - .5]], order=1)[0]); ya, yb = 1747.49, 1744.31      # dans la pente du vrai passage, relevée au LiDAR devant les deux portails
         # tranchées devant les deux portails : fond plat, droit jusqu'au mur ; au-dessus du tunnel, la neige de la piste Cachette
         for sens, o, y in ((-1, a, ya), (1, b, yb)):
             uu = (u if sens < 0 else long - u) ; q = (uu < 2.6) & (uu > -26) ; fond = 1 - ss(4.3, 6.8, np.abs(v)); k = fond * q * (1 - ss(-12, -26, uu)); pied = np.minimum(y, H[s] * 0 + y); H[s] = H[s] * (1 - k) + pied * k
