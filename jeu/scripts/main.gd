@@ -721,7 +721,7 @@ func _process(dt: float) -> void:
 		elif Input.is_action_just_pressed("spectateur") and not menu.visible and not map_view.visible and not bench.on and not slalom.pris(): _regarder()
 		if Input.is_action_just_pressed("map") and not menu.visible and not bench.on: _toggle_map(not map_view.visible)
 		if Input.is_action_just_pressed("reset") and not menu.visible and not map_view.visible and not bench.on: _restart()
-		if Input.is_action_just_pressed("camera") and not menu.visible and not map_view.visible: cam_mode = (cam_mode + 1) % 3; _message(["Caméra proche", "Caméra large", "Première personne"][cam_mode], 1.0)
+		if Input.is_action_just_pressed("camera") and not menu.visible and not map_view.visible: cam_mode = (cam_mode + 1) % 3
 		var frozen := menu.visible or map_view.visible or prepare.on
 		var hold := frozen or slalom.state == "count" or spect.on(); _attend = hold
 		var inp := {
@@ -752,12 +752,13 @@ func _process(dt: float) -> void:
 			var w := get_window()
 			w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN else Window.MODE_FULLSCREEN
 		if Input.is_action_just_pressed("mute") and not menu.ecrit():
-			audio.toggle_mute(); _message("Son coupé" if audio.muted else "Son activé", 1.2)
+			audio.toggle_mute(); _message("Son coupé" if audio.muted else "", 1.2)
 		rejeu.entend(skier.events)
 		for ev in skier.events:
 			if ev == "crash":
 				run["falls"] = run.get("falls", 0) + 1
-				_message(skier.crash_msg, 2.0); audio.crash(skier.crash_msg, skier.force); _puff(0.4 + 0.6 * skier.force)
+				if PARLANTES.any(func(c): return skier.crash_msg.begins_with(c)): _message(skier.crash_msg, 2.0)
+				audio.crash(skier.crash_msg, skier.force); _puff(0.4 + 0.6 * skier.force)
 			if ev == "trick": audio.play("whoosh", 0.45)
 			if ev == "grab": audio.play("pole", 0.25)
 			if ev == "jump": audio.play("jump", _loud(0.8))
@@ -765,7 +766,7 @@ func _process(dt: float) -> void:
 			if ev == "railon": audio.play("metal", _loud(0.45), 1.15); _puff(0.12)
 			if ev == "assis":
 				audio.play("land", 0.22)
-				if not _tele_hint: _tele_hint = true; _tell("Espace : descendre du siège", 3.0)
+				if _neuf and not _tele_hint: _tele_hint = true; _tell("Espace : descendre du siège", 3.0)
 			if ev == "railed": _railed(skier.rail_info)
 			if ev == "metal": audio.play("metal", _loud(0.7))
 			if ev == "land": _puff(0.5); vive.choc(clampf(-skier.compress * 1.3, 0.2, 1.0)); _creux_v -= 4.8 * clampf(-skier.compress, 0.0, 1.0)
@@ -779,7 +780,6 @@ func _process(dt: float) -> void:
 			if ev == "bump": audio.play("rock" if skier.on_rock > 0 else "land", _loud(0.8))
 			if ev == "rise": _puff(0.25)
 			if ev == "land": audio.play("land", _loud(1.0))
-			if ev == "edgewarn": _message("Attention : les carres décrochent !", 1.0)
 		skier.events.clear()
 		for n in slalom.sounds: audio.play(n, 0.8)
 		slalom.sounds.clear()
@@ -1195,9 +1195,7 @@ func _souffle(dt: float, vu: bool) -> void:
 var buee: Buee
 var _t_soleil := 0.0
 
-## en arrière : il regarde par-dessus l'épaule du côté où il tourne ; prévenu une seule fois de la façon d'en sortir
-var _back_t := 0.0
-var _back_told := false
+## en arrière : il regarde par-dessus l'épaule du côté où il tourne
 var _heap := 0.0
 var _amorti := 0.0               # flexion de réception : 0 debout .. 1 au plus bas
 var _amorti_v := 0.0
@@ -1208,8 +1206,6 @@ func _switch_pose(dt: float, vlean: float) -> void:
 	if on and body.tr_back < 0.1 and absf(skier.spin) > 1.0: body.tr_side = signf(skier.spin)      # la tête finit le tour commencé
 	var want: float = signf(vlean) if on and absf(vlean) > 0.22 else signf(body.tr_side)
 	body.tr_side = move_toward(body.tr_side, want, dt * 3.5); body.tr_back = move_toward(body.tr_back, 1.0 if on else 0.0, dt * 4.5) if dt < 0.99 else (1.0 if on else 0.0)
-	_back_t = _back_t + dt if skier.switch and skier.grounded and skier.speed() > 3.0 else 0.0
-	if _back_t > 2.8 and _back_t < 9.0 and not _back_told: _back_told = true; _message("En arrière : un nouveau 180 te remet face à la pente", 2.6)
 
 ## du skieur vers la caméra : elle s'arrête devant le premier mur, et passe par-dessus une paroi basse
 func _devant_les_murs(p: Vector3, target: Vector3) -> Vector3:
@@ -1722,14 +1718,13 @@ var hud_found: Label
 var _find_t := 0.0
 func _tell(t: String, dur := 4.0) -> void:
 	hud_found.text = t; _find_t = dur; hud_find.size = Vector2.ZERO; hud_find.reset_size()
-const SORT := {"sommet": "Sommet", "col": "Col", "village": "Village", "restaurant": "Restaurant", "trouvaille": "Trouvaille", "secret": "Secret", "lieu": "Lieu"}
 func _found(l: Dictionary, n: int, total: int) -> void:
 	audio.play("find", 0.55); var s := monde.total_places(l.s); map_view.refresh(); mini_map.refresh()
-	_tell("%s découvert   ·   %s   ·   %s" % [SORT[l.k], l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]] if l.k != "trouvaille" else "%s   ·   %s" % [l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]], 5.0)
+	_tell("%s   ·   %s" % [l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]], 5.0)
 func _star(n: int, total: int, row: int) -> void:
 	audio.play("star", 0.5, pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16][mini(row - 1, 7)]))
-	var t := "%d étoile%s sur %d" % [n, "s" if n > 1 else "", total] + ("   ·   %d à la suite" % row if row > 1 else "")
-	for i in Monde.WEAR.size(): if Monde.WEAR[i][1] == n and n > 0 and not Monde.FREE_WEAR: t = "%d étoiles : tenue « %s » débloquée   (Échap, Réglages)" % [n, Monde.WEAR[i][0]]; _tell(t, 7.0); _gain(10 * mini(row, 8)); return
+	var t := "%d étoile%s sur %d" % [n, "s" if n > 1 else "", total]      # à la suite : le son monte, il le dit
+	for i in Monde.WEAR.size(): if Monde.WEAR[i][1] == n and n > 0 and not Monde.FREE_WEAR: t = "%d étoiles : tenue « %s » débloquée" % [n, Monde.WEAR[i][0]]; _tell(t, 7.0); _gain(10 * mini(row, 8)); return
 	_tell(t, 2.6); _gain(10 * mini(row, 8))
 
 ## remontée la plus proche, quand on s'arrête à son départ
@@ -1742,7 +1737,7 @@ func _lift_here() -> void:
 		var d: float = p.distance_to(lifts[i].bottom)
 		if d < bd: bd = d; _at_lift = i
 	if not skier.assis.is_empty(): return
-	if _at_lift >= 0: _tell("E : prendre la remontée\n%s   ·   %d m" % [lifts[_at_lift].name, core.height(lifts[_at_lift].top.x, lifts[_at_lift].top.y)] + ("" if _tele_hint or station.quai_pres(p) > 34.0 else "\nou monte sur le quai et attends un siège"), 0.3)      # en lignes : sur une seule, le texte passait sur le chrono
+	if _at_lift >= 0: _tell("E : %s" % lifts[_at_lift].name + ("" if not _neuf or _tele_hint or station.quai_pres(p) > 34.0 else "\nou monte sur le quai et attends un siège"), 0.3)      # en lignes : sur une seule, le texte passait sur le chrono
 func _ride() -> void:
 	if _at_lift < 0 or _fade.color.a > 0.0 or slalom.pris() or bench.on: return      # pendant un slalom, la remontée d'avant le départ ne compte plus
 	var i := _at_lift; var tw := create_tween(); audio.play("go", 0.2)
@@ -1881,11 +1876,12 @@ var _slalom_end := {}                  # résultat du slalom, affiché dans le p
 var _slalom_t := 0.0
 var _steer := 0.0
 var _hint_t := 8.0
+var _neuf := false                     # une des cinq premières parties : les touches sont rappelées à l'écran, ensuite plus jamais (elles sont dans Réglages → Touches)
 var _first_run := true
 ## rappel des touches : aux cinq premières parties seulement, celles de la manette si elle est branchée
 func _rappel() -> void:
 	var n := int(menu.opts.get("parties", 0)); if n >= 5: return
-	menu.opts.parties = n + 1; GameMenu.ecrire(GameMenu.OPTS, menu.opts); _hint_t = 12.0
+	_neuf = true; map_view.neuf = true; menu.opts.parties = n + 1; GameMenu.ecrire(GameMenu.OPTS, menu.opts); _hint_t = 12.0
 	if not Input.get_connected_joypads().is_empty(): hud.text = "Tourner  stick gauche     Schuss  gâchette droite     Freiner  gâchette gauche     Sauter  A\nEn l'air : tourner  stick gauche     saltos  gâchettes     grab  A\nRevenir sur la piste  LB     Plan  Select     Menu  Start"
 ## clavier : la direction monte en 0,25 s (carving au lieu d'un dérapage brutal) ; stick : direct
 func _steer_axis(dt: float) -> float:
@@ -1943,6 +1939,9 @@ func _feter(nm: String, pts: int, elan := 0.0, son := true, grabs := []) -> void
 	_figure(gros, n, "    ".join(d))
 	if son and n > 0: audio.play("bravo_%d" % n, [0.0, 0.30, 0.38, 0.46, 0.56, 0.62, 0.66][n])
 
+## les chutes dont la cause ne se voit pas ; un sapin, un rocher, un mur, un filet, on l'a vu
+const PARLANTES := ["Salto", "Réception", "Perte de carre", "Secoué"]
+## Règle (2027-01-01) : l'écran ne dit jamais ce que le joueur voit, sait ou vient de choisir lui-même
 func _message(t: String, dur: float) -> void:
 	hud_msg.text = t
 	_msg_t = dur
@@ -1952,8 +1951,7 @@ func _restart(quiet := false) -> void:
 	var l: Dictionary = chrono.live[-1].line if not chrono.live.is_empty() else chrono.retry
 	if not quiet and not l.is_empty() and _refait(l): _start_race(l); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
 	if quiet: _hint_t = 0.0; _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
-	_depart(home_spot[0], home_spot[1])
-	_message("D" + String(home_spot[3]).substr(1), 4.0)
+	_depart(home_spot[0], home_spot[1]); _message("", 0.0)
 
 ## R refait-il cette piste ? Oui si on l'a choisie comme départ, ou si le départ choisi est plus bas qu'elle (monté en télésiège). Une piste croisée en descendant, elle, ne remplace jamais le départ choisi (contrôle : tests/retour.gd)
 func _refait(l: Dictionary) -> bool:
@@ -1961,11 +1959,12 @@ func _refait(l: Dictionary) -> bool:
 	return h.distance_to(d) < 2.0 or core.height(h.x, h.y) < core.height(d.x, d.y)
 
 ## départ juste au-dessus de la ligne d'une piste chronométrée
+var _visee := ""
 func _start_race(l: Dictionary) -> void:
 	var k: int = maxi(0, l.s0 - 4); var d: Vector2 = l.p[k + 1] - l.p[k]; slalom.stop(); run = {"on": false}
 	if map_view.visible: _toggle_map(false)
 	home_spot = [Vector3(l.p[k].x, 0, l.p[k].y), atan2(d.x, d.y), "Piste " + l.name, "départ " + l.name]
-	_depart(home_spot[0], home_spot[1]); _message("Départ " + l.name + "\n" + chrono.goals(l), 4.0)
+	_depart(home_spot[0], home_spot[1]); _message(chrono.goals(l) if l.name != _visee else "", 4.0); _visee = l.name      # les temps à battre, une fois ; le nom de la piste s'affiche déjà en bas
 
 func _depart(p: Vector3, yaw: float) -> void:
 	station.props.reset()
@@ -1995,8 +1994,7 @@ func _spawn_at_lift(i: int) -> void:
 	var st: Array = [parc.at(20.0), parc.yaw_at(20.0)] if lifts[i].name == "Snow Park" else [Vector3(top.x, 0, top.y), lifts[i].yaw] if lifts[i].has("yaw") else _arrivee(top, lifts[i].bottom)
 	home_spot = [st[0], st[1], "Sommet : " + str(lifts[i].name), "départ " + str(lifts[i].name)]      # le troisième sert de clé aux records
 	slalom.stop(); _toggle_map(false); if not lifts[i].has("line"): _avance_heure(core.height(top.x, top.y) - core.height(lifts[i].bottom.x, lifts[i].bottom.y), true)
-	_depart(st[0], st[1])
-	_message("D" + String(home_spot[3]).substr(1), 3.0)
+	_depart(st[0], st[1]); _message("", 0.0)
 
 ## ce que la carte dit du point visé
 func _map_info(w: Vector2, named := "") -> String:
@@ -2021,7 +2019,7 @@ func _spawn_at(w: Vector2) -> void:
 	var nm := str(a[2]) if a.size() > 0 and str(a[2]) != "" and mask.piste(at.x, at.y) > 0.3 else "hors-piste"
 	home_spot = [Vector3(at.x, 0, at.y), yaw, "Point %d,%d" % [roundi(at.x), roundi(at.y)], "départ " + nm]
 	slalom.stop(); run = {"on": false}; _toggle_map(false)
-	_depart(home_spot[0], yaw); _message("Départ " + nm, 3.0)
+	_depart(home_spot[0], yaw); _message("", 0.0)
 
 ## la place est-elle libre pour un skieur ? (terrain, arbres, rochers, falaises, bâtiments, remontées)
 func _is_free(c: Vector2, r: float) -> bool:
@@ -2100,7 +2098,7 @@ func _edge(dt: float) -> void:
 	else: _edge_t = maxf(0.0, _edge_t - dt * 2.0)
 	var out := skier.vel.x * signf(p.x) if absf(p.x) > absf(p.z) else skier.vel.z * signf(p.z)
 	if _edge_t > 0.25 or (m > end - 90.0 and out > 4.0 and m + out * 4.0 > end): _message("Fin du domaine", 0.6)
-	if _edge_t > 1.8: _edge_t = 0.0; _replace_here(150.0); _message("Fin du domaine : te revoilà sur la piste   (M : plan)", 3.5)
+	if _edge_t > 1.8: _edge_t = 0.0; _replace_here(150.0); _message("Fin du domaine", 2.0)
 
 var _slow_t := 0.0
 func _track_run(dt: float) -> void:
@@ -2114,7 +2112,7 @@ func _track_run(dt: float) -> void:
 	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos, skier.vel); _lift_here(); _park_step(dt)
 	if not chrono.live.is_empty() and chrono.live[-1].dehors and chrono.live[-1].hors > 0.8: _message("Reviens sur la piste", 0.4)
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 and _at_lift < 0 and skier.assis.is_empty() else 0.0
-	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
+	if _neuf and skier.on_piste < 0.3 and _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
 	chrono.sounds.clear()
 
@@ -2132,7 +2130,7 @@ func _park_step(dt: float) -> void:
 	var s := parc.where(Vector2(skier.pos.x, skier.pos.z)).x
 	if not _park.on:
 		if s > 60.0 and s < 170.0: _park = {"on": true, "pts": 0, "n": 0, "out": 0.0}
-		if _park.on and not _park_hint: _park_hint = true; _message("Rails et box :  ←→ en travers   Espace sauter", 4.0)
+		if _park.on and _neuf and not _park_hint: _park_hint = true; _message("Rails et box :  ←→ en travers   Espace sauter", 4.0)
 		return
 	_park.out = _park.out + dt if s < 0.0 or s > 690.0 else 0.0
 	if _park.out < 1.6: return
@@ -2141,7 +2139,7 @@ func _park_step(dt: float) -> void:
 	var old := int(GameMenu.nombre(GameMenu.lire(PARK).get("record")))
 	var rec: bool = _park.pts > old
 	if rec and not (args.has("sim") or args.has("shot")): GameMenu.ecrire(PARK, {"record": _park.pts})
-	_message("Snowpark  ·  %d figure%s  ·  %d points\n%s" % [_park.n, "s" if _park.n > 1 else "", _park.pts, "nouveau record" if rec else "record %d" % old], 4.0)
+	_message("Snowpark  ·  %d points" % _park.pts + ("\nnouveau record" if rec else ""), 3.0)
 	if rec: audio.play("medal", 0.35)
 	_new_tricks(figures.passage(_park.pts))
 
@@ -2217,15 +2215,15 @@ func _jumped(j: Dictionary) -> void:
 ## toute source de points passe par ici : total de la partie, total gardé, et rang annoncé d'une ligne en bas
 func _gain(n: int) -> bool:
 	feats.style += n; var r := figures.gain(n)
-	if r > 0: _tell("Rang %s" % Figures.RANKS[r][0] + ("   ·   %s   (Échap, Réglages)" % Figures.prize(r) if Figures.prize(r) != "" else ""), 7.0); audio.play("medal", 0.35)
+	if r > 0: _tell("Rang %s" % Figures.RANKS[r][0] + ("   ·   %s" % Figures.prize(r) if Figures.prize(r) != "" else ""), 7.0); audio.play("medal", 0.35)
 	return r > 0
 
 ## figures et exploits réussis pour la première fois (clefs) : une ligne en bas, et parfois un masque gagné ; elle laisse la place à un rang tout juste atteint
 func _new_tricks(l: PackedStringArray) -> void:
 	if l.is_empty(): return
-	var fig := Array(l).filter(func(k): return not Figures.exploit(k)); var ex := Array(l).filter(func(k): return Figures.exploit(k)); var t := PackedStringArray(); var c := figures.count(); var x := figures.count(-1, Figures.EXPLOITS)
-	if fig.size() > 0: t.append("%s   ·   %s   ·   %d / %d" % ["Nouvelle figure" if fig.size() == 1 else "Nouvelles figures", ", ".join(PackedStringArray(fig.map(Figures.nom))), c.x, c.y])
-	if ex.size() > 0: t.append("%s   ·   %s   ·   %d / %d" % ["Exploit" if ex.size() == 1 else "Exploits", ", ".join(PackedStringArray(ex.map(Figures.nom))), x.x, x.y])
+	var fig := Array(l).filter(func(k): return not Figures.exploit(k)); var ex := Array(l).filter(func(k): return Figures.exploit(k)); var t := PackedStringArray(); var c := figures.count()
+	if fig.size() > 0: t.append("%s   ·   %d / %d" % ["Nouvelle figure" if fig.size() == 1 else "Nouvelles figures", c.x, c.y])      # son nom vient de s'afficher
+	if ex.size() > 0: t.append("%s   ·   %s" % ["Exploit" if ex.size() == 1 else "Exploits", ", ".join(PackedStringArray(ex.map(Figures.nom)))])
 	var n := figures.total(); var s := "\n".join(t)
 	if _find_t < 1.0 or not hud_found.text.begins_with("Rang"):
 		_tell(s, 5.0)

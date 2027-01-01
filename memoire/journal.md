@@ -3,6 +3,11 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.7.3 · Moins de messages à l'écran
+
+- Demandé : « souvent le jeu en dit trop, ça alourdit ». Retirés : skier en arrière, carres qui décrochent, nom de la caméra, « Son activé », « Départ … » (touche R, plan, remontées), chutes dont la cause se voit, touche T sur une piste. Raccourcis : remontée (« E : Vagère »), lieu découvert, nouvelle figure, étoiles, snowpark, fin du domaine. Touches et légende du plan : cinq premières parties seulement. Temps à battre : une fois par piste choisie.
+- Vérifié : `discret` (nouveau), `retour`, `etats`, `menu`, `anglais`. Pas regardé en image, pas essayé à la manette. Panneau du chrono et slalom laissés au chantier en cours.
+
 ## 2027-01-01 · 0.7.2 · Obsidienne : une couleur et un son pour les énormes figures
 
 - Demandé : « une autre couleur et son (peut-être obsidienne) pour les sauts comme septuple cork ». Septième niveau de fête, au-dessus de « légendaire » : lettres en verre noir taillé, reflets violets et bleus, liseré pâle pour rester lisible la nuit (`eclat.gdshader`) ; accord à part, une masse sourde puis un accord sombre en notes de verre (`obsidienne` dans `make_bravo.py`, `bravo_6.wav`).

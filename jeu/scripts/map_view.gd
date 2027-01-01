@@ -9,6 +9,7 @@ signal teleport_at(world: Vector2)      # clic n'importe où sur la carte
 signal race(line: Dictionary)          # clic sur le losange d'une piste chronométrée
 signal closed
 var wild: Array = []             # grands itinéraires hors-piste (lignes du chrono)
+var neuf := false               # une des premières parties : la légende en haut
 var places: Array = []           # lieux à découvrir (scripts/monde.gd)
 var found := {}
 var races: Array = []            # {at, col, line}
@@ -240,7 +241,7 @@ func _draw_top() -> void:
 		if _hover.x < 0.0 or dh != sel: _tag(p, _lift_tag(sel))
 	_arrow(_top)
 	_top.draw_rect(Rect2(0, 0, size.x, 74), Color(0.045, 0.085, 0.14))
-	_top.draw_string(font, Vector2(36, 49), Langue.dit("Clique où tu veux : tu pars de là    (ronds blancs : sommets, verts : forêt, losanges : pistes chronométrées, ? : lieux à découvrir)    molette : zoom    M : fermer"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
+	_top.draw_string(font, Vector2(36, 49), Langue.dit("Clique où tu veux : tu pars de là" if not neuf else "Clique où tu veux : tu pars de là    (ronds blancs : sommets, verts : forêt, losanges : pistes chronométrées, ? : lieux à découvrir)    molette : zoom    M : fermer"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(1, 1, 1))
 	if _hover.y <= BAR or _drag: return
 	if not rh.is_empty(): _tag(_hover, chrono.card(rh.line)); return
 	if dh >= 0:
