@@ -1136,7 +1136,8 @@ func _update_body(dt: float) -> void:
 	_bos_moy = lerpf(_bos_moy, hb, 1.0 - exp(-dt * 2.0)); _cap_moy = lerp_angle(_cap_moy, v_yaw, 1.0 - exp(-dt * 0.9))
 	var tourne := smoothstep(0.06, 0.32, absf(v_lean)) * smoothstep(3.0, 8.0, skier.speed()) * float(tenu and not skier.riding and not skier.switch)
 	body.virage = lerpf(body.virage, tourne, 1.0 - exp(-dt * (4.0 if tourne > body.virage else 0.55)))
-	body.bosse = move_toward(body.bosse, champ, dt * 3.0); body.releve = lerpf(body.releve, clampf((hb - _bos_moy) * 0.85, -0.42, 0.40) * champ, minf(1.0, dt * 26.0))
+	body.bosse = move_toward(body.bosse, champ, dt * 3.0); body.releve = lerpf(body.releve, clampf((hb - _bos_moy) * 0.80, -0.42, 0.30) * champ, minf(1.0, dt * 16.0))
+	body.devers = lerpf(body.devers, asin(clampf(left.y, -1.0, 1.0)), minf(1.0, dt * 7.0))
 	body.aplomb = lerpf(body.aplomb, -asin(clampf(fwd.y, -1.0, 1.0)), minf(1.0, dt * 10.0)); body.vallee = lerpf(body.vallee, clampf(wrapf(_cap_moy - v_yaw, -PI, PI), -0.8, 0.8) * 0.85, minf(1.0, dt * 8.0))
 	_pitch = lerpf(_pitch, pitch, minf(1.0, dt * 25.0)); body.ski_pitch = _pitch
 	var lift := 0.0
@@ -1299,7 +1300,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 	if sp < 0.8 and suit < 0.5 and _pose and not snap:      # arrêté sans avoir tourné depuis : elle glisse doucement vers le bas de la pente, là où l'on va repartir
 		var g := Vector3(core.height(p.x - 8.0, p.z) - core.height(p.x + 8.0, p.z), 0, core.height(p.x, p.z - 8.0) - core.height(p.x, p.z + 8.0)) / 16.0
 		if g.length() > 0.08: want = g.normalized(); suit = 0.32
-	cam_dir = want if snap else cam_dir.lerp(want, minf(1.0, dt * 2.5 * suit)).normalized()
+	cam_dir = want if snap else cam_dir.lerp(want, minf(1.0, dt * (2.5 - 1.4 * body.bosse) * suit)).normalized()      # dans les bosses les skis battent de gauche à droite sous lui : elle regarde la descente
 	cam_dir = cam_dir.normalized()
 	var target: Vector3
 	var look: Vector3
@@ -1325,7 +1326,7 @@ func _update_camera(dt: float, snap: bool) -> void:
 		if skier._stand: turned = wrapf(skier._stand_to - v_yaw, -PI, PI)
 		elif absf(_fp_off) > 2.5 and absf(turned) > 2.5: _fp_off = absf(_fp_off) * signf(turned)
 		_fp_off = turned if snap or skier._stand else lerpf(_fp_off, turned, 1.0 - exp(-9.0 * dt))
-		var fwd := bb.z.normalized().rotated(bb.y.normalized(), _fp_off)
+		var fwd := bb.z.normalized().rotated(bb.y.normalized(), _fp_off + body.vallee * body.bosse)      # dans les bosses, les yeux restent vers la vallée
 		eye += fwd * 0.12 * (1.0 - cos(_fp_off))                       # en arrière, penché par-dessus l'épaule : le pantalon sort du champ
 		var upv := bb.y.normalized()
 		var tilt := bb.x * (-v_lean * 0.3) * cos(_fp_off)

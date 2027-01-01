@@ -1,9 +1,11 @@
 extends SceneTree
 # vues.gd sortie "nom:x,z,cap,ambiance,secondes,cam[,mode[,vitesse[,nb,pas]]];…" : vraie boucle du jeu, touches simulées
 # cam « surf » : un snowboardeur descend 14 m devant le joueur, vu de derrière ; surfface, surfcote, surfassis (il va s'asseoir au bord)
+# mode « bosses » : il passe entre les bosses (pilote_bosses.gd) à l'allure donnée ; « balance » : gauche-droite sans regarder, un virage en 0,85 s ; cam bface, bdos, bcote : fixes par rapport à la descente, pas aux skis
 # cam « jeuvers » : vue du jeu, la souris tourne le regard vers le cap donné (à l'arrêt, devant une crête)
 # cam « jeusurf » : vue du jeu, un snowboardeur juste devant ; mode « rejeu » : comme grab, puis revoir son saut au ralenti une seconde après la réception
 # cam : jeu fps loin contre dos cote face haut mains pieds oeil<h> ; mode : virages droit chute saut salto arret ; casque nuque gants chaussures souffle ; mode grab
+const Pil := preload("res://tests/pilote_bosses.gd")
 class Oeil extends Node:
 	var m; var k := "jeu"; var p0 := Vector3.ZERO; var cap := 0.0; var tilt := 0.0; var surf0 := Vector3.INF; var age := 0.0
 	func _process(_d: float) -> void:
@@ -36,10 +38,11 @@ class Oeil extends Node:
 			var h := float(k.trim_prefix("oeil")); c.fov = 60.0; var e := p0 + Vector3(0, h, 0); c.look_at_from_position(e, e + Vector3(sin(cap), tan(deg_to_rad(tilt)), cos(cap)) * 10.0)
 		else:
 			var v := Vector3(m.skier.vel.x, 0, m.skier.vel.z); if v.length() < 0.5: v = Vector3(sin(m.v_yaw), 0, cos(m.v_yaw))
+			if k[0] == "b": v = Vector3(sin(m._cap_moy), 0, cos(m._cap_moy)); p.y -= m.core.bump(p.x, p.z) * 0.8
 			var bz := v.normalized(); var bx := bz.cross(Vector3.UP).normalized(); c.fov = 45.0
 			if k == "contre": var d := Vector3(m.sun.global_basis.z.x, 0, m.sun.global_basis.z.z).normalized(); c.fov = 62.0; c.look_at_from_position(p + Vector3(0, 2.6, 0) - d * 5.0, p + Vector3(0, 1.8, 0) + d * 20.0)
 			else:
-				var o: Dictionary = {"dos": -bz * 3.6 + bx * 0.5 + Vector3(0, 1.9, 0), "cote": bx * 3.0 - bz * 0.3 + Vector3(0, 0.9, 0), "face": bz * 3.4 + bx * 1.6 + Vector3(0, 1.0, 0), "haut": -bz * 5.5 + Vector3(0, 4.6, 0), "tete": bz * 1.3 + bx * 0.7 + Vector3(0, 1.45, 0), "pieds": -bz * 1.7 + bx * 1.3 + Vector3(0, 0.9, 0),
+				var o: Dictionary = {"bface": bz * 5.2 + Vector3(0, 0.7, 0), "bdos": -bz * 4.6 + Vector3(0, 2.4, 0), "bcote": bx * 4.6 + bz * 0.3 + Vector3(0, 0.9, 0), "dos": -bz * 3.6 + bx * 0.5 + Vector3(0, 1.9, 0), "cote": bx * 3.0 - bz * 0.3 + Vector3(0, 0.9, 0), "face": bz * 3.4 + bx * 1.6 + Vector3(0, 1.0, 0), "haut": -bz * 5.5 + Vector3(0, 4.6, 0), "tete": bz * 1.3 + bx * 0.7 + Vector3(0, 1.45, 0), "pieds": -bz * 1.7 + bx * 1.3 + Vector3(0, 0.9, 0),
 					"casque": bz * 1.35 + bx * 0.95 + Vector3(0, 1.62, 0), "nuque": -bz * 1.5 + bx * 0.7 + Vector3(0, 1.75, 0), "gants": bz * 1.5 + bx * 0.6 + Vector3(0, 1.1, 0), "chaussures": bz * 0.95 + bx * 1.25 + Vector3(0, 0.62, 0), "souffle": bz * 1.0 + bx * 2.6 + Vector3(0, 1.45, 0)}
 				var a: Dictionary = {"haut": -bz * 1.5, "tete": Vector3(0, 1.25, 0), "pieds": Vector3(0, 0.1, 0), "casque": bz * 0.2 + Vector3(0, 1.42, 0), "nuque": Vector3(0, 1.38, 0), "gants": bz * 0.3 + bx * 0.1 + Vector3(0, 0.85, 0), "chaussures": bz * 0.1 + Vector3(0, 0.16, 0), "souffle": bz * 0.35 + Vector3(0, 1.3, 0)}
 				if k in ["casque", "nuque", "gants", "chaussures"]: c.fov = 32.0
@@ -64,6 +67,7 @@ func _initialize() -> void:
 		if absf(cap) > 7.0: cap = deg_to_rad(cap)
 		m.cam_mode = 2 if k == "fps" else 0; oe.k = k; oe.cap = cap; oe.tilt = float(o[10]) if o.size() > 10 else 0.0
 		m._depart(Vector3(x, 0, z), cap); s.vel = Vector3(sin(cap), 0, cos(cap)) * (0.0 if mode == "arret" else vit); oe.p0 = Vector3(x, m._ground(x, z), z); m._snap_view()
+		var P = Pil.new(s, c); P.part(cap); P.vmax = vit
 		var n := int(tt * 30.0); var vp: Viewport = m.aisance.vue(); var e0 := vp.scaling_3d_scale; var tombe := false; var air := 0; var sol := 0
 		for i in n + nb * pas:
 			var t := i / 30.0
@@ -76,6 +80,9 @@ func _initialize() -> void:
 			var err := wrapf(s.yaw - cap, -PI, PI); var want := 0.6 * sin(t * TAU / 2.8) if mode in ["virages"] else 0.0
 			var st := clampf((err - want) * 1.8, -0.9, 0.9) if mode != "arret" else 0.0
 			if mode in ["saut", "salto", "vrille"] and not s.grounded: st = 1.0 if mode == "vrille" else 0.0; air += 1
+			var fr := 0.0
+			if mode == "bosses": var q: Array = P.touches(1.0 / 30.0); P.st = m._steer; st = q[0]; fr = q[1]
+			if mode == "balance": st = signf(sin(t * PI / 0.85)); fr = clampf((s.speed() - vit) / 2.0, 0.0, 1.0)
 			touche("right", st); touche("left", -st)
 			touche("tuck", 1.0 if (mode in ["schuss"]) or (mode == "salto" and not s.grounded) else 0.0)
 			touche("jump", 1.0 if mode in ["saut", "salto", "vrille"] and i < n and s.grounded and i > 6 else 0.0)
@@ -83,7 +90,7 @@ func _initialize() -> void:
 				if air > 20 and s.grounded and not m.rejeu.on(): sol += 1; if sol == 30: m.rejeu.entre(); m.rejeu.lent = true; m.rejeu.t = maxf(m.rejeu.debut, m.rejeu.fin - 2.6)
 			if mode == "rejeu" and (sol > 0 or m.rejeu.on()): touche("jump", 0.0)
 			elif mode in ["grab", "rejeu"]: air = air + 1 if not s.grounded else (air if mode == "rejeu" and air > 20 else 0); touche("jump", 1.0 if (air > 3 if not s.grounded else Vector2(s.pos.x - x, s.pos.z - z).length() > 20.0) else 0.0)      # partir 34 m avant un tremplin
-			touche("brake", 1.0 if mode == "frein" and i > n - 15 or mode == "stop" else 0.0)
+			touche("brake", 1.0 if mode == "frein" and i > n - 15 or mode == "stop" else fr)
 			if mode == "chute" and not tombe and i >= n - 12: tombe = true; s._crash("essai", s.vel)
 			await process_frame
 			if prend:
