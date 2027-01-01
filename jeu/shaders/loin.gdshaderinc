@@ -9,9 +9,10 @@ uniform sampler2D loin_pente : LO_FILTRE, repeat_disable;      // pente du vrai 
 uniform sampler2D loin_sol : filter_linear_mipmap, repeat_disable;        // R roche, G forêt, B part de ciel visible
 uniform sampler2D loin_soleil : filter_linear, repeat_disable;                        // ombres des montagnes, une ambiance par canal
 // place dans ces images : 6 m par point sur la zone skiable et à son bord, puis de plus en plus large avec la distance (G0, GK et NT de make_loin.py)
+// Ces images sont réglées sur le premier domaine, sans l'annexe : son milieu (2048, 2048), son demi-côté 4096.
 vec2 loin_uv(vec2 p) {
-	const float g0 = 6.0, k = 0.00192; vec2 q = p - CORE_AT, a = abs(q);
-	return 0.5 + sign(q) * (min(a, core_half) / g0 + log(1.0 + max(a - core_half, 0.0) * k / g0) / k) / 4096.0;
+	const float g0 = 6.0, k = 0.00192, demi = 4096.0; vec2 q = p - 2048.0, a = abs(q);
+	return 0.5 + sign(q) * (min(a, demi) / g0 + log(1.0 + max(a - demi, 0.0) * k / g0) / k) / 4096.0;
 }
 // lecture d'une image lointaine ; version allégée : un seul niveau de détail lu presque partout, avec un passage bref de l'un à l'autre
 #ifdef LEGER

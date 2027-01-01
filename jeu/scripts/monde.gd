@@ -43,7 +43,7 @@ func _init(h: HeightField, st: Station) -> void:
 	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
 	g.free()
 	kit["Ratelier"] = station.kit["Ratelier"]
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monde.json")); var i := 0
+	var d: Dictionary = Annexe.json("monde"); var i := 0
 	var o := GameMenu.lire(SAVE)
 	if o.get("lieux") is Dictionary: lus = o.lieux
 	if o.get("etoiles") is Dictionary: taken = o.etoiles

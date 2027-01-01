@@ -76,6 +76,10 @@ uniform vec3 snow_cool : source_color = vec3(0.86, 0.905, 0.965);
 #define LO_COUCHES 3
 #endif
 #include "res://shaders/loin.gdshaderinc"      // montagnes et forêts vues de loin
+// Mini tunnel de Combettes (tunnel.gd) : aux deux portails, le sol s'ouvre. x, z de l'entrée, puis sens ; un sommet « impossible » fait disparaître ses triangles, sans « discard »
+uniform vec4 tunnel_a = vec4(0.0);
+uniform float tunnel_l = 0.0;
+bool perce(vec2 p) { vec2 q = p - tunnel_a.xy; float u = dot(q, tunnel_a.zw); u = min(u, tunnel_l - u); return tunnel_l > 0.0 && u > 0.5 && u < 5.2 && abs(dot(q, vec2(-tunnel_a.w, tunnel_a.z))) < 4.2; }
 uniform vec3 rock_dark : source_color = vec3(0.36, 0.355, 0.385);
 uniform vec3 rock_light : source_color = vec3(0.475, 0.455, 0.465);
 
@@ -114,7 +118,7 @@ float H(vec2 p) {
 // place de p dans la planche (texels), ou x < 0 s'il n'y a rien ; jusqu'à 1,5 m autour, on reste dans la même page. Valeurs aux mètres entiers, comme HeightField.
 vec2 mogul_uv(vec2 p) {
 	vec2 q = p - CORE_AT + core_half; ivec2 k = ivec2(floor(q / 64.0));
-	if (k.x < 0 || k.y < 0 || k.x > 127 || k.y > 127) return vec2(-1.0);
+	if (k.x < 0 || k.y < 0 || k.x > 159 || k.y > 159) return vec2(-1.0);
 	ivec2 b = ivec2(texelFetch(mogul_at, k, 0).rg * 255.0 + 0.5); int i = b.x + b.y * 256 - 1;
 	return i < 0 ? vec2(-1.0) : vec2(float(i % 60), float(i / 60)) * 68.0 + q - vec2(k) * 64.0 + 2.5;
 }
@@ -211,6 +215,11 @@ void vertex() {
 	vec2 ou = abs(libre - inner_info.xy); if (max(ou.x, ou.y) < inner_info.z - 0.5 * s) h -= s;
 #endif
 	VERTEX = vec3(w.x - c.x, h, w.z - c.y);
+#ifdef VIVE
+	if (perce(w.xz)) VERTEX = vec3(sqrt(-1.0 - abs(s)));
+#else
+	if (s < 2.5 && perce(w.xz)) VERTEX = vec3(sqrt(-1.0 - abs(s)));
+#endif
 	v_world = vec3(w.x, h, w.z);
 	if (!IN_SHADOW_PASS) {
 	float o = max(s, 2.0); bool ici = core_reach(w.xz) < core_half - 4.0; const float fm = 38.0;

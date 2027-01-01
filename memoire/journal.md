@@ -3,6 +3,22 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · Essais seulement · Où poser un octuple cork, sans triche
+
+- Demandé : repérer et essayer les meilleurs endroits pour de très grands sauts, « vise l'octuple cork », départ plus haut pour gagner l'élan, « pas de triche ». Le jeu ne change pas.
+- Essai neuf `grands_sauts` : un robot part d'un vrai départ, sans élan, et ne fait qu'appuyer sur les touches ; il cherche l'enchaînement de figures qui mène à l'octuple. Repérage avant : toute la carte en lignes droites, puis 920 cassures dans le moteur.
+- Posé en 0.9.0 à trois endroits, rejoué à l'identique depuis le départ et dans la vraie boucle du jeu, sans frotter de rocher en vol : Col de la Gurraz (départ 4756, 5915 ; 8,2 s, 51 % d'élan, quatre figures avant), Arandelières depuis l'Aiguille Rouge (envol 3434, 3588 ; 7,8 s, 69 %, sept figures), Planay (départ 4669, 596, envol 5373, 115 ; 8,5 s, 85 %, dix figures). Nonuple posé aux trois. Gestes décalés de 0,08 s : 19 ou 20 sur 20 au dernier saut.
+- Limites : le robot voit sa rotation parfaitement ; avec 0,15 s de retard, 20 sur 20 à la Gurraz, la moitié environ aux deux autres. Les touches gardées ne valent plus dès que la glisse ou le relief change (déjà arrivé deux fois, en 0.8.1 et en 0.9.0) : relancer la recherche. Vu en passant, pas étudié : quelques vols de plus de 14 s près de (4920, 5570), sans doute un corps coincé contre un rocher en l'air.
+
+## 2027-01-01 · 0.9.0 · Peisey-Vallandry entier, et trois lieux refaits d'après le vrai terrain
+
+- Demandé : « il manque tout Peisey », « plein d'endroits ne sont pas comme aux Arcs » ; accepté sur images (« rajoute tout »).
+- **Peisey** : 10 × 10 km au lieu de 8 × 8. Relief, arbres et rochers relevés (LiDAR HD), villages de Vallandry, Plan-Peisey, Peisey et Nancroix, pistes jusqu'en bas (Aigle, Ours, Ourson, Poney, Morey, Combe, Écureuils, retours), remontées, départ du Vanoise Express, sept itinéraires en forêt, gens, traces, plan, montagnes du fond refaites autour. Tout est à part, dans `data/annexe/`, recollé au chargement (`annexe.gd`) : les fichiers du premier domaine ne bougent presque pas.
+- **Lieux** : mini tunnel en haut de Combettes, entrée étroite de Clair Blanc avant les barrières, Tuffes sur son vrai relief (`make_lieux.py`). Cause trouvée : nos pistes étaient des rubans aplanis.
+- **Médailles** refaites pour les 23 pistes changées et les 18 pistes à bosses de la 0.8.1, départs lancés compris ; un vieux record dont l'arrivée a bougé de plus de 200 m ne compte plus (il serait imbattable).
+- Prix : chargement + 2 s, mémoire + 0,9 Go (mesuré sans écran). Très légère, rendu logiciel : + 1 % en forêt, + 6 % sur la piste (bosses de la 0.8.1 comprises, un seul essai) ; mémoire de la carte + 280 Mo ; pas mesuré sur une vraie carte.
+- Vérifié : `tunnel`, `sol`, `vol_qualite`, `trous`, `bords`, `asperites`, `carte`, `plan`, `masquage`, `retard_masque`, `memoire`, `jour`, `anglais`, `telesiege`, `gares`, `departs`, `arrivees`, `toits`, `monde`, `foule`, `passants`, `decor`, `arbres`, `roches`, `coupe`, `vedette`, `slalom`, `retour`, `voie`, `recompenses`, `bosses_droit` (en virages 3 chutes, tout schuss 88), images en Haute, jeu empaqueté qui démarre.
+- À savoir : un skieur de la file se retrouve dans une cabane vers (-1776, 2557) (`passants`, 1 défaut) ; façades inventées ; pas joué à la main, jamais essayé sur un vrai PC ni à plusieurs.
 ## 2027-01-01 · 0.8.1 · Bosses refaites d'après de vraies photos, et bosses sur Edelweiss
 
 - Demandé : « les bosses sont pas comme dans la vraie vie », « les bosses s'empilent ». Accepté sur images et film (« rajoute tout »).

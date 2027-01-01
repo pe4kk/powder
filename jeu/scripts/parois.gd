@@ -25,7 +25,8 @@ func _init(hf: HeightField, m: Array[ShaderMaterial], tri: Array) -> void:
 	_hf = hf; mats = m
 	var im: Image = (load("res://data/roche_relief.png") as Texture2D).get_image(); if im.is_compressed(): im.decompress()
 	im.clear_mipmaps(); im.convert(Image.FORMAT_RGB8); im.resize(NR, NR, Image.INTERPOLATE_LANCZOS); _r = im.get_data()
-	im = (load("res://data/paroi_bord.png") as Texture2D).get_image(); im.clear_mipmaps(); im.convert(Image.FORMAT_L8); _b = im.get_data()
+	im = Annexe.image("paroi_bord", true); if im.get_format() != Image.FORMAT_L8: im.convert(Image.FORMAT_L8)
+	_b = im.get_data()
 	for k in 3:
 		var me := _carreau(FINS[k])
 		for i in PARTS:
@@ -96,8 +97,8 @@ func _lit(u: float, v: float) -> Vector2:      # rouge et vert du relief, à cet
 	var a := posmod(j, NR) * NR; var b := posmod(j + 1, NR) * NR; var c := posmod(i, NR); var d := posmod(i + 1, NR); var p := (a + c) * 3; var q := (a + d) * 3; var r := (b + c) * 3; var s := (b + d) * 3
 	return Vector2(lerpf(lerpf(_r[p], _r[q], u), lerpf(_r[r], _r[s], u), v), lerpf(lerpf(_r[p + 1], _r[q + 1], u), lerpf(_r[r + 1], _r[s + 1], u), v)) / 255.0
 func bord(x: float, z: float) -> float:
-	x = clampf((x + 2048.0) * 0.5 - 0.5, 0.0, 4094.9); z = clampf((z + 2048.0) * 0.5 - 0.5, 0.0, 4094.9); var i := int(x); var j := int(z); x -= i; z -= j; var o := j * 4096 + i
-	return lerpf(lerpf(_b[o], _b[o + 1], x), lerpf(_b[o + 4096], _b[o + 4097], x), z) / 25.5 - 2.0
+	x = clampf((x - Annexe.AT.x + Annexe.DEMI) * 0.5 - 0.5, 0.0, Annexe.N - 1.1); z = clampf((z - Annexe.AT.y + Annexe.DEMI) * 0.5 - 0.5, 0.0, Annexe.N - 1.1); var i := int(x); var j := int(z); x -= i; z -= j; var o := j * Annexe.N + i
+	return lerpf(lerpf(_b[o], _b[o + 1], x), lerpf(_b[o + Annexe.N], _b[o + Annexe.N + 1], x), z) / 25.5 - 2.0
 ## de combien la roche dessinée dépasse son triangle à cet endroit (m, vers le haut) ; y : hauteur du triangle. La roche avance le long de la pente : on cherche le point du triangle qui arrive ici
 func relief(x: float, z: float, y: float) -> float:
 	var h := _hf.height(x, z); var n := Vector3(h - _hf.height(x + 6.0, z), 6.0, h - _hf.height(x, z + 6.0)).normalized(); var e := avance(x, y, z, n, h)

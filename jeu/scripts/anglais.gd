@@ -415,7 +415,7 @@ const TEXTES := [
 		"Dameuse !": "Snow groomer!",
 		"Yéti !": "Yeti!",
 		"Attention !": "Watch out!",
-		"Filet !": "Net!",
+		"Filet !": "Net!", "Mur !": "Wall!",
 		"Skis !": "Skis!",
 		"Banc !": "Bench!",
 		"Bûches !": "Logs!",
