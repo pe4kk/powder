@@ -7,12 +7,14 @@ const LEAVE := 34.0                     # au-delà de cette distance de l'axe pe
 const LARGE := 65.0                     # et sur une piste sans bosses, où déborder ne fait rien gagner : on peut sortir et revenir (contrôle : tests/deborde.gd)
 const HORS := 3.0                        # réserve de secondes à côté de la piste : au-delà, le chrono s'arrête (longer Rouelles dans la poudreuse évitait toutes les bosses) ; elle ne revient que lentement, en restant sur la piste. Seulement là où il y a des bosses à éviter
 const COUPE := 75.0                      # mètres de tracé sautés presque d'un coup : couper un lacet de Marsupilami donnait l'or en 34 s au lieu de 83
+const PRIX := 1.3                        # un raccourci coûte un tiers de plus que le temps qu'il fait gagner, compté à l'allure de l'or (contrôle : tests/coupe.gd)
 const NO_RACE := ["Ski tranquille"]
 const APRES := {"Fond Blanc": "Bois de l'Ours"}      # ces chronos partent juste après le croisement avec l'autre piste
 var lines: Array = []                   # {name, diff, p: points tous les 6 m, s0, s1, a: [centre, sens, demi-largeur] du départ, b: idem de l'arrivée}
-var live: Array = []                    # chronos en cours (deux pistes peuvent se suivre ou se croiser) ; le dernier lancé est affiché
+var live: Array = []                    # chronos en cours (deux pistes peuvent se suivre ou se croiser) ; « vedette » est affiché
 var best := {}
 var guide := {}                         # data/chronos.json : temps d'or, d'argent et de bronze, et course d'exemple (tests/chrono.gd --ecrire)
+var vedette := {}                       # le chrono affiché, parmi « live » : le premier lancé, tant qu'on reste sur sa piste
 var retry := {}                         # piste finie à l'instant : R la refait (si « refait » le dit)
 var refait := Callable()                # main.gd : R refait-il cette piste, ou ramène-t-il au départ choisi plus haut ?
 var _ghosts: Array = []                 # le record (bleu), la prochaine médaille (à sa couleur)
@@ -42,7 +44,7 @@ func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Fon
 	for i in 2:
 		var g := MeshInstance3D.new(); g.mesh = Crowd.model(); g.material_override = gm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visible = false; add_child(g); _ghosts.append(g)
 	var j := GameMenu.lire(SAVE)
-	for nm in j: if j[nm] is Dictionary and bon(j[nm]): best[nm] = j[nm]
+	for nm in j: if j[nm] is Dictionary and bon(j[nm]): best[nm] = j[nm]; _ancien(nm)
 	var by := {}
 	for p in features["pistes"]:
 		if p.get("area", false) or str(p["name"]) == "" or p["diff"] == "park": continue
@@ -224,7 +226,7 @@ func _gate(p: PackedVector2Array, k: int) -> Array:
 ## téléportation : on repart de zéro
 func reset() -> void:
 	retry = {}; for g in _ghosts: g.visible = false
-	live.clear(); _prev = Vector2.INF; _hold = 0.0; shown = {}; _last = ""; _show_ends()
+	live.clear(); vedette = {}; _prev = Vector2.INF; _hold = 0.0; shown = {}; _last = ""; _show_ends()
 
 func _cross(g: Array, p: Vector2) -> float:                                    # fraction du pas où la ligne est franchie, ou -1
 	var a: float = (_prev - g[0]).dot(g[1]); var b: float = (p - g[0]).dot(g[1])
@@ -242,6 +244,44 @@ func _bosses(l: Dictionary, k: int) -> bool:
 			for x in [0.0, -8.0, 8.0]: if hf.bumpy(l.p[i].x - d.y * x, l.p[i].y + d.x * x) > 0.3: l.bos[k] = 2
 	return l.bos[k] == 2
 
+## départ lancé : ce que fait gagner la vitesse déjà prise en franchissant la ligne, mesuré piste par piste (« lance » dans chronos.json, tests/lance.gd). Sans cela, arriver d'en haut à 90 km/h donnait l'or sans le mériter, et R ne permettait plus jamais de battre ce temps
+func avance(nm: String, kmh: float) -> float:
+	var g: Dictionary = guide.get(nm, {}); var t: Array = g.get("lance", []); if t.size() < 2: return 0.0
+	if kmh <= float(t[0][0]): return 0.0
+	for i in range(1, t.size()): if kmh <= float(t[i][0]): return snappedf(lerpf(t[i - 1][1], t[i][1], (kmh - float(t[i - 1][0])) / (float(t[i][0]) - float(t[i - 1][0]))), 0.1)
+	return float(t[-1][1])
+
+## record d'avant la 0.8 : sa vitesse au départ se lit dans ses premières positions, son temps reçoit la même correction (l'ancien reste écrit dans « brut »)
+func _ancien(nm: String) -> void:
+	var b: Dictionary = best[nm]; if b.has("plus"): return
+	var g: Array = b.get("ghost", []); var a := 0.0
+	if g.size() > 4: a = avance(nm, Vector2(g[0][0], g[0][2]).distance_to(Vector2(g[3][0], g[3][2])) / (3.0 * GS) * 3.6)
+	b = b.duplicate(); b.brut = b.time; b.plus = a; b.time = float(b.time) + a
+	if b.has("splits"): b.splits = b.splits.map(func(x): return float(x) + a)
+	if a > 0.0: var gg := []; gg.resize(roundi(a / GS)); gg.fill(g[0]); gg.append_array(g); b.ghost = gg
+	best[nm] = b
+
+## la course affichée : on n'en change que si l'on a vraiment quitté sa piste alors qu'on est sur une autre
+func _choisit() -> void:
+	if live.is_empty(): vedette = {}; return
+	if vedette.is_empty() or not live.any(func(r): return is_same(r, vedette)):
+		vedette = live[0]
+		for r in live: if r.bd < 25.0 and vedette.bd > 25.0: vedette = r
+	elif vedette.loin_t > 1.5:
+		for r in live: if r.bd < 15.0: vedette = r; break
+
+## à l'intermédiaire, sans record : l'écart avec la prochaine médaille, lu sur la course d'exemple à l'endroit même
+func _contre(l: Dictionary, k: int) -> float:
+	var t := target(l.name); var g: Array = guide.get(l.name, {}).get("ghost", []); if t.is_empty() or g.size() < 8: return -1.0
+	var bi := 0; var bd := 1e9
+	for i in g.size():
+		var d := Vector2(g[i][0], g[i][2]).distance_squared_to(l.p[k])
+		if d < bd: bd = d; bi = i
+	return float(t[1]) * bi / (g.size() - 1)
+
+## jusqu'où s'écarter de l'axe sans perdre le chrono (la ligne dessinée par voie.gd est exactement là)
+static func ecart_permis(l: Dictionary) -> float: return 26.0 if l.has("glade") else 90.0 if l.has("free") else LARGE
+
 ## lacet coupé par la neige, ou plus de 150 m sautés d'un coup par une autre piste (les courses d'exemple, qui prennent au plus court sur la neige damée, n'en gagnent jamais plus de 125)
 func _triche(r: Dictionary) -> bool: return r.coupe > COUPE and r.neuve > 12.0 or r.coupe > COUPE * 2.0
 var _pres := []
@@ -254,11 +294,11 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 		if _last_t <= 0.0: _last = ""; _show_ends()
 	var fell := sk.crash_t > 0.0 and not _down; _down = sk.crash_t > 0.0
 	if fell:
-		for r in live: r.time += FALL; r.falls += 1; r.fall_t = 2.5
+		for r in live: r.time += FALL; r.falls += 1; _note(r, "Chute : + 3 s", -1)
 	for r in live.duplicate():
 		var l: Dictionary = r.line; var u := _cross(l.b, p) if r.k > l.s1 - 12 else -1.0
 		r.vmax = maxf(r.vmax, sk.speed() * 3.6)
-		if u >= 0.0: r.time += dt * u; live.erase(r); _done(r, run); _last = l.name; _last_t = 5.0; _show_ends(); continue
+		if u >= 0.0: r.time += dt * u; _fin(r, l); live.erase(r); _done(r, run); _last = l.name; _last_t = 5.0; _show_ends(); continue
 		r.time += dt
 		var bd := INF; var bk: int = r.k
 		for k in range(maxi(0, r.k - 6), mini(l.p.size(), r.k + (40 if l.has("free") else 14))):
@@ -268,34 +308,52 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 			var fait: float = _prev.distance_to(p); r.coupe = maxf(0.0, r.coupe + (maxi(0, bk - int(r.get("loin", l.s0))) * 6.0 if sk.crash_t <= 0.0 else 0.0) - fait * 1.15); r.loin = maxi(bk, int(r.get("loin", l.s0)))
 			r.neuve = (minf(60.0, r.neuve + fait) if sk.crash_t <= 0.0 else r.neuve) if sk.mask.piste(p.x, p.y) < 0.3 else maxf(0.0, r.neuve - fait)      # mètres skiés à côté, il y a peu : passer au plus court sur la neige damée est permis
 		r.k = bk; var bosses: bool = not l.has("glade") and not l.has("free") and _bosses(l, bk)
-		r.away = r.away + dt if bd > (26.0 if l.has("glade") else 90.0 if l.has("free") else LEAVE if bosses else LARGE) or sk.pos.y > r.top + 8.0 else 0.0
+		r.away = r.away + dt if bd > (LEAVE if bosses else ecart_permis(l)) or sk.pos.y > r.top + 8.0 else 0.0
 		if not l.has("glade") and not l.has("free") and sk.crash_t <= 0.0:
 			var axe: Vector2 = l.p[r.k]; var dehors: bool = sk.mask.piste(p.x, p.y) < 0.3 and sk.mask.piste(axe.x, axe.y) > 0.5
 			r.dehors = dehors and bosses; r.hors = r.hors + dt if r.dehors else maxf(0.0, r.hors - dt * 0.15)
 		var f: float = float(r.k - l.s0) / (l.s1 - l.s0)
 		if r.splits.size() < 3 and f >= 0.25 * (r.splits.size() + 1):
 			r.splits.append(r.time); var b: Dictionary = best.get(l.name, {}); var i: int = r.splits.size() - 1
-			if b.has("splits") and i < b.splits.size(): r.gap = r.time - float(b.splits[i]); r.gap_t = 3.0
-		r.gap_t = maxf(0.0, r.gap_t - dt); r.fall_t = maxf(0.0, r.fall_t - dt)
+			if b.has("splits") and i < b.splits.size(): var e: float = r.time - float(b.splits[i]); _note(r, ("%+.1f s sur ton record" % e).replace(".", ","), -1 if e > 0.0 else 1)
+			else:
+				var c := _contre(l, r.k); if c > 0.0: var e: float = r.time - c; _note(r, ("%+.1f s sur %s" % [e, {"or": "l'or", "argent": "l'argent", "bronze": "le bronze"}[target(l.name)[0]]]).replace(".", ","), -1 if e > 0.0 else 1)
+		r.note_t = maxf(0.0, r.note_t - dt); r.bd = bd; r.loin_t = r.loin_t + dt if bd > 25.0 else 0.0
+		# un raccourci ne jette plus la course : il coûte plus qu'il ne rapporte, compté une fois revenu sur la neige damée
+		if _triche(r): r.triche = true
+		if r.triche:
+			r.saute = maxf(r.saute, r.coupe)
+			if sk.mask.piste(p.x, p.y) > 0.5 and bd < 20.0 and r.coupe < r.saute - 8.0: var px := _prix(l, r.saute); r.time += px; r.triche = false; r.saute = 0.0; r.coupe = 0.0; r.neuve = 0.0; _note(r, "Raccourci : + %d s" % roundi(px), -1)
 		if r.time >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(-sk.lean if sk.switch else sk.lean, 0.01)])
-		if r.away > 2.5 or r.hors > HORS or _triche(r) or (r.k >= l.p.size() - 1 and bd > 25.0):
+		if r.away > 2.5 or r.hors > HORS or (r.k >= l.p.size() - 1 and bd > 25.0):
 			live.erase(r); _show_ends()
-			if live.is_empty() and r.time > 6.0: shown = {"title": l.name, "time": -1.0, "info": "Chrono arrêté : raccourci" if _triche(r) else "Chrono arrêté : tu as quitté la piste", "k": -1.0, "diff": l.diff, "hot": 0}; _hold = 3.0
+			if live.is_empty() and r.time > 6.0: shown = {"title": l.name, "time": -1.0, "info": "Chrono arrêté : raccourci" if _plus_bas(l, r.k, p) else "Chrono arrêté : tu as quitté la piste", "k": -1.0, "diff": l.diff, "hot": 0}; _hold = 3.0
 	if p.distance_squared_to(_pres_de) > 3600.0: _pres_de = p; _pres = lines.filter(func(l): return absf(l.a[0].x - p.x) < 110.0 and absf(l.a[0].y - p.y) < 110.0)      # départs des environs seulement
 	for l in _pres:
 		if absf(l.a[0].x - p.x) > 40.0 or absf(l.a[0].y - p.y) > 40.0 or _cross(l.a, p) < 0.0: continue
 		live = live.filter(func(r): return r.line != l)
-		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "hors": 0.0, "coupe": 0.0, "neuve": 0.0, "dehors": false, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
-		_hold = 0.0; retry = {}; sounds.append("go"); _show_ends()
-	_prev = p; _ghost_step(p)
+		var la := avance(l.name, sk.speed() * 3.6)
+		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)) + la, "plus": la, "k": l.s0, "bd": 0.0, "loin_t": 0.0, "note": "Départ lancé : + %s s" % ("%.1f" % la).replace(".", ",") if la >= 0.1 else "", "note_t": 3.0 if la >= 0.1 else 0.0, "note_h": 0, "triche": false, "saute": 0.0, "away": 0.0, "hors": 0.0, "coupe": 0.0, "neuve": 0.0, "dehors": false, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "falls": 0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
+		if retry.is_empty(): _hold = 0.0
+		else: _hold = minf(_hold, 5.0)      # le résultat de la piste d'avant reste le temps d'être lu
+		sounds.append("go"); _show_ends()
+	_choisit(); _prev = p; _ghost_step(p)
 	if _hold > 0.0: return
 	retry = {}
 	if live.is_empty(): shown = {}; return
-	var r: Dictionary = live[-1]; var b: Dictionary = best.get(r.line.name, {})
-	shown = {"title": r.line.name, "time": r.time, "k": clampf(float(r.k - r.line.s0) / (r.line.s1 - r.line.s0), 0.0, 1.0), "diff": r.line.diff, "hot": 0,
-		"info": ("%+.1f s sur ton record" % r.gap).replace(".", ",") if r.gap_t > 0.0 else _aim(r.line.name, b)}
-	if r.fall_t > 0.0: shown.info = "Chute : + 3 s"; shown.hot = -1
-	elif r.gap_t > 0.0: shown.hot = -1 if r.gap > 0.0 else 1
+	var r: Dictionary = vedette; var b: Dictionary = best.get(r.line.name, {})
+	shown = {"title": r.line.name, "time": r.time, "k": clampf(float(r.k - r.line.s0) / (r.line.s1 - r.line.s0), 0.0, 1.0), "diff": r.line.diff, "perd": r.away > 0.0 or r.dehors and r.hors > 0.8, "hot": r.note_h if r.note_t > 0.0 else 0,
+		"info": r.note if r.note_t > 0.0 else _aim(r.line.name, b)}
+
+## on est bien sur cette piste, mais loin plus bas : trop coupé pour qu'une pénalité ait un sens
+func _plus_bas(l: Dictionary, k: int, p: Vector2) -> bool:
+	for i in range(k + 14, l.p.size()): if l.p[i].distance_to(p) < 20.0: return true
+	return false
+
+func _note(r: Dictionary, t: String, h: int) -> void: r.note = t; r.note_h = h; r.note_t = 3.0
+func _prix(l: Dictionary, m: float) -> float: return ceilf(m / ((l.s1 - l.s0) * 6.0 / float(guide.get(l.name, {}).get("or", (l.s1 - l.s0) * 0.4))) * PRIX)
+## juste avant l'arrivée : un raccourci pas encore compté l'est
+func _fin(r: Dictionary, l: Dictionary) -> void: if r.triche or _triche(r): r.time += _prix(l, maxf(r.saute, r.coupe))
 
 func _aim(nm: String, b: Dictionary) -> String:
 	var g := target(nm); var t := "Record %s" % GameMenu.fmt(b.time) if b.has("time") else ""
@@ -305,7 +363,7 @@ func _aim(nm: String, b: Dictionary) -> String:
 func _ghost_step(p: Vector2) -> void:
 	for g in _ghosts: g.visible = false
 	if live.is_empty(): return
-	var r: Dictionary = live[-1]; var b: Dictionary = best.get(r.line.name, {}); var t := target(r.line.name)
+	var r: Dictionary = vedette; var b: Dictionary = best.get(r.line.name, {}); var t := target(r.line.name)
 	if b.has("ghost"): _put_ghost(_ghosts[0], b.ghost, r.time, 1.0, Color(0.15, 0.62, 0.95), p)
 	if not t.is_empty():
 		var g: Array = guide[r.line.name].get("ghost", [])
@@ -331,13 +389,18 @@ func _done(r: Dictionary, run: Dictionary) -> void:
 	var n: int = int(run.get("jumps", 0)) - int(r.jumps); var st: int = int(run.get("style", 0)) - int(r.style)
 	if n > 0: t += "   %d saut%s" % [n, "s" if n > 1 else ""]
 	if st > 0: t += "   figures %d" % st
+	if not vedette.is_empty() and not is_same(r, vedette) and live.any(func(x): return is_same(x, vedette)):      # une petite piste finie à l'intérieur d'une plus longue : une ligne, sans cacher la course en cours
+		_note(vedette, "%s : %s" % [nm, GameMenu.fmt(r.time)] + (", %s" % {"or": "or", "argent": "argent", "bronze": "bronze"}[md] if md != "" else ""), 1 if rec else 0); sounds.append("gate"); _garde(nm, r, rec); return
 	retry = r.line; if not refait.is_valid() or refait.call(r.line): t += "\nR : recommencer"
 	shown = {"title": nm + "  ·  arrivée", "time": r.time, "info": t, "k": 1.0, "diff": r.line.diff, "hot": 1 if rec else 0}; _hold = 10.0; sounds.append("medal" if rec else "gate")
-	if rec:
-		best[nm] = {"time": r.time, "splits": r.splits, "ghost": r.rec}
-		if save:
-			_flush(); var copy := best.duplicate()      # les records eux-mêmes ne sont jamais modifiés, seulement remplacés
-			_writing = WorkerThreadPool.add_task(func(): GameMenu.ecrire(SAVE, copy))      # 20 ms de mise en forme et d'écriture : hors de l'image
+	_garde(nm, r, rec)
+
+func _garde(nm: String, r: Dictionary, rec: bool) -> void:
+	if not rec: return
+	best[nm] = {"time": r.time, "splits": r.splits, "ghost": r.rec, "plus": r.plus}
+	if save:
+		_flush(); var copy := best.duplicate()      # les records eux-mêmes ne sont jamais modifiés, seulement remplacés
+		_writing = WorkerThreadPool.add_task(func(): GameMenu.ecrire(SAVE, copy))      # 20 ms de mise en forme et d'écriture : hors de l'image
 
 var _writing := -1
 func _flush() -> void:

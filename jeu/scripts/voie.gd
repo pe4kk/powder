@@ -24,6 +24,60 @@ var _vus := []
 var _court := 1.0
 var _t := 0.0
 var _moi := Vector2.INF
+var course := {}                        # chrono en cours sur un itinéraire (chrono.gd) : sa limite se voit quand on s'en approche
+var _lim := {}                          # la limite affichée : {mi, at, force, tache}
+const VU := 92.0                        # mètres de limite montrés autour du skieur
+
+## la limite où le chrono s'arrête : une ligne rouge sur la neige, seulement quand on s'en approche (jamais de phrase : sa remarque du 2027-01-01)
+func limite(r: Dictionary, p: Vector2, dt: float) -> void:
+	course = r if not r.is_empty() and (r.line.has("free") or r.line.has("glade")) else {}
+	var R := 0.0; var f := 0.0
+	if not course.is_empty() and visible: R = Chrono.ecart_permis(course.line); f = smoothstep(R * 0.42, R * 0.68, course.bd)
+	if _lim.is_empty():
+		if f <= 0.0: return
+		_lim = {"at": Vector2.INF, "force": 0.0, "nom": ""}
+	_lim.force = move_toward(_lim.force, f, dt * 1.6)
+	if _lim.has("pret"):
+		WorkerThreadPool.wait_for_task_completion(_lim.tache); _lim.erase("tache"); var a: Array = _lim.pret; _lim.erase("pret")
+		if _lim.has("mi"): _lim.mi.queue_free(); _lim.erase("mi")
+		if not a.is_empty():
+			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a[0]); var mi := MeshInstance3D.new(); mi.mesh = m; mi.position = a[1]; mi.material_override = _matiere(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 1.0; add_child(mi); _lim.mi = mi
+	if _lim.force <= 0.0 and not _lim.has("tache"):
+		if _lim.has("mi"): _lim.mi.queue_free()
+		_lim = {}; return
+	if _lim.has("mi"): _lim.mi.set_instance_shader_parameter("force", _lim.force); _dit(_lim.mi.material_override, "moi", Vector3(p.x, hf.height(p.x, p.y), p.y))
+	if course.is_empty() or _lim.has("tache") or p.distance_to(_lim.at) < 14.0 and _lim.nom == course.line.name: return
+	_lim.at = p; _lim.nom = course.line.name; var ici := _lim; var pts: PackedVector2Array = course.line.p; var k: int = course.k
+	_lim.tache = WorkerThreadPool.add_task(func(): ici.pret = _contour(pts, k, R, p))
+const ROUGE := [Vector3(1.0, 0.16, 0.14), Vector3(1.0, 0.20, 0.18), Vector3(0.62, 0.02, 0.03)]
+const TRAIT := 9.0                      # plus large que les bords du chemin : on la croise de biais et vite
+var _mat_lim: ShaderMaterial
+func _matiere() -> ShaderMaterial:
+	if _mat_lim == null:
+		var s: ShaderMaterial = _mats[1].duplicate(); s.next_pass = s.next_pass.duplicate(); _mat_lim = s
+		_dit(s, "genre", 1); _dit(s, "milieu", 0.0); _dit(s, "large", TRAIT); _dit(s, "loin", Vector2(VU * 0.5, VU)); _dit(s, "teinte", ROUGE[0]); _dit(s, "teinte_jour", ROUGE[1]); _dit(s, "lueur", ROUGE[2])
+	return _mat_lim
+
+## les mailles d'un mètre où l'écart à l'axe vaut R, autour de p (sur un autre cœur) ; d'abord par carrés de quatre mètres
+func _contour(pts: PackedVector2Array, k: int, R: float, p: Vector2) -> Array:
+	var a := maxi(0, k - 24); var b := mini(pts.size() - 1, k + 45); var i0 := Vector2i((p - Vector2(VU, VU)).floor()); var n := int(VU / 2.0)
+	var V := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); var I := PackedInt32Array(); var num := {}; var at := Vector3(p.x, hf.height(p.x, p.y), p.y).floor()
+	for j in n:
+		for i in n:
+			var c := i0 + Vector2i(i, j) * 4
+			if absf(absf(_sur(pts, a, b, Vector2(c) + Vector2(2, 2)).y) - R) > 7.0: continue
+			for y in 4:
+				for x in 4:
+					var q := []; var bon := false
+					for o in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+						var g: Vector2i = c + Vector2i(x, y) + o
+						if not num.has(g):
+							var z := Vector2(g); var e := absf(_sur(pts, a, b, z).y) - R; num[g] = V.size(); V.append(Vector3(z.x, hf.height(z.x, z.y), z.y) - at); U.append(Vector2(0.84 + e / TRAIT, 0.0)); C.append(Color(1.0 - smoothstep(0.02, 0.18, mask.piste(z.x, z.y)), 0, 0))
+						q.append(num[g]); bon = bon or absf(U[num[g]].x - 0.84) < 0.45
+					if bon: I.append_array(PackedInt32Array([q[0], q[1], q[2], q[1], q[3], q[2]]))
+	if I.is_empty(): return []
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_INDEX] = I
+	return [arr, at]
 
 func _init(h: HeightField, m: Mask, lignes: Array, soleil: Texture2D) -> void:
 	hf = h; mask = m
@@ -32,7 +86,7 @@ func _init(h: HeightField, m: Mask, lignes: Array, soleil: Texture2D) -> void:
 		for e: ShaderMaterial in [s, s.next_pass]: e.set_shader_parameter("teinte", c[0][0]); e.set_shader_parameter("teinte_jour", c[0][1]); e.set_shader_parameter("lueur", c[0][2]); e.set_shader_parameter("eclat", c[0][3]); e.set_shader_parameter("large", c[1]); e.set_shader_parameter("sun_core", soleil); e.render_priority = -2 if e == s else -1      # la teinte toujours avant la lueur, les deux avant les traces
 	for l in lignes:
 		if not l.has("glade") and not l.has("free"): continue
-		var i := _l.size(); var g: bool = l.has("glade"); _l.append({"p": l.p, "w": 3.6 if g else 5.6, "m": 0 if g else 2 if bois(l.name) else 1, "a": l.s0, "b": l.s1, "force": 0.0})
+		var i := _l.size(); var g: bool = l.has("glade"); _l.append({"p": l.p, "w": 3.6 if g else 5.6, "m": 0 if g else 2 if bois(l.name) else 1, "a": l.s0, "b": l.s1, "force": 0.0, "nom": l.name})
 		for k in l.p.size(): var q := Vector2i((l.p[k] / 32.0).floor()); _pts.get_or_add(q, []).append([i, k])
 		for k in range(l.s0, l.s1, BOUT):
 			var c: Vector2 = l.p[mini(k + 2, l.s1)]; _bouts.append({"l": i, "k": k, "c": c}); _cases.get_or_add(Vector2i((c / 128.0).floor()), []).append(_bouts.size() - 1)
@@ -57,7 +111,7 @@ func update(dt: float, p: Vector3) -> void:
 			for e in _pts.get(c0 + Vector2i(i, j), []): d[e[0]] = minf(d.get(e[0], INF), at.distance_squared_to(_l[e[0]].p[e[1]]))
 	for i in _l.size():
 		var l: Dictionary = _l[i]; if l.force == 0.0 and not d.has(i): continue
-		l.force = move_toward(l.force, 1.0 - smoothstep(45.0, 85.0, sqrt(d.get(i, INF))), dt * 1.2)
+		l.force = move_toward(l.force, 1.0 if not course.is_empty() and course.line.name == l.nom else 1.0 - smoothstep(45.0, 85.0, sqrt(d.get(i, INF))), dt * 1.2)      # chrono en cours : le chemin reste visible jusqu'à la limite
 	var vus := []; c0 = Vector2i((at / 128.0).floor())
 	for j in range(-3, 4):
 		for i in range(-3, 4):
@@ -78,6 +132,7 @@ func finir(p: Vector3) -> void:
 	for l in _l: l.force = 0.0
 	update(10.0, p); _attend(); update(10.0, p)
 func _attend() -> void:
+	if _lim.has("tache"): WorkerThreadPool.wait_for_task_completion(_lim.tache); _lim = {}
 	for b in _bouts: if b.has("tache"): WorkerThreadPool.wait_for_task_completion(b.tache); b.erase("tache")
 func _exit_tree() -> void: _attend()
 

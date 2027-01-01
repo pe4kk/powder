@@ -820,7 +820,7 @@ func _process(dt: float) -> void:
 	if _q.neige > 2:      # les nuages dérivent d'un degré par minute, par pas d'un pixel : bouger en continu ferait refaire les reflets du ciel à chaque image ; ils vont et viennent sur 15 degrés, leur lumière reste juste
 		_vent_ciel += dt
 		if _vent_ciel - _vent_vu > 2.0: _vent_vu = _vent_ciel; sky_mat.set_shader_parameter("derive", sin(_vent_ciel / 860.0) * 15.0 / 360.0)
-	terrain.update(camera.position); rocks.suit(camera.position); voie.update(dt, _foyer())
+	terrain.update(camera.position); rocks.suit(camera.position); voie.limite({} if spect.on() else chrono.vedette, Vector2(skier.pos.x, skier.pos.z), dt); voie.update(dt, _foyer())
 	frames += 1
 	if args.has("profil"): _profile()
 	if args.has("mesure"): _mesure()
@@ -1949,7 +1949,7 @@ func _message(t: String, dur: float) -> void:
 
 func _restart(quiet := false) -> void:
 	if slalom.state != "off": _start_slalom(); return
-	var l: Dictionary = chrono.live[-1].line if not chrono.live.is_empty() else chrono.retry
+	var l: Dictionary = chrono.retry if not chrono.retry.is_empty() else {} if chrono.vedette.is_empty() else chrono.vedette.line
 	if not quiet and not l.is_empty() and _refait(l): _start_race(l); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
 	if quiet: _hint_t = 0.0; _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
 	_depart(home_spot[0], home_spot[1])
@@ -2112,7 +2112,6 @@ func _track_run(dt: float) -> void:
 	run.last = skier.pos
 	var kl := radar.step(dt, skier); if not kl.is_empty(): _radar(kl)
 	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos, skier.vel); _lift_here(); _park_step(dt)
-	if not chrono.live.is_empty() and chrono.live[-1].dehors and chrono.live[-1].hors > 0.8: _message("Reviens sur la piste", 0.4)
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 and _at_lift < 0 and skier.assis.is_empty() else 0.0
 	if _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
@@ -2339,6 +2338,7 @@ func _update_hud(dt: float) -> void:
 		if hud_title.text != tt: hud_title.text = tt; _fit_panel()
 		hud_time.visible = c.time >= 0.0
 		if hud_time.visible: hud_time.text = GameMenu.fmt(c.time)
+		hud_time.modulate = Color(1.0, 0.45, 0.38) if c.get("perd", false) else Color.WHITE      # trop loin : le chrono rougit, il va s'arrêter
 		if hud_info.text != c.info: hud_info.text = c.info; _fit_panel()
 		hud_info.modulate = [Color(1.0, 0.45, 0.38), Color.WHITE, Color(0.55, 1.0, 0.62)][int(c.hot) + 1]
 	jauge.position.y = move_toward(jauge.position.y, 60.0 + hud_panel.size.y if hud_panel.visible else 40.0, dt * 600.0)      # sous le chrono quand il est là
