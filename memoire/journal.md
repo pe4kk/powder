@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · Essais seulement · Où poser un octuple cork, sans triche
+
+- Demandé : repérer et essayer les meilleurs endroits pour de très grands sauts, « vise l'octuple cork », départ plus haut pour gagner l'élan, « pas de triche ». Le jeu ne change pas.
+- Essai neuf `grands_sauts` : un robot part d'un vrai départ, sans élan, et ne fait qu'appuyer sur les touches ; il cherche l'enchaînement de figures qui mène à l'octuple. Repérage avant : toute la carte en lignes droites, puis 920 cassures dans le moteur.
+- Posé en 0.8.1 à trois endroits, rejoué à l'identique depuis le départ et dans la vraie boucle du jeu : Col de la Gurraz (4925, 5565 ; 7,9 s, 39 % d'élan, quatre figures avant), Arandelières depuis l'Aiguille Rouge (3434, 3588 ; 7,8 s, 69 %, sept figures), Planay (5373, 115 ; 8 s, 83 %, onze figures). Nonuple posé aux trois. Gestes décalés de 0,08 s : 39 à 40 sur 40 au dernier saut.
+- Limites : le robot voit sa rotation parfaitement ; avec 0,15 s de retard il n'en pose plus que 12 à 28 sur 40. Les touches gardées ne valent plus dès que la glisse ou le relief change (déjà arrivé entre la 0.7.3 et la 0.8.1) : relancer la recherche.
+
 ## 2027-01-01 · 0.8.1 · Bosses refaites d'après de vraies photos, et bosses sur Edelweiss
 
 - Demandé : « les bosses sont pas comme dans la vraie vie », « les bosses s'empilent ». Accepté sur images et film (« rajoute tout »).
