@@ -179,7 +179,7 @@ const REGLAGES := [["Image", "options"], ["Montagne", "montagne"], ["Skieur", "s
 const CARNET := [["Le domaine", "carnet"], ["Figures", "figures"], ["Exploits", "exploits"]]
 # les mêmes que dans main.gd (_inputs) : tout changer ensemble
 const TOUCHES := [["Tourner", "← →", "Stick gauche"], ["Schuss", "↑", "Gâchette droite"], ["Freiner", "↓", "Gâchette gauche"], ["Sauter", "Espace", "A"], ["En l'air : tourner", "← →", "Stick gauche"], ["En l'air : saltos", "↑ ↓", "Gâchettes"], ["En l'air : grab", "Espace ou V", "A ou clic stick droit"],
-	["Prendre la remontée", "E", "RB"], ["Revenir sur la piste", "T", "LB"], ["Repartir d'en haut", "R", "X"], ["Plan des pistes", "M", "Select"], ["Caméra", "C", "Y"], ["Revoir son saut", "B, puis Espace et C", "Croix haut"], ["Regarder un ami", "F", ""], ["Son", "N", ""], ["Plein écran", "F11", ""], ["Menu", "Échap", "Start"]]
+	["Prendre la remontée", "E", "RB"], ["Revenir sur la piste", "T", "LB"], ["Repartir d'en haut", "R", "X"], ["Plan des pistes", "M, clic droit : ping", "Select, Y : ping"], ["Caméra", "C", "Y"], ["Revoir son saut", "B, puis Espace et C", "Croix haut"], ["Regarder un ami", "F", ""], ["Son", "N", ""], ["Plein écran", "F11", ""], ["Menu", "Échap", "Start"]]
 const COL := 1010.0                      # largeur d'une ligne de réglage
 var page_avant := ""
 var _tete: HBoxContainer                # les onglets

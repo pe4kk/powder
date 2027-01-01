@@ -201,7 +201,7 @@ func place(x: float, z: float, y_aw: float) -> void:
 	doll = null; rising = false; wobble = 0.0; safe = 0.0
 	lean = 0.0; skid = 0.0; compress = 0.0
 	_edge_loss = 0.0; _jump_held = false; over = 0.0; _stuck = 0.0; _free = 0.0; _hisse = false; spin = 0.0; _need_release = false
-	assiette = 0.0; flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; _bos_h = -9.0; _bos_v = 0.0; _bos_bas = 0.0; riding = false; pivot = false; _stand = false; switch = false; _sw0 = false; mogul_turns = 0; _work = 0.0; _toit = {}; _mou = 0.0
+	assiette = 0.0; flip = 0.0; flip_way = 0; grab = 0.0; spin_v = 0.0; _hang = 0.0; _shakes = 0; _bos_h = -9.0; _bos_v = 0.0; _bos_bas = 0.0; riding = false; pivot = false; _stand = false; switch = false; _sw0 = false; mogul_turns = 0; _work = 0.0; _piv = 0.0; _toit = {}; _mou = 0.0
 	_popped = false; meant = false; floaty = 0.0; sink = 0.0; deep = 0.0; rhythm = 0; _since = 9.0; _lache(); assise = 0.0; equi = 0.0
 
 ## chute : le corps part avec l'élan qu'il avait (v), plus une poussée en haut (buste) ou en bas (skis arrêtés net)
@@ -357,6 +357,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			yaw_rate = clampf(yaw_rate * vf, minf(g_side - lim, 0.0), maxf(g_side + lim, 0.0)) / vf
 		yaw_rate += -steer * 1.9 * maxf(0.0, 1.0 - sp / 9.0)     # pivot à basse vitesse
 		yaw_rate += -steer * brake * 1.2                          # dérapage piloté
+		if mogul > 0.05: yaw_rate += _pivote_bosse(dt, steer, sp)
 		if brake > 0.05 and abs_s > 0.05: yaw_rate *= 1.0 - brake * smoothstep(0.30, 0.60, signf(steer) * vl / maxf(sp, 1.0)) * smoothstep(4.0, 8.0, sp)      # vite, les skis ne passent pas en travers d'un coup : la trajectoire suit, et on contourne au lieu de filer droit
 		yaw += yaw_rate * dt
 		# doser : un appui à fond et prolongé à plus de 55 km/h fait déraper (vitesse perdue, jamais de chute)
@@ -369,12 +370,13 @@ func step(dt: float, inp: Dictionary) -> void:
 			a_lat = signf(a_lat) * grip
 		sk = maxf(sk, 0.5 * over)
 		a += l * a_lat
+		if mogul > 0.05 and brake < 0.5: a += d * (absf(a_lat * vl) / maxf(sp, 2.0) * RENDU * mogul * (1.0 - 2.0 * brake))
 		var flat := 1.0 - smoothstep(0.004, 0.012, 1.0 - n.y)        # replat : la glisse se maintient mieux
 		var mu := 0.022 * (1.0 - lerpf(0.45, 0.68, on_p) * flat) + 0.03 * powder * (1.0 - 0.7 * floaty) + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
 		var mg := mogul * smoothstep(0.03, 0.3, hf.bump(pos.x, pos.z))
 		var cda := 0.55 - 0.3 * tuck + 0.25 * brake
 		var va := sp / (elan_k * (ARRIERE if switch else 1.0))        # en arrière, l'air et la neige freinent comme s'il allait plus vite : son allure plafonne 15 % plus bas ; avec l'élan d'une figure, l'inverse
-		var drag := (mu * N + (0.5 * 1.2 * cda / 42.0) * va * va + powder * ((1.0 - floaty) * (0.2 + 0.22 * va) + floaty * 0.0078 * (1.0 - 0.25 * tuck) * va * va) * (1.0 - mogul) + mg * 0.030 * (1.0 - 0.35 * minf(1.0, mogul_turns / 4.0)) * va * va + mogul * 2.2 * minf(_hang, 2.5) * smoothstep(6.0, 11.0, sp) + 0.012 * pow(maxf(0.0, va - 28.0), 2.0)) * elan_k * elan_k      # chaque bosse avalée coûte de l'élan
+		var drag := (mu * N + (0.5 * 1.2 * cda / 42.0) * va * va + powder * ((1.0 - floaty) * (0.2 + 0.22 * va) + floaty * 0.0078 * (1.0 - 0.25 * tuck) * va * va) * (1.0 - mogul) + mg * 0.030 * (1.0 - 0.65 * minf(1.0, mogul_turns / 4.0)) * va * va + mogul * 2.2 * minf(_hang, 2.5) * smoothstep(6.0, 11.0, sp) + 0.012 * pow(maxf(0.0, va - 28.0), 2.0)) * elan_k * elan_k      # chaque bosse avalée coûte de l'élan
 		if elan_k > 1.0: a += d * a.dot(d) * (elan_k * elan_k - 1.0)      # même descente, jouée elan_k fois plus vite
 		if sp > 0.01:
 			a -= vel * (minf(drag, sp / dt) / sp)
@@ -540,7 +542,20 @@ func step(dt: float, inp: Dictionary) -> void:
 
 ## bosses : ce sont les vrais chocs qui secouent, du creux à la face de la suivante. Les jambes en avalent une part ; au-delà, chacun déséquilibre un peu plus, et c'est sur un choc de trop qu'on tombe.
 ## Aucune touche ne fait tomber : le schuss raidit seulement les jambes. De vrais virages (le skieur change de direction, pas seulement de touche) les assouplissent et remettent d'aplomb.
+## virage de bosses, d'après de vraies descentes filmées : un virage par bosse, moins d'une seconde, skis en travers à 45° puis de l'autre côté. Au sommet les skis ne touchent qu'au milieu, ils pivotent tout seuls ;
+## au fond du creux ils sont tenus par les deux bords et tournent moins : c'est là qu'il faut choisir son moment.
+const PIVOT := 1.6                                                  # rad/s de plus au sommet, touche à fond
+const RENDU := 0.8                                                  # part du dérapage que les skis rendent en avant dans les bosses : sans elle, slalomer à fond était plus lent que ↑ tenu
+var _piv := 0.0
+var _bos_m := 0.35                                                  # hauteur moyenne de la neige sur le passage
+func _pivote_bosse(dt: float, steer: float, sp: float) -> float:
+	var b := hf.bump(pos.x, pos.z); _bos_m += (b - _bos_m) * minf(1.0, dt * 1.2)
+	var nb := hf.base_normal(pos.x, pos.z); var tr := wrapf(heading() - atan2(nb.x, nb.z), -PI, PI) * -signf(steer) if nb.y < 0.998 else 0.0      # déjà bien en travers de ce côté : les skis ne pivotent plus tout seuls, il n'y a plus que la carre
+	_piv += (-steer * mogul * PIVOT * (1.0 - smoothstep(0.65, 1.15, tr)) * lerpf(0.40, 1.0, smoothstep(-0.18, 0.18, b - _bos_m)) * (1.0 - smoothstep(10.0, 19.0, sp)) * smoothstep(1.5, 4.0, sp) * (1.0 - brake) - _piv) * minf(1.0, dt * 14.0)      # les jambes ont leur poids : le pivot part vite, jamais d'un coup
+	return _piv
+
 const AVALE := 2.25                                                 # choc (m/s) que les jambes avalent, droites sur les skis
+const SOUPLE := 3.6                                                 # et de plus en virage
 func _moguls(dt: float, inp: Dictionary) -> void:
 	var sh := speed(); var hv := Vector3(vel.x, 0, vel.z); var cap := atan2(vel.x, vel.z)
 	if _since <= dt * 1.5 or sh < 2.0: _cap_vir = cap                  # nouveau virage : on repart de sa direction
@@ -551,7 +566,7 @@ func _moguls(dt: float, inp: Dictionary) -> void:
 		var u := hv / sh * 0.6; var b := (hf.bump(pos.x + u.x, pos.z + u.z) + hf.bump(pos.x - u.x, pos.z - u.z)) * 0.5
 		var mont := (b - _bos_h) / dt if _bos_h > -1.0 else 0.0; _bos_h = b
 		if mont < _bos_v:                                               # fin de la montée : tout le choc, du creux à la face, est passé dans les jambes
-			var g := _bos_v - _bos_bas - (AVALE + 3.9 * _work + 1.0 * brake - 0.5 * tuck - 0.7 * float(switch)); _bos_bas = mont
+			var g := _bos_v - _bos_bas - (AVALE + SOUPLE * _work + 1.0 * brake - 0.5 * tuck - 0.7 * float(switch)); _bos_bas = mont
 			if g > 0.0: vel *= 1.0 - minf(0.10, 0.03 * g); heurt -= hv / sh * g; _secoue(0.62 * g)
 		_bos_v = mont
 	else: _bos_h = -9.0; _bos_v = 0.0; _bos_bas = 0.0
@@ -583,7 +598,7 @@ func _mogul_turn(d: Vector3, sp: float) -> void:
 	if _since < 0.45 or absf(wrapf(atan2(vel.x, vel.z) - _cap_vir, -PI, PI)) < 0.20: return      # un frétillement n'est pas un virage
 	if _since > 2.2: mogul_turns = 1; return
 	mogul_turns += 1; _hang *= 0.4
-	vel += d * 1.0 * (1.0 - brake) * (1.0 - smoothstep(12.5, 17.0, sp)); events.append("bounce")
+	vel += d * lerpf(0.8, 2.7, smoothstep(-0.15, 0.20, hf.bump(pos.x, pos.z) - _bos_m)) * (1.0 - brake) * (1.0 - smoothstep(12.5, 17.0, sp)); events.append("bounce")
 
 # ---------------------------------------------------------------- rails et box
 func _on_ramp() -> bool:
