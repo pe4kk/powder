@@ -543,8 +543,8 @@ func _habitue(dt: float) -> void:
 	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); t = Vector3.ONE.lerp(t, _dose); for m in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: m.set_shader_parameter("ombre_claire", t)
 ## Ultra : au-dessus de Haute, pour les grosses cartes (Réglages → Qualité ; essai d'une partie : --ultra=ombres,arbres…)
 ## Haute en prend une part (rendu complet seulement) : à l'ombre des arbres, la neige y était bien plus sombre et plus bleue que sur ses photos, et une bande grise bordait l'horizon. Surtout des réglages : presque rien à calculer
-const HAUTE := "arbres,teinte,oeil,lumiere"
-const ULTRA := "ombres,arbres,teinte,oeil,sol,gerbe,lumiere,roche,creux"
+const HAUTE := "arbres,teinte,oeil,lumiere,neige"
+const ULTRA := "ombres,arbres,teinte,oeil,sol,gerbe,lumiere,roche,creux,neige"
 func _ultra(quoi: String, dose := 1.0) -> void:
 	var u := quoi.split(","); var vp := aisance.vue()
 	var plein := quoi != ""; sky_mat.set_shader_parameter("pur", 0.0); sun.light_angular_distance = 0.0; sun.directional_shadow_pancake_size = 20.0
@@ -565,13 +565,14 @@ func _ultra(quoi: String, dose := 1.0) -> void:
 	if "air" in u:
 		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.0035; env.volumetric_fog_albedo = Color(0.93, 0.96, 1.0); env.volumetric_fog_anisotropy = 0.72; env.volumetric_fog_length = 160.0; env.volumetric_fog_detail_spread = 2.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_sky_affect = 0.0; env.volumetric_fog_gi_inject = 0.0
 		RenderingServer.environment_set_volumetric_fog_volume_size(192, 128); RenderingServer.environment_set_volumetric_fog_filter_active(true)
-	tracks.material.set_shader_parameter("bleu", 0.45 if "sol" in u else 1.0)
+	tracks.material.set_shader_parameter("bleu", 0.45 if "sol" in u or "neige" in u else 1.0); tracks.material.set_shader_parameter("miettes", 0.55 if "neige" in u else 0.0)
 	if "arbres" in u and dose >= 1.0: forest.reach([26.0, 70.0, 150.0, 560.0, 3200.0, 45.0, 1.0])
 	elif _q.sapins == 3 and not args.has("sapins"): forest.reach([13.0, 52.0, 95.0, 560.0, 3200.0, 18.0, 1.0] if "arbres" in u and not Arbres.un_passage() else SAPINS[3])      # en Haute, les modèles d'Ultra ont deux fois plus de triangles de près : ils cèdent la place plus tôt aux moyens, pour le même prix
 	if "teinte" in u: env.ambient_light_energy *= lerpf(1.0, 1.40, dose); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.90, 0.90, 0.92), 0.6 if dose >= 1.0 else 0.12)      # vraies photos : à l'ombre, la neige est claire et gris-bleu
 	if "roche" in u: for q in rocks.mats: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 	for q in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: q.set_shader_parameter("ombre_claire", Vector3.ONE.lerp(Vector3(1.22, 1.13, 1.07), dose) if "teinte" in u else Vector3.ONE)
 	for q in [terrain.material, terrain.vive] + terrain.mats:
+		q.set_shader_parameter("grain_h", 1.0 if "neige" in u and not "sol" in u else 0.0); if "neige" in u: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0); q.set_shader_parameter("penombre", 1.0 if "creux" in u else 0.0)
 		if "creux" in u: q.set_shader_parameter("ombrage", load("res://data/ombrage.png"))      # pénombre sous les branches (make_ombrage.py)
 		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png")); q.set_shader_parameter("paquets", load("res://data/paquets.png")); q.set_shader_parameter("t_grain", load("res://data/grain.png"))

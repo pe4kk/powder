@@ -25,6 +25,7 @@ uniform sampler2D groom : filter_linear, repeat_disable;              // R dista
 // neige des pistes vue de près (tools/make_piste.py) : deux images qui se répètent, posées selon le sens de la descente, et ce qui se passe à chaque endroit du domaine
 uniform sampler2D piste_amas : filter_linear_mipmap_anisotropic, repeat_enable;        // 26 m : neige brassée en petits tas. RG pente, B épaisseur
 uniform float ultra = 0.0;      // qualité Ultra
+uniform float grain_h = 0.0;      // Haute : le grain d'Ultra, à la place des petites taches floues
 uniform sampler2D brasse : filter_linear, repeat_disable;      // où des gens sont passés dans la poudreuse (tools/make_brasse.py)
 uniform float penombre = 0.0; uniform sampler2D ombrage : filter_linear, repeat_disable;      // Ultra : part du ciel cachée par les branches basses et les gros rochers
 #ifndef LEGER
@@ -462,16 +463,17 @@ void fragment() {
 		vec3 nb = in_core ? normalize(mix(n0, n, max(0.22, max(smoothstep(0.0, 0.1, mog), smoothstep(0.03, 0.25, m.r))))) : n; float creux;
 		float px = dist * (0.0004 + 0.0009 * CR_ECHELLE * finesse) / max(abs(dot(n0, v)), 0.12); vec2 rf = cr_relief(p.xz, px, piste * (1.0 - 0.55 * air_frais()), v_ondes, creux); porte = 0.0;
 		if (ultra > 0.5) rf *= mix(1.0, 0.42, piste);      // piste damée : lisse entre ses rayures
+		if (grain_h > 0.0) { rf *= mix(1.0, mix(0.55, 0.38, piste), grain_h); creux *= mix(1.0, 0.60, grain_h); }      // sur ses photos, la neige est unie et d'un grain fin, jamais tachée de bleu
 		if (ultra > 0.5 && in_core && piste < 0.99) {      // brassée là où des gens sont passés, plus lisse que d'ordinaire là où personne n'est allé
 			float br = texture(brasse, core_uv(p.xz)).r * (1.0 - piste); br = max(br, 0.80 * v_couvert * (1.0 - piste) * smoothstep(-0.05, 0.35, cr_g(p.xz / 2.3 + 40.0).x));      // sous les arbres : ce qui est tombé des branches
 			rf *= mix(1.0, mix(0.50, 0.8, br), 1.0 - piste); float lo = 1.0 - smoothstep(60.0, 160.0, dist); if (lo > 0.01) rf += (cr_g(p.xz / 3.1 + 17.0).yz * 0.13 + cr_g(p.xz / 1.15 + 5.0).yz * 0.075 * (1.0 - smoothstep(25.0, 60.0, dist))) * lo * (1.0 - piste);      // ondulations douces d'un à trois mètres : la poudreuse épouse ce qu'elle recouvre
 		 creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += pq_brasse(p.xz, dFdx(p.xz) * 0.62, dFdy(p.xz) * 0.62, px, br, g_sun, creux, porte);
 		}
-		float gh = 0.0, gk = ultra * (1.0 - smoothstep(9.0, 26.0, dist));
+		float gh = 0.0, gk = max(ultra * (1.0 - smoothstep(9.0, 26.0, dist)), grain_h * (1.0 - smoothstep(7.0, 20.0, dist)));
 		if (gk > 0.01) {      // grains : agrégats d'un centimètre d'abord, puis les grains eux-mêmes en s'approchant
 			const mat2 GR = mat2(vec2(0.31, -0.13), vec2(0.13, 0.31)); float g2 = 1.0 - smoothstep(3.0, 8.0, dist);
 			vec4 gn = textureGrad(t_grain, GR * p.xz, GR * dpx, GR * dpy); vec2 gp = ((gn.rg * 2.0 - 1.0) * GR) * 3.0; gh = gn.b - 0.5; if (g2 > 0.01) { vec4 c = textureGrad(t_grain, p.xz * 1.23, dpx * 1.23, dpy * 1.23); gp += (c.rg * 2.0 - 1.0) * g2 * 0.8; gh += (c.b - 0.5) * g2 * 0.7; }
-			gk *= mix(1.0, 0.7, piste); rf += gp * 0.42 * gk; gh *= gk; creux = clamp(creux - gh * 0.25, 0.0, 1.0);
+			gk *= mix(1.0, 0.7, piste) * (1.0 + grain_h * mix(mix(-0.60, -0.85, piste), 0.6, clair * (1.0 - v_couvert))); rf += gp * 0.42 * gk; gh *= gk; creux = clamp(creux - gh * 0.25, 0.0, 1.0);
 		}
 		vec2 pe = cr_rase(rf, dot(nb, g_sun), g_sun, px) * (1.0 - 0.6 * smoothstep(0.0, 0.2, mog)) * (1.0 - 0.6 * marche); if (dame > 0.01) pg = mix(pg, cr_rase(pg * 0.6, dot(nb, g_sun), g_sun, 0.0) / 0.6, clair); pe += pg;      // le soir, une trace se creuse en ombre douce, jamais en trait bleu
 		if (mog > 0.05 && dist < 150.0) {      // bosses : neige brassée par les skis qui dérapent, surtout dans les creux et sur les dos raclés
