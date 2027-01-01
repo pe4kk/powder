@@ -486,7 +486,7 @@ func _apply_options() -> void:
 	voie.regle(int(args.get("voie", menu.opts.get("voie", Voie.DEPART))), _q.neige)
 	body.tissu(_q.neige > 1)
 	body.leger(_q.decor == 0); for a in (reseau.amis.values() if reseau != null else []): a.corps.tissu(_q.neige > 1); a.corps.leger(_q.decor == 0); Skis.poser(a.corps.skis, a.fiche[1])
-	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
+	Skis.poser(body.skis, int(args["skis"]) if args.has("skis") else Skis.porte(int(menu.opts.get("skis", 0)), figures))
 	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
 	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln)
 	var w := clampi(int(args.get("tenue", menu.opts.get("wear", 0))), 0, Monde.WEAR.size() - 1)
@@ -1718,14 +1718,12 @@ var hud_found: Label
 var _find_t := 0.0
 func _tell(t: String, dur := 4.0) -> void:
 	hud_found.text = t; _find_t = dur; hud_find.size = Vector2.ZERO; hud_find.reset_size()
-func _found(l: Dictionary, n: int, total: int) -> void:
-	audio.play("find", 0.55); var s := monde.total_places(l.s); map_view.refresh(); mini_map.refresh()
-	_tell("%s   ·   %s" % [l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]], 5.0)
+func _found(l: Dictionary) -> void: audio.play("find", 0.55); map_view.refresh(); mini_map.refresh(); _tell(l.n, 5.0)      # un secret : les autres lieux sont tous nommés sur le plan
 func _star(n: int, total: int, row: int) -> void:
 	audio.play("star", 0.5, pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16][mini(row - 1, 7)]))
 	var t := "%d étoile%s sur %d" % [n, "s" if n > 1 else "", total]      # à la suite : le son monte, il le dit
 	for i in Monde.WEAR.size(): if Monde.WEAR[i][1] == n and n > 0 and not Monde.FREE_WEAR: t = "%d étoiles : tenue « %s » débloquée" % [n, Monde.WEAR[i][0]]; _tell(t, 7.0); _gain(10 * mini(row, 8)); return
-	_tell(t, 2.6); _gain(10 * mini(row, 8))
+	_tell(t, 2.6); _gain(100)      # elles sont rares, et au-dessus d'un saut ou dans un couloir
 
 ## remontée la plus proche, quand on s'arrête à son départ
 var _at_lift := -1
@@ -1819,7 +1817,7 @@ func _amis(id: String) -> void:
 	if menu.page == "amis": menu.open("amis")
 
 func _se_presenter() -> void:
-	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, int(menu.opts.get("skis", 0)), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1)), body.porte])
+	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, Skis.porte(int(menu.opts.get("skis", 0)), figures), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1)), body.porte])
 
 func _ensemble(dt: float) -> void:
 	reseau.update(dt); reseau.siege(skier)
@@ -1883,15 +1881,15 @@ func _rappel() -> void:
 	var n := int(menu.opts.get("parties", 0)); if n >= 5: return
 	_neuf = true; map_view.neuf = true; menu.opts.parties = n + 1; GameMenu.ecrire(GameMenu.OPTS, menu.opts); _hint_t = 12.0
 	if not Input.get_connected_joypads().is_empty(): hud.text = "Tourner  stick gauche     Schuss  gâchette droite     Freiner  gâchette gauche     Sauter  A\nEn l'air : tourner  stick gauche     saltos  gâchettes     grab  A\nRevenir sur la piste  LB     Plan  Select     Menu  Start"
-## clavier : la direction monte en 0,25 s (carving au lieu d'un dérapage brutal) ; stick : direct
+## clavier : la direction monte en un dixième de seconde ; stick : direct
 func _steer_axis(dt: float) -> float:
-	var want := Input.get_axis("left", "right")
-	# vite, la flèche seule taille le virage ; avec ↓ en plus, appui à fond : dérapage
-	want *= lerpf(1.0, 0.7, smoothstep(11.5, 19.0, skier.speed()) * (1.0 - Input.get_action_strength("brake"))) if skier.grounded else 1.0
-	var sens := float(menu.opts.sens)
-	var rate := sens * (7.0 if want == 0.0 else (9.0 if _steer * want < 0.0 else 4.0))
-	_steer = move_toward(_steer, want, rate * dt)
+	_steer = fleche(_steer, Input.get_axis("left", "right"), Input.get_action_strength("brake"), skier, float(menu.opts.sens), dt)
 	return _steer
+static func fleche(st: float, want: float, frein: float, sk: Skier, sens: float, dt: float) -> float:
+	# vite, la flèche seule taille le virage ; avec ↓ en plus, appui à fond : dérapage
+	want *= lerpf(1.0, 0.7, smoothstep(11.5, 19.0, sk.speed()) * (1.0 - frein)) if sk.grounded else 1.0
+	var vif := sk.grounded and not sk.riding      # sur la neige, la carre prend aussitôt ; en l'air et sur un câble, le dosage d'avant
+	return move_toward(st, want, sens * ((14.0 if vif else 7.0) if want == 0.0 else (16.0 if vif else 9.0) if st * want < 0.0 else 6.0 if vif else 4.0) * dt)
 
 ## saltos : ↑ et ↓ tenus ensemble, le dernier appuyé l'emporte (avant, ils s'annulaient : ↓ ne faisait rien tant que ↑ n'était pas lâché)
 var _haut_t := -1.0                    # instant de l'appui, -1 : pas appuyé
@@ -2172,8 +2170,8 @@ func _moguls(n: int) -> void:
 ## progression par secteur, pour la page « Carnet » du menu
 func _carnet() -> Array:
 	var o := []
-	for s in ["Arc 1600", "Arc 1800", "Vallandry – Peisey", "Arc 2000", "Aiguille Rouge", "Villaroger"]: o.append([s, monde.total_places(s), monde.total_stars(s)])
-	o.append(["Tout le domaine", monde.total_places(), monde.total_stars()]); return o
+	for s in ["Arc 1600", "Arc 1800", "Vallandry – Peisey", "Arc 2000", "Aiguille Rouge", "Villaroger"]: o.append([s, monde.total_stars(s)])
+	o.append(["Tout le domaine", monde.total_stars()]); return o
 
 ## exploits depuis le lancement du jeu, montrés dans le menu Échap
 var feats := {"style": 0, "jump": 0.0, "pts": 0, "trick": "", "near": 0}
@@ -2224,8 +2222,10 @@ func _new_tricks(l: PackedStringArray) -> void:
 	var fig := Array(l).filter(func(k): return not Figures.exploit(k)); var ex := Array(l).filter(func(k): return Figures.exploit(k)); var t := PackedStringArray(); var c := figures.count()
 	if fig.size() > 0: t.append("%s   ·   %d / %d" % ["Nouvelle figure" if fig.size() == 1 else "Nouvelles figures", c.x, c.y])      # son nom vient de s'afficher
 	if ex.size() > 0: t.append("%s   ·   %s" % ["Exploit" if ex.size() == 1 else "Exploits", ", ".join(PackedStringArray(ex.map(Figures.nom)))])
-	var n := figures.total(); var s := "\n".join(t)
-	if _find_t < 1.0 or not hud_found.text.begins_with("Rang"):
+	var dons := PackedStringArray(Array(fig).map(Figures.cadeau).filter(func(g): return g != "")); var rang := _find_t > 1.0 and hud_found.text.begins_with("Rang")
+	if not dons.is_empty(): _tell("\n".join(([hud_found.text] if rang else []) + Array(dons)), 8.0); return      # un cadeau ne se perd jamais, même quand la figure fait aussi monter de rang
+	var s := "\n".join(t)
+	if not rang:
 		_tell(s, 5.0)
 		if _fig_n == 0 or _fig_age > 0.1: audio.play("find", 0.45)      # une grosse figure a déjà son accord
 
