@@ -32,9 +32,12 @@ func _initialize() -> void:
 	# slalom lancé en pleine course, puis « Descente libre » : ni ancienne course, ni ancien chrono
 	await key(KEY_ESCAPE); await bouton("Slalom"); await wait(1.0); await key(KEY_ESCAPE); await bouton("Descente libre"); await wait(0.1); dit(m.slalom.state == "off" and not m.hud_msg.text.contains("Or "), "descente libre après slalom : « %s »" % m.hud_msg.text.replace("\n", " "))
 	# à l'arrêt hors d'une course : le rappel de la touche T
-	m.home_spot = m._first_spot(); m.chrono.reset(); m._restart(true); s.vel = Vector3.ZERO; var tip := false
-	for i in 60 * 8: await process_frame; s.vel = Vector3.ZERO; tip = tip or m.hud_msg.text.begins_with("T :")
-	dit(tip, "arrêté 8 s : rappel « T : revenir sur la piste »")
+	for neuf in [true, false]:      # aux premières parties et à côté de la piste seulement (2027-01-01)
+		m.home_spot = m._first_spot(); m.chrono.reset(); m._restart(true); var q := Vector2(s.pos.x, s.pos.z); var r := 0.0
+		while m.mask.piste(q.x, q.y) > 0.05 or not m._is_free(q, 2.6): r += 1.0; q = Vector2(s.pos.x, s.pos.z) + Vector2.from_angle(r * 2.4) * r * 0.5
+		s.place(q.x, q.y, 0.0); s.vel = Vector3.ZERO; m._slow_t = 0.0; m._neuf = neuf; var tip := false
+		for i in 60 * 8: await process_frame; s.vel = Vector3.ZERO; tip = tip or m.hud_msg.text.begins_with("T :")
+		dit(tip == neuf, "arrêté 8 s hors piste, %s : rappel de la touche T %s" % ["première partie" if neuf else "joueur habitué", "vu" if tip else "absent"])
 	# pause longue après l'arrivée du slalom
 	await key(KEY_ESCAPE); await bouton("Slalom"); await wait(3.2); await finir_slalom(); await key(KEY_ESCAPE); await wait(15.0); await bouton("Refaire"); dit(m.slalom.state == "count", "« Refaire le slalom » après 15 s de pause : " + m.slalom.state)
 	# E pendant un slalom, après s'être arrêté au pied d'une remontée

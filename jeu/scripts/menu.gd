@@ -110,16 +110,16 @@ func open(p: String, data := {}) -> void:
 			button("Avec des amis", "amis"); button("Carnet", "carnet"); button("Réglages", "options"); button("Touches", "touches"); button("Accueil", "home")
 		"carnet":
 			_rank(); _gap(30)
-			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 60); _box.add_child(h); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 48); g.add_theme_constant_override("v_separation", 8); h.add_child(g)
-			for r in [["", "Lieux", "Étoiles"]] + (carnet.call() if carnet.is_valid() else []):
-				for i in 3:
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 60); _box.add_child(h); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 48); g.add_theme_constant_override("v_separation", 8); h.add_child(g)
+			for r in [["", "Étoiles"]] + (carnet.call() if carnet.is_valid() else []):
+				for i in 2:
 					var l := Label.new(); g.add_child(l); var full: bool = i > 0 and r[i] is Vector2i and r[i].x == r[i].y; var tout := str(r[0]) == "Tout le domaine"
 					l.text = "%d / %d" % [r[i].x, r[i].y] if r[i] is Vector2i else str(r[i]); l.add_theme_font_size_override("font_size", 34)
 					l.add_theme_color_override("font_color", Color.WHITE if full or tout else PALE if str(r[0]) == "" or i > 0 else Color(1, 1, 1, 0.92))
 					if full or tout: l.add_theme_font_override("font", bold)
 					if i > 0: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			if bilan.is_valid(): var l := Label.new(); l.text = bilan.call(); l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; l.add_theme_font_size_override("font_size", 32); l.add_theme_color_override("font_color", Color(1, 1, 1, 0.92)); l.add_theme_constant_override("line_spacing", 8); h.add_child(l)
-			_bas(["Tab", "sujet suivant"], "Le point jaune de la petite carte montre le lieu inconnu le plus proche." + ("" if Monde.FREE_WEAR else " Les étoiles débloquent des tenues."))
+			_bas(["Tab", "sujet suivant"], "Les étoiles sont rares : au-dessus d'un saut, ou dans un couloir.")
 		"figures", "exploits":
 			_ex = p == "exploits"; var fams := Figures.EXPLOIT_FAMILIES if _ex else Figures.FAMILIES; _fam = mini(_fam, fams.size() - 1)
 			_feuille()
@@ -144,10 +144,10 @@ func open(p: String, data := {}) -> void:
 			_cycle("Voir à travers les arbres", ["Non", "Oui"], "perce"); _cycle("Chemin des itinéraires", Voie.GENRES, "voie"); _cycle("Traces partagées", ["Non", "Oui"], "traces"); _reglages()
 		"skieur":      # il se tient à droite (essayage.gd) : chaque choix se voit tout de suite
 			var suit := func(b: Button, k: String) -> Button: b.focus_entered.connect(func(): ligne = k); return b
-			first = suit.call(_cycle("Tenue", range(Monde.WEAR.size()).map(func(i): return Monde.WEAR[i][0] if wear_ok(i) else "%s (%s)" % [Monde.WEAR[i][0], "%d étoiles" % Monde.WEAR[i][1] if Monde.WEAR[i][1] > 0 else "rang " + str(Figures.RANKS[Monde.WEAR[i][2]][0])]), "wear"), "wear")
+			first = suit.call(_cycle("Tenue", _tenues().map(func(i): return Monde.WEAR[i][0]), "wear"), "wear")
 			suit.call(_cycle("Casque", Casques.LISTE.map(func(l): return l[0]), "casque"), "casque")
 			suit.call(_cycle("Masque", SkierBody.LENS.map(func(l): return l[0]), "lens"), "lens")
-			suit.call(_cycle("Skis", Skis.LISTE.map(func(l): return l[0]), "skis"), "skis")
+			suit.call(_cycle("Skis", Skis.miens(figures).map(Skis.nom), "skis"), "skis")
 			suit.call(_cycle("Sac à dos", ["Non", "Oui"], "bag"), "bag")
 			var ps: Button = suit.call(_lien("Pseudo", "pseudo", func(): return Reseau.propre(str(opts.get("nom", "")))), ""); _reglages()
 			if avant == "pseudo": first = ps
@@ -248,7 +248,7 @@ func _famille(t: String, n: String) -> Button:
 	return b
 
 # à quoi sert chaque réglage (les choix détaillés ont leur phrase dans Aisance.DETAILS)
-const NOTES := {"quality": "Règle toute l'image d'un coup, de la plus rapide à la plus belle.", "tenir": "Moyenne et Haute : si le jeu passe sous 40 images par seconde, l'image devient un peu moins fine, juste ce qu'il faut.",
+const NOTES := {"wear": "D'autres tenues se gagnent avec les plus grosses figures.", "skis": "D'autres skis se gagnent avec les plus grosses figures.", "quality": "Règle toute l'image d'un coup, de la plus rapide à la plus belle.", "tenir": "Moyenne et Haute : si le jeu passe sous 40 images par seconde, l'image devient un peu moins fine, juste ce qu'il faut.",
 	"fsr": "Moyenne et Haute : l'image est calculée plus petite, puis reconstruite. Plus d'images par seconde ; Rapide est le moins net.", "cap": "Le plus d'images par seconde que le jeu a le droit d'afficher. Écran : autant que ton écran.", "fps": "Affiche en haut à gauche combien d'images par seconde fait le jeu.",
 	"langue": "Les noms des pistes et des remontées restent les mêmes.", "image": "Régler un par un les ombres, les sapins, la neige, le décor…", "bench": "Mesure la fluidité sur ton PC. Le skieur descend tout seul pendant le test.", "pseudo": "Le nom que tes amis voient au-dessus de toi.",
 	"mood": "L'heure de la journée. La montagne change tout de suite, à droite.", "jour": "L'heure peut avancer pendant que tu montes sur les remontées.", "montre": "L'heure en petit, au-dessus de la carte.", "trees": "L'essence des sapins de toute la forêt.", "perce": "Les arbres s'effacent quand ils cachent le skieur.",
@@ -297,7 +297,12 @@ func _page_amis() -> Button:
 static func au_hasard() -> String: return "%s %d" % [(["Snowflake", "Chamois", "Ibex", "Marmot", "Larch", "Edelweiss", "Avalanche", "Powder", "Ptarmigan", "Glacier", "Crystal", "Ice axe"] if Langue.on else ["Flocon", "Chamois", "Bouquetin", "Marmotte", "Mélèze", "Edelweiss", "Avalanche", "Poudreuse", "Lagopède", "Névé", "Cristal", "Piolet"]).pick_random(), randi_range(2, 99)]
 
 ## tenues et masques gagnés : étoiles, collection ou rang
-func wear_ok(i: int) -> bool: var w: Array = Monde.WEAR[i]; return Monde.FREE_WEAR or stars >= int(w[1]) and (w.size() < 3 or (figures != null and figures.rank() >= int(w[2])))
+func wear_ok(i: int) -> bool:
+	var w: Array = Monde.WEAR[i]; if w.size() > 3: return figures != null and figures.done.has(w[3])      # gagnée par une énorme figure, jamais libre
+	return Monde.FREE_WEAR or stars >= int(w[1]) and (w.size() < 3 or (figures != null and figures.rank() >= int(w[2])))
+
+## les tenues qu'on a ; celles qui restent à gagner ne se montrent pas : la surprise fait partie du cadeau
+func _tenues() -> Array: return range(Monde.WEAR.size()).filter(wear_ok)
 
 ## rang, points et barre jusqu'au suivant
 func _rank() -> void:
@@ -373,7 +378,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"slow": return clampi(int(opts.get("slow", 1)), 0, 1)
 			"traces": return clampi(int(opts.get("traces", 1)), 0, 1)
 			"perce": return clampi(int(opts.get("perce", 1)), 0, 1)
-			"skis": return clampi(int(opts.get("skis", 0)), 0, Skis.LISTE.size() - 1)
+			"skis": return maxi(0, Skis.miens(figures).find(int(opts.get("skis", 0))))
 			"casque": return clampi(int(opts.get("casque", 0)), 0, Casques.LISTE.size() - 1)
 			"voie": return clampi(int(opts.get("voie", Voie.DEPART)), 0, Voie.GENRES.size() - 1)
 			"bag": return clampi(int(opts.get("bag", 1)), 0, 1)
@@ -385,7 +390,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"tenir": return clampi(int(opts.get("tenir", 1)), 0, 1)
 			"montre": return clampi(int(opts.get("montre", 1)), 0, 1)
 			"jour": return clampi(int(opts.get("jour", 1)), 0, 1)
-			"wear": return clampi(int(opts.get("wear", 0)), 0, Monde.WEAR.size() - 1)
+			"wear": return maxi(0, _tenues().find(int(opts.get("wear", 0))))
 			"trees": return clampi(int(opts.trees), 0, Forest.ESSENCES.size() - 1)
 			"volume": return roundi(opts.volume * 5.0)
 			"sens": return [0.75, 1.0, 1.3].find(snappedf(opts.sens, 0.01)) if [0.75, 1.0, 1.3].has(snappedf(opts.sens, 0.01)) else 1
@@ -413,7 +418,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"slow": opts.slow = i
 			"perce": opts.perce = i
 			"traces": opts.traces = i
-			"skis": opts.skis = i
+			"skis": opts.skis = Skis.miens(figures)[i]
 			"casque": opts.casque = i
 			"voie": opts.voie = i
 			"bag": opts.bag = i
@@ -426,7 +431,7 @@ func _cycle(t: String, names: Array, key: String) -> Button:
 			"montre": opts.montre = i
 			"jour": opts.jour = i
 			"trees": opts.trees = i
-			"wear": opts.wear = i
+			"wear": opts.wear = _tenues()[i]
 			"volume": opts.volume = i / 5.0
 			"sens": opts.sens = [0.75, 1.0, 1.3][i]
 			"cap": opts.cap = Aisance.CAPS[i]

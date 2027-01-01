@@ -3,6 +3,24 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.7.4 · De vraies récompenses pour les énormes figures, plus de collection de lieux, moins d'étoiles
+
+- Demandé : « laisser le joueur expérimenter », « de meilleures récompenses pour les grosses figures », pas de collection de lieux-dits (« on peut juste se téléporter »), « moins d'étoiles ».
+- Trois tenues et cinq skis se gagnent en posant une figure énorme (`Monde.WEAR`, `Skis.FIGURES`), dès celles déjà réussies ; puis chaque salto de plus dans un cork donne des skis Obsidienne d'une autre couleur, sans fin. Rien ne dit d'avance quelle figure donne quoi. Les 22 tenues et 10 skis d'avant restent libres.
+- Lieux tous nommés sur le plan, plus de compte, de « ? », de point jaune ni de message ; igloos, refuges et animaux se croisent sans être comptés ; seul le yéti reste un secret. Étoiles : 120 au lieu de 624, sur un saut ou dans un couloir (`eclaircit_etoiles.py`), 100 points chacune.
+- Vérifié : `recompenses` (nouveau), `monde` (120 étoiles prises sur 120), `menu`, `collection`, `plan`, `fete`, `sans_fin`, `sauvegardes`, `discret`, `anglais`, images. Pas essayé : deux versions différentes du jeu en multijoueur (l'ancienne montre d'autres skis). Une tenue choisie par un ami n'est pas contrôlée.
+
+## 2027-01-01 · 0.7.3 · Moins de messages à l'écran
+
+- Demandé : « souvent le jeu en dit trop, ça alourdit ». Retirés : skier en arrière, carres qui décrochent, nom de la caméra, « Son activé », « Départ … » (touche R, plan, remontées), chutes dont la cause se voit, touche T sur une piste. Raccourcis : remontée (« E : Vagère »), lieu découvert, nouvelle figure, étoiles, snowpark, fin du domaine. Touches et légende du plan : cinq premières parties seulement. Temps à battre : une fois par piste choisie.
+- Vérifié : `discret` (nouveau), `retour`, `etats`, `menu`, `anglais`. Pas regardé en image, pas essayé à la manette. Panneau du chrono et slalom laissés au chantier en cours.
+
+## 2027-01-01 · 0.7.2 · Obsidienne : une couleur et un son pour les énormes figures
+
+- Demandé : « une autre couleur et son (peut-être obsidienne) pour les sauts comme septuple cork ». Septième niveau de fête, au-dessus de « légendaire » : lettres en verre noir taillé, reflets violets et bleus, liseré pâle pour rester lisible la nuit (`eclat.gdshader`) ; accord à part, une masse sourde puis un accord sombre en notes de verre (`obsidienne` dans `make_bravo.py`, `bravo_6.wav`).
+- Seuil choisi ici : sept saltos et plus, quels qu'ils soient, ou 11 800 points (Sextuple Cork 2160 en arrière avec un grab). Chez un ami regardé, même couleur ; les grabs ne comptent pas, seul son nom est reçu.
+- Vérifié : `fete`, `sans_fin`, `amis`, `menu` ; images de jour et de nuit, rendu complet et simplifié identiques. Son mesuré et vu, jamais écouté.
+
 ## 2027-01-01 · 0.7.1 · Neige comparée à ses photos
 
 - Demandé après le test complet : la neige (piste et poudreuse) à côté de ses photos. Planche photo / avant / après envoyée, acceptée.
