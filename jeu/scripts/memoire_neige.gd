@@ -147,12 +147,18 @@ func _lis(s: int) -> Dictionary:
 
 ## les passages d'avance d'un secteur : lus au moment de les dessiner, jamais gardés ni partagés
 func _avance(s: int) -> Array:
-	if dense < 0.5 or s >= NB * NB: return []
+	if dense < 0.5: return []
+	if s >= NB * NB:
+		if _livre2 == null: _livre2 = FileAccess.open(Annexe.DOS + "passages.bin", FileAccess.READ)
+		return _tire(_livre2, s - NB * NB)
 	if _livre == null: _livre = FileAccess.open(PASSAGES, FileAccess.READ)
-	if _livre == null: return []
-	_livre.seek(s * 12); var ou := _livre.get_32(); var n := _livre.get_32(); var brut := _livre.get_32()
+	return _tire(_livre, s)
+var _livre2: FileAccess
+func _tire(l: FileAccess, s: int) -> Array:
+	if l == null: return []
+	l.seek(s * 12); var ou := l.get_32(); var n := l.get_32(); var brut := l.get_32()
 	if n == 0: return []
-	_livre.seek(ou); return passages(_livre.get_buffer(n).decompress(brut, FileAccess.COMPRESSION_DEFLATE))
+	l.seek(ou); return passages(l.get_buffer(n).decompress(brut, FileAccess.COMPRESSION_DEFLATE))
 
 var _ecrit := -1
 var _rates := -1      # secteur qui n'a pas pu être écrit

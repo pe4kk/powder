@@ -6,7 +6,7 @@ extends RefCounted
 const COL := {"novice": Color(0.10, 0.60, 0.26), "easy": Color(0.10, 0.42, 0.87), "intermediate": Color(0.84, 0.13, 0.16), "advanced": Color(0.07, 0.07, 0.08), "expert": Color(0.07, 0.07, 0.08),
 	"freeride": Color(0.93, 0.45, 0.04), "park": Color(0.46, 0.20, 0.76), "foret": Color(0.05, 0.50, 0.24), "remontee": Color(0.20, 0.22, 0.27), "lieu": Color(0.30, 0.31, 0.35)}
 const LIFT := {"chair_lift": ["Télésiège", "TS"], "gondola": ["Télécabine", "TC"], "cable_car": ["Téléphérique", "TPH"], "drag_lift": ["Téléski", "TK"], "t-bar": ["Téléski", "TK"], "platter": ["Téléski", "TK"]}
-const SECTORS := [["ARC 1600", Vector2(-560, -330)], ["ARC 1800", Vector2(-1500, 1990)], ["VALLANDRY", Vector2(-1560, 4750)], ["ARC 1950 · 2000", Vector2(2320, 1930)], ["VILLAROGER", Vector2(5250, -500)], ["AIGUILLE ROUGE  3 226 m", Vector2(3790, 4300)], ["COL DE LA CHAL", Vector2(1700, 4640)], ["LA GURRAZ", Vector2(5000, 3300)]]
+const SECTORS := [["ARC 1600", Vector2(-560, -330)], ["ARC 1800", Vector2(-1500, 1990)], ["VALLANDRY", Vector2(-2780, 3880)], ["PEISEY", Vector2(-3150, 5080)], ["ARC 1950 · 2000", Vector2(2320, 1930)], ["VILLAROGER", Vector2(5250, -500)], ["AIGUILLE ROUGE  3 226 m", Vector2(3790, 4300)], ["COL DE LA CHAL", Vector2(1700, 4640)], ["LA GURRAZ", Vector2(5000, 3300)]]
 const ZOOMS := [0.40, 0.54, 0.74, 1.0, 1.37, 1.86, 2.53, 3.44, 4.68, 6.4, 8.7]      # paliers, en mètres par pixel
 const WIDE := 10.0                      # au-delà : les secteurs seulement ; en dessous, les grandes pistes
 const MIDDLE := 5.0                     # en dessous : toutes les pistes, les remontées, les lieux trouvés

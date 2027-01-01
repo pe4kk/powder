@@ -58,6 +58,7 @@ func _init(features: Dictionary, h: HeightField, m: Mask, st: Station, font: Fon
 		if l.is_empty(): continue
 		var nm: String = l.name
 		lines.append(l); var vieux: Array = best.get(nm, {}).get("ghost", [])
+		if not vieux.is_empty() and Vector2(vieux[-1][0], vieux[-1][2]).distance_to(l.b[0]) > 200.0: best.erase(nm); vieux = []      # la piste va maintenant bien plus loin (Peisey, 2027-01-01) : un temps sur l'ancien tracé serait imbattable
 		if not vieux.is_empty() and Vector2(vieux[0][0], vieux[0][2]).distance_to(l.a[0]) > 60.0: best[nm] = {"time": best[nm].time}      # la ligne de départ a changé : le temps reste, le fantôme et les intermédiaires ne veulent plus rien dire
 		paint(tool, hf, l.a, false)
 		_sign(self, l.a, "DÉPART CHRONO\n" + nm, Color(0.05, 0.50, 0.20), 46.0, 0.8)
@@ -170,6 +171,7 @@ func _line(nm: String, segs: Array, spawns: Array, autre := []) -> Dictionary:
 	while k1 > k0 + 30 and hf.height(p[k1 - 4].x, p[k1 - 4].y) - hf.height(p[k1].x, p[k1].y) < 24.0 * 0.06: k1 -= 1      # pas d'arrivée au bout d'un replat
 	if (k1 - k0) * 6 < 240 or hf.height(p[k0].x, p[k0].y) - hf.height(p[k1].x, p[k1].y) < 30.0: return {}
 	var a := _gate(p, k0); var b := _gate(p, k1)
+	if nm == "Clair Blanc": while float(a[2]) < 6.0 and k0 < p.size() / 4: k0 += 1; a = _gate(p, k0)      # son entrée est étroite, comme en vrai : on part juste après
 	if float(a[2]) < 6.0 or nm in NO_RACE: return {}                             # route forestière, espace débutants
 	return {"name": nm, "diff": segs[top[0]][1], "p": p, "s0": k0, "s1": k1, "a": a, "b": b}
 

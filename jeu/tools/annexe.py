@@ -10,7 +10,7 @@ import sys, os, json, struct, zlib, io, math, subprocess, shutil, numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 Image.MAX_IMAGE_PIXELS = None
-Q = sys.argv[1]; ICI = os.path.dirname(os.path.abspath(__file__))
+Q = sys.argv[1] if __name__ == "__main__" else ""; ICI = os.path.dirname(os.path.abspath(__file__))
 UX, UZ, NU = -4096, -2048, 5120      # coin et taille (mailles de 2 m) de l'ensemble
 ZONES = {"O1": (-2048, 0), "O2": (-2048, 3584), "O3": (-2048, 6144), "S1": (1948, 6144), "S2": (4096, 6144)}
 FEN = {"wo": (-4096, -2048), "so": (-4096, 0), "se": (-2048, 0)}      # coin de chaque fenêtre de 8192 m
@@ -143,6 +143,16 @@ if Q == "fenetres": outils(sys.argv[2], [f for f in OUTILS if len(sys.argv) < 4 
 def relief(D):
     b = open(D + "/annexe/relief.bin", "rb").read(); a = np.frombuffer(zlib.decompress(b[4:]), "<f4"); H = np.empty((NU, NU), "f4"); H[3840:] = a[3840 * 1184:].reshape(1280, NU); H[:3840, :1184] = a[:3840 * 1184].reshape(3840, 1184); H[:3840, 1184:] = quatre(D)[:3840, 160:]; return H
 
+def images(D):
+    b = open(D + "/annexe/images.bin", "rb").read(); o = 4; r = {}
+    for _ in range(struct.unpack_from("<I", b)[0]): n, = struct.unpack_from("<I", b, o); k = b[o + 4:o + 4 + n].decode(); o += 4 + n; n, = struct.unpack_from("<I", b, o); r[k] = (o + 4, n); o += 4 + n
+    return lambda k: np.asarray(Image.open(io.BytesIO(b[r[k][0]:r[k][0] + r[k][1]])))
+def image(D, nom):
+    """une carte du domaine (core_mask_low, sun_core…), annexe comprise"""
+    a = Image.open(f"{D}/{nom}.png"); a = np.asarray(a.convert("RGBA") if nom in ("core_mask_low", "piste_etat") else a); I = images(D); n = len(a); q = n // 4; o = np.zeros((n + q, n + q) + a.shape[2:], a.dtype); o[:n, q:] = a
+    for c, s in (("_o", (slice(0, n), slice(0, q))), ("_s", (slice(n, n + q), slice(0, n + q)))): b = I(nom + c); o[s] = b if b.shape[2:] == a.shape[2:] else np.dstack([b, np.full(b.shape[:2], 255, "u1")])
+    return o
+
 def soleil(T, D):
     """les mêmes formules que bake_sun.py et bake_heures.py, sur l'ensemble ; les deux bandes de l'annexe seulement"""
     from concurrent.futures import ThreadPoolExecutor
@@ -220,9 +230,11 @@ def range_(T, D):
 def carte(D, H, u):
     """fond du plan, comme make_map.py"""
     A = D + "/annexe"; s = open(ICI + "/make_map.py", encoding="utf8").read(); a = s.index("dx = np.zeros_like(H)"); b = s.index("# pistes, remontées et noms ne sont"); O = J(A + "/objets.json")["features"]; F = J(D + "/features.json")
-    t = np.fromfile(A + "/forest.f32", "<f4").reshape(-1, 3); v = np.fromfile(D + "/forest.f32", "<f4").reshape(-1, 3); v = v[vieux(v[:, 0], v[:, 1])]; t = np.concatenate([t, v[(v[:, 0] < -1900) | (v[:, 1] > 5600)]])
+    t = np.fromfile(A + "/forest.f32", "<f4").reshape(-1, 3); v = np.fromfile(D + "/forest.f32", "<f4").reshape(-1, 3); v = v[vieux(v[:, 0], v[:, 1])]; t = np.concatenate([t, v])
     s = s[a:b].replace("tr = np.fromfile(os.path.join(D, 'forest.f32'), np.float32).reshape(-1, 3)", "tr = T_").replace("(x + half) / 2", "(x + 4096) / 2").replace("(z + half) / 2", "(z + 2048) / 2").replace("(p[0] + half) / 2", "(p[0] + 4096) / 2").replace("(p[1] + half) / 2", "(p[1] + 2048) / 2")
     g = {"np": np, "os": os, "D": D, "H": gaussian_filter(H, 1.6), "S": NU, "half": 2048., "T_": t, "f": {"buildings": O["buildings"] + F["buildings"]}, "Image": Image, "ImageDraw": __import__("PIL.ImageDraw", fromlist=["x"]), "gaussian_filter": gaussian_filter}; exec(s, g)
+    g["im"].crop((1024, 0, 5120, 4096)).save(D + "/map.jpg", quality=90, subsampling=0)      # le premier domaine aussi : sinon une couture, et pas un arbre sur ses 200 derniers mètres
     g["im"].crop((0, 0, 1024, 4096)).save(A + "/carte_o.jpg", quality=88, subsampling=0); g["im"].crop((0, 4096, 5120, 5120)).save(A + "/carte_s.jpg", quality=88, subsampling=0)
 if Q == "soleil": soleil(*sys.argv[2:4])
+if Q == "carte": carte(sys.argv[3], relief(sys.argv[3]), None)
 if Q == "range": range_(*sys.argv[2:4])
