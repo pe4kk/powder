@@ -31,8 +31,7 @@ func human(s: Skier, path: PackedVector2Array, mode: String, sd: int, lim: float
 				var d: Array = q.pop_front()
 				if d[0] != key: keys += 1
 				key = d[0]; up = d[1]; dn = d[2]
-		var want := float(key) * (lerpf(1.0, 0.7, smoothstep(11.5, 19.0, sp) * (0.0 if dn else 1.0)) if s.grounded else 1.0)
-		st = move_toward(st, want, (7.0 if want == 0.0 else (9.0 if st * want < 0.0 else 4.0)) / 60.0)
+		st = m.fleche(st, float(key), float(dn), s, 1.0, 1.0 / 60.0)
 		var fs := st; var ff := 0.0
 		if mode in ["figures", "chaine"]:
 			el = maxf(el, s.elan_total())

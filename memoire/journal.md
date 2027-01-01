@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.7.5 · Des virages toujours vifs
+
+- Demandé : « les virages devraient être toujours vifs ». Mesuré avant (`virages`, nouveau) : mou partout, et de plus en plus avec la vitesse ; ↑ tenu, 3 s pour tourner de 45° à 90 km/h et 1,2 s pour changer de côté.
+- Maintenant 0,8 à 1,2 s pour 45° et 0,4 à 0,5 s pour changer de côté, de 30 à 150 km/h, sur piste, en poudreuse, avec l'élan et en arrière. En schuss il se relève un peu tout seul pour tourner. En l'air et sur les câbles, rien ne change.
+- Vérifié : `bosses_droit` (en virages 10 chutes avant, 5 après ; tout schuss 74, puis 67), `corps`, `cadrage`, `camera_foret`, `batons`, `arriere`, `etats`, `brutal`, `sauts_payants`, `salto_touche`, `parcours`. Jamais joué à la main. Une tape courte dévie environ deux fois plus qu'avant.
+- Reste : médailles pas refaites (robot : Cachette et Aiguille Rouge 3 % plus vite, Grands Mélèzes 14 %, Belvédère 2 % moins vite), à faire une seule fois après bosses, chronos et Peisey. Slalom : le pilote automatique, qui vise droit sur la porte suivante, frôle désormais la porte 1 (50 cm).
+
 ## 2027-01-01 · 0.7.4 · De vraies récompenses pour les énormes figures, plus de collection de lieux, moins d'étoiles
 
 - Demandé : « laisser le joueur expérimenter », « de meilleures récompenses pour les grosses figures », pas de collection de lieux-dits (« on peut juste se téléporter »), « moins d'étoiles ».
