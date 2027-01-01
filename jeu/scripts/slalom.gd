@@ -4,11 +4,11 @@ extends Node3D
 
 signal finished(result: Dictionary)
 const SAVE := "user://slalom.json"
-const PENALTY := 2.0
-const MAX_MISSED := 3                   # au-delà, pas de médaille
+const PENALTY := 3.0
+const MAX_MISSED := 2                   # au-delà, pas de médaille
 const FINISH := 13.0                    # demi-largeur de la ligne d'arrivée
 const WIDTH := 4.0                      # demi-largeur d'une porte
-const MEDALS := [["OR", 85.0], ["ARGENT", 87.5], ["BRONZE", 92.0]]      # robot sans porte manquée (--slalom=1 --vmax=60, 70, 74) : 93,6, 86,8 et 85,4 s ; plus vite, il en manque
+const MEDALS := [["OR", 95.0], ["ARGENT", 106.0], ["BRONZE", 118.0]]      # calés sur un joueur au clavier (tests/slalom.gd) : propre, 109 à 117 s ; très engagé, 91 à 98 s ; avant la 0.8, sur un robot qui vise au millimètre, et un joueur sans faute restait à 104 s sans médaille
 var gates: Array = []                   # {c, d, col}
 var save := true                        # faux pendant les essais automatiques
 var state := "off"                      # off, count, run, done
@@ -32,7 +32,9 @@ var sounds: Array[String] = []         # bruitages à jouer (lus par main.gd)
 var bad := false                       # dernier message = faute
 var _t := 0.0
 var _count_i := 0
-const GAPS := [40.0, 42.0, 36.0, 34.0, 44.0, 40.0, 40.0, 34.0, 38.0, 45.0]      # rythme : serré, puis large
+const RYTHME := [1.0, 1.05, 0.94, 0.92, 1.08, 1.0, 1.03, 0.92, 0.97, 1.09]      # serré, puis large
+static var ECART := [30.0, 42.0]         # d'une porte à la suivante, sur le plat et dans le raide : plus ça descend, plus on a de place pour tourner
+static var COTE := [6.5, 8.5]            # décalage de chaque côté de l'axe, de même
 
 func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> void:
 	var line := PackedVector2Array()
@@ -57,7 +59,8 @@ func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> vo
 		var c: Vector2 = at.call(s)
 		var d: Vector2 = dir.call(s)
 		var side := Vector2(-d.y, d.x)
-		c += side * (1.0 if k % 2 == 0 else -1.0) * minf(7.0, 2.5 + k * 1.5) * (0.5 if k == 8 else 0.68 if k == 28 else 1.0)      # les premières portes sont faciles
+		var q0: Vector2 = at.call(s - 15.0); var q1: Vector2 = at.call(s + 35.0); var raide := smoothstep(0.18, 0.48, (hf.height(q0.x, q0.y) - hf.height(q1.x, q1.y)) / 50.0)
+		c += side * (1.0 if k % 2 == 0 else -1.0) * minf(lerpf(COTE[0], COTE[1], raide), 2.5 + k * 1.5)      # les premières portes sont faciles
 		# recalé vers l'axe si la porte sort de la piste damée
 		for n in 6:
 			if minf(st.mask.piste(c.x + side.x * 5.0, c.y + side.y * 5.0), st.mask.piste(c.x - side.x * 5.0, c.y - side.y * 5.0)) > 0.6: break
@@ -67,7 +70,7 @@ func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> vo
 		for e in [-1.0, 1.0]:
 			var q: Vector2 = c + side * WIDTH * e
 			items.append([Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(q.x, hf.height(q.x, q.y), q.y)), col])
-		s += GAPS[k % GAPS.size()]; k += 1
+		s += lerpf(ECART[0], ECART[1], raide) * RYTHME[k % RYTHME.size()]; k += 1
 	st._many("Porte", items, 1400.0, self)
 	var f: Vector2 = at.call(s + 6.0)
 	var fd: Vector2 = dir.call(s + 6.0)

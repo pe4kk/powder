@@ -820,7 +820,7 @@ func _process(dt: float) -> void:
 	if _q.neige > 2:      # les nuages dérivent d'un degré par minute, par pas d'un pixel : bouger en continu ferait refaire les reflets du ciel à chaque image ; ils vont et viennent sur 15 degrés, leur lumière reste juste
 		_vent_ciel += dt
 		if _vent_ciel - _vent_vu > 2.0: _vent_vu = _vent_ciel; sky_mat.set_shader_parameter("derive", sin(_vent_ciel / 860.0) * 15.0 / 360.0)
-	terrain.update(camera.position); rocks.suit(camera.position); voie.update(dt, _foyer())
+	terrain.update(camera.position); rocks.suit(camera.position); voie.limite({} if spect.on() else chrono.vedette, Vector2(skier.pos.x, skier.pos.z), dt); voie.update(dt, _foyer())
 	frames += 1
 	if args.has("profil"): _profile()
 	if args.has("mesure"): _mesure()
@@ -1881,15 +1881,15 @@ func _rappel() -> void:
 	var n := int(menu.opts.get("parties", 0)); if n >= 5: return
 	_neuf = true; map_view.neuf = true; menu.opts.parties = n + 1; GameMenu.ecrire(GameMenu.OPTS, menu.opts); _hint_t = 12.0
 	if not Input.get_connected_joypads().is_empty(): hud.text = "Tourner  stick gauche     Schuss  gâchette droite     Freiner  gâchette gauche     Sauter  A\nEn l'air : tourner  stick gauche     saltos  gâchettes     grab  A\nRevenir sur la piste  LB     Plan  Select     Menu  Start"
-## clavier : la direction monte en 0,25 s (carving au lieu d'un dérapage brutal) ; stick : direct
+## clavier : la direction monte en un dixième de seconde ; stick : direct
 func _steer_axis(dt: float) -> float:
-	var want := Input.get_axis("left", "right")
-	# vite, la flèche seule taille le virage ; avec ↓ en plus, appui à fond : dérapage
-	want *= lerpf(1.0, 0.7, smoothstep(11.5, 19.0, skier.speed()) * (1.0 - Input.get_action_strength("brake"))) if skier.grounded else 1.0
-	var sens := float(menu.opts.sens)
-	var rate := sens * (7.0 if want == 0.0 else (9.0 if _steer * want < 0.0 else 4.0))
-	_steer = move_toward(_steer, want, rate * dt)
+	_steer = fleche(_steer, Input.get_axis("left", "right"), Input.get_action_strength("brake"), skier, float(menu.opts.sens), dt)
 	return _steer
+static func fleche(st: float, want: float, frein: float, sk: Skier, sens: float, dt: float) -> float:
+	# vite, la flèche seule taille le virage ; avec ↓ en plus, appui à fond : dérapage
+	want *= lerpf(1.0, 0.7, smoothstep(11.5, 19.0, sk.speed()) * (1.0 - frein)) if sk.grounded else 1.0
+	var vif := sk.grounded and not sk.riding      # sur la neige, la carre prend aussitôt ; en l'air et sur un câble, le dosage d'avant
+	return move_toward(st, want, sens * ((14.0 if vif else 7.0) if want == 0.0 else (16.0 if vif else 9.0) if st * want < 0.0 else 6.0 if vif else 4.0) * dt)
 
 ## saltos : ↑ et ↓ tenus ensemble, le dernier appuyé l'emporte (avant, ils s'annulaient : ↓ ne faisait rien tant que ↑ n'était pas lâché)
 var _haut_t := -1.0                    # instant de l'appui, -1 : pas appuyé
@@ -1946,7 +1946,7 @@ func _message(t: String, dur: float) -> void:
 
 func _restart(quiet := false) -> void:
 	if slalom.state != "off": _start_slalom(); return
-	var l: Dictionary = chrono.live[-1].line if not chrono.live.is_empty() else chrono.retry
+	var l: Dictionary = chrono.retry if not chrono.retry.is_empty() else {} if chrono.vedette.is_empty() else chrono.vedette.line
 	if not quiet and not l.is_empty() and _refait(l): _start_race(l); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
 	if quiet: _hint_t = 0.0; _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
 	_depart(home_spot[0], home_spot[1]); _message("", 0.0)
@@ -2108,7 +2108,6 @@ func _track_run(dt: float) -> void:
 	run.last = skier.pos
 	var kl := radar.step(dt, skier); if not kl.is_empty(): _radar(kl)
 	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos, skier.vel); _lift_here(); _park_step(dt)
-	if not chrono.live.is_empty() and chrono.live[-1].dehors and chrono.live[-1].hors > 0.8: _message("Reviens sur la piste", 0.4)
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 and _at_lift < 0 and skier.assis.is_empty() else 0.0
 	if _neuf and skier.on_piste < 0.3 and _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
@@ -2337,6 +2336,7 @@ func _update_hud(dt: float) -> void:
 		if hud_title.text != tt: hud_title.text = tt; _fit_panel()
 		hud_time.visible = c.time >= 0.0
 		if hud_time.visible: hud_time.text = GameMenu.fmt(c.time)
+		hud_time.modulate = Color(1.0, 0.45, 0.38) if c.get("perd", false) else Color.WHITE      # trop loin : le chrono rougit, il va s'arrêter
 		if hud_info.text != c.info: hud_info.text = c.info; _fit_panel()
 		hud_info.modulate = [Color(1.0, 0.45, 0.38), Color.WHITE, Color(0.55, 1.0, 0.62)][int(c.hot) + 1]
 	jauge.position.y = move_toward(jauge.position.y, 60.0 + hud_panel.size.y if hud_panel.visible else 40.0, dt * 600.0)      # sous le chrono quand il est là
