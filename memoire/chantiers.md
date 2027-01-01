@@ -10,3 +10,4 @@ Une ligne de plus de deux jours est sans doute oubliée : vérifier avec l'utili
 | 2026-12-31 | Reprise du programme de jeudi (memoire/reprise.md, points 1 à 11) | tout `jeu/`, binaires compris (bosses, médailles) | points 1 à 9 livrés (0.3.0) ; virages et photos en cours (images d'abord) |
 | 2026-12-23 | Tenues assorties (manteau + pantalon), puis personnages | `skier_body.gd`, `ski_wear.gdshader`, `monde.gd` | accepté, prochain chantier ; la chasse aux bugs est finie |
 | 2026-12-24 | Progression : premier secteur et première légende | à définir (`monde.gd`, `chrono.gd`, `crowd.gd`, `menu.gd`) | accepté, prochain grand chantier |
+| 2027-01-01 | Slalom et chronos : trouver ce qui cloche, corriger (branche `claude/project-thread-d0anns`) | `slalom.gd`, `chrono.gd`, panneau du chrono et slalom dans `main.gd`, `data/ghost.json`, `data/chronos.json` | mesures en cours |
