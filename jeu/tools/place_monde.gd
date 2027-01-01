@@ -1,5 +1,5 @@
 extends SceneTree
-## Place les choses à découvrir sur tout le terrain -> data/monde.json. Usage : godot --headless --path . -s tools/place_monde.gd
+## Place les choses à découvrir sur tout le terrain -> data/monde.json. Usage : godot --headless --path . -s tools/place_monde.gd, puis python3 tools/eclaircit_etoiles.py data
 ## Chaque lieu part de sa vraie position (OpenStreetMap) puis glisse vers la place libre la plus proche ; les cases de 512 m restées vides reçoivent une trouvaille selon l'altitude et la forêt.
 const REAL := [      # nom, sorte, x, z, scène, réglage de la place
 	["Aiguille Rouge", "sommet", 3850, 4085, "croix", "haut"], ["Signal de l'Aiguille Rouge", "sommet", 4058, 3345, "cairn", "haut"], ["Pointe des Arandelières", "sommet", 3615, 4543, "croix", "haut"],

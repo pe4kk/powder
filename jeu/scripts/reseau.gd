@@ -356,7 +356,7 @@ func _nouveau(id: int, f: PackedByteArray) -> Ami:
 
 func _habiller(a: Ami, f: PackedByteArray) -> void:
 	a.nom = propre(f.slice(5).get_string_from_utf8()); a.badge.text = a.nom
-	a.fiche = [clampi(f[0], 0, SkierBody.WEAR.size() - 1), clampi(f[1], 0, Skis.LISTE.size() - 1), clampi(f[2], 0, SkierBody.LENS.size() - 1), clampi(f[3], 0, 1), clampi(f[4], 0, Casques.LISTE.size() - 1)]
+	a.fiche = [clampi(f[0], 0, SkierBody.WEAR.size() - 1), clampi(f[1], 0, Skis.MAX), clampi(f[2], 0, SkierBody.LENS.size() - 1), clampi(f[3], 0, 1), clampi(f[4], 0, Casques.LISTE.size() - 1)]
 	a.corps.wear(a.fiche[0]); Skis.poser(a.corps.skis, a.fiche[1]); a.corps.lens(a.fiche[2]); a.corps.set_bag(a.fiche[3] > 0); a.corps.casque(a.fiche[4])
 
 func _depart(id: int) -> void:
