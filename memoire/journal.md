@@ -3,6 +3,15 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.9.1 · Skier dans les bosses comme de vrais skieurs
+
+- Demandé : « on ne skie pas comme ça dedans normalement », en s'appuyant sur des vidéos. Film avant/après accepté (« c'est mieux, vas-y »).
+- Un virage par bosse, moins d'une seconde, skis à 50° d'un côté puis de l'autre (35° avant), plus vifs au sommet qu'au creux ; buste droit face à la pente, mains basses, caméra plus calme (`_pivote_bosse`, `_mogul_turn`, `devers`).
+- Trouvé en réunissant avec la 0.9.0 : flèche tenue à fond, les vrais virages freinaient tant qu'on allait moins vite qu'en fonçant tout droit (Bois de l'Ours 149 s contre 128 s). Corrigé (`RENDU`) : 113 s.
+- Médailles : gardées sur dix pistes à bosses, à peine desserrées sur sept (jusqu'à 4 %) ; départs lancés pas remesurés.
+- Vérifié : `bosses_ligne`, `bosses_droit`, `bosses_rythme`, `camera_bosses`, `corps`, `yeux`, `rejeu`, `cadrage`, `camera_foret`, `virages`, `batons`, `deborde`, `vol_qualite`.
+- À savoir : coudes et genoux bougent plus sec dans les bosses (`corps` : coude 30 % des images, 18 % avant) ; foncer tout droit reste plus rapide sur Crêtes et Refuge, à cause des longues parties lisses ; le robot de `bosses_droit` reste coincé au nouveau départ de Clair Blanc (le robot au clavier, lui, y descend bien). Pas joué à la main.
+
 ## 2027-01-01 · Essais seulement · Où poser un octuple cork, sans triche
 
 - Demandé : repérer et essayer les meilleurs endroits pour de très grands sauts, « vise l'octuple cork », départ plus haut pour gagner l'élan, « pas de triche ». Le jeu ne change pas.

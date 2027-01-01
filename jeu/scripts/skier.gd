@@ -370,6 +370,7 @@ func step(dt: float, inp: Dictionary) -> void:
 			a_lat = signf(a_lat) * grip
 		sk = maxf(sk, 0.5 * over)
 		a += l * a_lat
+		if mogul > 0.05 and brake < 0.5: a += d * (absf(a_lat * vl) / maxf(sp, 2.0) * RENDU * mogul * (1.0 - 2.0 * brake))
 		var flat := 1.0 - smoothstep(0.004, 0.012, 1.0 - n.y)        # replat : la glisse se maintient mieux
 		var mu := 0.022 * (1.0 - lerpf(0.45, 0.68, on_p) * flat) + 0.03 * powder * (1.0 - 0.7 * floaty) + 0.15 * brake + 0.12 * sk + (0.28 if on_rock == 1 or on_rock == 3 else 0.0)      # les semelles raclent sur la roche
 		var mg := mogul * smoothstep(0.03, 0.3, hf.bump(pos.x, pos.z))
@@ -544,6 +545,7 @@ func step(dt: float, inp: Dictionary) -> void:
 ## virage de bosses, d'après de vraies descentes filmées : un virage par bosse, moins d'une seconde, skis en travers à 45° puis de l'autre côté. Au sommet les skis ne touchent qu'au milieu, ils pivotent tout seuls ;
 ## au fond du creux ils sont tenus par les deux bords et tournent moins : c'est là qu'il faut choisir son moment.
 const PIVOT := 1.6                                                  # rad/s de plus au sommet, touche à fond
+const RENDU := 0.8                                                  # part du dérapage que les skis rendent en avant dans les bosses : sans elle, slalomer à fond était plus lent que ↑ tenu
 var _piv := 0.0
 var _bos_m := 0.35                                                  # hauteur moyenne de la neige sur le passage
 func _pivote_bosse(dt: float, steer: float, sp: float) -> float:
