@@ -4,11 +4,11 @@ extends Node3D
 
 signal finished(result: Dictionary)
 const SAVE := "user://slalom.json"
-const PENALTY := 2.0
-const MAX_MISSED := 3                   # au-delà, pas de médaille
+const PENALTY := 3.0
+const MAX_MISSED := 2                   # au-delà, pas de médaille
 const FINISH := 13.0                    # demi-largeur de la ligne d'arrivée
 const WIDTH := 4.0                      # demi-largeur d'une porte
-const MEDALS := [["OR", 83.5], ["ARGENT", 90.0], ["BRONZE", 98.0]]      # calés sur un joueur au clavier (tests/slalom.gd) : propre, 87 à 94 s ; avant la 0.8, sur un robot qui vise au millimètre, et un joueur sans faute restait à 104 s sans médaille
+const MEDALS := [["OR", 95.0], ["ARGENT", 106.0], ["BRONZE", 118.0]]      # calés sur un joueur au clavier (tests/slalom.gd) : propre, 109 à 117 s ; très engagé, 91 à 98 s ; avant la 0.8, sur un robot qui vise au millimètre, et un joueur sans faute restait à 104 s sans médaille
 var gates: Array = []                   # {c, d, col}
 var save := true                        # faux pendant les essais automatiques
 var state := "off"                      # off, count, run, done
@@ -33,8 +33,8 @@ var bad := false                       # dernier message = faute
 var _t := 0.0
 var _count_i := 0
 const RYTHME := [1.0, 1.05, 0.94, 0.92, 1.08, 1.0, 1.03, 0.92, 0.97, 1.09]      # serré, puis large
-static var ECART := [42.0, 58.0]         # d'une porte à la suivante, sur le plat et dans le raide : plus ça descend, plus on a de place pour tourner
-static var COTE := [5.0, 6.5]            # décalage de chaque côté de l'axe, de même
+static var ECART := [30.0, 42.0]         # d'une porte à la suivante, sur le plat et dans le raide : plus ça descend, plus on a de place pour tourner
+static var COTE := [6.5, 8.5]            # décalage de chaque côté de l'axe, de même
 
 func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> void:
 	var line := PackedVector2Array()
