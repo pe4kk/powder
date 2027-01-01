@@ -408,7 +408,7 @@ func pose(crouch: float, lean: float, tuck: float, t: float, push: float, brake:
 	var lt: float = dims.thigh
 	var ls: float = dims.shin
 	var bo := bosse * (1.0 - tuck) * (1.0 - air) * (1.0 - gw) * (1.0 - tr_sit) * (1.0 - tr_back) * (1.0 - clampf(absf(tr_spin) * 2.0, 0.0, 1.0))
-	if bo > 0.0: a = lerpf(a, acos(clampf(cos(0.68 + 0.12 * brake) - releve / (lt + ls), 0.48, 0.985)) + 0.35 * V.jambes * vk + 0.35 * maxf(0.0, amorti), bo)
+	if bo > 0.0: a = lerpf(a, acos(clampf(cos(0.68 + 0.12 * brake) - releve / (lt + ls), 0.58, 0.985)) + 0.35 * V.jambes * vk + 0.35 * maxf(0.0, amorti), bo)
 	var vi := virage * (1.0 - bo) * (1.0 - tuck) * (1.0 - air) * (1.0 - gw) * (1.0 - tr_sit) * (1.0 - tr_back) * (1.0 - brake) * (1.0 - maxf(0.0, amorti)) * (1.0 - minf(1.0, wobble)) * (1.0 - clampf(absf(tr_spin) * 2.0, 0.0, 1.0))
 	if vi > 0.0: a = lerpf(a, 0.26 + 0.44 * smoothstep(0.10, 0.60, absf(lean)) + 0.16 * V.charge * smoothstep(0.1, 0.4, absf(lean)) + 0.6 * V.jambes * vk, vi)
 	var ankle_y: float = dims.ankle + 0.075

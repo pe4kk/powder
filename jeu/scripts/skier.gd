@@ -547,11 +547,12 @@ var _piv := 0.0
 var _bos_m := 0.35                                                  # hauteur moyenne de la neige sur le passage
 func _pivote_bosse(dt: float, steer: float, sp: float) -> float:
 	var b := hf.bump(pos.x, pos.z); _bos_m += (b - _bos_m) * minf(1.0, dt * 1.2)
-	_piv += (-steer * mogul * PIVOT * lerpf(0.40, 1.0, smoothstep(-0.18, 0.18, b - _bos_m)) * (1.0 - smoothstep(10.0, 19.0, sp)) * smoothstep(1.5, 4.0, sp) * (1.0 - brake) - _piv) * minf(1.0, dt * 14.0)      # les jambes ont leur poids : le pivot part vite, jamais d'un coup
+	var nb := hf.base_normal(pos.x, pos.z); var tr := wrapf(heading() - atan2(nb.x, nb.z), -PI, PI) * -signf(steer) if nb.y < 0.998 else 0.0      # déjà bien en travers de ce côté : les skis ne pivotent plus tout seuls, il n'y a plus que la carre
+	_piv += (-steer * mogul * PIVOT * (1.0 - smoothstep(0.65, 1.15, tr)) * lerpf(0.40, 1.0, smoothstep(-0.18, 0.18, b - _bos_m)) * (1.0 - smoothstep(10.0, 19.0, sp)) * smoothstep(1.5, 4.0, sp) * (1.0 - brake) - _piv) * minf(1.0, dt * 14.0)      # les jambes ont leur poids : le pivot part vite, jamais d'un coup
 	return _piv
 
 const AVALE := 2.25                                                 # choc (m/s) que les jambes avalent, droites sur les skis
-const SOUPLE := 3.0                                                 # et de plus en virage
+const SOUPLE := 3.6                                                 # et de plus en virage
 func _moguls(dt: float, inp: Dictionary) -> void:
 	var sh := speed(); var hv := Vector3(vel.x, 0, vel.z); var cap := atan2(vel.x, vel.z)
 	if _since <= dt * 1.5 or sh < 2.0: _cap_vir = cap                  # nouveau virage : on repart de sa direction
