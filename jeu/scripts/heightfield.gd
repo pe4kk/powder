@@ -107,13 +107,17 @@ func at(i: int, j: int) -> float:
 
 ## interpolation bilinéaire (identique au filtrage de texture du rendu)
 func height(x: float, z: float) -> float:
+	if sous and tunnel.dedans(x, z): return tunnel.sol(x, z)
 	var g := base(x, z) + _bump(x, z, 0) * BUMP
 	return g if parc == null or not parc_box.has_point(Vector2(x, z)) else maxf(g, parc.h(x, z))
 var parc: Parc                   # snowpark : ses tables font partie du sol
 var parc_box := Rect2()
+var tunnel: Tunnel               # mini tunnel de Combettes (tunnel.gd) : le sol y a deux étages
+var sous := false                # le joueur est dessous : on lit le sol du tunnel, pas la piste qui passe par-dessus
 
 ## relief sans les bosses
 func base(x: float, z: float) -> float:
+	if sous and tunnel.dedans(x, z): return tunnel.sol(x, z)
 	var fx := (x - cx + half) / cell - 0.5
 	var fz := (z - cz + half) / cell - 0.5
 	var i := floori(fx)

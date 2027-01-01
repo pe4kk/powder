@@ -76,6 +76,7 @@ var hands := []
 var burst: GPUParticles3D
 var _kicks: Array = []
 var parc: Parc
+var tunnel: Tunnel
 var home_spot := []                 # dernier point de départ choisi : [position, cap, message]
 var spawn := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -135,7 +136,7 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	for f in _LUES: ResourceLoader.load_threaded_request("res://data/" + f)      # grandes images : lues sur les autres cœurs pendant que le reste se prépare
 	core = HeightField.new("res://data/core_low_%d.f32", 4096, 4096.0, Vector2(2048, 2048), "res://data/rampes.json"); core.add_bumps("res://data/moguls.bin")
-	parc = Parc.new(core); core.parc_box = parc.rect; core.parc = parc; add_child(parc)
+	parc = Parc.new(core); core.parc_box = parc.rect; core.parc = parc; add_child(parc); tunnel = Tunnel.new(core); core.tunnel = tunnel; add_child(tunnel)
 	mid = HeightField.new("res://data/mid_low.f32", 1024, 8192.0)
 	far = HeightField.new("res://data/far_low.f32", 2048, 40960.0)
 	_environment()
@@ -145,6 +146,7 @@ func _ready() -> void:
 		"core_tint": _raw_texture("res://data/core_tint.png"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
 		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
+	tex.tunnel_a = Vector4(tunnel.a.x, tunnel.a.y, tunnel.t.x, tunnel.t.y); tex.tunnel_l = tunnel.long
 	mask = Mask.new("res://data/core_mask_low.png", core)
 	for f in _LUES: if f != "map.jpg": ResourceLoader.load_threaded_get("res://data/" + f)      # sans cet appel, Godot garde chaque image demandée d'avance jusqu'à la fin, même remplacée
 	forest = Forest.new("res://data/forest.f32", core, mask); forest.sun = sun; tex.sous_bois = Forest.SHADE[Forest.dense]; tex.woods = forest.woods
@@ -159,7 +161,7 @@ func _ready() -> void:
 	station = Station.new(features, core, mid, mask, font_bold, solids)
 	add_child(station); monde = Monde.new(core, station); monde.save = not (args.has("sim") or args.has("shot")); add_child(monde); monde.discovered.connect(_found); monde.star.connect(_star)
 	figures = Figures.new(); figures.save = monde.save; add_child(figures)
-	parc.build(tex, station); skier.parc = parc
+	parc.build(tex, station); skier.parc = parc; tunnel.build(tex, station)
 	for e in parc.mods: if e.kind == "table": lips.append(e.o)
 	skier.station = station; solids.finish(); skier.solids = solids; monde.betes.installe(forest, rocks, solids, mask)
 	crowd = Crowd.new(features, core, mask, station); crowd.forest = forest; crowd.solids = solids; add_child(crowd)
@@ -1261,6 +1263,7 @@ func _derriere(p: Vector3, back: Vector3, dist: float, height: float, dt: float,
 	target.y = maxf(p.y + height + leve * -3.0, core.height(target.x, target.z) + 1.3)
 	var ciel := minf(solids.plafond(p.x, p.z, p.y + 1.2), solids.plafond(target.x, target.z, p.y + 1.2)) - 1.1      # sous la coque d'une gare : la caméra se baisse au lieu d'entrer dedans
 	if ciel < target.y: target.y = maxf(ciel, core.height(target.x, target.z) + 1.3)
+	if core.sous: target = tunnel.camera(target, p)
 	return [_devant_les_murs(p, target), p + back * 5.0 * _pres + Vector3(0, 1.0 + leve * 3.0 - _steep * 6.5, 0)]
 
 ## quelle part du recul voulu est libre de murs, 0 à 1
@@ -2071,6 +2074,14 @@ func _replace_here(margin := 60.0) -> void:
 
 ## pistes qui descendent hors du terrain : une ligne de filets les ferme, au lieu d'un mur invisible
 func _closures() -> void:
+	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/filets.json")):      # filets de sécurité posés le long d'une piste (Clair Blanc : on tomberait depuis la bleue)
+		var nets := []
+		for i in l.size() - 1:
+			var a := Vector2(l[i][0], l[i][1]); var b := Vector2(l[i + 1][0], l[i + 1][1]); var d := (b - a).normalized(); var k := maxi(1, roundi(a.distance_to(b) / 5.9))
+			for j in k:
+				var c := a.lerp(b, (j + 0.5) / k); var y := core.height(c.x, c.y); var p0 := c - d * 2.9; var p1 := c + d * 2.9; var x := Vector3(p1.x - p0.x, core.height(p1.x, p1.y) - core.height(p0.x, p0.y), p1.y - p0.y)
+				nets.append([Transform3D(Basis(x / 5.8, Vector3.UP, Vector3(d.x, 0, d.y).cross(Vector3.UP)), Vector3(c.x, y - 0.05, c.y)), Color.WHITE])
+		if not nets.is_empty(): station._many("Filet", nets, 900.0, self)
 	var done := []; var m := Skier.EDGE + 8.0
 	for p in features["pistes"]:
 		if p.get("area", false): continue
