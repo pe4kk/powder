@@ -3,7 +3,7 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
-## 2027-01-01 · 0.9.1 · Un ping sur le plan, et les grands sauts en points noirs
+## 2027-01-01 · 0.9.2 · Un ping sur le plan, et les grands sauts en points noirs
 
 - Demandé : « un système de ping sur la map, qu'on verra quand on joue », et des « points noirs discrets » là où sauter pour les octuples corks.
 - Clic droit sur le plan (P, ou Y à la manette) : ping ; clic droit dessus : enlevé. En jouant, une épingle rose à sa place dans la montagne et la distance, au bord de l'image si l'endroit n'y est pas ; aussi sur la petite carte. Éteint quand on arrive, revenu quand on repart d'en haut. Le clic gauche ne change pas.

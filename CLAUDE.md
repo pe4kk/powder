@@ -187,7 +187,7 @@ Un script de fin de tour (`.claude/hooks/fin.sh`) rappelle à l'ordre si `jeu/` 
   **« En hors-piste, on ne sait pas jusqu'où s'éloigner »** : ligne rouge sur la neige, seulement quand on s'en approche ; le chrono rougit quand il va s'arrêter.
 - **« Souvent le jeu en dit trop »** (2027-01-01) : règle, un repère visuel plutôt qu'une phrase ; ne pas expliquer ce qui est logique.
 - **Lieux fidèles et Peisey** (demandé le 2027-01-01, 0.9.0, accepté sur images : « rajoute tout », attendre son avis en jeu) : « plein d'endroits ne sont pas comme aux Arcs », « il manque tout Peisey ». Règle : une piste suit le **vrai terrain** (relevé laser), pas un ruban aplani ; c'est ce qui rendait Tuffes méconnaissable. Mini tunnel en haut de Combettes (bords orange, arrondi, intérieur blanc), Clair Blanc (entrée étroite, **avant** les barrières), Tuffes (sans forêt, ses vrais creux). Point de départ du jeu : le garder. D'autres pistes sont sans doute aplanies de la même façon : lui demander lesquelles.
-- **Ping et grands sauts** (demandé le 2027-01-01, 0.9.1, attendre son avis) : clic droit sur le plan, vu en jouant ; points noirs discrets là où un octuple cork passe.
+- **Ping et grands sauts** (demandé le 2027-01-01, 0.9.2, attendre son avis) : clic droit sur le plan, vu en jouant ; points noirs discrets là où un octuple cork passe.
 - **Nom** : « Powder » depuis le 2026-12-23 (avant : « Les Arcs Ski »).
 
 ## Organisation du dépôt
