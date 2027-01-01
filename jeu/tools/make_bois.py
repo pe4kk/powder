@@ -1,14 +1,14 @@
 """Forêt aussi serrée qu'aux Arcs : ajoute aux sapins de forest.f32 ceux que le relevé laser de l'IGN montre et qui manquent (LiDAR HD, hauteur des arbres au mètre, licence ouverte).
 Usage : python make_bois.py data/ CACHE  -> data/bois.f32 (x, z, hauteur) ; forest.f32 n'est jamais modifié, l'outil est donc relançable (après make_glades, make_itineraires, place_rocks, ou si pistes et remontées changent)
 Rien sur une piste ni à son bord, dans un couloir, un itinéraire, sous une remontée, dans un saut, contre un bâtiment ou un rocher : ce qu'on skiait ouvert le reste."""
-import numpy as np, json, os, sys, subprocess
+import numpy as np, json, os, re, sys, subprocess
 from PIL import Image
 from scipy.ndimage import median_filter, gaussian_filter, maximum_filter, distance_transform_edt
 from scipy.spatial import cKDTree
 d, cache = sys.argv[1], sys.argv[2]; P = lambda n: os.path.join(d, n); os.makedirs(cache, exist_ok=True); rng = np.random.default_rng(31)
 X0, Z0, N = -4096, -2048, 10240      # annexe (Peisey) comprise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import annexe
-CIMES, PLEIN = [float(v) for v in (sys.argv[3] if len(sys.argv) > 3 else "5.2,6.0").split(",")]; SORTIE = sys.argv[4] if len(sys.argv) > 4 else P("bois.f32"); PAS = 4.6; URL = "https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&STYLES=&CRS=EPSG:2154&BBOX=%d,%d,%d,%d&WIDTH=2048&HEIGHT=2048&FORMAT=image/geotiff"
+CIMES, PLEIN = [float(v) for v in (sys.argv[3] if len(sys.argv) > 3 else "4.1,4.5").split(",")]; SORTIE = sys.argv[4] if len(sys.argv) > 4 else P("bois.f32"); PAS = 4.6; URL = "https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&STYLES=&CRS=EPSG:2154&BBOX=%d,%d,%d,%d&WIDTH=2048&HEIGHT=2048&FORMAT=image/geotiff"
 H = np.zeros((N, N), "f4")
 for i in range(5):
     for j in range(5):
@@ -33,6 +33,9 @@ for n in ("couloirs", "itineraires"):
 for q in F["lifts"] + F["funiculars"] + A["features"]["lifts"] + A["features"]["funiculars"]: ligne(q["pts"], 9.)
 for n in ("sauts", "kickers"):
     for q in lit(n): ligne([[q["x"] - np.sin(q["yaw"]) * 25, q["z"] - np.cos(q["yaw"]) * 25], [q["x"] + np.sin(q["yaw"]) * 45, q["z"] + np.cos(q["yaw"]) * 45]], 11.)
+for l in open(P("../scripts/map_view.gd")):      # les grands sauts montrés sur le plan (GRANDS) : élan, vol et réception
+    if l.startswith('\t{"n": '):
+        v = lambda t: [[float(a), float(b)] for a, b in re.findall(r"Vector2\((-?[\d.]+), (-?[\d.]+)\)", t)]; at, vol = v(l.split('"flow"')[0]); u = np.subtract(vol, at) / np.hypot(*np.subtract(vol, at)); ligne(v(l.split('"de"')[1]) + [at, vol, list(np.array(vol) + u * 90)], 14.)
 L = np.concatenate(L); voies = [(cKDTree(L[L[:, 2] == w, :2]), w) for w in np.unique(L[:, 2])]
 T = np.concatenate([flot("forest.f32", 3), flot("groves.f32", 3)]); R = flot("rocks.f32", 6); R = R[R[:, 2] > .5]; kr = cKDTree(R[:, :2])
 S = gaussian_filter(H, .8); j, i = np.nonzero((S == maximum_filter(S, 5)) & (H > 4.5)); pk = np.column_stack([i + .5 + X0, j + .5 + Z0, H[j, i]])      # les vraies cimes
@@ -66,7 +69,7 @@ def garde(q, pris, e):
     for a in range(len(q)):
         if not sup[a]: sup[vois.get(a, [])] = True
     return q[~sup]
-OUVRE = [float(v) for v in (sys.argv[5] if len(sys.argv) > 5 else "22,3.3").split(",")]; V = passages(OUVRE[0]); print(len(V), "passages,", int(sum(len(v) for v in V) * 4 / 1000), "km"); v = np.concatenate([q for v in V for q in (v, (v[1:] + v[:-1]) / 2)]); voies.append((cKDTree(v), OUVRE[1]))
+OUVRE = [float(v) for v in (sys.argv[5] if len(sys.argv) > 5 else "22,3.5").split(",")]; V = passages(OUVRE[0]); print(len(V), "passages,", int(sum(len(v) for v in V) * 4 / 1000), "km"); v = np.concatenate([q for v in V for q in (v, (v[1:] + v[:-1]) / 2)]); voies.append((cKDTree(v), OUVRE[1]))
 if len(sys.argv) > 6: json.dump([v.round(1).tolist() for v in V], open(sys.argv[6], "w"))
 a = garde(pk, T, CIMES); b = garde(plein, np.concatenate([T, a]), PLEIN); B = np.concatenate([a, b]); B[:, 2] *= .87      # même échelle que forest.f32, dont les cimes sont rabotées (grandit() dans forest.gd)
 np.concatenate([[[len(a), 0, 0]], B]).astype("<f4").tofile(SORTIE);      # première ligne : nombre de cimes relevées, qui viennent avant les arbres de complément
