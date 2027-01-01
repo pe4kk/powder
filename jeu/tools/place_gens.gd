@@ -121,7 +121,7 @@ func _initialize() -> void:
 		else: print("   pas de file : ligne ", li, " ", o, " places ", pl.size())
 	for l in st.lines: if l.has("knots"): for e in [l.knots[0]]: pris.append([Vector2(e.x, e.z), 4.0])
 	# ---- terrasses
-	var v: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/village.json"))
+	var v: Dictionary = Annexe.json("village")
 	var pieds := []                                        # [bas ou haut d'une remontée, nombre de maisons autour, bas ?]
 	for l in m.lifts: for e in [l.bottom, l.top]: if hf.inside(e.x, e.y, 60.0): pieds.append([e, bati(e, 130.0), e == l.bottom])
 	var tables: Array = v["tables"].filter(func(q): return hf.inside(q[0], q[1], 40.0)); tables.sort_custom(func(a, b): return pieds.reduce(func(d, e): return minf(d, (e[0] as Vector2).distance_to(Vector2(a[0], a[1]))), INF) < pieds.reduce(func(d, e): return minf(d, (e[0] as Vector2).distance_to(Vector2(b[0], b[1]))), INF))

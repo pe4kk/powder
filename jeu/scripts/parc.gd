@@ -227,8 +227,8 @@ func _decor(station: Station) -> void:
 			for u in [0.0, 0.5]: var p: Vector3 = a.lerp(b, u); var q: Vector3 = a.lerp(b, u + 0.5); var e := 0.14 * absf(out.y); _dur(station, (p + q) * 0.5, w, Vector2(absf((q - p).dot(w)) * 0.5 + 0.14 * absf(out.dot(w)), 0.17), minf(p.y, q.y) - e, maxf(p.y, q.y) + e, "Arche !", mi)      # morceau par morceau : l'arceau se referme en montant
 	var c0 := at(54.0) + Vector3.UP * 5.05 - f * 0.12           # bandeau
 	_plaque(st, c0, w, -f, 3.6, 0.62, noir); station._text("SNOWPARK", c0 - f * 0.07, atan2(-f.x, -f.z), 0.0125, 260.0, Color.WHITE)
-	for l in [["bleue", 15.4, "BLEUE", "sauts de 11 à 13 m"], ["rouge", 4.4, "ROUGE", "sauts de 15 à 17 m"], ["noire", -14.6, "NOIRE", "sauts de 19 à 21 m"]]:
-		var o := at(104.0, l[1]); var y := yaw_at(104.0); var g := Vector3(sin(y), 0, cos(y)); var r := Vector3(-g.z, 0, g.x)      # sur le replat, avant le plongeon : on choisit là
+	for l in [["bleue", 13.4, "BLEUE", "sauts de 11 à 13 m"], ["rouge", 4.4, "ROUGE", "sauts de 15 à 17 m"], ["noire", -12.6, "NOIRE", "sauts de 19 à 21 m"]]:
+		var o := at(88.0, l[1]); var y := yaw_at(88.0); var g := Vector3(sin(y), 0, cos(y)); var r := Vector3(-g.z, 0, g.x)      # sur le replat, avant le plongeon : on choisit là
 		for sd in [-1.0, 1.0]: _long(st, [o + r * sd * 0.95 + Vector3.UP * 2.3, o + r * sd * 0.95 - Vector3.UP * 0.3], g, rond.call(0.045), noir)
 		var c := o + Vector3.UP * 1.85; _plaque(st, c, r, -g, 1.15, 0.50, TON[l[0]]); _dur(station, c, r, Vector2(1.15, 0.06), c.y - 0.5, c.y + 0.5, "Panneau !", mi)
 		for sd in [-1.0, 1.0]: _dur(station, o + r * sd * 0.95, r, Vector2(0.05, 0.05), o.y - 0.3, o.y + 2.3, "Panneau !", mi)

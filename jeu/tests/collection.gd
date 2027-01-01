@@ -17,7 +17,7 @@ func _initialize() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.menu.close(); s = m.skier; var f: Figures = m.figures; f.done.clear(); f.points = 0; m.monde.save = false
 	var spots := []; var P: Parc = m.parc
 	for e in P.mods: if e.kind == "table": spots.append([e.o, e.yaw, {"bleue": 44.0, "rouge": 58.0, "noire": 65.0}[e.ligne]])
-	var js: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")); for i in range(0, js.size(), 23): spots.append([Vector2(js[i].x, js[i].z), js[i].yaw, 70.0])
+	var js: Array = Annexe.json("sauts"); for i in range(0, js.size(), 23): spots.append([Vector2(js[i].x, js[i].z), js[i].yaw, 70.0])
 	for k in m._kicks.slice(0, 200, 25): spots.append([Vector2(k.x, k.z), k.yaw, 75.0])
 	m._depart(m.spawn, 0.0)
 	for q in spots:

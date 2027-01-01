@@ -52,7 +52,7 @@ func _initialize() -> void:
 			_range(toutes, Vector2(a.x, a.z), Vector2(b.x, b.z), 4.0, 5.0); if minf(a.y - h(Vector2(a.x, a.z)), b.y - h(Vector2(b.x, b.z))) < 6.5: _range(bas, Vector2(a.x, a.z), Vector2(b.x, b.z), 4.0, 4.0)
 		if l.has("knots"): for e in [l.knots[0], l.knots[-1]]: pris.append([Vector2(e.x, e.z), 7.0])
 	# ---- ce qui est déjà pris : mobilier, gens, tremplins vers les toits, itinéraires et sauts
-	var v: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/village.json")); var g: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/gens.json")); var centres := []
+	var v: Dictionary = Annexe.json("village"); var g: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/gens.json")); var centres := []
 	for e in [["lampes", 0.6], ["rateliers", 1.8], ["tables", 1.9], ["bonshommes", 0.8]]: for q in v[e[0]]: pris.append([Vector2(q[0], q[1]), e[1]])
 	for e in [["assis", 0.8], ["fixations", 1.2], ["attente", 1.2]]: for q in g[e[0]]: pris.append([Vector2(q[0], q[1]), e[1]])
 	for q in g.groupes: for e in q: pris.append([Vector2(e[0], e[1]), 0.8])

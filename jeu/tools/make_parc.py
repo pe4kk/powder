@@ -14,8 +14,8 @@ from scipy.spatial import cKDTree
 from PIL import Image
 D = sys.argv[1]; PLAN = "--plan" in sys.argv; LO = -2048; HALF, EDGE = 41.0, 17.0; BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "parc_base.npz")
 AXE = [(466, 1648), (412, 1530), (300, 1385), (-40, 1335), (-112, 1346)]
-# départ inchangé jusqu'à 70 m et sortie inchangée après 690 m (raccords avec les pistes voisines) ; deux plongeons d'élan, vers 105 m et 475 m
-PROFIL = [(0, 2207.2), (45, 2202.6), (70, 2201.0), (102, 2199.9), (111, 2198.3), (147, 2181.4), (156, 2179.6), (182, 2177.0), (197, 2175.2), (207, 2173.0), (222, 2168.8), (236, 2163.3), (251, 2157.0), (258, 2155.8), (267, 2154.9), (300, 2151.9), (340, 2148.4), (380, 2145.2), (420, 2142.3), (455, 2139.9), (469, 2138.9), (476, 2136.8), (500, 2124.8), (508, 2123.0), (532, 2120.9), (542, 2119.0), (558, 2114.4), (574, 2108.5), (588, 2103.6), (595, 2102.6), (603, 2102.0), (614, 2101.1), (623, 2099.7), (640, 2095.6), (655, 2091.1), (667, 2086.9), (674, 2085.8), (690, 2085.2), (706, 2084.4), (726, 2083.6)]
+# départ inchangé jusqu'à 70 m et sortie inchangée après 690 m (raccords avec les pistes voisines) ; deux plongeons d'élan, vers 95 m et 465 m
+PROFIL = [(0, 2207.2), (45, 2202.6), (70, 2201.0), (90, 2199.9), (99, 2198.3), (135, 2181.4), (144, 2179.6), (170, 2177.0), (185, 2175.2), (195, 2173.0), (210, 2168.8), (224, 2163.3), (239, 2156.5), (246, 2154.9), (255, 2153.9), (288, 2150.8), (328, 2147.4), (369, 2144.4), (409, 2141.7), (444, 2139.5), (458, 2138.6), (465, 2136.8), (489, 2124.8), (497, 2123.0), (521, 2120.9), (531, 2119.0), (547, 2114.4), (563, 2108.0), (577, 2102.1), (584, 2100.6), (611, 2098.9), (622, 2097.8), (631, 2096.7), (648, 2093.9), (663, 2090.6), (675, 2086.9), (680, 2085.8), (690, 2085.2), (706, 2084.4), (726, 2083.6)]
 def rounded(P, R):
     P = np.array(P, float); out = [P[0]]
     for a, b, c in zip(P, P[1:], P[2:]):
@@ -63,14 +63,18 @@ def baleine(s, h, a, b, c, **k):
     return dict(kind="doux", s=s, P=[(-1.5, float(B(s - 1.5)) - .12)] + [(float(p), float(q)) for p, q in zip(u, y)] + [(float(u[-1]) + 1.5, float(B(s + u[-1] + 1.5)) - .12)], gap=a + b, len=a + b + c, lip=float(B(s + a)) + h, **k)
 # ---------------------------------------------------------------- les trois lignes : bleue à droite, rouge au milieu, noire à gauche ; v = écart, tuck = schuss du skieur visé
 LINES = {"bleue": dict(v=25., tuck=0.), "rouge": dict(v=1., tuck=.35), "noire": dict(v=-24., tuck=.9)}
+# Règle (2027-01-01, « les bosses s'empilent ») : six arrêts par ligne, pas un de plus, et la même rangée pour les trois lignes ; de la neige plate entre la fin d'un module et l'élan
+# du suivant, même après un saut trop long : ESPACE mètres au moins (contrôlé plus bas). Pour ajouter un module, en mettre un à côté d'un autre, jamais à la suite.
+ESPACE = 30.
+T1, M1, M2, R1, T2, T3 = 172, 274, 358, 458, 512, 614      # R1 : bout des rails, juste au bord du plongeon, pour avoir le temps d'un salto en sortant
 MODS = [
-    table(182, 11., 16, 37, .5, 3, 29, 3.2, 5.8, ligne="bleue"), table(184, 15., 17.5, 43, .7, 3, 33, 3.4, 7.0, ligne="rouge"), table(186, 19., 17.5, 47, .9, 3, 35, 3.6, 8.0, ligne="noire"),
-    table(523, 12., 15.5, 38, .5, 3, 31, 3.2, 5.8, ligne="bleue"), table(523, 15., 17, 43, .7, 3, 34, 3.4, 7.0, ligne="rouge"), table(523, 19., 17, 47, .9, 3, 36, 3.6, 8.2, ligne="noire"),
-    table(606, 13., 19.5, 36, .8, 4, 34, 3.2, 6.0, ligne="bleue"), table(606, 17., 20.5, 40, 1.0, 4, 37, 3.4, 7.2, ligne="rouge"), table(606, 21., 20.5, 44, 1.2, 4, 39, 3.6, 8.4, ligne="noire")]
+    table(T1 - 2, 11., 16, 37, .5, 3, 29, 3.2, 5.8, ligne="bleue"), table(T1, 15., 17.5, 43, .7, 3, 33, 3.4, 7.0, ligne="rouge"), table(T1 + 2, 19., 17.5, 47, .9, 3, 35, 3.6, 8.0, ligne="noire"),
+    table(T2, 12., 15.5, 38, .5, 3, 31, 3.2, 5.8, ligne="bleue"), table(T2, 15., 17, 43, .7, 3, 34, 3.4, 7.0, ligne="rouge"), table(T2, 19., 17, 47, .9, 3, 36, 3.6, 8.2, ligne="noire"),
+    table(T3, 13., 19.5, 36, .8, 4, 34, 3.2, 6.0, ligne="bleue"), table(T3, 17., 20.5, 40, 1.0, 4, 37, 3.4, 7.2, ligne="rouge"), table(T3, 21., 20.5, 44, 1.2, 4, 39, 3.6, 8.4, ligne="noire")]
 # entre les premières tables et les rails : deux rangées de modules
 MODS += [
-    rouleaux(256, 3, 11.0, .95, wk=4.2, wl=4.2, fl=[.7, .7], bord=.9, ligne="bleue", nom="Rouleaux"), arrete(266, 14, 36, 14., .45, 7, 24, wk=3.4, wl=.8, fl=[1.0, .42], bord=.8, ligne="rouge", nom="Hip"), montee(268, 16, 36, .7, 10.0, .8, 5.0, 25, wk=3.6, wl=5.5, ligne="noire", nom="Step-up"),
-    baleine(312, 2.3, 9., 9., 13., wk=1.6, wl=1.6, fl=[.75, .75], bord=2.6, ligne="bleue", nom="Baleine"), arrete(328, 14.5, 28, 15., .4, 7, 22, wk=2.6, wl=.15, fl=[.78, .78], bord=.7, ligne="noire", nom="Spine")]
+    rouleaux(M1 - 12, 3, 11.0, .95, wk=4.2, wl=4.2, fl=[.7, .7], bord=.9, ligne="bleue", nom="Rouleaux"), arrete(M1, 14, 36, 14., .45, 7, 24, wk=3.4, wl=.8, fl=[1.0, .42], bord=.8, ligne="rouge", nom="Hip"), montee(M1, 16, 36, .7, 10.0, .8, 5.0, 25, wk=3.6, wl=5.5, ligne="noire", nom="Step-up"),
+    baleine(M2 - 14, 2.0, 9., 9., 13., wk=1.6, wl=1.6, fl=[.75, .75], bord=2.6, ligne="bleue", nom="Baleine"), arrete(M2, 14.5, 28, 15., .4, 7, 22, wk=2.6, wl=.15, fl=[.78, .78], bord=.7, ligne="noire", nom="Spine")]
 def ramp(s, h, l=3.6):      # petit élan de neige devant un rail
     P = [(-l - 1.5, float(B(s - l - 1.5)) - .1)]
     for u in np.linspace(-l, 0, 13): P.append((u, float(B(s + u)) + h * ((u + l) / l) ** 1.7))
@@ -81,10 +85,17 @@ def rail(s, L, h, kind, ligne, form="droit", w=.09, **k):
     if form in ("arc", "dome"): y = y + {"arc": .75, "dome": 1.5}[form] * np.sin(u * math.pi)
     if form == "casse": y = np.interp(u, [0, .3, .7, 1], [base[0] + h + .15, base[0] + h - L * .3 * slope(s) * 2.0, base[0] + h - L * .3 * slope(s) * 2.0 - .10, base[-1] + h * .75])
     return dict(kind=kind, s=s, P=ramp(s, h * .92), rail=[[round(.5 + L * q, 3), round(float(z), 3)] for q, z in zip(u, y)] if form != "droit" else [[.5, round(float(y[0]), 3)], [.5 + L, round(float(y[-1]), 3)]], wk=1.3 if kind == "box" else 1.0, wl=1.3 if kind == "box" else 1.0, w=w, ligne=ligne, len=L, h=h, form=form, **k)
-MODS += [rail(326, 13, .45, "box", "rouge", "dome", w=.85, nom="Dôme"),
-    rail(362, 12, .38, "box", "bleue", w=.42), rail(407, 14, .42, "box", "bleue", w=.36), rail(451, 12, .42, "box", "bleue", "arc", w=.38),
-    rail(362, 16, .55, "rail", "rouge", w=.07), rail(407, 15, .50, "box", "rouge", "arc", w=.27), rail(451, 16, .55, "rail", "rouge", w=.05),
-    rail(362, 21, .70, "rail", "noire", w=.05), rail(407, 20, .85, "rail", "noire", "casse", w=.05), rail(451, 18, .65, "rail", "noire", "arc", w=.05)]
+# une seule rangée de rails : deux par ligne, côte à côte (dv = écart avec le milieu de la ligne), le plus simple dans l'axe
+MODS += [rail(M2, 13, .45, "box", "rouge", "dome", w=.85, nom="Dôme"),
+    rail(R1 - 14, 14, .42, "box", "bleue", w=.42), rail(R1 - 12, 12, .42, "box", "bleue", "arc", w=.38, dv=8.),
+    rail(R1 - 15, 15, .50, "box", "rouge", "arc", w=.27), rail(R1 - 16, 16, .55, "rail", "rouge", w=.05, dv=8.),
+    rail(R1 - 21, 21, .70, "rail", "noire", w=.05), rail(R1 - 20, 20, .85, "rail", "noire", "casse", w=.05, dv=8.)]
+def vides():
+    """neige libre entre deux modules qui se suivent sur une ligne : [(ligne, fin du premier, début du suivant, mètres)]"""
+    o = []
+    for l in LINES:
+        r = sorted((m["s"] + m["P"][0][0], m["s"] + (m["len"] + .5 if "rail" in m else m["P"][-1][0])) for m in MODS if m["ligne"] == l and not m.get("dv")); o += [(l, a[1], b[0], b[0] - a[1]) for a, b in zip(r, r[1:])]
+    return o
 # ---------------------------------------------------------------- glisse et vol, comme scripts/skier.gd, le long d'une ligne
 G, BOOST = 9.81, 1.45
 class Ligne:
@@ -121,6 +132,8 @@ class Ligne:
                     if t - t0 > .25: vols.append(dict(s=x0, v=v0 * 3.6, d=x - x0, t=t - t0, choc=-q, haut=top))
         return vols, math.hypot(vx, vy) * 3.6
 if __name__ == "__main__":
+    for l, a, b, d in vides(): print("%-6s libre de %.0f à %.0f : %.0f m%s" % (l, a, b, d, "" if d >= ESPACE else "   TROP SERRÉ"))
+    if min(q[3] for q in vides()) < ESPACE: sys.exit("modules trop serrés")
     SOL = {l: Ligne([m for m in MODS if m["ligne"] == l and "rail" not in m]) for l in LINES}; f = lambda q: "%2.0f m %.1f s choc %2.0f" % (q["d"], q["t"], q["choc"])
     for l, o in LINES.items():
         for tuck in (0., o["tuck"], 1.) if 0 < o["tuck"] < 1 else (0., 1.):
@@ -143,7 +156,7 @@ if __name__ == "__main__":
         """(s, v) d'un point, et de combien il dépasse des deux bouts"""
         q = np.asarray(q, float); _, i = tree.query(q); o = q - C[i]; al = (o * F_[i]).sum(-1); return i / 2., (o * W_[i]).sum(-1), np.where(i == 0, np.maximum(-al, 0), np.where(i == n - 1, np.maximum(al, 0), 0))
     i0, i1 = int((C[:, 0].min() - 70 - LO) / 2), int((C[:, 0].max() + 70 - LO) / 2); j0, j1 = int((C[:, 1].min() - 70 - LO) / 2), int((C[:, 1].max() + 70 - LO) / 2); JJ, II = np.mgrid[j0:j1, i0:i1]; Q = np.stack([LO + 2 * II + 1, LO + 2 * JJ + 1], -1).astype(float); sl = (slice(j0, j1), slice(i0, i1)); a4 = (slice(j0 // 2, j1 // 2), slice(i0 // 2, i1 // 2))
-    larg = lambda s: np.interp(s, [0, 70, 150, 640, 690, 740], [11, 11, HALF, HALF, 24, 17])      # étroit au départ (l'accès), large dans le parc, resserré à la sortie
+    larg = lambda s: np.interp(s, [0, 70, 135, 655, 690, 740], [11, 11, HALF, HALF, 24, 17])      # étroit au départ (l'accès), large dans le parc, resserré à la sortie
     def inside(q, r): s_, v_, o_ = place(q); return (np.abs(v_) < larg(s_) + r) & (o_ < .5)      # r : marge au-delà du bord
     M = np.asarray(Image.open(PI("core_mask_low.png")).convert("RGBA")).copy(); M0 = M.copy(); g = np.fromfile(PI("groom.f16"), "<f2").reshape(2048, 2048, 2).copy(); COLS = {"forest": 3, "groves": 3, "rocks": 6}; SAUTS = ("sauts", "kickers")
     objets = {f: np.fromfile(PI(f + ".f32"), "<f4").reshape(-1, c) for f, c in COLS.items()}; sauts = {f: J(f + ".json") for f in SAUTS}
@@ -190,7 +203,7 @@ if __name__ == "__main__":
         for e, d in zip(MO["etoiles"], up): e[1] = round(e[1] + float(d), 2)
         dump(MO, "monde.json")
     for m in MODS:
-        m["v"] = LINES[m["ligne"]]["v"]; p_ = at(m["s"], m["v"]); m["x"], m["z"] = round(float(p_[0]), 3), round(float(p_[1]), 3); m["yaw"] = round(yaw(m["s"]), 5); m["P"] = [[round(float(a), 3), round(float(b), 3)] for a, b in m["P"]]
+        m["v"] = LINES[m["ligne"]]["v"] + m.pop("dv", 0.); p_ = at(m["s"], m["v"]); m["x"], m["z"] = round(float(p_[0]), 3), round(float(p_[1]), 3); m["yaw"] = round(yaw(m["s"]), 5); m["P"] = [[round(float(a), 3), round(float(b), 3)] for a, b in m["P"]]
         for k in ("lip", "th", "La", "haut", "len", "gap"):
             if k in m: m[k] = round(float(m[k]), 3)
     dump({"axe": [[round(float(a), 2), round(float(b), 2)] for a, b in C[::8]], "demi": [round(float(larg(q)), 1) for q in np.arange(0, n / 2, 4)], "lignes": {k: l["v"] for k, l in LINES.items()}, "modules": MODS}, "parc.json"); print("data/parc.json :", len(MODS), "modules")

@@ -120,6 +120,13 @@ static func nom(k: String) -> String:
 ## ce que débloque un rang ; rien pour une tenue tant qu'elles sont toutes libres
 static func prize(i: int) -> String: return "" if Monde.FREE_WEAR and String(RANKS[i][2]).begins_with("tenue") else RANKS[i][2]
 
+## ce que donne une figure posée pour la première fois : des skis, une tenue, ou rien
+static func cadeau(k: String) -> String:
+	var o := PackedStringArray(); var n := k.to_int() if k.begins_with("x") and k.ends_with("cork") else 0; var i := Skis.FIGURES.find(k); i = i + Skis.LIBRES if i >= 0 else Skis.LISTE.size() + n - 8 if n >= 8 and Skis.LISTE.size() + n - 8 <= Skis.MAX else -1
+	for w in Monde.WEAR: if w.size() > 3 and w[3] == k: o.append("Tenue « %s » gagnée" % w[0])
+	if i >= 0: o.append("Skis « %s » gagnés" % Skis.nom(i))
+	return "\n".join(o)
+
 func rank() -> int:
 	var i := RANKS.size() - 1
 	while points < int(RANKS[i][1]): i -= 1

@@ -17,11 +17,12 @@ func _init(path: String, size: int, half_size: float, center := Vector2.ZERO, fo
 	cell = 2.0 * half / n
 	var bytes := PackedByteArray()
 	if path.contains("%d"):
-		var row := n * 2
+		var q := 4096 if n == Annexe.N else n; var row := q * 2      # avec l'annexe, les quatre quarts ne font que le premier domaine
 		for b in 2:
 			var l := FileAccess.get_file_as_bytes(path % (b * 2)); var r := FileAccess.get_file_as_bytes(path % (b * 2 + 1))
-			for j in n / 2: bytes.append_array(l.slice(j * row, (j + 1) * row)); bytes.append_array(r.slice(j * row, (j + 1) * row))
+			for j in q / 2: bytes.append_array(l.slice(j * row, (j + 1) * row)); bytes.append_array(r.slice(j * row, (j + 1) * row))
 	else: bytes = FileAccess.get_file_as_bytes(path)
+	if size == Annexe.N: bytes = Annexe.relief(bytes)
 	data = bytes.to_float32_array()
 	if formes != "" and FileAccess.file_exists(formes):
 		for f in JSON.parse_string(FileAccess.get_file_as_string(formes)): rampe(f)
@@ -79,14 +80,25 @@ var _bw := 0                     # largeur de la planche
 var _bn := 0                     # pages par côté
 var _bp: PackedInt32Array        # premier octet utile de la page de chaque carré, ou -1
 
-func add_bumps(path: String) -> void:
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f.get_buffer(4).get_string_from_ascii() != "BOS2": push_error("moguls.bin : lancer tools/make_asperites.py"); return
-	_bn = int(2.0 * half) / PAGE; _bp.resize(_bn * _bn); _bp.fill(-1); var idx := PackedByteArray(); idx.resize(_bn * _bn * 2); var n_ := f.get_32(); var cols := f.get_32(); _bw = cols * SIDE
-	for i in n_:
-		var k := f.get_16(); k += f.get_16() * _bn; _bp[k] = ((i / cols * SIDE + 2) * _bw + i % cols * SIDE + 2) * 2; idx.encode_u16(k * 2, i + 1)
-	var img := Image.new(); img.load_png_from_buffer(f.get_buffer(f.get_32())); img.convert(Image.FORMAT_LA8); var near := Image.new(); near.load_png_from_buffer(f.get_buffer(f.get_32())); near.convert(Image.FORMAT_R8)
+## en plus : les pages de l'annexe (tools/annexe.py), mises au bout de la même planche ; leurs places sont comptées depuis le coin de l'ensemble
+func add_bumps(path: String, plus := "") -> void:
+	var a := _pages(path); if a.is_empty(): return
+	_bn = int(2.0 * half) / PAGE; var dec := 0 if plus == "" else _bn / 5; var idx := PackedByteArray(); idx.resize(_bn * _bn * 2); _bp.resize(_bn * _bn); _bp.fill(-1)
+	var img: Image = a.img; var near: Image = a.near; var ou: Array = a.ou.map(func(q): return q + Vector2i(dec, 0)); var cols: int = a.cols; _bw = cols * SIDE
+	if plus != "":
+		var b := _pages(plus); var n0 := img.get_height() / SIDE * cols; var t := Image.create(_bw, img.get_height() + b.img.get_height(), false, Image.FORMAT_LA8); t.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i.ZERO); t.blit_rect(b.img, Rect2i(Vector2i.ZERO, b.img.get_size()), Vector2i(0, img.get_height())); img = t
+		while ou.size() < n0: ou.append(Vector2i(-1, -1))      # fin de la dernière rangée, vide
+		ou.append_array(b.ou); var k := near.get_width() / 4; var r := b.near as Image; r.blit_rect(near, Rect2i(0, 0, k * 4, k * 4), Vector2i(k, 0)); near = r
+	for i in ou.size():
+		var q: Vector2i = ou[i]; if q.x < 0: continue
+		var k := q.x + q.y * _bn; _bp[k] = ((i / cols * SIDE + 2) * _bw + i % cols * SIDE + 2) * 2; idx.encode_u16(k * 2, i + 1)
 	_bd = img.get_data(); bumps = ImageTexture.create_from_image(img); bump_near = ImageTexture.create_from_image(near); bump_index = ImageTexture.create_from_image(Image.create_from_data(_bn, _bn, false, Image.FORMAT_RG8, idx))
+func _pages(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f.get_buffer(4).get_string_from_ascii() != "BOS2": push_error("moguls.bin : lancer tools/make_asperites.py"); return {}
+	var n_ := f.get_32(); var cols := f.get_32(); var ou := []; for i in n_: var x := f.get_16(); ou.append(Vector2i(x, f.get_16()))
+	var img := Image.new(); img.load_png_from_buffer(f.get_buffer(f.get_32())); img.convert(Image.FORMAT_LA8); var near := Image.new(); near.load_png_from_buffer(f.get_buffer(f.get_32())); near.convert(Image.FORMAT_R8)
+	return {"cols": cols, "ou": ou, "img": img, "near": near}
 
 func _bump(x: float, z: float, ch: int) -> float:
 	var fx := x - cx + half; var fz := z - cz + half
@@ -107,13 +119,17 @@ func at(i: int, j: int) -> float:
 
 ## interpolation bilinéaire (identique au filtrage de texture du rendu)
 func height(x: float, z: float) -> float:
+	if sous and tunnel.dedans(x, z): return tunnel.sol(x, z)
 	var g := base(x, z) + _bump(x, z, 0) * BUMP
 	return g if parc == null or not parc_box.has_point(Vector2(x, z)) else maxf(g, parc.h(x, z))
 var parc: Parc                   # snowpark : ses tables font partie du sol
 var parc_box := Rect2()
+var tunnel: Tunnel               # mini tunnel de Combettes (tunnel.gd) : le sol y a deux étages
+var sous := false                # le joueur est dessous : on lit le sol du tunnel, pas la piste qui passe par-dessus
 
 ## relief sans les bosses
 func base(x: float, z: float) -> float:
+	if sous and tunnel.dedans(x, z): return tunnel.sol(x, z)
 	var fx := (x - cx + half) / cell - 0.5
 	var fz := (z - cz + half) / cell - 0.5
 	var i := floori(fx)

@@ -1,6 +1,6 @@
 # Powder (ski aux Arcs, Godot)
 
-Ski libre et slalom chronométré aux **Arcs** (Arc 1600, 1800, 1950, 2000, Villaroger et l'Aiguille Rouge à 3 226 m ; 8 × 8 km) : vrai relief IGN taillé en facettes, pistes, remontées et bâtiments aux
+Ski libre et slalom chronométré aux **Arcs** (Arc 1600, 1800, 1950, 2000, Villaroger, Peisey-Vallandry et l'Aiguille Rouge à 3 226 m ; 10 × 10 km) : vrai relief IGN taillé en facettes, pistes, remontées et bâtiments aux
 positions réelles, 116 000 sapins relevés un par un, montagnes jusqu'au Mont Blanc. Le relief affiché est aussi celui de la physique.
 
 ## Lancer le jeu sur ton PC
@@ -72,9 +72,8 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 
 ## Explorer
 
-- **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
-- Le point doré de la petite carte montre le lieu inconnu le plus proche ; sur le plan (M), un « ? » marque chaque lieu à trouver.
-- Menu → **Carnet** : le compte par secteur. Les **tenues** sont toutes libres (Réglages → Tenue ; `Monde.FREE_WEAR`).
+- **120 étoiles** à ramasser (20 par secteur), au-dessus d'un saut ou dans un couloir (`tools/eclaircit_etoiles.py`). Pas de collection de lieux : ils sont tous nommés sur le plan ; refuges, igloos et animaux se croisent, rien ne les compte.
+- Menu → **Carnet** : les étoiles par secteur. Les 22 premières **tenues** et les 10 premiers **skis** sont libres ; les suivants se gagnent avec une énorme figure (`Monde.WEAR`, quatrième valeur ; `Skis.FIGURES`), sans fin pour les skis. Contrôle : `tests/banc.sh recompenses`.
 - Réglages → **Casque** : 15 choix, six formes (`scripts/casques.gd`, une ligne par casque : forme, couleurs, motif, mat ou brillant ; dessin : `shaders/casque.gdshader`). Accroché à l'os de la tête, visible chez les amis.
   Contrôle : `tests/banc.sh casques`. Une image d'essai : `--casque=5`.
 - Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir, et cinq autres à gagner).
@@ -119,6 +118,7 @@ Le fond est `data/map.jpg` (`tools/make_map.py`) ; pistes et noms sont placés p
 Trois lignes côte à côte : **bleue** à droite (sauts de 11 à 13 m, box), **rouge** au milieu (15 à 17 m), **noire** à gauche (19 à 21 m, longs rails).
 Deux plongeons raides donnent l'élan, avant les premiers sauts et après les rails. Arrivée aux premiers sauts : environ 53 km/h sans rien faire, 62 à 70 en tenant ↑ (sur la noire, tenir ↑ est nécessaire pour passer les plats).
 
+- **Six arrêts par ligne** (2027-01-01) : un saut, deux modules, une seule rangée de rails, deux sauts ; au moins 30 m de neige libre entre deux, pour se poser, souffler et viser. `make_parc.py` refuse une disposition plus serrée (`ESPACE`). Les rails sont deux par ligne, côte à côte : le plus simple dans l'axe, le plus dur 8 m à sa droite ; ils finissent au bord du plongeon, pour un salto en sortant.
 - **Entre les premiers sauts et les rails** : à droite des rouleaux puis la baleine (un gros dos rond) ; au milieu le hip (réception tournée sur le côté droit) puis le dôme (box large et bombé) ; à gauche le step-up (on atterrit plus haut) puis la spine (une arête, on retombe d'un côté ou de l'autre).
 - **Sauter plus haut** : maintenir Espace dans l'élan, relâcher sur la bande de couleur. En l'air, les figures habituelles.
 - **Rails et box** : viser l'élan, le skieur se pose tout seul. ← → : skis en travers ; changer de côté : swap ; Espace : sauter du rail. Au bout, il se remet droit. Sur les rails et, plus doucement, sur les box, le corps part peu à peu d'un côté : de petits appuis ← → le redressent, sinon il glisse à côté et la figure est perdue.
@@ -172,7 +172,7 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 
 ## Données et licences
 
-- Relief : © IGN (RGE ALTI®) ; paysage lointain (`data/loin*`) : © IGN, RGE ALTI®, modèle de surface, hauteur des arbres LiDAR HD et Corine Land Cover 2018 (Union européenne, SDES), pris sur la Géoplateforme (data.geopf.fr), licence ouverte Etalab 2.0 ; au-delà de la frontière : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
+- Relief : © IGN (RGE ALTI® ; LiDAR HD pour Peisey-Vallandry, Tuffes, Clair Blanc et Combettes) ; paysage lointain (`data/loin*`) : © IGN, RGE ALTI®, modèle de surface, hauteur des arbres LiDAR HD et Corine Land Cover 2018 (Union européenne, SDES), pris sur la Géoplateforme (data.geopf.fr), licence ouverte Etalab 2.0 ; au-delà de la frontière : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
 - Pistes, remontées, bâtiments : © contributeurs OpenStreetMap (ODbL).
 - Sapins, rochers, remontées, matériel de ski : modélisés pour ce jeu dans Blender (`tools/make_nature.py`, `make_station.py`, `make_gares.py` pour les gares, `make_outfit.py`).
 - Vie des villages (entrées, vitrines, bancs, bûches, balcons habités, cheminées, voitures sous la neige) : modèles par `python tools/make_decor.py models/decor.glb` (demande `bpy`, reprend le début de `make_gares.py`), puis import ; places par `DUREE=300 tests/banc.sh tools/place_decor.gd` (écrit `data/decor.bin`, environ 15 s ; à relancer après `gens.json`, ou si le relief, les pistes, les remontées ou les façades changent ; il efface d'abord l'ancien fichier : s'il échoue, le reprendre dans git). Dessin : `scripts/decor.gd` (`PORTEE`, `OMBRE`, volumes durs `DUR`, enseignes inventées `MOTS`). Contrôles : `tests/banc.sh decor`, `shaders` ; images `tests/vues_village.gd` ; coût `tests/cout_village.gd` (avec écran).

@@ -17,7 +17,7 @@ func _initialize() -> void:
 			if ok: break
 		if not ok: miss.append("%s (%d,%d)" % [l.n, l.x, l.z])
 	print("MONDE lieux %d / %d trouvés ; manqués %s" % [pl.size() - miss.size(), pl.size(), miss])
-	var jumps: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")); var bad := []
+	var jumps: Array = Annexe.json("sauts"); var bad := []
 	for st in st_:
 		var o: Vector3 = st[0]; var ok := false; var n := w.hf.normal(o.x, o.z, 12.0); var dn := Vector2(n.x, n.z).normalized(); var jump := false
 		for k in jumps: if Vector2(k.x, k.z).distance_to(Vector2(o.x, o.z)) < 7.5: dn = Vector2(sin(k.yaw), cos(k.yaw)); jump = true; break

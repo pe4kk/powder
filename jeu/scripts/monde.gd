@@ -15,14 +15,16 @@ const TINT := [Color(0.55, 0.05, 0.05), Color(0.03, 0.16, 0.36), Color(0.62, 0.3
 const FREE_WEAR := true      # demandé : toutes les tenues libres pour l'instant ; false remet les conditions ci-dessous
 const WEAR := [["Noir", 0], ["Rouge", 0], ["Nuit", 15], ["Sapin", 40], ["Citron", 80], ["Glacier", 130], ["Braise", 190], ["Or", 260],
 	["Ardoise", 0, 1], ["Bordeaux", 0, 3], ["Chamois", 0, 5], ["Crépuscule", 0, 6], ["Pisteur", 0, 7], ["Légende", 0, 9],
-	["Crème et noisette", 0], ["Brique et sable", 0], ["Pétrole", 0], ["Olive et ocre", 0], ["Lilas et prune", 0], ["Marine et craie", 0], ["Sauge et encre", 0], ["Rose des cimes", 0]]      # tenues : nom, étoiles à ramasser, ou rang à atteindre (scripts/figures.gd)
-signal discovered(place: Dictionary, n: int, total: int)
+	["Crème et noisette", 0], ["Brique et sable", 0], ["Pétrole", 0], ["Olive et ocre", 0], ["Lilas et prune", 0], ["Marine et craie", 0], ["Sauge et encre", 0], ["Rose des cimes", 0],
+	["Aurore", 0, 0, "tcork1440"], ["Titane", 0, 0, "x5cork"], ["Obsidienne", 0, 0, "x7cork"]]      # tenues : nom, étoiles à ramasser, ou rang à atteindre (scripts/figures.gd), ou figure à poser : celles-là ne sont jamais libres (demandé le 2027-01-01)
+signal discovered(place: Dictionary)
 signal star(n: int, total: int, row: int)
 var hf: HeightField
 var station: Station
 var places: Array = []           # lieux et trouvailles nommés : {n, k, s, x, z}
 var stars: Array = []            # [Vector3, secteur, clef]
-var found := {}
+var found := {}                  # lieux nommés sur le plan : tous, d'office (plus de collection, demandé le 2027-01-01 : il suffisait de s'y téléporter) ; seul un « secret » se découvre
+var lus := {}                    # lieux découverts du temps de la collection : gardés dans la sauvegarde
 var taken := {}
 var save := true
 var _grid := {}                  # case de 128 m -> lieux
@@ -41,13 +43,14 @@ func _init(h: HeightField, st: Station) -> void:
 	for mi in g.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
 	g.free()
 	kit["Ratelier"] = station.kit["Ratelier"]
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/monde.json")); var i := 0
+	var d: Dictionary = Annexe.json("monde"); var i := 0
 	var o := GameMenu.lire(SAVE)
-	if o.get("lieux") is Dictionary: found = o.lieux
+	if o.get("lieux") is Dictionary: lus = o.lieux
 	if o.get("etoiles") is Dictionary: taken = o.etoiles
 	for l in d.lieux:
 		i += 1
-		if l.k != "decor":
+		if not l.k in ["decor", "trouvaille"]:      # igloos, refuges, animaux : on tombe dessus, rien ne les compte ni ne les montre sur le plan
+			if l.k != "secret" or lus.has(l.n): found[l.n] = true
 			places.append(l); var k := Vector2i(floori(l.x / 128.0), floori(l.z / 128.0))
 			if not _grid.has(k): _grid[k] = []
 			_grid[k].append(l)
@@ -117,19 +120,6 @@ func total_stars(sec := "") -> Vector2i:      # (ramassées, en tout)
 	for s in stars:
 		if sec == "" or s[1] == sec: o += Vector2i(1 if taken.has(s[2]) else 0, 1)
 	return o
-func total_places(sec := "") -> Vector2i:
-	var o := Vector2i.ZERO
-	for l in places:
-		if sec == "" or l.s == sec: o += Vector2i(1 if found.has(l.n) else 0, 1)
-	return o
-
-## le lieu ignoré le plus proche, à moins de r mètres
-func next(p: Vector2, r := 900.0) -> Dictionary:
-	var out := {}
-	for l in places:
-		var d := Vector2(l.x, l.z).distance_to(p)
-		if d < r and not found.has(l.n): r = d; out = l
-	return out
 
 func step(dt: float, p: Vector3, v := Vector3.ZERO) -> void:
 	betes.step(dt, p, v); _t += dt; _fly(); _row_t -= dt
@@ -139,7 +129,7 @@ func step(dt: float, p: Vector3, v := Vector3.ZERO) -> void:
 		for j in range(-1, 2):
 			for l in _grid.get(Vector2i(floori(p.x / 128.0) + i, floori(p.z / 128.0) + j), []):
 				if found.has(l.n) or Vector2(l.x, l.z).distance_to(at) > float(REACH[l.k]): continue
-				found[l.n] = true; _dirty = 1.5; var n := total_places(); discovered.emit(l, n.x, n.y)
+				found[l.n] = true; _dirty = 1.5; discovered.emit(l)
 			for s in _sg.get(Vector2i(floori(p.x / 32.0) + i, floori(p.z / 32.0) + j), []):
 				var o: Vector3 = stars[s][0] - (p + Vector3(0, 0.9, 0))
 				if taken.has(stars[s][2]) or Vector2(o.x, o.z).length() > 2.7 or absf(o.y) > 3.4: continue
@@ -152,6 +142,6 @@ func step(dt: float, p: Vector3, v := Vector3.ZERO) -> void:
 func flush() -> void:
 	_dirty = 0.0
 	if not save: return
-	GameMenu.ecrire(SAVE, {"lieux": found, "etoiles": taken})
+	GameMenu.ecrire(SAVE, {"lieux": lus.merged(found), "etoiles": taken})
 func _exit_tree() -> void:
 	if _dirty > 0.0: flush()

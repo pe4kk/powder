@@ -3,6 +3,59 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · Essais seulement · Où poser un octuple cork, sans triche
+
+- Demandé : repérer et essayer les meilleurs endroits pour de très grands sauts, « vise l'octuple cork », départ plus haut pour gagner l'élan, « pas de triche ». Le jeu ne change pas.
+- Essai neuf `grands_sauts` : un robot part d'un vrai départ, sans élan, et ne fait qu'appuyer sur les touches ; il cherche l'enchaînement de figures qui mène à l'octuple. Repérage avant : toute la carte en lignes droites, puis 920 cassures dans le moteur.
+- Posé en 0.9.0 à trois endroits, rejoué à l'identique depuis le départ et dans la vraie boucle du jeu, sans frotter de rocher en vol : Col de la Gurraz (départ 4756, 5915 ; 8,2 s, 51 % d'élan, quatre figures avant), Arandelières depuis l'Aiguille Rouge (envol 3434, 3588 ; 7,8 s, 69 %, sept figures), Planay (départ 4669, 596, envol 5373, 115 ; 8,5 s, 85 %, dix figures). Nonuple posé aux trois. Gestes décalés de 0,08 s : 19 ou 20 sur 20 au dernier saut.
+- Limites : le robot voit sa rotation parfaitement ; avec 0,15 s de retard, 20 sur 20 à la Gurraz, la moitié environ aux deux autres. Les touches gardées ne valent plus dès que la glisse ou le relief change (déjà arrivé deux fois, en 0.8.1 et en 0.9.0) : relancer la recherche. Vu en passant, pas étudié : quelques vols de plus de 14 s près de (4920, 5570), sans doute un corps coincé contre un rocher en l'air.
+
+## 2027-01-01 · 0.9.0 · Peisey-Vallandry entier, et trois lieux refaits d'après le vrai terrain
+
+- Demandé : « il manque tout Peisey », « plein d'endroits ne sont pas comme aux Arcs » ; accepté sur images (« rajoute tout »).
+- **Peisey** : 10 × 10 km au lieu de 8 × 8. Relief, arbres et rochers relevés (LiDAR HD), villages de Vallandry, Plan-Peisey, Peisey et Nancroix, pistes jusqu'en bas (Aigle, Ours, Ourson, Poney, Morey, Combe, Écureuils, retours), remontées, départ du Vanoise Express, sept itinéraires en forêt, gens, traces, plan, montagnes du fond refaites autour. Tout est à part, dans `data/annexe/`, recollé au chargement (`annexe.gd`) : les fichiers du premier domaine ne bougent presque pas.
+- **Lieux** : mini tunnel en haut de Combettes, entrée étroite de Clair Blanc avant les barrières, Tuffes sur son vrai relief (`make_lieux.py`). Cause trouvée : nos pistes étaient des rubans aplanis.
+- **Médailles** refaites pour les 23 pistes changées et les 18 pistes à bosses de la 0.8.1, départs lancés compris ; un vieux record dont l'arrivée a bougé de plus de 200 m ne compte plus (il serait imbattable).
+- Prix : chargement + 2 s, mémoire + 0,9 Go (mesuré sans écran). Très légère, rendu logiciel : + 1 % en forêt, + 6 % sur la piste (bosses de la 0.8.1 comprises, un seul essai) ; mémoire de la carte + 280 Mo ; pas mesuré sur une vraie carte.
+- Vérifié : `tunnel`, `sol`, `vol_qualite`, `trous`, `bords`, `asperites`, `carte`, `plan`, `masquage`, `retard_masque`, `memoire`, `jour`, `anglais`, `telesiege`, `gares`, `departs`, `arrivees`, `toits`, `monde`, `foule`, `passants`, `decor`, `arbres`, `roches`, `coupe`, `vedette`, `slalom`, `retour`, `voie`, `recompenses`, `bosses_droit` (en virages 3 chutes, tout schuss 88), images en Haute, jeu empaqueté qui démarre.
+- À savoir : un skieur de la file se retrouve dans une cabane vers (-1776, 2557) (`passants`, 1 défaut) ; façades inventées ; pas joué à la main, jamais essayé sur un vrai PC ni à plusieurs.
+## 2027-01-01 · 0.8.1 · Bosses refaites d'après de vraies photos, et bosses sur Edelweiss
+
+- Demandé : « les bosses sont pas comme dans la vraie vie », « les bosses s'empilent ». Accepté sur images et film (« rajoute tout »).
+- Chaque champ part de bosses bien espacées, puis des centaines de skieurs simulés le creusent et y déposent la neige (`champ_bosses.py`) : buttes arrondies, creux qui se rejoignent, marques de skis dans le sens du passage (`make_raclures.py`). Bosses collées : 89 paires avant, 158 maintenant sur tout le domaine, mais deux champs ne se posent plus jamais l'un sur l'autre. Edelweiss en a dans sa partie la plus pentue (130 m de long).
+- `AVALE` 2,5 → 2,25 : les nouvelles formes pardonnaient trop au tout schuss.
+- Vérifié : `bosses_droit`, `vol_qualite` (0 défaut), `sol` (bon), images en Haute. Coût en Haute face aux bosses : + 2,6 % en rendu logiciel, pas mesuré sur une vraie carte. Pas de marques de skis en Très légère, pas regardée en image. Pas joué à la main.
+- Reste : médailles des pistes à bosses, à refaire une seule fois avec Peisey (fil « lieux ») ; la façon de skier dans les bosses (« on ne skie pas comme ça dedans normalement »), en cours.
+
+## 2027-01-01 · 0.8.0 · Slalom et chronos : ce qui clochait, trouvé et corrigé
+
+- **Médailles inégales** : sur 47 pistes sur 107, la meilleure de six descentes d'un robot au clavier n'avait pas le bronze, et sur d'autres il avait l'or. 69 pistes corrigées (bronze et argent surtout ; l'or reste dur). Forêts et itinéraires inchangés.
+- **Départ lancé** : franchir la ligne à 95 km/h faisait gagner jusqu'à 7 s (Piste à Steph 22,9 → 16,2 s), et R ne permettait plus de battre ce temps. Compté maintenant (« Départ lancé : + 1,9 s »), mesuré sur les 152 parcours ; les vieux records pris lancés reçoivent la même correction (l'ancien temps reste dans « brut »).
+- **Affichage** : sur dix parcours, un autre chrono prenait la place du nôtre (jusqu'à 25 s). Sans record, l'écart avec la prochaine médaille s'affiche aux intermédiaires. Un lacet coupé coûte du temps au lieu d'arrêter la course ; un très gros l'arrête toujours.
+- **Hors-piste** (sa demande) : ligne rouge à la limite (90 m, 26 m en forêt), visible seulement quand on s'en approche ; le chemin reste allumé pendant la course ; chrono rouge au-delà, à la place de « Reviens sur la piste ».
+- **Slalom** : 37 portes au lieu de 32, à 30 m sur le plat et 42 m dans le raide (plus de coups de frein forcés), refait après les virages vifs de la 0.7.5. Flèche du haut tenue jusqu'en bas : plus jamais de médaille (6 essais). Porte manquée : 3 s ; au-delà de deux, pas de médaille. Robots au clavier : appliqué 109 à 117 s, très engagé 91 à 98 s. Médailles 95 / 106 / 118 s. Les anciens records du slalom ne comptent plus. Morey : bronze 37,5 s (trop dur).
+- Vérifié : `slalom`, `vedette` (nouveaux), `coupe`, `retour`, `voie`, `chrono_ami`, `etats`, `hasard 1`, `melange`, `menu`, `anglais`, `sauvegardes` ; images de la limite. Pas joué à la main ; coût de la ligne pas mesuré sur une vraie carte.
+- À savoir : si bosses, pistes ou relief changent, refaire médailles et départs lancés. `raccourci` signale 82 pistes longées dans la poudreuse (79 avant) : permis exprès hors des bosses depuis la 0.2.11.
+## 2027-01-01 · 0.7.6 · Snowpark : de la place entre les modules
+
+- Demandé : « le snowpark est pas bien, les bosses s'empilent ». Cause mesurée : les modules ajoutés le 23 décembre étaient posés dans la réception des précédents (ligne noire : 10 m entre le step-up et la spine, 3 m entre la spine et le rail).
+- Six arrêts par ligne au lieu de huit, 32 à 66 m de neige libre entre deux (`ESPACE` dans `make_parc.py` refuse moins de 30). Une seule rangée de rails, deux par ligne côte à côte, au bord du plongeon ; trois rails ou box retirés. Tailles des sauts et vitesses presque inchangées. Pente de fond, damage, ombres et plan refaits autour du parc seulement.
+- Vérifié, comparé à avant : `parc`, `parc_vols` (0 chute sur 196 sauts et 18 descentes), `parc_fou`, `figures_rails` (saltos en sortie de rail : 12 essais réussis sur 42, contre 7 sur 60), `sortie`, `anglais`, images en Haute. `figures_dures` arrêté avant la fin (trop long). Pas joué à la main.
+
+## 2027-01-01 · 0.7.5 · Des virages toujours vifs
+
+- Demandé : « les virages devraient être toujours vifs ». Mesuré avant (`virages`, nouveau) : mou partout, et de plus en plus avec la vitesse ; ↑ tenu, 3 s pour tourner de 45° à 90 km/h et 1,2 s pour changer de côté.
+- Maintenant 0,8 à 1,2 s pour 45° et 0,4 à 0,5 s pour changer de côté, de 30 à 150 km/h, sur piste, en poudreuse, avec l'élan et en arrière. En schuss il se relève un peu tout seul pour tourner. En l'air et sur les câbles, rien ne change.
+- Vérifié : `bosses_droit` (en virages 10 chutes avant, 5 après ; tout schuss 74, puis 67), `corps`, `cadrage`, `camera_foret`, `batons`, `arriere`, `etats`, `brutal`, `sauts_payants`, `salto_touche`, `parcours`. Jamais joué à la main. Une tape courte dévie environ deux fois plus qu'avant.
+- Reste : médailles pas refaites (robot : Cachette et Aiguille Rouge 3 % plus vite, Grands Mélèzes 14 %, Belvédère 2 % moins vite), à faire une seule fois après bosses, chronos et Peisey. Slalom : le pilote automatique, qui vise droit sur la porte suivante, frôle désormais la porte 1 (50 cm).
+
+## 2027-01-01 · 0.7.4 · De vraies récompenses pour les énormes figures, plus de collection de lieux, moins d'étoiles
+
+- Demandé : « laisser le joueur expérimenter », « de meilleures récompenses pour les grosses figures », pas de collection de lieux-dits (« on peut juste se téléporter »), « moins d'étoiles ».
+- Trois tenues et cinq skis se gagnent en posant une figure énorme (`Monde.WEAR`, `Skis.FIGURES`), dès celles déjà réussies ; puis chaque salto de plus dans un cork donne des skis Obsidienne d'une autre couleur, sans fin. Rien ne dit d'avance quelle figure donne quoi. Les 22 tenues et 10 skis d'avant restent libres.
+- Lieux tous nommés sur le plan, plus de compte, de « ? », de point jaune ni de message ; igloos, refuges et animaux se croisent sans être comptés ; seul le yéti reste un secret. Étoiles : 120 au lieu de 624, sur un saut ou dans un couloir (`eclaircit_etoiles.py`), 100 points chacune.
+- Vérifié : `recompenses` (nouveau), `monde` (120 étoiles prises sur 120), `menu`, `collection`, `plan`, `fete`, `sans_fin`, `sauvegardes`, `discret`, `anglais`, images. Pas essayé : deux versions différentes du jeu en multijoueur (l'ancienne montre d'autres skis). Une tenue choisie par un ami n'est pas contrôlée.
+
 ## 2027-01-01 · 0.7.3 · Moins de messages à l'écran
 
 - Demandé : « souvent le jeu en dit trop, ça alourdit ». Retirés : skier en arrière, carres qui décrochent, nom de la caméra, « Son activé », « Départ … » (touche R, plan, remontées), chutes dont la cause se voit, touche T sur une piste. Raccourcis : remontée (« E : Vagère »), lieu découvert, nouvelle figure, étoiles, snowpark, fin du domaine. Touches et légende du plan : cinq premières parties seulement. Temps à battre : une fois par piste choisie.

@@ -11,7 +11,7 @@ func _initialize() -> void:
 	var part := [0, 1]
 	for x in OS.get_cmdline_user_args(): if x.contains("/") and not x.begins_with("--"): part = [int(x.split("/")[0]), int(x.split("/")[1])]
 	var rng := RandomNumberGenerator.new(); rng.seed = int(m.args.get("graine", 1)) * 1000 + part[0]; var kinds := String(m.args.get("quoi", "rocher,sapin,paroi,partout,rebord,saut,couture,bord")).split(","); var t0 := Time.get_ticks_msec(); var n := {}
-	var R: Rocks = m.rocks; var F: Forest = m.forest; var tri: PackedVector3Array = m.solids._tri; var kicks: Array = m._kicks + JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json"))
+	var R: Rocks = m.rocks; var F: Forest = m.forest; var tri: PackedVector3Array = m.solids._tri; var kicks: Array = m._kicks + Annexe.json("sauts")
 	var L: float = hf.half - 70.0; var q := 0; var falls := 0; var worst := 0.0
 	while Time.get_ticks_msec() - t0 < int(m.args.get("duree", 60)) * 1000:
 		var kind := kinds[q % kinds.size()]; q += 1; var c: Vector2; var an := rng.randf() * TAU; var far := rng.randf_range(4.0, 25.0)

@@ -76,6 +76,7 @@ var hands := []
 var burst: GPUParticles3D
 var _kicks: Array = []
 var parc: Parc
+var tunnel: Tunnel
 var home_spot := []                 # dernier point de départ choisi : [position, cap, message]
 var spawn := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -125,27 +126,29 @@ var args := {}
 var frames := 0
 
 const _LUES := ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]
-func _exit_tree() -> void: Langue.fin()
+func _exit_tree() -> void: Langue.fin(); Annexe.fin()
 
 func _ready() -> void:
 	Langue.choisit(Langue.depart())
 	var _t0 := Time.get_ticks_msec(); (func(): _boot = (Time.get_ticks_msec() - _t0) / 1000.0).call_deferred()
+	Annexe.vide.call_deferred()      # les images lues d'avance (130 Mo) ne servent plus : il reste les textures
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	for f in _LUES: ResourceLoader.load_threaded_request("res://data/" + f)      # grandes images : lues sur les autres cœurs pendant que le reste se prépare
-	core = HeightField.new("res://data/core_low_%d.f32", 4096, 4096.0, Vector2(2048, 2048), "res://data/rampes.json"); core.add_bumps("res://data/moguls.bin")
-	parc = Parc.new(core); core.parc_box = parc.rect; core.parc = parc; add_child(parc)
+	Annexe.prepare(); core = HeightField.new("res://data/core_low_%d.f32", Annexe.N, Annexe.DEMI, Annexe.AT, "res://data/rampes.json"); core.add_bumps("res://data/moguls.bin", Annexe.DOS + "moguls.bin")
+	parc = Parc.new(core); core.parc_box = parc.rect; core.parc = parc; add_child(parc); tunnel = Tunnel.new(core); core.tunnel = tunnel; add_child(tunnel)
 	mid = HeightField.new("res://data/mid_low.f32", 1024, 8192.0)
 	far = HeightField.new("res://data/far_low.f32", 2048, 40960.0)
 	_environment()
+	mask = Mask.new("res://data/core_mask_low.png", core)      # avant la texture : elle prend la même image
 	var tex := {
-		"glow_map": load("res://data/glow.png"), "core_mask": load("res://data/core_mask_low.png"), "mid_forest": load("res://data/mid_forest.png"),
+		"glow_map": Annexe.tex("glow"), "core_mask": Annexe.tex("core_mask_low"), "mid_forest": load("res://data/mid_forest.png"),
 		"groom": _groom_texture(), "mogul": core.bumps, "mogul_at": core.bump_index, "mogul_near": core.bump_near,
-		"core_tint": _raw_texture("res://data/core_tint.png"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
-		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
+		"core_tint": Annexe.tex("core_tint"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
+		"sun_core": Annexe.tex("sun_core"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
-	mask = Mask.new("res://data/core_mask_low.png", core)
+	tex.tunnel_a = Vector4(tunnel.a.x, tunnel.a.y, tunnel.t.x, tunnel.t.y); tex.tunnel_l = tunnel.long
 	for f in _LUES: if f != "map.jpg": ResourceLoader.load_threaded_get("res://data/" + f)      # sans cet appel, Godot garde chaque image demandée d'avance jusqu'à la fin, même remplacée
 	forest = Forest.new("res://data/forest.f32", core, mask); forest.sun = sun; tex.sous_bois = Forest.SHADE[Forest.dense]; tex.woods = forest.woods
 	terrain = Terrain.new(core, mid, far, tex); terrain.masque = mask
@@ -155,11 +158,11 @@ func _ready() -> void:
 	solids = Solids.new(core); _nature()
 	font = load("res://fonts/BarlowCondensed-SemiBold.ttf"); font_bold = load("res://fonts/BarlowCondensed-Bold.ttf")
 	police = load("res://fonts/Overpass-Bold.ttf"); police_gras = load("res://fonts/Overpass-Black.ttf"); for f: FontFile in [police, police_gras]: f.fallbacks = [font_bold]      # flèches et signes rares
-	features = JSON.parse_string(FileAccess.get_file_as_string("res://data/features.json"))
+	features = Annexe.json("features")
 	station = Station.new(features, core, mid, mask, font_bold, solids)
 	add_child(station); monde = Monde.new(core, station); monde.save = not (args.has("sim") or args.has("shot")); add_child(monde); monde.discovered.connect(_found); monde.star.connect(_star)
 	figures = Figures.new(); figures.save = monde.save; add_child(figures)
-	parc.build(tex, station); skier.parc = parc
+	parc.build(tex, station); skier.parc = parc; tunnel.build(tex, station)
 	for e in parc.mods: if e.kind == "table": lips.append(e.o)
 	skier.station = station; solids.finish(); skier.solids = solids; monde.betes.installe(forest, rocks, solids, mask)
 	crowd = Crowd.new(features, core, mask, station); crowd.forest = forest; crowd.solids = solids; add_child(crowd)
@@ -169,7 +172,7 @@ func _ready() -> void:
 	var tops := [Vector2(spawn.x, spawn.z)]
 	for l in lifts: var q: Array = _start_near(l.top, str(l.name)); tops.append(Vector2(q[0].x, q[0].z))
 	glades = []
-	for g in JSON.parse_string(FileAccess.get_file_as_string("res://data/couloirs.json")):      # couloirs en forêt (tools/make_glades.py)
+	for g in Annexe.json("couloirs"):      # couloirs en forêt (tools/make_glades.py)
 		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
 		glades.append(gl)
 	var wild := []                      # grands itinéraires hors-piste (tools/make_itineraires.py)
@@ -195,8 +198,8 @@ func _ready() -> void:
 	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
 	var bp := burst.process_material as ParticleProcessMaterial
 	bp.spread = 75.0; bp.initial_velocity_min = 1.5; bp.initial_velocity_max = 7.0; bp.scale_max = 1.7; bp.emission_box_extents = Vector3(0.5, 0.3, 0.7); add_child(burst)
-	_kicks = JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json"))
-	for k in _kicks + JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")):
+	_kicks = Annexe.json("kickers")
+	for k in _kicks + Annexe.json("sauts"):
 		if k.get("lieu", "") != "vagues": lips.append(Vector2(k.x, k.z))
 	spray = _make_spray()
 	add_child(spray)
@@ -343,8 +346,7 @@ func _raw_texture(path: String) -> Texture2D:
 	return ImageTexture.create_from_image((load(path) as Texture2D).get_image())
 
 func _groom_texture() -> ImageTexture:
-	var b := FileAccess.get_file_as_bytes("res://data/groom.f16")
-	return ImageTexture.create_from_image(Image.create_from_data(2048, 2048, false, Image.FORMAT_RGH, b))
+	return ImageTexture.create_from_image(Image.create_from_data(Annexe.N / 2, Annexe.N / 2, false, Image.FORMAT_RGH, Annexe.groom()))
 
 func _environment() -> void:
 	sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader")
@@ -399,7 +401,7 @@ var _tree_mat: Material
 func _nature() -> void:
 	var kit := {}
 	var tree_mat := ShaderMaterial.new(); tree_mat.shader = load("res://shaders/lowpoly.gdshader")
-	tree_mat.set_shader_parameter("sun_core", load("res://data/sun_core.png"))
+	tree_mat.set_shader_parameter("sun_core", Annexe.tex("sun_core"))
 	var g2: Node3D = load("res://models/sapins.glb").instantiate()
 	for mi in g2.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
 	g2.free(); var real := []
@@ -415,21 +417,16 @@ func _nature() -> void:
 
 ## parois rocheuses : triangles francs (data/cliffs.bin), par blocs de 256 m
 func _cliffs(m: ShaderMaterial) -> void:
-	var f := FileAccess.open("res://data/cliffs.bin", FileAccess.READ)
-	var hard := []; var q := 0; var bords := FileAccess.get_file_as_bytes("res://data/cliffs_bord.bin"); bords = bords.slice(4).decompress(bords.decode_u32(0), FileAccess.COMPRESSION_DEFLATE)      # distances aux bords libres (tools/make_bords_parois.py)
-	var nb := f.get_32(); if bords.size() != (f.get_length() - 4 - nb * 16) / 6: bords = PackedByteArray(); push_warning("cliffs_bord.bin à refaire")
-	var tous := []
-	for i in nb:
-		var n := f.get_32(); var c := Vector3(f.get_float(), f.get_float(), f.get_float())
-		var arr := []; arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); hard.append([arr[Mesh.ARRAY_VERTEX], c]); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
-		if not bords.is_empty(): arr[Mesh.ARRAY_CUSTOM0] = bords.slice(q, q + n * 4); q += n * 4
-		tous.append([arr, c])
+	var hard := []; var tous := []; var lus := Annexe.parois(); var nb := lus.size()
+	for e in lus:
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = e[0]; arr[Mesh.ARRAY_NORMAL] = e[1]; hard.append([e[0], e[2]])
+		if not e[3].is_empty(): arr[Mesh.ARRAY_CUSTOM0] = e[3]
+		tous.append([arr, e[2]])
 	var mil := []; mil.resize(nb)      # du sommet au milieu de son triangle : de près, un carreau le remplace (parois.gd)
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(func(i: int): mil[i] = Parois.milieux(hard[i][0]), nb, -1, true))
 	for i in nb:
 		var arr: Array = tous[i][0]; arr[Mesh.ARRAY_CUSTOM1] = mil[i]; var c: Vector3 = tous[i][1]
-		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | (0 if bords.is_empty() else Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
+		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | (0 if arr[Mesh.ARRAY_CUSTOM0] == null else Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
 		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0; mi.add_to_group("falaises")
 		add_child(mi)
 	solids.add_cliffs(hard); rocks.parois = Parois.new(core, rocks.mats.slice(Rocks.M_CARREAUX, Rocks.M_MASSIF), hard); rocks.add_child(rocks.parois); solids.parois = rocks.parois
@@ -486,7 +483,7 @@ func _apply_options() -> void:
 	voie.regle(int(args.get("voie", menu.opts.get("voie", Voie.DEPART))), _q.neige)
 	body.tissu(_q.neige > 1)
 	body.leger(_q.decor == 0); for a in (reseau.amis.values() if reseau != null else []): a.corps.tissu(_q.neige > 1); a.corps.leger(_q.decor == 0); Skis.poser(a.corps.skis, a.fiche[1])
-	Skis.poser(body.skis, int(args.get("skis", menu.opts.get("skis", 0))))
+	Skis.poser(body.skis, int(args["skis"]) if args.has("skis") else Skis.porte(int(menu.opts.get("skis", 0)), figures))
 	body.casque(int(args.get("casque", menu.opts.get("casque", 0))))
 	body.set_bag(int(args.get("sac", menu.opts.get("bag", 1))) > 0); var ln := clampi(int(args.get("masque", menu.opts.get("lens", 0))), 0, SkierBody.LENS.size() - 1); body.lens(ln)
 	var w := clampi(int(args.get("tenue", menu.opts.get("wear", 0))), 0, Monde.WEAR.size() - 1)
@@ -575,8 +572,8 @@ func _ultra(quoi: String, dose := 1.0) -> void:
 	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("grain_h", 1.0 if "neige" in u and not "sol" in u else 0.0); if "neige" in u: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0); q.set_shader_parameter("penombre", 1.0 if "creux" in u else 0.0)
-		if "creux" in u: q.set_shader_parameter("ombrage", load("res://data/ombrage.png"))      # pénombre sous les branches (make_ombrage.py)
-		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png")); q.set_shader_parameter("paquets", load("res://data/paquets.png")); q.set_shader_parameter("t_grain", load("res://data/grain.png"))
+		if "creux" in u: q.set_shader_parameter("ombrage", Annexe.tex("ombrage"))      # pénombre sous les branches (make_ombrage.py)
+		if "sol" in u: q.set_shader_parameter("brasse", Annexe.tex("brasse")); q.set_shader_parameter("paquets", load("res://data/paquets.png")); q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 420 if "gerbe" in u else 150
 	if cloud.amount != nb: cloud.amount = nb      # même valeur ou non, le moteur relance le nuage à zéro
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("blanc", _panache)
@@ -821,7 +818,7 @@ func _process(dt: float) -> void:
 	if _q.neige > 2:      # les nuages dérivent d'un degré par minute, par pas d'un pixel : bouger en continu ferait refaire les reflets du ciel à chaque image ; ils vont et viennent sur 15 degrés, leur lumière reste juste
 		_vent_ciel += dt
 		if _vent_ciel - _vent_vu > 2.0: _vent_vu = _vent_ciel; sky_mat.set_shader_parameter("derive", sin(_vent_ciel / 860.0) * 15.0 / 360.0)
-	terrain.update(camera.position); rocks.suit(camera.position); voie.update(dt, _foyer())
+	terrain.update(camera.position); rocks.suit(camera.position); voie.limite({} if spect.on() else chrono.vedette, Vector2(skier.pos.x, skier.pos.z), dt); voie.update(dt, _foyer())
 	frames += 1
 	if args.has("profil"): _profile()
 	if args.has("mesure"): _mesure()
@@ -1258,6 +1255,7 @@ func _derriere(p: Vector3, back: Vector3, dist: float, height: float, dt: float,
 	target.y = maxf(p.y + height + leve * -3.0, core.height(target.x, target.z) + 1.3)
 	var ciel := minf(solids.plafond(p.x, p.z, p.y + 1.2), solids.plafond(target.x, target.z, p.y + 1.2)) - 1.1      # sous la coque d'une gare : la caméra se baisse au lieu d'entrer dedans
 	if ciel < target.y: target.y = maxf(ciel, core.height(target.x, target.z) + 1.3)
+	if core.sous: target = tunnel.camera(target, p)
 	return [_devant_les_murs(p, target), p + back * 5.0 * _pres + Vector3(0, 1.0 + leve * 3.0 - _steep * 6.5, 0)]
 
 ## quelle part du recul voulu est libre de murs, 0 à 1
@@ -1386,7 +1384,7 @@ func _make_spray() -> GPUParticles3D:
 	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.022, -0.05, 0), Vector3(0.006, 0.085, 0), Vector3(0.026, -0.035, 0)]); arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
 	var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/spray.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/spray.gdshader"); sm.set_shader_parameter("sun_core", Annexe.tex("sun_core")); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
@@ -1403,7 +1401,7 @@ func _make_cloud() -> GPUParticles3D:
 	for i in 8:
 		for k in [-1, i + 1, i]: var c8 := Vector2.ZERO if k < 0 else Vector2.from_angle((k + 0.5) * TAU / 8.0) * 0.5412; v.append(Vector3(c8.x, c8.y, 0)); u.append(Vector2(0.5 + c8.x, 0.5 - c8.y))
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("volute", load("res://data/volute.png")); sm.set_shader_parameter("core_h", core.texture); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("volute", load("res://data/volute.png")); sm.set_shader_parameter("core_h", core.texture); sm.set_shader_parameter("sun_core", Annexe.tex("sun_core")); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	return p
 
 ## ombre légère du panache sur la neige : c'est elle qui le pose dans la pente. Une traînée en travées inégales, jamais un rond
@@ -1428,7 +1426,7 @@ func _make_jet() -> GPUParticles3D:
 	for i in 8:
 		for k in [-1, i + 1, i]: var c8 := Vector2.ZERO if k < 0 else Vector2.from_angle((k + 0.5) * TAU / 8.0) * 0.5412; v.append(Vector3(c8.x * 0.30, c8.y * 0.44, 0)); u.append(Vector2(0.5 + c8.x, 0.5 - c8.y))
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	_mat_jet = ShaderMaterial.new(); _mat_jet.shader = load("res://shaders/jet.gdshader"); _mat_jet.set_shader_parameter("volute", load("res://data/volute.png")); _mat_jet.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, _mat_jet); p.draw_pass_1 = q
+	_mat_jet = ShaderMaterial.new(); _mat_jet.shader = load("res://shaders/jet.gdshader"); _mat_jet.set_shader_parameter("volute", load("res://data/volute.png")); _mat_jet.set_shader_parameter("sun_core", Annexe.tex("sun_core")); q.surface_set_material(0, _mat_jet); p.draw_pass_1 = q
 	return p
 
 func _jet_fx(on: bool, ob: Basis, out: float, turn: float) -> void:
@@ -1719,14 +1717,12 @@ var hud_found: Label
 var _find_t := 0.0
 func _tell(t: String, dur := 4.0) -> void:
 	hud_found.text = t; _find_t = dur; hud_find.size = Vector2.ZERO; hud_find.reset_size()
-func _found(l: Dictionary, n: int, total: int) -> void:
-	audio.play("find", 0.55); var s := monde.total_places(l.s); map_view.refresh(); mini_map.refresh()
-	_tell("%s   ·   %s" % [l.n, "secteur %s complet !" % l.s if s.x == s.y else "%d / %d" % [n, total]], 5.0)
+func _found(l: Dictionary) -> void: audio.play("find", 0.55); map_view.refresh(); mini_map.refresh(); _tell(l.n, 5.0)      # un secret : les autres lieux sont tous nommés sur le plan
 func _star(n: int, total: int, row: int) -> void:
 	audio.play("star", 0.5, pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16][mini(row - 1, 7)]))
 	var t := "%d étoile%s sur %d" % [n, "s" if n > 1 else "", total]      # à la suite : le son monte, il le dit
 	for i in Monde.WEAR.size(): if Monde.WEAR[i][1] == n and n > 0 and not Monde.FREE_WEAR: t = "%d étoiles : tenue « %s » débloquée" % [n, Monde.WEAR[i][0]]; _tell(t, 7.0); _gain(10 * mini(row, 8)); return
-	_tell(t, 2.6); _gain(10 * mini(row, 8))
+	_tell(t, 2.6); _gain(100)      # elles sont rares, et au-dessus d'un saut ou dans un couloir
 
 ## remontée la plus proche, quand on s'arrête à son départ
 var _at_lift := -1
@@ -1820,7 +1816,7 @@ func _amis(id: String) -> void:
 	if menu.page == "amis": menu.open("amis")
 
 func _se_presenter() -> void:
-	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, int(menu.opts.get("skis", 0)), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1)), body.porte])
+	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, Skis.porte(int(menu.opts.get("skis", 0)), figures), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1)), body.porte])
 
 func _ensemble(dt: float) -> void:
 	reseau.update(dt); reseau.siege(skier)
@@ -1884,15 +1880,15 @@ func _rappel() -> void:
 	var n := int(menu.opts.get("parties", 0)); if n >= 5: return
 	_neuf = true; map_view.neuf = true; menu.opts.parties = n + 1; GameMenu.ecrire(GameMenu.OPTS, menu.opts); _hint_t = 12.0
 	if not Input.get_connected_joypads().is_empty(): hud.text = "Tourner  stick gauche     Schuss  gâchette droite     Freiner  gâchette gauche     Sauter  A\nEn l'air : tourner  stick gauche     saltos  gâchettes     grab  A\nRevenir sur la piste  LB     Plan  Select     Menu  Start"
-## clavier : la direction monte en 0,25 s (carving au lieu d'un dérapage brutal) ; stick : direct
+## clavier : la direction monte en un dixième de seconde ; stick : direct
 func _steer_axis(dt: float) -> float:
-	var want := Input.get_axis("left", "right")
-	# vite, la flèche seule taille le virage ; avec ↓ en plus, appui à fond : dérapage
-	want *= lerpf(1.0, 0.7, smoothstep(11.5, 19.0, skier.speed()) * (1.0 - Input.get_action_strength("brake"))) if skier.grounded else 1.0
-	var sens := float(menu.opts.sens)
-	var rate := sens * (7.0 if want == 0.0 else (9.0 if _steer * want < 0.0 else 4.0))
-	_steer = move_toward(_steer, want, rate * dt)
+	_steer = fleche(_steer, Input.get_axis("left", "right"), Input.get_action_strength("brake"), skier, float(menu.opts.sens), dt)
 	return _steer
+static func fleche(st: float, want: float, frein: float, sk: Skier, sens: float, dt: float) -> float:
+	# vite, la flèche seule taille le virage ; avec ↓ en plus, appui à fond : dérapage
+	want *= lerpf(1.0, 0.7, smoothstep(11.5, 19.0, sk.speed()) * (1.0 - frein)) if sk.grounded else 1.0
+	var vif := sk.grounded and not sk.riding      # sur la neige, la carre prend aussitôt ; en l'air et sur un câble, le dosage d'avant
+	return move_toward(st, want, sens * ((14.0 if vif else 7.0) if want == 0.0 else (16.0 if vif else 9.0) if st * want < 0.0 else 6.0 if vif else 4.0) * dt)
 
 ## saltos : ↑ et ↓ tenus ensemble, le dernier appuyé l'emporte (avant, ils s'annulaient : ↓ ne faisait rien tant que ↑ n'était pas lâché)
 var _haut_t := -1.0                    # instant de l'appui, -1 : pas appuyé
@@ -1949,7 +1945,7 @@ func _message(t: String, dur: float) -> void:
 
 func _restart(quiet := false) -> void:
 	if slalom.state != "off": _start_slalom(); return
-	var l: Dictionary = chrono.live[-1].line if not chrono.live.is_empty() else chrono.retry
+	var l: Dictionary = chrono.retry if not chrono.retry.is_empty() else {} if chrono.vedette.is_empty() else chrono.vedette.line
 	if not quiet and not l.is_empty() and _refait(l): _start_race(l); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
 	if quiet: _hint_t = 0.0; _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
 	_depart(home_spot[0], home_spot[1]); _message("", 0.0)
@@ -2070,6 +2066,14 @@ func _replace_here(margin := 60.0) -> void:
 
 ## pistes qui descendent hors du terrain : une ligne de filets les ferme, au lieu d'un mur invisible
 func _closures() -> void:
+	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/filets.json")):      # filets de sécurité posés le long d'une piste (Clair Blanc : on tomberait depuis la bleue)
+		var nets := []
+		for i in l.size() - 1:
+			var a := Vector2(l[i][0], l[i][1]); var b := Vector2(l[i + 1][0], l[i + 1][1]); var d := (b - a).normalized(); var k := maxi(1, roundi(a.distance_to(b) / 5.9))
+			for j in k:
+				var c := a.lerp(b, (j + 0.5) / k); var y := core.height(c.x, c.y); var p0 := c - d * 2.9; var p1 := c + d * 2.9; var x := Vector3(p1.x - p0.x, core.height(p1.x, p1.y) - core.height(p0.x, p0.y), p1.y - p0.y)
+				nets.append([Transform3D(Basis(x / 5.8, Vector3.UP, Vector3(d.x, 0, d.y).cross(Vector3.UP)), Vector3(c.x, y - 0.05, c.y)), Color.WHITE])
+		if not nets.is_empty(): station._many("Filet", nets, 900.0, self)
 	var done := []; var m := Skier.EDGE + 8.0
 	for p in features["pistes"]:
 		if p.get("area", false): continue
@@ -2111,7 +2115,6 @@ func _track_run(dt: float) -> void:
 	run.last = skier.pos
 	var kl := radar.step(dt, skier); if not kl.is_empty(): _radar(kl)
 	chrono.step(dt, skier, run); _brush_end(dt); monde.step(dt, skier.pos, skier.vel); _lift_here(); _park_step(dt)
-	if not chrono.live.is_empty() and chrono.live[-1].dehors and chrono.live[-1].hors > 0.8: _message("Reviens sur la piste", 0.4)
 	_slow_t = _slow_t + dt if skier.speed() < 1.5 and skier.crash_t <= 0.0 and _at_lift < 0 and skier.assis.is_empty() else 0.0
 	if _neuf and skier.on_piste < 0.3 and _slow_t > 4.0 and _slow_t < 9.0 and _msg_t <= 0.0: _message("T : revenir sur la piste", 0.4)
 	for n in chrono.sounds: audio.play(n, 0.45)
@@ -2173,8 +2176,8 @@ func _moguls(n: int) -> void:
 ## progression par secteur, pour la page « Carnet » du menu
 func _carnet() -> Array:
 	var o := []
-	for s in ["Arc 1600", "Arc 1800", "Vallandry – Peisey", "Arc 2000", "Aiguille Rouge", "Villaroger"]: o.append([s, monde.total_places(s), monde.total_stars(s)])
-	o.append(["Tout le domaine", monde.total_places(), monde.total_stars()]); return o
+	for s in ["Arc 1600", "Arc 1800", "Vallandry – Peisey", "Arc 2000", "Aiguille Rouge", "Villaroger"]: o.append([s, monde.total_stars(s)])
+	o.append(["Tout le domaine", monde.total_stars()]); return o
 
 ## exploits depuis le lancement du jeu, montrés dans le menu Échap
 var feats := {"style": 0, "jump": 0.0, "pts": 0, "trick": "", "near": 0}
@@ -2225,8 +2228,10 @@ func _new_tricks(l: PackedStringArray) -> void:
 	var fig := Array(l).filter(func(k): return not Figures.exploit(k)); var ex := Array(l).filter(func(k): return Figures.exploit(k)); var t := PackedStringArray(); var c := figures.count()
 	if fig.size() > 0: t.append("%s   ·   %d / %d" % ["Nouvelle figure" if fig.size() == 1 else "Nouvelles figures", c.x, c.y])      # son nom vient de s'afficher
 	if ex.size() > 0: t.append("%s   ·   %s" % ["Exploit" if ex.size() == 1 else "Exploits", ", ".join(PackedStringArray(ex.map(Figures.nom)))])
-	var n := figures.total(); var s := "\n".join(t)
-	if _find_t < 1.0 or not hud_found.text.begins_with("Rang"):
+	var dons := PackedStringArray(Array(fig).map(Figures.cadeau).filter(func(g): return g != "")); var rang := _find_t > 1.0 and hud_found.text.begins_with("Rang")
+	if not dons.is_empty(): _tell("\n".join(([hud_found.text] if rang else []) + Array(dons)), 8.0); return      # un cadeau ne se perd jamais, même quand la figure fait aussi monter de rang
+	var s := "\n".join(t)
+	if not rang:
 		_tell(s, 5.0)
 		if _fig_n == 0 or _fig_age > 0.1: audio.play("find", 0.45)      # une grosse figure a déjà son accord
 
@@ -2338,6 +2343,7 @@ func _update_hud(dt: float) -> void:
 		if hud_title.text != tt: hud_title.text = tt; _fit_panel()
 		hud_time.visible = c.time >= 0.0
 		if hud_time.visible: hud_time.text = GameMenu.fmt(c.time)
+		hud_time.modulate = Color(1.0, 0.45, 0.38) if c.get("perd", false) else Color.WHITE      # trop loin : le chrono rougit, il va s'arrêter
 		if hud_info.text != c.info: hud_info.text = c.info; _fit_panel()
 		hud_info.modulate = [Color(1.0, 0.45, 0.38), Color.WHITE, Color(0.55, 1.0, 0.62)][int(c.hot) + 1]
 	jauge.position.y = move_toward(jauge.position.y, 60.0 + hud_panel.size.y if hud_panel.visible else 40.0, dt * 600.0)      # sous le chrono quand il est là

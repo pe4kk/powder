@@ -1,5 +1,5 @@
 extends SceneTree
-## Place les choses à découvrir sur tout le terrain -> data/monde.json. Usage : godot --headless --path . -s tools/place_monde.gd
+## Place les choses à découvrir sur tout le terrain -> data/monde.json. Usage : godot --headless --path . -s tools/place_monde.gd, puis python3 tools/eclaircit_etoiles.py data
 ## Chaque lieu part de sa vraie position (OpenStreetMap) puis glisse vers la place libre la plus proche ; les cases de 512 m restées vides reçoivent une trouvaille selon l'altitude et la forêt.
 const REAL := [      # nom, sorte, x, z, scène, réglage de la place
 	["Aiguille Rouge", "sommet", 3850, 4085, "croix", "haut"], ["Signal de l'Aiguille Rouge", "sommet", 4058, 3345, "cairn", "haut"], ["Pointe des Arandelières", "sommet", 3615, 4543, "croix", "haut"],
@@ -90,7 +90,7 @@ func _initialize() -> void:
 	if m.get("monde") != null: m.monde.free()
 	var trails: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/itineraires.json"))
 	for g in trails: for i in g.pts.size() - 1: ways.append(Vector2(g.pts[i][0], g.pts[i][1])); ways.append(Vector2((g.pts[i][0] + g.pts[i + 1][0]) / 2.0, (g.pts[i][1] + g.pts[i + 1][1]) / 2.0))
-	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")): for u in [-12.0, -4.0, 4.0, 12.0, 20.0, 28.0]: ways.append(Vector2(k.x + sin(k.yaw) * u, k.z + cos(k.yaw) * u))
+	for k in Annexe.json("sauts"): for u in [-12.0, -4.0, 4.0, 12.0, 20.0, 28.0]: ways.append(Vector2(k.x + sin(k.yaw) * u, k.z + cos(k.yaw) * u))
 	for r in REAL:
 		var at := Vector2(r[2], r[3]); var wide: float = ROOM.get(r[4], 2.6); var p := at
 		if r[5] == "haut": p = spot(at, 70.0, 1.6, 48.0, 5.0, true)
@@ -125,14 +125,14 @@ func _initialize() -> void:
 	# étoiles : au-dessus des sauts naturels, dans les couloirs, et près de chaque trouvaille
 	var stars := []; var add := func(p: Vector3, gap: float):
 		if c.inside(p.x, p.z, 90.0) and not stars.any(func(s): return Vector2(s[0] - p.x, s[2] - p.z).length() < gap): stars.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), sector(Vector2(p.x, p.z))])
-	for g in JSON.parse_string(FileAccess.get_file_as_string("res://data/couloirs.json")):
+	for g in Annexe.json("couloirs"):
 		for u in [0.35, 0.72]: var q: Array = g.pts[int(u * (g.pts.size() - 1))]; add.call(Vector3(q[0], c.height(q[0], q[1]) + 1.3, q[1]), 60.0)
 	for g in trails:                                               # itinéraires : trois étoiles qui se suivent, de loin en loin
 		var u := 40
 		while u < g.pts.size() - 12:
 			for j in 3: var q: Array = g.pts[u + j * 3]; add.call(Vector3(q[0], c.height(q[0], q[1]) + 1.3, q[1]), 25.0)
 			u += 55
-	for k in JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")):
+	for k in Annexe.json("sauts"):
 		if k.lieu == "vagues": continue
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var p := Vector2(k.x, k.z) + f * 7.0
 		if m.forest.nearest(p.x, p.y, 3.0).i < 0 and m.rocks.nearest(p.x, p.y, 3.0).i < 0: add.call(Vector3(p.x, maxf(c.height(k.x, k.z) + 1.1, c.height(p.x, p.y) + 1.5), p.y), 210.0)
