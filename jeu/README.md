@@ -1,6 +1,6 @@
 # Powder (ski aux Arcs, Godot)
 
-Ski libre et slalom chronométré aux **Arcs** (Arc 1600, 1800, 1950, 2000, Villaroger et l'Aiguille Rouge à 3 226 m ; 8 × 8 km) : vrai relief IGN taillé en facettes, pistes, remontées et bâtiments aux
+Ski libre et slalom chronométré aux **Arcs** (Arc 1600, 1800, 1950, 2000, Villaroger, Peisey-Vallandry et l'Aiguille Rouge à 3 226 m ; 10 × 10 km) : vrai relief IGN taillé en facettes, pistes, remontées et bâtiments aux
 positions réelles, 116 000 sapins relevés un par un, montagnes jusqu'au Mont Blanc. Le relief affiché est aussi celui de la physique.
 
 ## Lancer le jeu sur ton PC
@@ -172,7 +172,7 @@ Le snowpark se pose en dernier : `make_parc.py data` (relançable : il repart to
 
 ## Données et licences
 
-- Relief : © IGN (RGE ALTI®) ; paysage lointain (`data/loin*`) : © IGN, RGE ALTI®, modèle de surface, hauteur des arbres LiDAR HD et Corine Land Cover 2018 (Union européenne, SDES), pris sur la Géoplateforme (data.geopf.fr), licence ouverte Etalab 2.0 ; au-delà de la frontière : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
+- Relief : © IGN (RGE ALTI® ; LiDAR HD pour Peisey-Vallandry, Tuffes, Clair Blanc et Combettes) ; paysage lointain (`data/loin*`) : © IGN, RGE ALTI®, modèle de surface, hauteur des arbres LiDAR HD et Corine Land Cover 2018 (Union européenne, SDES), pris sur la Géoplateforme (data.geopf.fr), licence ouverte Etalab 2.0 ; au-delà de la frontière : Copernicus GLO-30 © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre de COPERNICUS par l'Union européenne et l'ESA.
 - Pistes, remontées, bâtiments : © contributeurs OpenStreetMap (ODbL).
 - Sapins, rochers, remontées, matériel de ski : modélisés pour ce jeu dans Blender (`tools/make_nature.py`, `make_station.py`, `make_gares.py` pour les gares, `make_outfit.py`).
 - Vie des villages (entrées, vitrines, bancs, bûches, balcons habités, cheminées, voitures sous la neige) : modèles par `python tools/make_decor.py models/decor.glb` (demande `bpy`, reprend le début de `make_gares.py`), puis import ; places par `DUREE=300 tests/banc.sh tools/place_decor.gd` (écrit `data/decor.bin`, environ 15 s ; à relancer après `gens.json`, ou si le relief, les pistes, les remontées ou les façades changent ; il efface d'abord l'ancien fichier : s'il échoue, le reprendre dans git). Dessin : `scripts/decor.gd` (`PORTEE`, `OMBRE`, volumes durs `DUR`, enseignes inventées `MOTS`). Contrôles : `tests/banc.sh decor`, `shaders` ; images `tests/vues_village.gd` ; coût `tests/cout_village.gd` (avec écran).
