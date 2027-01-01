@@ -24,7 +24,7 @@ vec3 verts(vec3 c) { float l = dot(c, vec3(0.30, 0.59, 0.11)); return c.g > c.r 
 void vertex() { v_h = fract(dot(round(NORMAL * 60.0), vec3(0.6180, 0.3247, 0.7549)) + dot(COLOR.rgb, vec3(71.3, 137.1, 291.7))); float v = abs(INSTANCE_CUSTOM.r); v_tint = vec3(v, v * bois_vert(INSTANCE_CUSTOM.a), v * 0.98);      // signes : espèce, pour les modèles de loin
 	v_pied = 1.0 - smoothstep(0.055, 0.075, VERTEX.y);
 	if (g_cloud_low.a < 0.0 && NORMAL.y > -0.15 && fract(v_h * 7.31) < (COLOR.g > COLOR.r ? 0.28 : 0.60 * step(0.035, length(VERTEX.xz))) * air_frais()) COLOR.rgb = vec3(0.76, 0.80, 0.865);      // il vient de neiger : des facettes de plus sont blanches
-	VERTEX = bois_facette(VERTEX, bois_nu(INSTANCE_CUSTOM.a), COLOR.r > COLOR.g && COLOR.b < 0.5 && length(VERTEX.xz) < 0.05 && (INSTANCE_CUSTOM.r >= 0.0 || INSTANCE_CUSTOM.a >= 0.0 || VERTEX.y < 0.06));
+	VERTEX = bois_sapin(VERTEX, bois_nu(INSTANCE_CUSTOM.a), COLOR.a);
 	// le pied (bourrelet de neige, bas du tronc) suit la pente du terrain
 	vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz; VERTEX.y += dot(INSTANCE_CUSTOM.gb, off) / length(MODEL_MATRIX[1].xyz) * (1.0 - smoothstep(0.055, 0.075, VERTEX.y));
 	v_bas = mix(1.0, 0.62 + 0.42 * smoothstep(0.05, 0.85, VERTEX.y) + 1.5 * min(length(VERTEX.xz), 0.2), g_beau);

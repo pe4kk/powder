@@ -515,13 +515,13 @@ func _beau(on: bool) -> void:
 	if args.has("ultra"): _ultra(String(args.ultra))
 	elif complet and int(menu.opts.quality) == 3 and not args.has("qualite"): _ultra(ULTRA)
 	else: _ultra("" if not complet or _q.neige < 3 else "arbres" if Mood.M[_mood()].has("nuit") else HAUTE, 0.35 if Mood.M[_mood()].has("frais") else 0.7)
-	forest.sous_bois((64.0 if int(menu.opts.quality) == 3 else 44.0) if complet and _q.sapins == 3 and not args.has("sans_bois") else 0.0, rocks.mats[Rocks.M_PRES])
+	forest.sous_bois((64.0 if int(menu.opts.quality) == 3 else 44.0) if complet and _q.sapins == 3 and not args.has("sans_bois") else 0.0, rocks.mats[Rocks.M_PRES], terrain.material)
 var _lueur := []
 var _q := {}                 # niveau de chaque détail (Aisance.DETAILS)
 ## Très légère, dernier recours, du moins visible au plus visible : 1 sapins simplifiés dès 62 m au lieu de 100, et moitié moins de skieurs ; 2 gerbes moins fournies. (Essayé puis retiré : plus d'ombre sous les sapins, forêt défigurée sans gain mesuré.)
 var _fournies := 1.0
 func _secours(n: int) -> void:
-	if _q.sapins == 0: forest.reach([0.0, 26.0, 62.0, 220.0, 2000.0, 12.0] if n > 0 else SAPINS[0])      # un détail relevé exprès par le joueur reste comme il l'a choisi
+	if _q.sapins == 0: forest.reach([0.0, 12.0, 34.0, 130.0, 2000.0, 10.0] if n > 0 else SAPINS[0])      # un détail relevé exprès par le joueur reste comme il l'a choisi
 	if _q.monde == 0: crowd.few = 0.2 if n > 0 else 0.4
 	_fournies = 0.5 if n > 1 else 1.0
 ## Ultra : l'œil s'habitue (mesuré sur de vraies photos de ski) : ombre plus sombre à côté du soleil, claire et bleutée quand tout est à l'ombre
@@ -541,7 +541,7 @@ func _habitue(dt: float) -> void:
 			var a: Vector3 = p + f * q[0] + f.cross(Vector3.UP) * q[1]; a.y = _ground(a.x, a.z) + 0.5; s += 1.0 - forest.sunlit(a, d) * (1.0 - _shade_k)
 		_oeil_vu = smoothstep(0.35, 1.0, s / 8.0)
 	_oeil = lerpf(_oeil, _oeil_vu, 1.0 - exp(-dt / 1.1)); env.tonemap_exposure = _oeil_de * lerpf(1.0, lerpf(0.98, 1.60, _oeil), _dose)
-	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); t = Vector3.ONE.lerp(t, _dose); for m in [terrain.material, terrain.vive] + terrain.mats + rocks.mats: m.set_shader_parameter("ombre_claire", t)
+	var t := Vector3(1.09, 1.14, 1.16).lerp(Vector3(1.03, 1.14, 1.24), _oeil); t = Vector3.ONE.lerp(t, _dose); for m in [terrain.material, terrain.vive] + terrain.mats + rocks.mats + forest.matieres_sous(): m.set_shader_parameter("ombre_claire", t)
 ## Ultra : au-dessus de Haute, pour les grosses cartes (Réglages → Qualité ; essai d'une partie : --ultra=ombres,arbres…)
 ## Haute en prend une part (rendu complet seulement) : à l'ombre des arbres, la neige y était bien plus sombre et plus bleue que sur ses photos, et une bande grise bordait l'horizon. Surtout des réglages : presque rien à calculer
 const HAUTE := "arbres,teinte,oeil,lumiere,neige"
@@ -584,7 +584,7 @@ func _ultra(quoi: String, dose := 1.0) -> void:
 	if "bords" in u: vp.msaa_3d = Viewport.MSAA_8X
 var _essence := -1
 func _jeunes() -> void: station.restyle(forest.assortis(forest._arbres if forest.vrai else _trees).slice(0, 3), forest.jeune if forest.vrai else _tree_mat, [] if forest.vrai or args.has("ombres_avant") else forest.silhouettes().slice(0, 3))      # petits sapins du bord des pistes
-const SAPINS := [[0.0, 26.0, 100.0, 280.0, 2400.0, 18.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 8.0], [20.0, 52.0, 200.0, 560.0, 3200.0, 24.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
+const SAPINS := [[0.0, 16.0, 46.0, 170.0, 2400.0, 12.0], [14.0, 45.0, 150.0, 420.0, 3000.0, 8.0], [20.0, 52.0, 200.0, 560.0, 3200.0, 24.0], [22.0, 52.0, 95.0, 560.0, 3200.0, 30.0, 1.0]]      # septième nombre : arbres réalistes (arbres.gd)
 func _quality(q: Dictionary) -> void:
 	if aisance == null:
 		aisance = Aisance.new(); add_child(aisance); bench.aisance = aisance; bench.foret = forest; bench.solides = solids; bench.rochers = rocks; aisance.allege = _secours; aisance.pose = _palier; aisance.occupe = _plan_ou_loupe

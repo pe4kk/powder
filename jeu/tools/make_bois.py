@@ -39,5 +39,6 @@ def garde(q, pris, e):
         if not sup[a]: sup[vois.get(a, [])] = True
     return q[~sup]
 a = garde(pk, T, 3.6); b = garde(plein, np.concatenate([T, a]), 4.0); B = np.concatenate([a, b]); B[:, 2] *= .87      # même échelle que forest.f32, dont les cimes sont rabotées (grandit() dans forest.gd)
-B.astype("<f4").tofile(P("bois.f32")); tout = np.concatenate([T, B]); dense = maximum_filter(H, 1) > 7; print(len(T), "déjà là +", len(a), "cimes +", len(b), "complément =", len(tout))
+np.concatenate([[[len(a), 0, 0]], B]).astype("<f4").tofile(P("bois.f32"));      # première ligne : nombre de cimes relevées, qui viennent avant les arbres de complément
+ tout = np.concatenate([T, B]); dense = maximum_filter(H, 1) > 7; print(len(T), "déjà là +", len(a), "cimes +", len(b), "complément =", len(tout))
 q = tout[:, :2] - X0; n = 64; c = np.histogram2d(q[:, 1], q[:, 0], bins=N // n, range=[[0, N], [0, N]])[0] / n / n * 1e4; cov = (H > 7).reshape(N // n, n, N // n, n).mean((1, 3)); print("pleine forêt : %.0f arbres/ha (médiane %.0f)" % (c[cov > .7].mean(), np.median(c[cov > .7])))

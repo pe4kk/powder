@@ -3,5 +3,8 @@
 float bois_nu(float a) { return floor(abs(a) * 0.5) / 30.0; }
 float bois_vert(float a) { return mod(abs(a), 2.0); }
 vec3 bois_monte(vec3 v, float b) { return vec3(v.xz * (1.0 - 0.55 * b), b + v.y * (1.0 - b)).xzy; }
-// sapins à facettes : le fût s'allonge, le feuillage monte ; le bourrelet du pied reste
-vec3 bois_facette(vec3 v, float b, bool tronc) { return b <= 0.0 || v.y < 0.075 && !tronc ? v : tronc ? vec3(v.x, v.y * (1.0 + 2.4 * b), v.z) : bois_monte(v, b); }
+// sapins à facettes de près : le feuillage monte ; tronc (il va déjà jusqu'en haut) et bourrelet du pied restent (marqués par tools/marque_troncs.py). Passe d'ombre, sans couleurs : ce qui touche l'axe tient lieu de tronc
+vec3 bois_sapin(vec3 v, float b, float alpha) { return alpha < 0.5 ? v : bois_monte(v, b); }
+vec3 bois_ombre(vec3 v, float b) { return v.y < 0.10 && length(v.xz) < 0.05 ? v : bois_monte(v, b); }
+// et de loin : le fût, court, s'allonge
+vec3 bois_facette(vec3 v, float b, bool tronc) { return tronc ? vec3(v.x, v.y * (1.0 + 2.4 * b), v.z) : bois_monte(v, b); }

@@ -469,6 +469,7 @@ void fragment() {
 			rf *= mix(1.0, mix(0.50, 0.8, br), 1.0 - piste); float lo = 1.0 - smoothstep(60.0, 160.0, dist); if (lo > 0.01) rf += (cr_g(p.xz / 3.1 + 17.0).yz * 0.13 + cr_g(p.xz / 1.15 + 5.0).yz * 0.075 * (1.0 - smoothstep(25.0, 60.0, dist))) * lo * (1.0 - piste);      // ondulations douces d'un à trois mètres : la poudreuse épouse ce qu'elle recouvre
 		 creux *= mix(1.0, mix(0.7, 0.9, br), 1.0 - piste); if (br > 0.02) rf += pq_brasse(p.xz, dFdx(p.xz) * 0.62, dFdy(p.xz) * 0.62, px, br, g_sun, creux, porte);
 		}
+		if (in_core && v_couvert > 0.02 && dist < 120.0) { float lo = v_couvert * (1.0 - piste) * (1.0 - smoothstep(60.0, 120.0, dist)); vec3 g1 = cr_g(p.xz / 4.3 + 31.0), g3 = cr_g(p.xz / 1.7 + 11.0); rf += (g1.yz * 0.34 + g3.yz * 0.20) * lo; creux = clamp(creux - (g1.x * 0.30 + g3.x * 0.18) * lo, 0.0, 1.0); }      // sous les arbres, la neige recouvre souches et pierres : grosses vagues rondes
 		float gh = 0.0, gk = max(ultra * (1.0 - smoothstep(9.0, 26.0, dist)), grain_h * (1.0 - smoothstep(7.0, 20.0, dist)));
 		if (gk > 0.01) {      // grains : agrégats d'un centimètre d'abord, puis les grains eux-mêmes en s'approchant
 			const mat2 GR = mat2(vec2(0.31, -0.13), vec2(0.13, 0.31)); float g2 = 1.0 - smoothstep(3.0, 8.0, dist);
