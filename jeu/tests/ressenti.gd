@@ -14,8 +14,7 @@ var m; var s: Skier; var hf; var rng := RandomNumberGenerator.new(); var st := 0
 func _inp(o := {}) -> Dictionary: return {"steer": 0.0, "tuck": 0.0, "brake": 0.0, "push": 0.0, "jump": false, "flip": 0.0}.merged(o, true)
 ## la flèche du clavier, adoucie comme dans main.gd (_steer_axis)
 func _axe(key: float, dn := false) -> float:
-	var want := key * (lerpf(1.0, 0.7, smoothstep(11.5, 19.0, s.speed()) * (0.0 if dn else 1.0)) if s.grounded else 1.0)
-	st = move_toward(st, want, (7.0 if want == 0.0 else (9.0 if st * want < 0.0 else 4.0)) * DT); return st
+	st = m.fleche(st, key, float(dn), s, 1.0, DT); return st
 func _pose(kmh: float, a: float) -> void: hf.tilt = a; s.place(0.0, 0.0, 0.0); s.vel = Vector3(0, -sin(deg_to_rad(a)), cos(deg_to_rad(a))) * kmh / 3.6; s.events.clear(); s.safe = 0.0; st = 0.0; s.normal = Vector3(0, cos(deg_to_rad(a)), sin(deg_to_rad(a)))
 func _cap() -> float: return atan2(s.vel.x, s.vel.z)
 

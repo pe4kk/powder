@@ -10,6 +10,7 @@ const DETENTE := 0.975         # jambes : 5 % de hauteur en moins
 const SLOPE_BOOST := 1.45     # réglage de jeu : la pente « tire » plus que dans la réalité
 const BOOST_LENT := 1.18      # la même chose à petite vitesse : l'élan se construit
 const DERAPE := 0.85          # flèche et frein ensemble, skis en travers et vite : part du freinage des spatules perdue, car les carres freinent déjà (sinon il s'arrêtait en 16 m depuis 70 km/h)
+const VIF := 1.15              # carres : ce qu'elles tiennent en plus à grande vitesse, pour que le virage reste aussi vif (« les virages devraient être toujours vifs », 2027-01-01). Contrôle : tests/virages.gd
 const ARRET := 0.77           # plus raide que 40° : pas d'arrêt possible
 
 var hf: HeightField
@@ -123,7 +124,6 @@ var _bos_bas := 0.0
 var _sauts := 0                # sauts enchaînés d'une bosse à l'autre
 var jump_info := {}           # dernier saut : durée, longueur, rotation
 var _stuck := 0.0
-var _hunch := 0.0
 var _popped := false
 var _appui := 9.0              # depuis quand Espace est tenu dans ce saut (s) ; 9 : depuis avant le décollage
 var _need_release := false     # Espace encore tenu après le décollage : pas de second saut à la réception
@@ -305,7 +305,8 @@ func step(dt: float, inp: Dictionary) -> void:
 	t += dt; var fs: float = inp.get("flip", 0.0); fs = signf(fs) if absf(fs) > 0.5 else 0.0
 	_tenu = _tenu + dt if fs != 0.0 and fs == _tenu_s else 0.0; _tenu_s = fs
 	plant = minf(1.0, plant + dt / 0.45)
-	tuck += (inp.tuck * (0.3 if switch else 1.0) - tuck) * minf(1.0, dt * 6.0)
+	var tourne := smoothstep(0.15, 0.6, absf(inp.steer)) * smoothstep(6.0, 12.0, speed()) * (1.0 if grounded and not riding else 0.0)      # en schuss, il se relève de lui-même pour tourner (↑ peut rester tenu) : le virage est vif, et c'est l'air sur le corps redressé qui freine
+	tuck += (inp.tuck * (0.3 if switch else 1.0) * (1.0 - 0.6 * tourne) - tuck) * minf(1.0, dt * 6.0)
 	brake += (inp.brake - brake) * minf(1.0, dt * 8.0)
 	push += ((1.0 if inp.push > 0.0 and speed() < 13.0 else 0.0) - push) * minf(1.0, dt * 5.0)
 
@@ -322,7 +323,6 @@ func step(dt: float, inp: Dictionary) -> void:
 	var on_p := mask.piste(pos.x, pos.z)
 	on_piste = on_p
 	var steer: float = inp.steer * (1.0 - 0.35 * wobble)
-	if grounded: steer *= 1.0 - 0.52 * tuck * smoothstep(12.5, 23.0, speed())      # recroquevillé et très vite, on ne tourne plus guère : il faut se relever
 
 	if grounded:
 		var n := _n()
@@ -335,11 +335,11 @@ func step(dt: float, inp: Dictionary) -> void:
 		var vf := vel.dot(d)
 		var vl := vel.dot(l)
 		var abs_s := absf(steer)
-		var R := (38.0 - 27.0 * abs_s - 6.0 * brake) * (1.15 if switch else 1.0)
+		var R := 30.5 - 22.0 * abs_s - 4.5 * brake
 		var N := G * n.y + maxf(0.0, compress) * 2.0
 		var powder := 1.0 - on_p
 		var boost := lerpf(lerpf(BOOST_LENT, SLOPE_BOOST, 0.8 * powder), SLOPE_BOOST, smoothstep(5.0, 24.0, sp)) * (1.0 - 0.18 * mogul)      # la vitesse vient en douceur, surtout dans les bosses ; la vitesse de pointe ne change pas
-		var grip := (1.25 + 0.35 * abs_s) * (1.0 - 0.14 * powder) * (1.0 - 0.65 * brake * (1.0 - 0.75 * abs_s)) * N
+		var grip := (1.25 + 0.35 * abs_s) * (1.0 - 0.06 * powder) * (1.0 - 0.65 * brake * (1.0 - 0.75 * abs_s)) * N * (1.0 + VIF * smoothstep(9.0, 30.0, sp))
 		# poudreuse : lent, on s'enfonce et ça freine ; avec de l'élan les skis remontent et ça file
 		var fl := smoothstep(3.5, 10.0, sp) * (1.0 - 0.7 * brake)
 		floaty += (fl - floaty) * minf(1.0, dt * (2.2 if fl > floaty else 3.5))
@@ -362,7 +362,7 @@ func step(dt: float, inp: Dictionary) -> void:
 		# doser : un appui à fond et prolongé à plus de 55 km/h fait déraper (vitesse perdue, jamais de chute)
 		over = move_toward(over, smoothstep(0.72, 1.0, abs_s) * smoothstep(14.0, 21.0, sp), dt / (0.8 if abs_s > 0.7 else 0.3))
 		var a := (Vector3(0, -G, 0) + n * (G * n.y)) * boost; var pente := a.length(); var long := absf(a.dot(d))
-		var a_lat := -vl * (9.0 if not pivot else 0.25)
+		var a_lat := -vl * ((12.0 + 10.0 * smoothstep(9.0, 30.0, sp)) if not pivot else 0.25)      # plus les carres tiennent, moins les skis glissent de côté : un virage vif ne mange pas plus de vitesse qu'un virage mou
 		var sk := 0.0
 		if absf(a_lat) > grip:
 			sk = minf(1.0, (absf(a_lat) - grip) / (grip + 1.0))
@@ -381,8 +381,6 @@ func step(dt: float, inp: Dictionary) -> void:
 		if inp.push > 0.0 and sp < 13.0 and not pivot:
 			# presque à l'arrêt : montée en canard, pour toujours pouvoir ressortir d'un creux
 			a += d * ((4.0 * (1.0 - sp / 13.0) + 5.0 * maxf(0.0, 1.0 - sp / 3.0)) * inp.push)
-		_hunch = _hunch + dt if absf(inp.steer) * tuck > 0.45 else maxf(0.0, _hunch - dt * 3.0)
-		if _hunch > 0.35: a -= vel * (4.2 * tuck * absf(inp.steer) * smoothstep(11.0, 17.0, sp) / maxf(sp, 1.0))      # tourner sans se relever : les skis raclent
 		if over > 0.02: a -= vel * (over * 2.6 / maxf(sp, 1.0))
 		if brake > 0.05 and sp > 0.01:
 			a -= vel * (minf(brake * maxf(5.5 * (1.0 - DERAPE * minf(1.0, abs_s * 1.5) * smoothstep(0.10, 0.45, absf(vl) / maxf(sp, 1.0)) * smoothstep(4.0, 10.0, sp)), (pente + 1.5) * (1.0 - smoothstep(3.0, 8.0, sp)) * float(n.y > ARRET)), sp / dt) / sp)      # lent, freiner arrête pour de bon, sauf dans un vrai mur

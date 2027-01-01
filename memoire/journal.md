@@ -3,6 +3,37 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.7.6 · Snowpark : de la place entre les modules
+
+- Demandé : « le snowpark est pas bien, les bosses s'empilent ». Cause mesurée : les modules ajoutés le 23 décembre étaient posés dans la réception des précédents (ligne noire : 10 m entre le step-up et la spine, 3 m entre la spine et le rail).
+- Six arrêts par ligne au lieu de huit, 32 à 66 m de neige libre entre deux (`ESPACE` dans `make_parc.py` refuse moins de 30). Une seule rangée de rails, deux par ligne côte à côte, au bord du plongeon ; trois rails ou box retirés. Tailles des sauts et vitesses presque inchangées. Pente de fond, damage, ombres et plan refaits autour du parc seulement.
+- Vérifié, comparé à avant : `parc`, `parc_vols` (0 chute sur 196 sauts et 18 descentes), `parc_fou`, `figures_rails` (saltos en sortie de rail : 12 essais réussis sur 42, contre 7 sur 60), `sortie`, `anglais`, images en Haute. `figures_dures` arrêté avant la fin (trop long). Pas joué à la main.
+
+## 2027-01-01 · 0.7.5 · Des virages toujours vifs
+
+- Demandé : « les virages devraient être toujours vifs ». Mesuré avant (`virages`, nouveau) : mou partout, et de plus en plus avec la vitesse ; ↑ tenu, 3 s pour tourner de 45° à 90 km/h et 1,2 s pour changer de côté.
+- Maintenant 0,8 à 1,2 s pour 45° et 0,4 à 0,5 s pour changer de côté, de 30 à 150 km/h, sur piste, en poudreuse, avec l'élan et en arrière. En schuss il se relève un peu tout seul pour tourner. En l'air et sur les câbles, rien ne change.
+- Vérifié : `bosses_droit` (en virages 10 chutes avant, 5 après ; tout schuss 74, puis 67), `corps`, `cadrage`, `camera_foret`, `batons`, `arriere`, `etats`, `brutal`, `sauts_payants`, `salto_touche`, `parcours`. Jamais joué à la main. Une tape courte dévie environ deux fois plus qu'avant.
+- Reste : médailles pas refaites (robot : Cachette et Aiguille Rouge 3 % plus vite, Grands Mélèzes 14 %, Belvédère 2 % moins vite), à faire une seule fois après bosses, chronos et Peisey. Slalom : le pilote automatique, qui vise droit sur la porte suivante, frôle désormais la porte 1 (50 cm).
+
+## 2027-01-01 · 0.7.4 · De vraies récompenses pour les énormes figures, plus de collection de lieux, moins d'étoiles
+
+- Demandé : « laisser le joueur expérimenter », « de meilleures récompenses pour les grosses figures », pas de collection de lieux-dits (« on peut juste se téléporter »), « moins d'étoiles ».
+- Trois tenues et cinq skis se gagnent en posant une figure énorme (`Monde.WEAR`, `Skis.FIGURES`), dès celles déjà réussies ; puis chaque salto de plus dans un cork donne des skis Obsidienne d'une autre couleur, sans fin. Rien ne dit d'avance quelle figure donne quoi. Les 22 tenues et 10 skis d'avant restent libres.
+- Lieux tous nommés sur le plan, plus de compte, de « ? », de point jaune ni de message ; igloos, refuges et animaux se croisent sans être comptés ; seul le yéti reste un secret. Étoiles : 120 au lieu de 624, sur un saut ou dans un couloir (`eclaircit_etoiles.py`), 100 points chacune.
+- Vérifié : `recompenses` (nouveau), `monde` (120 étoiles prises sur 120), `menu`, `collection`, `plan`, `fete`, `sans_fin`, `sauvegardes`, `discret`, `anglais`, images. Pas essayé : deux versions différentes du jeu en multijoueur (l'ancienne montre d'autres skis). Une tenue choisie par un ami n'est pas contrôlée.
+
+## 2027-01-01 · 0.7.3 · Moins de messages à l'écran
+
+- Demandé : « souvent le jeu en dit trop, ça alourdit ». Retirés : skier en arrière, carres qui décrochent, nom de la caméra, « Son activé », « Départ … » (touche R, plan, remontées), chutes dont la cause se voit, touche T sur une piste. Raccourcis : remontée (« E : Vagère »), lieu découvert, nouvelle figure, étoiles, snowpark, fin du domaine. Touches et légende du plan : cinq premières parties seulement. Temps à battre : une fois par piste choisie.
+- Vérifié : `discret` (nouveau), `retour`, `etats`, `menu`, `anglais`. Pas regardé en image, pas essayé à la manette. Panneau du chrono et slalom laissés au chantier en cours.
+
+## 2027-01-01 · 0.7.2 · Obsidienne : une couleur et un son pour les énormes figures
+
+- Demandé : « une autre couleur et son (peut-être obsidienne) pour les sauts comme septuple cork ». Septième niveau de fête, au-dessus de « légendaire » : lettres en verre noir taillé, reflets violets et bleus, liseré pâle pour rester lisible la nuit (`eclat.gdshader`) ; accord à part, une masse sourde puis un accord sombre en notes de verre (`obsidienne` dans `make_bravo.py`, `bravo_6.wav`).
+- Seuil choisi ici : sept saltos et plus, quels qu'ils soient, ou 11 800 points (Sextuple Cork 2160 en arrière avec un grab). Chez un ami regardé, même couleur ; les grabs ne comptent pas, seul son nom est reçu.
+- Vérifié : `fete`, `sans_fin`, `amis`, `menu` ; images de jour et de nuit, rendu complet et simplifié identiques. Son mesuré et vu, jamais écouté.
+
 ## 2027-01-01 · 0.7.1 · Neige comparée à ses photos
 
 - Demandé après le test complet : la neige (piste et poudreuse) à côté de ses photos. Planche photo / avant / après envoyée, acceptée.

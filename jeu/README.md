@@ -72,9 +72,8 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 
 ## Explorer
 
-- **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
-- Le point doré de la petite carte montre le lieu inconnu le plus proche ; sur le plan (M), un « ? » marque chaque lieu à trouver.
-- Menu → **Carnet** : le compte par secteur. Les **tenues** sont toutes libres (Réglages → Tenue ; `Monde.FREE_WEAR`).
+- **120 étoiles** à ramasser (20 par secteur), au-dessus d'un saut ou dans un couloir (`tools/eclaircit_etoiles.py`). Pas de collection de lieux : ils sont tous nommés sur le plan ; refuges, igloos et animaux se croisent, rien ne les compte.
+- Menu → **Carnet** : les étoiles par secteur. Les 22 premières **tenues** et les 10 premiers **skis** sont libres ; les suivants se gagnent avec une énorme figure (`Monde.WEAR`, quatrième valeur ; `Skis.FIGURES`), sans fin pour les skis. Contrôle : `tests/banc.sh recompenses`.
 - Réglages → **Casque** : 15 choix, six formes (`scripts/casques.gd`, une ligne par casque : forme, couleurs, motif, mat ou brillant ; dessin : `shaders/casque.gdshader`). Accroché à l'os de la tête, visible chez les amis.
   Contrôle : `tests/banc.sh casques`. Une image d'essai : `--casque=5`.
 - Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir, et cinq autres à gagner).
@@ -93,7 +92,7 @@ le nombre de fois. Du 180 au **2880**, jusqu'à l'**Octuple Cork**, et sans fin 
 - **De la vitesse en plus** : chaque figure posée fait aller un peu plus vite pendant 20 s, partout, course ou non : 360 → 1,4 %, Backflip → 2 %, 720 → 2,7 %, Double Cork 720 → 5,8 %, Triple Cork 1080 → 8,6 % (`Skier.part`),
   multiplié par 1 (posé de justesse) à 1,5 (parfaitement dans l'axe). Un petit saut donne moins, la même figure refaite dans la minute deux puis trois fois moins. Les bonus s'ajoutent sans limite, et chacun garde son propre compte à rebours ; plus de vitesse donne plus de hauteur sur un tremplin, et l'impulsion des jambes monte des deux tiers (+ 30 % d'élan, + 20 % d'impulsion) ; une chute efface tout. Le nom de la figure
   affiche le gain. Contrôle : `tests/banc.sh gain`.
-**Jauge « Élan »** (en haut à droite, `jauge.gd`) : la barre est la vitesse gagnée (pleine à 30 %, le chiffre continue de monter), un morceau par figure ; le trait fin sous chacun est son temps qui reste ; il bat ses trois dernières secondes, puis s'en va. **Fête** : six niveaux selon la difficulté (`Figures.PALIERS`, `TEINTES`), du blanc muet d'un 180 au nom rose et or d'un Triple Cork, puis « légendaire » (Quad Cork 1800, 2880 avec un grab) aux couleurs d'aurore boréale ; accords `sounds/bravo_1..5.wav` faits par `tools/make_bravo.py`. Contrôle : `tests/banc.sh fete`.
+**Jauge « Élan »** (en haut à droite, `jauge.gd`) : la barre est la vitesse gagnée (pleine à 30 %, le chiffre continue de monter), un morceau par figure ; le trait fin sous chacun est son temps qui reste ; il bat ses trois dernières secondes, puis s'en va. **Fête** : sept niveaux selon la difficulté (`Figures.PALIERS`, `TEINTES`), du blanc muet d'un 180 au nom rose et or d'un Triple Cork, puis « légendaire » (Quad Cork 1800, 2880 avec un grab) aux couleurs d'aurore boréale ; accords `sounds/bravo_1..5.wav` faits par `tools/make_bravo.py`. Contrôle : `tests/banc.sh fete`.
 - **Tourner plus vite** : après un tour et demi, ou après un premier salto, tenir un grab (Espace) accélère peu à peu la rotation. Il faut lâcher à temps pour se poser dans l'axe.
 - Salto et vrille ensemble (cork) tournent 15 % moins vite qu'une vrille ou un salto seul (`CORK`, dans `skier.gd`).
 - Les rotations au-delà de 1440 et les triples corks demandent une falaise ou une rupture de pente, en hors-piste.
@@ -119,6 +118,7 @@ Le fond est `data/map.jpg` (`tools/make_map.py`) ; pistes et noms sont placés p
 Trois lignes côte à côte : **bleue** à droite (sauts de 11 à 13 m, box), **rouge** au milieu (15 à 17 m), **noire** à gauche (19 à 21 m, longs rails).
 Deux plongeons raides donnent l'élan, avant les premiers sauts et après les rails. Arrivée aux premiers sauts : environ 53 km/h sans rien faire, 62 à 70 en tenant ↑ (sur la noire, tenir ↑ est nécessaire pour passer les plats).
 
+- **Six arrêts par ligne** (2027-01-01) : un saut, deux modules, une seule rangée de rails, deux sauts ; au moins 30 m de neige libre entre deux, pour se poser, souffler et viser. `make_parc.py` refuse une disposition plus serrée (`ESPACE`). Les rails sont deux par ligne, côte à côte : le plus simple dans l'axe, le plus dur 8 m à sa droite ; ils finissent au bord du plongeon, pour un salto en sortant.
 - **Entre les premiers sauts et les rails** : à droite des rouleaux puis la baleine (un gros dos rond) ; au milieu le hip (réception tournée sur le côté droit) puis le dôme (box large et bombé) ; à gauche le step-up (on atterrit plus haut) puis la spine (une arête, on retombe d'un côté ou de l'autre).
 - **Sauter plus haut** : maintenir Espace dans l'élan, relâcher sur la bande de couleur. En l'air, les figures habituelles.
 - **Rails et box** : viser l'élan, le skieur se pose tout seul. ← → : skis en travers ; changer de côté : swap ; Espace : sauter du rail. Au bout, il se remet droit. Sur les rails et, plus doucement, sur les box, le corps part peu à peu d'un côté : de petits appuis ← → le redressent, sinon il glisse à côté et la figure est perdue.
