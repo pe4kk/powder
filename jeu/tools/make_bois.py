@@ -36,6 +36,7 @@ for n in ("sauts", "kickers"):
 for l in open(P("../scripts/map_view.gd")):      # les grands sauts montrés sur le plan (GRANDS) : élan, vol et réception
     if l.startswith('\t{"n": '):
         v = lambda t: [[float(a), float(b)] for a, b in re.findall(r"Vector2\((-?[\d.]+), (-?[\d.]+)\)", t)]; at, vol = v(l.split('"flow"')[0]); u = np.subtract(vol, at) / np.hypot(*np.subtract(vol, at)); ligne(v(l.split('"de"')[1]) + [at, vol, list(np.array(vol) + u * 90)], 14.)
+ligne([[154, -1345], [128, -1376], [121, -1404], [112, -1440]], 5.5)      # « Forêt dense » du test de fluidité (Bench.PLACES) : son skieur doit y passer à tous les coups, sinon la mesure est fausse
 L = np.concatenate(L); voies = [(cKDTree(L[L[:, 2] == w, :2]), w) for w in np.unique(L[:, 2])]
 T = np.concatenate([flot("forest.f32", 3), flot("groves.f32", 3)]); R = flot("rocks.f32", 6); R = R[R[:, 2] > .5]; kr = cKDTree(R[:, :2])
 S = gaussian_filter(H, .8); j, i = np.nonzero((S == maximum_filter(S, 5)) & (H > 4.5)); pk = np.column_stack([i + .5 + X0, j + .5 + Z0, H[j, i]])      # les vraies cimes

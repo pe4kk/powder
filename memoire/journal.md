@@ -8,7 +8,11 @@ Le détail est dans git (`git log`).
 - Demandé : forêts plus denses, et l'ambiance de ses quatre photos de sous-bois. Densité choisie sur images : la moitié de moins que le premier essai. Puis : « agrandir un peu les arbres » (+ 10 %, `grandit`).
 - 218 000 arbres ajoutés d'après le relevé laser (`make_bois.py`), Peisey compris : 110 par hectare en pleine forêt (211 au premier essai, une cinquantaine avant). Troncs nus en bois serré, arbustes givrés, passages qui descendent entre les arbres. Rien de plus sur les pistes, couloirs, itinéraires, ni sur l'élan et la réception des trois grands sauts.
 - Coussins de neige et troncs couchés : au pied des arbres seulement, on les aurait traversés.
-@@VERIF@@
+- Dans les bois, hors couloirs (`dans_bois`, robot au clavier, 200 m) : 50 descentes sur 80 sans accroc à 40 km/h (23 avec la densité du premier essai, 61 dans l'ancienne forêt clairsemée).
+- Prix (rendu logiciel, avec et sans les nouveaux arbres) : Très légère pareille, Haute au plus 4 % en forêt ; premier lancement plus long d'une dizaine de secondes ici. Ultra pas mesurée.
+- Médailles refaites sur les 59 parcours de forêt et de hors-piste : 53 plus dures, 5 plus faciles ; calculées avec deux densités mises ensemble et avant d'agrandir les arbres (les couloirs n'ont pas bougé). Départs lancés pas remesurés.
+- Vérifié : `arbres`, `masquage`, `arbres_absents`, `feuillage`, `vol_qualite`, `ultra`, `menu`, `arrivees`, `retour`, `decor`, `ping`, `chutes` (sapins, raides), `test_fluidite`, `grands_sauts` au Planay (35 octuples), images en Haute aux Arcs et à Peisey.
+- À savoir : 62 sapins touchent un câble (60 avant) ; pas joué à la main ni sur une vraie carte graphique.
 
 ## 2027-01-01 · 0.9.3 · Le ping se partage entre amis, avec une colonne de lumière
 
