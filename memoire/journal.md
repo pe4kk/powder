@@ -3,6 +3,16 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.9.0 · Peisey-Vallandry entier, et trois lieux refaits d'après le vrai terrain
+
+- Demandé : « il manque tout Peisey », « plein d'endroits ne sont pas comme aux Arcs » ; accepté sur images (« rajoute tout »).
+- **Peisey** : 10 × 10 km au lieu de 8 × 8. Relief, arbres et rochers relevés (LiDAR HD), villages de Vallandry, Plan-Peisey, Peisey et Nancroix, pistes jusqu'en bas (Aigle, Ours, Ourson, Poney, Morey, Combe, Écureuils, retours), remontées, départ du Vanoise Express, sept itinéraires en forêt, gens, traces, plan, montagnes du fond refaites autour. Tout est à part, dans `data/annexe/`, recollé au chargement (`annexe.gd`) : les fichiers du premier domaine ne bougent presque pas.
+- **Lieux** : mini tunnel en haut de Combettes, entrée étroite de Clair Blanc avant les barrières, Tuffes sur son vrai relief (`make_lieux.py`). Cause trouvée : nos pistes étaient des rubans aplanis.
+- **Médailles** refaites pour les 23 pistes changées, départs lancés compris ; un vieux record dont l'arrivée a bougé de plus de 200 m ne compte plus (il serait imbattable).
+- Prix : chargement + 2 s, mémoire + 0,9 Go (mesuré sans écran). FLUIDITE
+- Vérifié : VERIFS
+- À savoir : deux à trois personnes de trop près d'une cabane à Arc 1800 (`passants`, 1 défaut) ; façades inventées ; pas joué à la main, jamais essayé sur un vrai PC ni à plusieurs.
+
 ## 2027-01-01 · 0.8.0 · Slalom et chronos : ce qui clochait, trouvé et corrigé
 
 - **Médailles inégales** : sur 47 pistes sur 107, la meilleure de six descentes d'un robot au clavier n'avait pas le bronze, et sur d'autres il avait l'or. 69 pistes corrigées (bronze et argent surtout ; l'or reste dur). Forêts et itinéraires inchangés.

@@ -131,6 +131,7 @@ func _exit_tree() -> void: Langue.fin(); Annexe.fin()
 func _ready() -> void:
 	Langue.choisit(Langue.depart())
 	var _t0 := Time.get_ticks_msec(); (func(): _boot = (Time.get_ticks_msec() - _t0) / 1000.0).call_deferred()
+	Annexe.vide.call_deferred()      # les images lues d'avance (130 Mo) ne servent plus : il reste les textures
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
