@@ -6,6 +6,7 @@ const SAVE := "user://chronos.json"
 const LEAVE := 34.0                     # au-delà de cette distance de l'axe pendant 2,5 s, on n'est plus sur la piste (dans les bosses)
 const LARGE := 65.0                     # et sur une piste sans bosses, où déborder ne fait rien gagner : on peut sortir et revenir (contrôle : tests/deborde.gd)
 const HORS := 3.0                        # réserve de secondes à côté de la piste : au-delà, le chrono s'arrête (longer Rouelles dans la poudreuse évitait toutes les bosses) ; elle ne revient que lentement, en restant sur la piste. Seulement là où il y a des bosses à éviter
+const COUPE := 75.0                      # mètres de tracé sautés presque d'un coup : couper un lacet de Marsupilami donnait l'or en 34 s au lieu de 83
 const NO_RACE := ["Ski tranquille"]
 const APRES := {"Fond Blanc": "Bois de l'Ours"}      # ces chronos partent juste après le croisement avec l'autre piste
 var lines: Array = []                   # {name, diff, p: points tous les 6 m, s0, s1, a: [centre, sens, demi-largeur] du départ, b: idem de l'arrivée}
@@ -241,6 +242,8 @@ func _bosses(l: Dictionary, k: int) -> bool:
 			for x in [0.0, -8.0, 8.0]: if hf.bumpy(l.p[i].x - d.y * x, l.p[i].y + d.x * x) > 0.3: l.bos[k] = 2
 	return l.bos[k] == 2
 
+## lacet coupé par la neige, ou plus de 150 m sautés d'un coup par une autre piste (les courses d'exemple, qui prennent au plus court sur la neige damée, n'en gagnent jamais plus de 125)
+func _triche(r: Dictionary) -> bool: return r.coupe > COUPE and r.neuve > 12.0 or r.coupe > COUPE * 2.0
 var _pres := []
 var _pres_de := Vector2(1e6, 0)
 func step(dt: float, sk: Skier, run: Dictionary) -> void:
@@ -261,6 +264,9 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 		for k in range(maxi(0, r.k - 6), mini(l.p.size(), r.k + (40 if l.has("free") else 14))):
 			var d: float = l.p[k].distance_to(p)
 			if d < bd: bd = d; bk = k
+		if not l.has("glade") and not l.has("free"):      # lacet coupé : le tracé avance bien plus que le skieur
+			var fait: float = _prev.distance_to(p); r.coupe = maxf(0.0, r.coupe + (bk - r.k) * 6.0 - fait * 1.15)
+			r.neuve = minf(60.0, r.neuve + fait) if sk.mask.piste(p.x, p.y) < 0.3 else maxf(0.0, r.neuve - fait * 0.3)      # mètres skiés à côté, il y a peu : passer au plus court sur la neige damée est permis
 		r.k = bk; var bosses: bool = not l.has("glade") and not l.has("free") and _bosses(l, bk)
 		r.away = r.away + dt if bd > (26.0 if l.has("glade") else 90.0 if l.has("free") else LEAVE if bosses else LARGE) or sk.pos.y > r.top + 8.0 else 0.0
 		if not l.has("glade") and not l.has("free") and sk.crash_t <= 0.0:
@@ -272,14 +278,14 @@ func step(dt: float, sk: Skier, run: Dictionary) -> void:
 			if b.has("splits") and i < b.splits.size(): r.gap = r.time - float(b.splits[i]); r.gap_t = 3.0
 		r.gap_t = maxf(0.0, r.gap_t - dt); r.fall_t = maxf(0.0, r.fall_t - dt)
 		if r.time >= r.rec.size() * GS: r.rec.append([snappedf(sk.pos.x, 0.1), snappedf(sk.pos.y, 0.1), snappedf(sk.pos.z, 0.1), snappedf(sk.yaw, 0.01), snappedf(-sk.lean if sk.switch else sk.lean, 0.01)])
-		if r.away > 2.5 or r.hors > HORS or (r.k >= l.p.size() - 1 and bd > 25.0):
+		if r.away > 2.5 or r.hors > HORS or _triche(r) or (r.k >= l.p.size() - 1 and bd > 25.0):
 			live.erase(r); _show_ends()
-			if live.is_empty() and r.time > 6.0: shown = {"title": l.name, "time": -1.0, "info": "Chrono arrêté : tu as quitté la piste", "k": -1.0, "diff": l.diff, "hot": 0}; _hold = 3.0
+			if live.is_empty() and r.time > 6.0: shown = {"title": l.name, "time": -1.0, "info": "Chrono arrêté : raccourci" if _triche(r) else "Chrono arrêté : tu as quitté la piste", "k": -1.0, "diff": l.diff, "hot": 0}; _hold = 3.0
 	if p.distance_squared_to(_pres_de) > 3600.0: _pres_de = p; _pres = lines.filter(func(l): return absf(l.a[0].x - p.x) < 110.0 and absf(l.a[0].y - p.y) < 110.0)      # départs des environs seulement
 	for l in _pres:
 		if absf(l.a[0].x - p.x) > 40.0 or absf(l.a[0].y - p.y) > 40.0 or _cross(l.a, p) < 0.0: continue
 		live = live.filter(func(r): return r.line != l)
-		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "hors": 0.0, "dehors": false, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
+		live.append({"line": l, "time": dt * (1.0 - _cross(l.a, p)), "k": l.s0, "away": 0.0, "hors": 0.0, "coupe": 0.0, "neuve": 0.0, "dehors": false, "top": sk.pos.y, "vmax": 0.0, "splits": [], "rec": [], "gap": 0.0, "gap_t": 0.0, "falls": 0, "fall_t": 0.0, "jumps": run.get("jumps", 0), "style": int(run.get("style", 0))})
 		_hold = 0.0; retry = {}; sounds.append("go"); _show_ends()
 	_prev = p; _ghost_step(p)
 	if _hold > 0.0: return

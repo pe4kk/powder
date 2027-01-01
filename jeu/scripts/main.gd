@@ -686,7 +686,7 @@ func _process(dt: float) -> void:
 	var act := 0.0 if skier.grounded or skier.crash_t > 0.0 or not skier.big else clampf(maxf(absf(skier.spin_v) / 5.0, maxf(1.0 if skier.flip_way != 0 else 0.0, skier.grab)), 0.0, 1.0)
 	_show = move_toward(_show, act, dt * (4.0 if act > _show else 2.5))
 	_slow = move_toward(_slow, 1.0 if skier.epic() and skier.eta > 0.42 and parc.where(Vector2(skier.takeoff.x, skier.takeoff.z)).x >= 0.0 else 0.0, dt * 3.2)
-	var free := slalom.state == "off" and not args.has("sim") and int(menu.opts.get("slow", 1)) == 1 and not bench.on
+	var free := not slalom.pris() and not args.has("sim") and int(menu.opts.get("slow", 1)) == 1 and not bench.on
 	_rate = 1.0 - SLOW * smoothstep(0.0, 1.0, _slow) if free else 1.0
 	dt *= _rate
 	if not args.has("cam"):
@@ -694,7 +694,7 @@ func _process(dt: float) -> void:
 			for e in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
 				if Input.is_action_just_pressed(e[0]): map_view.move_sel(e[1])
 			if Input.is_action_just_pressed("ui_accept") and map_view.sel >= 0: _spawn_at_lift(map_view.sel)
-		if Input.is_action_just_pressed("lift") and not spect.on() and not menu.visible and not map_view.visible and slalom.state == "off" and not bench.on: _ride()
+		if Input.is_action_just_pressed("lift") and not spect.on() and not menu.visible and not map_view.visible and not slalom.pris() and not bench.on: _ride()
 		if Input.is_action_just_pressed("replace") and not spect.on() and skier.crash_t <= 0.0 and skier.grounded and not menu.visible and not map_view.visible and slalom.state != "count" and not bench.on: _replace_here()
 		if bench.on:
 			if Input.is_action_just_pressed("quit") or Input.is_action_just_pressed("map"): bench.stop(); _apply_options(); _restart(true); menu.open("options")
@@ -709,7 +709,7 @@ func _process(dt: float) -> void:
 			if Input.is_action_just_pressed("right"): spect.suivant(1)
 			for x in ["map", "reset", "spectateur"]: if Input.is_action_just_pressed(x): spect.sort(); break
 		elif Input.is_action_just_pressed("revoir") and not menu.visible and not map_view.visible and rejeu.entre(): return
-		elif Input.is_action_just_pressed("spectateur") and not menu.visible and not map_view.visible and not bench.on and slalom.state == "off": _regarder()
+		elif Input.is_action_just_pressed("spectateur") and not menu.visible and not map_view.visible and not bench.on and not slalom.pris(): _regarder()
 		if Input.is_action_just_pressed("map") and not menu.visible and not bench.on: _toggle_map(not map_view.visible)
 		if Input.is_action_just_pressed("reset") and not menu.visible and not map_view.visible and not bench.on: _restart()
 		if Input.is_action_just_pressed("camera") and not menu.visible and not map_view.visible: cam_mode = (cam_mode + 1) % 3; _message(["Caméra proche", "Caméra large", "Première personne"][cam_mode], 1.0)
@@ -717,8 +717,9 @@ func _process(dt: float) -> void:
 		var hold := frozen or slalom.state == "count" or spect.on(); _attend = hold
 		var inp := {
 			"steer": _steer_axis(dt), "tuck": Input.get_action_strength("tuck"),
-			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump"), "grab2": Input.is_action_pressed("grab2"),
-			"flip": _salto_axis() if slalom.state == "off" else 0.0,
+			"brake": Input.get_action_strength("brake"), "push": Input.get_action_strength("tuck"), "jump": Input.is_action_pressed("jump") or Input.is_action_just_pressed("jump"),      # appuyé et relâché entre deux images (PC lent) : l'appui compte quand même
+			 "grab2": Input.is_action_pressed("grab2"),
+			"flip": _salto_axis() if not slalom.pris() else 0.0,
 		}
 		if bench.on: inp = bench.input()
 		if not args.has("shot") and not hold:
@@ -727,6 +728,7 @@ func _process(dt: float) -> void:
 				_p0 = [skier.pos, skier.yaw, skier.lean, skier.flip]
 				station.avance = dt - acc + STEP; skier.step(STEP, inp); slalom.step(STEP, skier); acc -= STEP
 			_track_run(dt)
+			if slalom.perdu > 4.0: slalom.stop(); _slalom_libre(); _message("Slalom arrêté", 2.0)      # parti ailleurs : plus de portes à l'écran, tout le reste revient
 		var porte := hold and reseau.ensemble() and _porte(dt)
 		_sync_view(acc / STEP if not hold or porte else 1.0)
 		if not frozen:
@@ -1670,7 +1672,7 @@ func _build_ui() -> void:
 		if r.record: t += ("\n" if t != "" else "") + ("Nouveau record !" if r.old > 0.0 else "Premier temps enregistré")
 		else: t += ("\n" if t != "" else "") + "Record  " + GameMenu.fmt(r.best)
 		if g != "": t += "\n" + g
-		_slalom_end = {"title": "Slalom  ·  Cachette  ·  arrivée", "time": r.time, "info": t + "\nR : recommencer", "k": 1.0, "diff": "intermediate", "hot": 1 if r.record or r.medal != "" else 0}; _slalom_t = 14.0)
+		_slalom_end = {"title": "Slalom  ·  Cachette  ·  arrivée", "time": r.time, "info": t + "\nR : recommencer", "k": 1.0, "diff": "intermediate", "hot": 1 if r.record or r.medal != "" else 0}; _slalom_t = 14.0; _slalom_libre())
 	_fade = ColorRect.new(); _fade.color = Color(0.93, 0.95, 0.98, 0.0); _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; _fade.set_anchors_preset(Control.PRESET_FULL_RECT); _fade.visible = false; ui.add_child(_fade)      # caché hors des fondus : même transparent, il repeignait tout l'écran à chaque image
 	map_view.places = monde.places; map_view.found = monde.found; mini_map.places = monde.places; mini_map.found = monde.found; menu.carnet = _carnet
 	flakes = _make_flakes(); add_child(flakes); poussiere = _make_poussiere(); add_child(poussiere); vent = Vent.new(terrain.material.get_shader_parameter("sun_core"), terrain.material.get_shader_parameter("core_h")); add_child(vent)
@@ -1725,17 +1727,17 @@ func _star(n: int, total: int, row: int) -> void:
 var _at_lift := -1
 func _lift_here() -> void:
 	_at_lift = -1; var p := Vector2(skier.pos.x, skier.pos.z); var bd := 34.0
-	if slalom.state != "off" or skier.speed() > 7.0 or skier.crash_t > 0.0: return
+	if slalom.pris() or skier.speed() > 7.0 or skier.crash_t > 0.0: return
 	for i in lifts.size():
 		if lifts[i].has("line"): continue
 		var d: float = p.distance_to(lifts[i].bottom)
 		if d < bd: bd = d; _at_lift = i
 	if not skier.assis.is_empty(): return
-	if _at_lift >= 0: _tell("E : prendre la remontée   ·   %s   ·   %d m" % [lifts[_at_lift].name, core.height(lifts[_at_lift].top.x, lifts[_at_lift].top.y)] + ("" if _tele_hint or station.quai_pres(p) > 34.0 else "   ·   ou monte sur le quai et attends un siège"), 0.3)
+	if _at_lift >= 0: _tell("E : prendre la remontée\n%s   ·   %d m" % [lifts[_at_lift].name, core.height(lifts[_at_lift].top.x, lifts[_at_lift].top.y)] + ("" if _tele_hint or station.quai_pres(p) > 34.0 else "\nou monte sur le quai et attends un siège"), 0.3)      # en lignes : sur une seule, le texte passait sur le chrono
 func _ride() -> void:
-	if _at_lift < 0 or _fade.color.a > 0.0 or slalom.state != "off" or bench.on: return      # pendant un slalom, la remontée d'avant le départ ne compte plus
+	if _at_lift < 0 or _fade.color.a > 0.0 or slalom.pris() or bench.on: return      # pendant un slalom, la remontée d'avant le départ ne compte plus
 	var i := _at_lift; var tw := create_tween(); audio.play("go", 0.2)
-	_fade.visible = true; tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): if not menu.visible and not map_view.visible and slalom.state == "off" and not bench.on and not spect.on(): _spawn_at_lift(i));      # Échap ou M pendant le fondu : on reste
+	_fade.visible = true; tw.tween_property(_fade, "color:a", 1.0, 0.35); tw.tween_callback(func(): if not menu.visible and not map_view.visible and not slalom.pris() and not bench.on and not spect.on(): _spawn_at_lift(i));      # Échap ou M pendant le fondu : on reste
 	tw.tween_interval(0.12); tw.tween_property(_fade, "color:a", 0.0, 0.55); tw.tween_callback(_fade.hide)
 var _fade: ColorRect
 
@@ -1779,6 +1781,8 @@ func _menu(id: String) -> void:
 		"home": slalom.stop(); _restart(true); menu.open("home", {"best": slalom.best.get("time", 0.0)})
 		"quit": get_tree().quit()
 
+## slalom fini ou abandonné : chronos des pistes et skieurs du domaine reviennent
+func _slalom_libre() -> void: chrono.reset(); chrono.visible = true; crowd.quiet = false
 func _start_slalom() -> void:
 	station.props.reset()
 	slalom.begin(); _hint_t = 0.0; chrono.reset(); chrono.visible = false; _park.on = false; crowd.quiet = true
@@ -1869,6 +1873,11 @@ var _slalom_t := 0.0
 var _steer := 0.0
 var _hint_t := 8.0
 var _first_run := true
+## rappel des touches : aux cinq premières parties seulement, celles de la manette si elle est branchée
+func _rappel() -> void:
+	var n := int(menu.opts.get("parties", 0)); if n >= 5: return
+	menu.opts.parties = n + 1; GameMenu.ecrire(GameMenu.OPTS, menu.opts); _hint_t = 12.0
+	if not Input.get_connected_joypads().is_empty(): hud.text = "Tourner  stick gauche     Schuss  gâchette droite     Freiner  gâchette gauche     Sauter  A\nEn l'air : tourner  stick gauche     saltos  gâchettes     grab  A\nRevenir sur la piste  LB     Plan  Select     Menu  Start"
 ## clavier : la direction monte en 0,25 s (carving au lieu d'un dérapage brutal) ; stick : direct
 func _steer_axis(dt: float) -> float:
 	var want := Input.get_axis("left", "right")
@@ -1933,8 +1942,7 @@ func _restart(quiet := false) -> void:
 	if slalom.state != "off": _start_slalom(); return
 	var l: Dictionary = chrono.live[-1].line if not chrono.live.is_empty() else chrono.retry
 	if not quiet and not l.is_empty() and _refait(l): _start_race(l); return      # R en pleine course, ou juste après l'arrivée : on refait la même piste
-	_hint_t = 0.0
-	if quiet: _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
+	if quiet: _hint_t = 0.0; _depart(home_spot[0], home_spot[1]); _msg_t = 0.0; hud_msg.text = ""; return
 	_depart(home_spot[0], home_spot[1])
 	_message("D" + String(home_spot[3]).substr(1), 4.0)
 
@@ -1953,11 +1961,11 @@ func _start_race(l: Dictionary) -> void:
 func _depart(p: Vector3, yaw: float) -> void:
 	station.props.reset()
 	skier.place(p.x, p.z, yaw)
-	if slalom.state == "off": skier.vel = Vector3(sin(yaw), 0.0, cos(yaw)) * 5.0      # déjà un peu lancé : pas de départ à l'arrêt
+	if not slalom.pris(): skier.vel = Vector3(sin(yaw), 0.0, cos(yaw)) * 5.0      # déjà un peu lancé : pas de départ à l'arrêt
 	_snap_view(); tracks.reset(); wake.cut(); vive.coupe()
 	_style = {"n": 0}; _park.on = false
 	run = {"time": 0.0, "vmax": 0.0, "dist": 0.0, "top": skier.pos.y, "jumps": 0, "best_jump": 0.0, "falls": 0, "on": true, "last": skier.pos}
-	chrono.reset(); chrono.visible = slalom.state == "off"; crowd.quiet = slalom.state != "off"
+	chrono.reset(); chrono.visible = not slalom.pris(); crowd.quiet = slalom.pris()
 
 ## en haut d'une remontée : à la sortie de la gare même, là où le siège nous laisse, jamais au départ d'une piste du même nom plus loin. Devant de préférence, sur du plat dégagé, face à la descente
 func _arrivee(top: Vector2, bas: Vector2) -> Array:
@@ -2087,7 +2095,7 @@ func _edge(dt: float) -> void:
 
 var _slow_t := 0.0
 func _track_run(dt: float) -> void:
-	if run.is_empty() or slalom.state != "off": return
+	if run.is_empty() or slalom.pris(): return
 	run.time += dt; run.vmax = maxf(run.vmax, skier.speed() * 3.6)
 	var stepd := skier.pos.distance_to(run.last)
 	if stepd < 10.0: run.dist += stepd
@@ -2137,7 +2145,7 @@ func _puff(force: float) -> void:
 ## sapins frôlés à la suite : la série monte tant qu'on enchaîne en moins de 3 s ; une chute la perd
 var _brush := [0, 0.0]
 func _near() -> void:
-	if slalom.state != "off": return
+	if slalom.pris(): return
 	_brush[0] += 1; _brush[1] = 3.0; audio.play("whoosh", minf(0.6, 0.25 + 0.04 * _brush[0]))
 	if _brush[0] >= 3: _figure("%d sapins frôlés" % _brush[0]); _fig_t = 0.8
 
@@ -2151,7 +2159,7 @@ func _brush_end(dt: float) -> void:
 
 ## bosses : une série de virages en cadence vient de finir sans chute
 func _moguls(n: int) -> void:
-	if slalom.state != "off" or n < 4: return
+	if slalom.pris() or n < 4: return
 	var pts := 25 * n; _figure("%d virages dans les bosses" % n); _new_tricks(figures.moguls(n, pts)); _gain(pts)
 
 ## progression par secteur, pour la page « Carnet » du menu
@@ -2180,7 +2188,7 @@ var lips := PackedVector2Array()          # lèvres des tremplins et des sauts n
 func _jumped(j: Dictionary) -> void:
 	feats.jump = maxf(feats.jump, j.d)
 	if not run.is_empty(): run.jumps += 1; run.best_jump = maxf(run.best_jump, j.d)
-	if slalom.state != "off":
+	if slalom.pris():
 		if j.get("elan", 0.0) >= 0.005: _feter(j.trick.name, j.trick.pts, j.elan, true, j.trick.grabs)
 		return
 	var k: Dictionary = j.trick; j.lieu = parc.module(Vector2(skier.takeoff.x, skier.takeoff.z))
@@ -2234,7 +2242,7 @@ func _score(nm: String, p: int, dur: int, elan := 0.0, grabs := []) -> int:
 
 ## un rail ou un box vient d'être quitté
 func _railed(j: Dictionary) -> void:
-	if slalom.state != "off": return
+	if slalom.pris(): return
 	_new_tricks(figures.rail(j, _score(j.name, j.pts, j.pts)))
 
 func wild_lines() -> Array: return chrono.lines.filter(func(l): return l.has("free"))
@@ -2298,7 +2306,7 @@ func _update_hud(dt: float) -> void:
 	_ici_t = _ici_t + dt if _ici == _ici_vu else 0.0; _ici_vu = _ici
 	_nouv_t -= dt
 	if _ici_t > 0.5 and _ici != "" and _ici != _ici_dit and _nouv_t <= 0.0: _ici_dit = _ici; hud_piste.text = _ici; _piste_t = 2.6
-	if _nouv and _piste_t <= 0.0 and _ici_t > 3.0 and not hide and not vu and not menu.visible and skier.grounded and slalom.state == "off": _nouv = false; hud_piste.text = "Powder %s disponible" % Nouveau.version; _piste_t = 5.0; _nouv_t = 5.0
+	if _nouv and _piste_t <= 0.0 and _ici_t > 3.0 and not hide and not vu and not menu.visible and skier.grounded and not slalom.pris(): _nouv = false; hud_piste.text = "Powder %s disponible" % Nouveau.version; _piste_t = 5.0; _nouv_t = 5.0
 	_piste_t -= dt; hud_piste.modulate.a = clampf(_piste_t * 2.0, 0.0, 1.0); hud_piste.visible = _piste_t > 0.0 and not hide
 	_fig_t -= dt; hud_fig.modulate.a = clampf(_fig_t * 2.0, 0.0, 1.0); hud_fig.visible = _fig_t > 0.0 and not hide; hud_sous.visible = hud_fig.visible; hud_sous.modulate.a = hud_fig.modulate.a
 	if hud_fig.visible:                  # arrive d'un petit bond, d'autant plus franc qu'elle est difficile
@@ -2310,7 +2318,7 @@ func _update_hud(dt: float) -> void:
 	hud_msg.modulate = Color(1.0, 0.36, 0.30) if racing and slalom.bad and slalom.split_t > 0.0 else Color.WHITE
 	if slalom.state == "done":
 		_slalom_t -= dt
-		if _slalom_t <= 0.0: slalom.stop(); crowd.quiet = false; chrono.reset(); chrono.visible = true
+		if _slalom_t <= 0.0 or not chrono.live.is_empty(): slalom.stop()      # un chrono de piste part : il prend la place du résultat
 	var c := chrono.shown
 	if slalom.state == "done": c = _slalom_end
 	elif racing: c = {"title": "Slalom  ·  Cachette", "time": slalom.total(), "k": float(slalom.next) / (slalom.gates.size() - 1), "diff": "intermediate", "hot": 0,
@@ -2329,7 +2337,7 @@ func _update_hud(dt: float) -> void:
 		if slalom.state == "count": hud_msg.text = str(ceili(slalom.count)) + "\n" + slalom.goals(); _msg_t = 0.05
 		elif slalom.time < 0.8: hud_msg.text = "Partez !"; _msg_t = 0.05
 		elif slalom.split_t > 0.0: hud_msg.text = slalom.split_msg; _msg_t = 0.05
-	if _first_run and not menu.visible and not map_view.visible and slalom.state == "off": _first_run = false; _hint_t = 12.0      # première fois sur les skis, d'où qu'on parte
+	if _first_run and not menu.visible and not map_view.visible and slalom.state == "off": _first_run = false; _rappel()      # première fois sur les skis, d'où qu'on parte
 	_hint_t -= dt; hud.modulate.a = clampf(_hint_t, 0.0, 1.0); hud.visible = not hide and _hint_t > 0.0
 	hud_fps.visible = bench.on or bool(menu.opts.fps) or menu.page == "image"
 	if hud_fps.visible: hud_fps.text = bench.label() if bench.on else "%d images/s" % Engine.get_frames_per_second()
@@ -2338,6 +2346,7 @@ func _update_hud(dt: float) -> void:
 		_msg_t -= dt
 		if _msg_t <= 0.0: hud_msg.text = ""
 	hud_msg.visible = hud_msg.text != "" and not hide
+	hud_msg.position.y = maxf(110.0, hud_find.position.y + hud_find.size.y + 8.0) if hud_find.visible else 110.0      # jamais l'un sur l'autre
 	if hud_msg.offset_left != 0.0 or hud_msg.offset_right != 0.0: hud_msg.offset_left = 0.0; hud_msg.offset_right = 0.0
 	var cap: float = spect.ami().cap if vu and spect.ami() != null else skier.heading()
 	var at := Vector2(foy.x, foy.z)      # redessinée seulement quand elle a bougé d'un tiers de pixel ou tourné d'un degré

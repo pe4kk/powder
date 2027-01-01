@@ -32,6 +32,9 @@ var _t := 0.0
 var _job := -1
 var _far := []
 var _job2 := -1
+const CABLES := 1                # à augmenter si le calcul des pylônes change (_lift)
+var _cables := {}                # remontée -> points hauts du câble, gardés d'un lancement à l'autre
+var _cables_neufs := false
 var _near_shapes := []
 
 func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Font, so: Solids) -> void:
@@ -48,7 +51,9 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 	g.free()
 	var ch = JSON.parse_string(FileAccess.get_file_as_string("res://data/chronos.json")) if FileAccess.file_exists("res://data/chronos.json") else {}
 	_pistes = features["pistes"].filter(func(p): return ch is Dictionary and ch.has(p["name"]))
+	var clef := "%d %d %d" % [CABLES, hash(features["lifts"]), h.empreinte()]; var lu: Variant = HeightField.relis("cables.bin", clef); if lu is Dictionary: _cables = lu
 	for l in features["lifts"]: _lift(l)
+	if _cables_neufs: HeightField.garde("cables.bin", clef, _cables)
 	for i in lines.size(): lines[i].no = i      # le même numéro chez tout le monde
 	_job2 = WorkerThreadPool.add_task(func(): _near_shapes = _shapes(features["buildings"], 512.0, true), true)      # pendant que les jalons se posent ; attendu par finish_near()
 	_job = WorkerThreadPool.add_task(func(): _far = _shapes(features["farBuildings"], 2048.0, false), true)      # 0,6 s de calcul pur : sur un autre cœur, posé par finish()
@@ -83,7 +88,7 @@ func _many(name_: String, items: Array, far: float, parent: Node3D = self, shado
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	for i in items.size(): props.add(name_, mm, i, items[i][0], mi); _hard(name_, items[i][0], mi)
-	if shadow and (name_ == "Ratelier" or name_ == "Lampadaire"): _double(mi, silhouette(name_, kit[name_]))
+	if shadow and (name_ == "Ratelier" or name_ == "Lampadaire" or name_ == "Tete" or name_ == "TetePerche"): _double(mi, silhouette(name_, kit[name_]))
 	return mi
 
 ## petit objet répété dans tout un quartier : la carte redessine le groupe entier à chaque étage d'ombre. Son ombre vient d'un double de quelques triangles, posé au même endroit ; à l'écran, la même
@@ -101,6 +106,12 @@ static func silhouette(nm: String, modele: Mesh) -> Mesh:
 	var v := PackedVector3Array(); var boite := func(a: Vector3, b: Vector3):
 		var c := BoxMesh.new(); c.size = (b - a).abs(); var w := c.get_mesh_arrays(); for i in w[Mesh.ARRAY_INDEX]: v.append(w[Mesh.ARRAY_VERTEX][i] + (a + b) * 0.5)
 	if nm == "Lampadaire": boite.call(Vector3(-0.05, 0, -0.05), Vector3(0.05, 3.75, 0.05)); boite.call(Vector3(-0.03, 3.62, 0), Vector3(0.03, 3.80, 0.62)); boite.call(Vector3(-0.17, 3.43, 0.45), Vector3(0.17, 3.92, 0.79))
+	elif nm.begins_with("Tete"):      # tête de pylône : traverse, balanciers, galets réunis, passerelle (528 triangles -> 112) ; redessinée pour toute la ligne à chaque étage d'ombre
+		var l := 3.35 if nm == "Tete" else 1.55; var e := 1.35 if nm == "Tete" else 0.58; boite.call(Vector3(-l, -0.05, -0.21), Vector3(l, 0.42, 0.21)); boite.call(Vector3(e - l + 0.41, 1.0, 0.26), Vector3(l - 0.41 - e, 1.1, 0.35)); boite.call(Vector3(-0.2, -2.5, -0.52), Vector3(0.2, 0.1, -0.47))
+		for c: float in [-1.0, 1.0]:
+			var x := c * (l - 0.45); boite.call(Vector3(x - 0.08, -0.31, -1.3), Vector3(x + 0.08, -0.09, 1.3)); boite.call(Vector3(x - 0.06, -0.49, -1.21), Vector3(x + 0.06, -0.15, 1.21))
+			var b := Vector3(c * (l - 0.47), 0.31, 0.305); var h := Vector3(c * (l - 0.41 - e), 1.05, 0.305)
+			for u: Vector3 in [Vector3(0, 0, 0.045), Vector3(c * 0.025, 0.04, 0)]: v.append_array([b - u, b + u, h - u, b + u, h + u, h - u])
 	else:
 		var p: PackedVector3Array = modele.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		for i in 9:
@@ -180,7 +191,8 @@ func _lift(l: Dictionary) -> void:
 	knots.append(Vector3(b.x, _ground(b.x, b.y) + (3.6 if drag else 8.0 if tram else 5.0), b.y))
 	# un siège descend à 2,9 m sous le câble (une perche à 2,5 m) : on rehausse ou on ajoute des pylônes jusqu'à ce que tout passe au-dessus de la neige
 	var need := 3.6 if drag else ((8.6 if tram else 6.6) if cabin else 5.7)
-	for pass_ in 40:
+	var cl := "%s %s %s" % [l.get("name", ""), a, b]; var lus: bool = _cables.has(cl); if lus: knots.assign(_cables[cl])
+	for pass_ in 0 if lus else 40:
 		var worst := 0.05; var wi := -1; var wp := Vector2.ZERO; var wu := 0.0
 		for i in knots.size() - 1:
 			var kd := knots[i + 1] - knots[i]; kd.y = 0; var L := kd.length(); kd /= maxf(L, 0.01)
@@ -202,6 +214,7 @@ func _lift(l: Dictionary) -> void:
 			wp = bord
 		if ni > 0 and ni < knots.size() - 1 and tall + worst / w < (9.0 if drag else 17.0): knots[ni].y += worst / w + 0.05
 		else: knots.insert(wi + 1, Vector3(wp.x, _ground(wp.x, wp.y) + need + 1.5, wp.y))
+	if not lus: _cables[cl] = PackedVector3Array(knots); _cables_neufs = true
 	var root := Node3D.new(); add_child(root)
 	var mats := []; var heads := []; var pads := []
 	var grey := Color(0.30, 0.33, 0.36)

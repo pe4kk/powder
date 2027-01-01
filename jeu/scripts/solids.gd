@@ -11,27 +11,33 @@ var station: Station
 var boxes := {}                  # case de 8 m -> [ {c, ax, hx, hz, y0, y1, soft, msg} ]
 var _tri := PackedVector3Array()  # parois, triplets de sommets (monde)
 var _tg := {}                    # case de 4 m -> triangles de paroi
-var _near := {}                  # cases de 8 m où le sol peut être autre chose que la neige (élargies d'une case)
+const NP := 1026                 # le domaine en cases de 8 m, une de marge
+var _pres := PackedByteArray()   # cases de 8 m où le sol peut être autre chose que la neige (élargies d'une case)
+var _p0 := Vector2i.ZERO         # première case
 
-func _init(h: HeightField) -> void: hf = h
+func _init(h: HeightField) -> void: hf = h; _pres.resize(NP * NP); _p0 = Vector2i(floori((h.cx - h.half) / 8.0) - 1, floori((h.cz - h.half) / 8.0) - 1)
 
 static func _k(x: float, z: float) -> Vector2i: return Vector2i(floori(x / 8.0), floori(z / 8.0))
-func near(x: float, z: float) -> bool: return _near.has(Vector2i(floori(x / 8.0), floori(z / 8.0)))
+func near(x: float, z: float) -> bool:
+	var i := floori(x / 8.0) - _p0.x; var j := floori(z / 8.0) - _p0.y
+	return i >= 0 and j >= 0 and i < NP and j < NP and _pres[j * NP + i] != 0
 
-func _mark(x0: float, z0: float, x1: float, z1: float) -> void:
-	for i in range(floori(x0 / 8.0) - 1, floori(x1 / 8.0) + 2):
-		for j in range(floori(z0 / 8.0) - 1, floori(z1 / 8.0) + 2): _near[Vector2i(i, j)] = true
+func _mark(x0: float, z0: float, x1: float, z1: float) -> void: _cases(floori(x0 / 8.0) - 1, floori(z0 / 8.0) - 1, floori(x1 / 8.0) + 1, floori(z1 / 8.0) + 1)
+func _cases(i0: int, j0: int, i1: int, j1: int) -> void:
+	i0 = maxi(i0 - _p0.x, 0); i1 = mini(i1 - _p0.x, NP - 1)
+	for j in range(maxi(j0 - _p0.y, 0), mini(j1 - _p0.y, NP - 1) + 1):
+		for o in range(j * NP + i0, j * NP + i1 + 1): _pres[o] = 1
 
 func add_cliff(v: PackedVector3Array, o: Vector3) -> void:
 	var base := _tri.size() / 3
-	for q in v: _tri.append(q + o)
-	for t in v.size() / 3:
-		var a := _tri[(base + t) * 3]; var b := _tri[(base + t) * 3 + 1]; var c := _tri[(base + t) * 3 + 2]
-		for i in range(floori(minf(a.x, minf(b.x, c.x)) / C), floori(maxf(a.x, maxf(b.x, c.x)) / C) + 1):
-			for j in range(floori(minf(a.z, minf(b.z, c.z)) / C), floori(maxf(a.z, maxf(b.z, c.z)) / C) + 1):
-				var k := Vector2i(i, j)
-				if not _tg.has(k): _tg[k] = PackedInt32Array(); _mark(i * C, j * C, i * C + C, j * C + C)
-				_tg[k].append(base + t)
+	for t in range(0, v.size(), 3):
+		var a := v[t] + o; var b := v[t + 1] + o; var c := v[t + 2] + o; _tri.append(a); _tri.append(b); _tri.append(c)
+		var i1 := floori(maxf(a.x, maxf(b.x, c.x)) / C); var j0 := floori(minf(a.z, minf(b.z, c.z)) / C); var j1 := floori(maxf(a.z, maxf(b.z, c.z)) / C); var n := base + t / 3
+		for i in range(floori(minf(a.x, minf(b.x, c.x)) / C), i1 + 1):
+			for j in range(j0, j1 + 1):
+				var k := Vector2i(i, j); var l: Variant = _tg.get(k)
+				if l == null: _tg[k] = PackedInt32Array([n]); _cases((i >> 1) - 1, (j >> 1) - 1, ((i + 1) >> 1) + 1, ((j + 1) >> 1) + 1)
+				else: _tg[k].append(n)
 
 ## toutes les parois d'un coup, sur un autre cœur pendant que le reste se charge ; finish() l'attend
 var _job := -1
@@ -42,9 +48,9 @@ func add_cliffs(list: Array) -> void:
 func finish() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 	rocks.finish(); if parois != null: parois.finish()
-	for k in rocks._near: _mark(k.x * 8.0 + 1.0, k.y * 8.0 + 1.0, k.x * 8.0 + 7.0, k.y * 8.0 + 7.0)
+	for k: Vector2i in rocks._near: _cases(k.x - 1, k.y - 1, k.x + 1, k.y + 1)
 	for k in station._polys: _mark(k.x * 24.0, k.y * 24.0, k.x * 24.0 + 23.9, k.y * 24.0 + 23.9)
-	for k in boxes: _mark(k.x * 8.0 + 1.0, k.y * 8.0 + 1.0, k.x * 8.0 + 7.0, k.y * 8.0 + 7.0)
+	for k: Vector2i in boxes: _cases(k.x - 1, k.y - 1, k.x + 1, k.y + 1)
 
 ## boîte orientée : t = repère monde de l'objet, c = centre local (x, z), h = demi-tailles, y0..y1 = hauteurs locales
 func box(t: Transform3D, c: Vector2, h: Vector2, y0: float, y1: float, msg: String, soft := false, node: Node3D = null, prof := PackedVector2Array()) -> void:

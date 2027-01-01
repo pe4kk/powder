@@ -43,6 +43,18 @@ func rampe(f: Dictionary) -> Dictionary:
 			if y > g: avant[k] = g; data[k] = lerpf(g, y, bord)
 	return avant
 
+## calculs de chargement gardés d'un lancement à l'autre (user://), comme les sapins (forest.gd) : même clef -> même résultat, relu au lieu d'être refait ; fichier absent, coupé ou périmé : on recalcule
+var _empreinte := 0
+func empreinte() -> int:
+	if _empreinte == 0: _empreinte = hash([hash(data), hash(_bd)])
+	return _empreinte
+static func relis(nom: String, clef: String) -> Variant:
+	var f := FileAccess.open("user://" + nom, FileAccess.READ); if f == null or f.get_pascal_string() != clef: return null
+	var l := f.get_32(); return bytes_to_var(f.get_buffer(l)) if f.get_length() - f.get_position() == l else null
+static func garde(nom: String, clef: String, v: Variant) -> void:
+	var f := FileAccess.open("user://" + nom, FileAccess.WRITE); if f == null: return
+	var b := var_to_bytes(v); f.store_pascal_string(clef); f.store_32(b.size()); f.store_buffer(b); f.close()
+
 # petites formes de neige (bosses, aspérités et rebords des pistes) : relief ajouté à 1 m de résolution, valeurs aux mètres entiers comme les sommets
 # du terrain affiché, seulement là où il y en a : des pages de 64 m rangées dans une planche (data/moguls.bin, tools/make_asperites.py), et un index
 # sur 16 bits qui dit laquelle couvre chaque carré. Chaque page a 2 m de marge tout autour : l'image se lit sans jamais changer de page.

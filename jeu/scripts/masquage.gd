@@ -67,8 +67,8 @@ func retire(g: GeometryInstance3D) -> void:
 	_objets.pop_back(); _caches.resize(f); _boites.resize(f * 6); _neuf = true
 
 func montre_tout() -> void:
-	for i in _objets.size():
-		if _caches[i] != 0: _caches[i] = 0; _objets[i].layers = 1
+	var i := _caches.find(1)
+	while i >= 0: _caches[i] = 0; _objets[i].layers = 1; i = _caches.find(1, i + 1)
 	_t = 0.0
 
 ## blocs du terrain : ils se recentrent sur la caméra ; un bloc caché qui bouge se montre aussitôt, jusqu'au calcul suivant.
@@ -112,10 +112,11 @@ func suit(dt: float, vitesse: Vector3) -> void:
 ## montre ce qui est caché près de l'œil, en attendant le prochain calcul
 func _secours(p: Vector3) -> void:
 	_secouru = true
-	for i in _caches.size():
-		if _caches[i] == 0: continue
+	var i := _caches.find(1)      # seulement ceux qui sont cachés : les 27 000 objets ne sont plus parcourus un à un
+	while i >= 0:
 		var l := PROCHE + _boites[i * 6 + 2]
 		if absf(_boites[i * 6] - p.x) < l and absf(_boites[i * 6 + 1] - p.z) < l: _caches[i] = 0; _objets[i].layers = 1
+		i = _caches.find(1, i + 1)
 
 func _applique() -> void:
 	if _perime: _perime = false; return

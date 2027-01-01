@@ -76,7 +76,7 @@ func _initialize() -> void:
 	var lieux: Array = par.get("ou", "gares,village,parc,bosses,bord,cables,sieges,rochers,foret").split(","); var i := 0; var suite := 0; var t0 := Time.get_ticks_msec(); var o0 := 0
 	while i < total:
 		if suite <= 0: suite = randi_range(2, 6); var l: String = lieux.pick_random(); ou(l); neuf = 3; ancre = s.pos; pousse = 0.0; chute = 0.0; hist = ["lieu %s %.1f,%.1f cap %.2f %d km/h" % [l, s.pos.x, s.pos.z, s.yaw, s.speed() * 3.6]]
-			suite -= 1
+		suite -= 1
 		for q in randi_range(1, 3):
 			var k: String = T.pick_random()
 			if tenu.has(k): Input.action_release(k); tenu.erase(k)

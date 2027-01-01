@@ -94,12 +94,18 @@ func _init(features: Dictionary, hf: HeightField, st: Station, font: Font) -> vo
 	var j := GameMenu.lire(SAVE)
 	if int(GameMenu.nombre(j.get("gates"))) == gates.size() and Chrono.bon(j): best = j
 
+var perdu := 0.0                       # secondes passées loin de la prochaine porte (main.gd arrête le slalom au bout de quatre)
+const LOIN := 80.0
+## en course : le reste du jeu attend. À l'arrivée, tout revient, le résultat reste affiché
+func pris() -> bool: return state == "count" or state == "run"
+
 func begin() -> void:
+	perdu = 0.0
 	visible = true; state = "count"; count = 3.0; time = 0.0; next = 0; missed = 0; splits = []; _rec = []; split_t = 0.0
 	_prev = Vector2(start_pos.x, start_pos.z); _ghost.visible = false; _count_i = 4; bad = false; sounds.clear()
 
 func stop() -> void:
-	state = "off"; visible = false
+	state = "off"; visible = false; perdu = 0.0
 
 ## rappel affiché pendant le compte à rebours
 func goals() -> String:
@@ -125,8 +131,8 @@ func step(dt: float, sk: Skier) -> void:
 	if _rec.size() * 0.1 <= time: _rec.append([snappedf(sk.pos.x, 0.01), snappedf(sk.pos.y, 0.01), snappedf(sk.pos.z, 0.01), snappedf(sk.yaw, 0.001), snappedf(-sk.lean if sk.switch else sk.lean, 0.01)])
 	var p := Vector2(sk.pos.x, sk.pos.z)
 	if next < gates.size():
-		var g: Dictionary = gates[next]
-		if (p - g.c).dot(g.d) >= 0.0:
+		var g: Dictionary = gates[next]; var ecart: float = p.distance_to(g.c); perdu = perdu + dt if ecart > LOIN else 0.0
+		if (p - g.c).dot(g.d) >= 0.0 and (ecart < 60.0 or g.get("finish", false)):      # une porte franchie à 150 m de là n'est pas une porte manquée
 			var u := clampf((g.c - _prev).dot(g.d) / maxf(0.0001, (p - _prev).dot(g.d)), 0.0, 1.0)
 			var x := absf((_prev.lerp(p, u) - g.c).dot(Vector2(-g.d.y, g.d.x)))
 			if g.get("finish", false):

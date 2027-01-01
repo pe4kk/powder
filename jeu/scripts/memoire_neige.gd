@@ -63,7 +63,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _tache >= 0: WorkerThreadPool.wait_for_task_completion(_tache); _tache = -1
-	fini(); garde(true)
+	while not _arrives.is_empty(): _recoit()
+	fini(); garde(true); if _ecrit >= 0: WorkerThreadPool.wait_for_task_completion(_ecrit); _ecrit = -1
 
 static func secteur(x: float, z: float) -> int:
 	var i := floori((x - OX) / COTE); var j := floori((z - OX) / COTE)
@@ -135,6 +136,7 @@ static func passages(b: PackedByteArray) -> Array:
 func _lis(s: int) -> Dictionary:
 	if _sect.has(s): return _sect[s]
 	var e := {"p": [], "ids": {}, "taille": 0, "sale": false}; _sect[s] = e; var f := DOSSIER + "%d.bin" % s
+	if _ecrit >= 0: WorkerThreadPool.wait_for_task_completion(_ecrit); _ecrit = -1      # peut-être ce secteur-là
 	if actif and FileAccess.file_exists(f):
 		for b in passages(FileAccess.get_file_as_bytes(f)): if not e.ids.has(b.decode_u32(0)): e.p.append(b); e.ids[b.decode_u32(0)] = true; e.taille += b.size()
 		e.p.sort_custom(func(a, b): return a.decode_u32(4) < b.decode_u32(4))
@@ -149,14 +151,17 @@ func _avance(s: int) -> Array:
 	if n == 0: return []
 	_livre.seek(ou); return passages(_livre.get_buffer(n).decompress(brut, FileAccess.COMPRESSION_DEFLATE))
 
+var _ecrit := -1
 ## un secteur à la fois, sauf en quittant : jamais d'à-coup
 func garde(tout := false) -> void:
 	if not actif: return
+	if not tout and _ecrit >= 0 and not WorkerThreadPool.is_task_completed(_ecrit): return
 	for s in _sect:
 		var e: Dictionary = _sect[s]; if not e.sale: continue
 		var b := PackedByteArray(); for p in e.p: b.append_array(p)
-		_pose(DOSSIER + "%d.bin" % s, b); e.sale = false
-		if not tout: return
+		e.sale = false; if _ecrit >= 0: WorkerThreadPool.wait_for_task_completion(_ecrit); _ecrit = -1
+		if not tout: _ecrit = WorkerThreadPool.add_task(_pose.bind(DOSSIER + "%d.bin" % s, b), false, "traces gardées"); return      # le disque (et l'antivirus) hors du fil du jeu
+		_pose(DOSSIER + "%d.bin" % s, b)
 	if tout: _pose(DOSSIER + "envoi.bin", _envoi)
 static func _pose(f: String, b: PackedByteArray) -> void:                # d'abord à côté : une coupure de courant ne laisse pas un fichier à moitié écrit
 	var w := FileAccess.open(f + ".neuf", FileAccess.WRITE); if w == null: return
@@ -166,6 +171,7 @@ static func _pose(f: String, b: PackedByteArray) -> void:                # d'abo
 func suit(p: Vector3, dt: float) -> void:
 	_t += dt; _t_envoi += dt; _panne = maxf(0.0, _panne - dt)
 	if _t > 8.0: _t = 0.0; garde()
+	if not _arrives.is_empty(): _recoit()
 	var c := Vector2i(floori((p.x - OX) / 64.0), floori((p.z - OX) / 64.0))
 	if _tache >= 0:
 		if not WorkerThreadPool.is_task_completed(_tache): return
@@ -318,11 +324,28 @@ func _recu(res: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> vo
 	if res != HTTPRequest.RESULT_SUCCESS or code != 200: _rate(); _panne = 20.0 if code == 429 else 120.0; return
 	if q == "envoi": _envoi = _envoi.slice(_demande[0]); return
 	for s in _demande: _su[s] = Time.get_ticks_msec()
-	var k := 0
+	var k := 0      # rangés un secteur par image (_recoit) : neuf d'un coup figeaient l'image jusqu'à 0,2 s
 	while k + 6 <= b.size():
 		var s := b.decode_u16(k); var l := b.decode_u32(k + 2); k += 6
 		if s >= NB * NB or l > RELAIS + 20000 or k + l > b.size(): return
-		var neuf := false
-		for e in passages(b.slice(k, k + l)): neuf = _ajoute(s, e) or neuf
-		if neuf and _vus.has(s): _vus[s]["vieux"] = true
+		if l > 0: _arrives.append([s, b.slice(k, k + l)])
 		k += l
+
+var _arrives := []                     # [secteur, passages] venus du relais, pas encore rangés
+func _recoit() -> void:
+	var e: Array = _arrives.pop_front()
+	if _fond(e[0], passages(e[1])) and _vus.has(e[0]): _vus[e[0]]["vieux"] = true
+
+## beaucoup de passages d'un coup, même résultat que _ajoute un par un : un seul tri par date, et les plus vieux en trop partent ensemble
+func _fond(s: int, neufs: Array) -> bool:
+	var e := _lis(s); var avant: int = e.p.size()
+	for b: PackedByteArray in neufs:
+		var id := b.decode_u32(0); if e.ids.has(id): continue
+		e.p.append(b); e.ids[id] = true; e.taille += b.size()
+	if e.p.size() == avant: return false
+	var clefs := PackedInt64Array(); clefs.resize(e.p.size())
+	for i in e.p.size(): clefs[i] = (e.p[i].decode_u32(4) << 20) | i
+	clefs.sort(); var o := 0; var garde_neuf := false; var p := []
+	while e.taille > PLEIN: var v: PackedByteArray = e.p[clefs[o] & 0xFFFFF]; e.taille -= v.size(); e.ids.erase(v.decode_u32(0)); o += 1
+	for i in range(o, clefs.size()): var j := clefs[i] & 0xFFFFF; p.append(e.p[j]); garde_neuf = garde_neuf or j >= avant
+	e.p = p; e.sale = e.sale or garde_neuf; return garde_neuf

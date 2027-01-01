@@ -285,7 +285,10 @@ func _init(path: String, hf: HeightField) -> void:
 		if not cells.has(k): cells[k] = PackedInt32Array()
 		cells[k].append(i)
 	var keys := cells.keys(); var out := []; out.resize(keys.size())
-	var g := WorkerThreadPool.add_group_task(func(q: int): out[q] = _places(cells[keys[q]], _centre(keys[q], 256.0)), keys.size(), -1, true); WorkerThreadPool.wait_for_group_task_completion(g)
+	var clef := "%d %d %d" % [PLACES, hash(raw), hf.empreinte()]; var lu: Variant = HeightField.relis("rochers.bin", clef)      # 1,6 s au premier lancement seulement
+	if lu is Array and lu.size() == keys.size(): out = lu
+	else:
+		var g := WorkerThreadPool.add_group_task(func(q: int): out[q] = _places(cells[keys[q]], _centre(keys[q], 256.0)), keys.size(), -1, true); WorkerThreadPool.wait_for_group_task_completion(g); HeightField.garde("rochers.bin", clef, out)
 	for k in 8: _groupe(M_PRES, k, PackedFloat32Array(), Vector3.ZERO, 0.0)
 	for j in PARTS * 4: _groupe(M_PRES, 9 + j % 4, PackedFloat32Array(), Vector3.ZERO, 0.0)      # à la suite des petits et des blocs : 8 + part * 4 + modèle
 	_groupe(M_TALUS_PRES, 8, PackedFloat32Array(), Vector3.ZERO, 0.0)
@@ -316,6 +319,7 @@ func _groupe(m: int, k: int, places: PackedFloat32Array, ou: Vector3, bout: floa
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if m == M_PRES else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi
 
 ## cases de recherche (collisions)
+const PLACES := 1                  # à augmenter si _places, _sink, _basis, _teinte ou _centre changent
 func _index() -> void:
 	for i in xs.size():
 		var x := xs[i]; var z := zs[i]; var r := _raw[i * 6 + 2]; var g := Vector2i(floori(x / GCELL), floori(z / GCELL))

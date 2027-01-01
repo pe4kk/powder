@@ -231,9 +231,17 @@ func juge(ms: float, gpu: float) -> void:
 	if _bien >= 6: _monte_de = palier; _venu = palier; _venu_ms = c; _au_palier(palier - 1)
 var _monte_de := -1
 
+## Powder n'est plus la fenêtre active (Alt+Tab) : trente images par seconde suffisent, la carte et la batterie se reposent ; rendu à l'instant du retour. Jamais pendant un test de fluidité
+const ABSENT := 30
+var absent := false
+func _notification(q: int) -> void:
+	if q != NOTIFICATION_APPLICATION_FOCUS_OUT and q != NOTIFICATION_APPLICATION_FOCUS_IN: return
+	var b: Variant = get_parent().get("bench") if is_inside_tree() else null; if b != null and b.on or cap > 0 and cap <= ABSENT: absent = false; return
+	absent = q == NOTIFICATION_APPLICATION_FOCUS_OUT; Engine.max_fps = ABSENT if absent else maxi(0, cap)
+
 ## images par seconde : synchro de l'écran, valeur choisie, ou aucune limite
 func limit(c: int) -> void:
-	cap = c; Engine.max_fps = maxi(0, c)
+	cap = c; Engine.max_fps = ABSENT if absent else maxi(0, c)
 	# niveaux légers : synchro souple. Avec la synchro stricte, un PC qui rate de peu les 60 images/s de l'écran peut tomber d'un coup à 30
 	DisplayServer.window_set_vsync_mode((DisplayServer.VSYNC_ADAPTIVE if level < 2 or palier > 0 else DisplayServer.VSYNC_ENABLED) if c == 0 else DisplayServer.VSYNC_DISABLED if c < 0 else DisplayServer.VSYNC_MAILBOX)
 
@@ -252,6 +260,7 @@ func label() -> String:
 ## Entre 42 et 57 images/s, deux paliers doux seulement, et seulement s'ils servent : un PC à 50 images/s passe près de 60 pour une image à peine moins nette.
 ## Un palier qui n'a pas tenu n'est retenté qu'une minute plus tard (cinq pour le décor) : pas de va-et-vient. Rien ne baisse quand c'est le processeur qui peine.
 func _process(dt: float) -> void:
+	if absent: _t = 0.0; _n = 0; _g = 0.0; _g3 = 0.0; return      # cadence voulue : elle ne dit rien du PC
 	if level > 1: _tiens(dt); return
 	if attend.is_valid() and attend.call(): _t = 0.0; _n = 0; _g = 0.0; _g3 = 0.0; return
 	if get_window().size != _size: _fit(); if _libre and _vue: _vue = false; couts = []; _peins(AGRANDIE)      # autre taille d'écran, autre prix
