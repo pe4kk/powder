@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 d, cache = sys.argv[1], sys.argv[2]; P = lambda n: os.path.join(d, n); os.makedirs(cache, exist_ok=True); rng = np.random.default_rng(31)
 X0, Z0, N = -4096, -2048, 10240      # annexe (Peisey) comprise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import annexe
-PAS = 4.6; URL = "https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&STYLES=&CRS=EPSG:2154&BBOX=%d,%d,%d,%d&WIDTH=2048&HEIGHT=2048&FORMAT=image/geotiff"
+CIMES, PLEIN = [float(v) for v in (sys.argv[3] if len(sys.argv) > 3 else "5.2,6.0").split(",")]; SORTIE = sys.argv[4] if len(sys.argv) > 4 else P("bois.f32"); PAS = 4.6; URL = "https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&STYLES=&CRS=EPSG:2154&BBOX=%d,%d,%d,%d&WIDTH=2048&HEIGHT=2048&FORMAT=image/geotiff"
 H = np.zeros((N, N), "f4")
 for i in range(5):
     for j in range(5):
@@ -39,6 +39,26 @@ S = gaussian_filter(H, .8); j, i = np.nonzero((S == maximum_filter(S, 5)) & (H >
 g = np.mgrid[0:int(N / PAS), 0:int(N / PAS)].reshape(2, -1).T[:, ::-1] * PAS + rng.uniform(0, PAS, (int(N / PAS) ** 2, 2)); gi = np.minimum(g.astype(int), N - 1); hh = H[gi[:, 1], gi[:, 0]]; c = hh > 7; u = rng.random(c.sum())
 plein = np.column_stack([g[c] + [X0, Z0], hh[c] * np.where(u > .22, rng.uniform(.78, 1.0, c.sum()), rng.uniform(.22, .55, c.sum()))])      # sous une même couronne, le laser confond plusieurs troncs : on complète, avec quelques jeunes
 ok = lambda q: libre[np.clip((q[:, 1] - Z0).astype(int), 0, N - 1), np.clip((q[:, 0] - X0).astype(int), 0, N - 1)] & np.all([kd.query(q[:, :2])[0] > w for kd, w in voies], 0) & (kr.query(q[:, :2])[0] > R[kr.query(q[:, :2])[1], 2] + 1.2)
+def passages(ecart, tours=3):
+    """lignes ouvertes dans les bois serrés, comme celles que les skieurs y trouvent : elles suivent la pente en serpentant, contournent les arbres de forest.f32 (qui restent tous), et continuent jusqu'à la sortie du bois"""
+    Y = gaussian_filter(annexe.relief(d), 5); gz, gx = np.gradient(Y, 2.); c8 = (H > 7).reshape(N // 32, 32, N // 32, 32).mean((1, 3)); kt = cKDTree(T[:, :2]); r = np.random.default_rng(8); V = []; case = {}
+    at = lambda M, x, z, k: M[min(max(int((z - Z0) / k), 0), M.shape[0] - 1), min(max(int((x - X0) / k), 0), M.shape[1] - 1)]
+    pres = lambda x, z, e: any((x - a) ** 2 + (z - b) ** 2 < e * e for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b in case.get((int(x // ecart) + i, int(z // ecart) + j), ()))
+    G = np.argwhere(c8 > .5); G = np.concatenate([G + r.random((len(G), 2)) for _ in range(tours)]) * 32; G = G[:, ::-1] + [X0, Z0]; G = G[np.argsort(-np.array([at(Y, *q, 2) for q in G]))]      # du haut vers le bas
+    for x, z in G:
+        if pres(x, z, ecart): continue
+        L, phi, cap, dehors = [(x, z)], r.uniform(0, 6.28), None, 0
+        for s in range(400):
+            a, b = -at(gx, x, z, 2), -at(gz, x, z, 2)
+            if np.hypot(a, b) < .1: break
+            veut = np.arctan2(b, a) + .42 * np.sin(s * 4 / 9. + phi); o = np.arange(-5, 6) * .16; c = veut + o; g = np.stack([x + np.outer((4, 8, 12), np.cos(c)), z + np.outer((4, 8, 12), np.sin(c))], -1)
+            note = np.abs(o) * .8 + (np.clip(3.6 - kt.query(g)[0], 0, None) * np.array([1.6, 1.1, .6])[:, None]).sum(0) + (0 if cap is None else np.abs(np.angle(np.exp(1j * (c - cap)))) * .9); cap = c[np.argmin(note)]; x += 4 * np.cos(cap); z += 4 * np.sin(cap); L.append((x, z))
+            dehors = dehors + 1 if at(c8, x, z, 32) < .3 else 0
+            if dehors > 8 or pres(x, z, 9) or not (X0 + 20 < x < X0 + N - 20 and Z0 + 20 < z < Z0 + N - 20): break
+        if len(L) < 15: continue
+        for q in L: case.setdefault((int(q[0] // ecart), int(q[1] // ecart)), []).append(q)
+        V.append(np.array(L))
+    return V
 def garde(q, pris, e):
     """retire ce qui est à moins de e mètres d'un arbre déjà là, puis entre eux, les plus hauts d'abord"""
     q = q[ok(q)]; q = q[cKDTree(pris[:, :2]).query(q[:, :2])[0] > e]; q = q[np.argsort(-q[:, 2])]; v = cKDTree(q[:, :2]).query_pairs(e, output_type="ndarray"); sup = np.zeros(len(q), bool); vois = {}
@@ -46,7 +66,9 @@ def garde(q, pris, e):
     for a in range(len(q)):
         if not sup[a]: sup[vois.get(a, [])] = True
     return q[~sup]
-a = garde(pk, T, 3.6); b = garde(plein, np.concatenate([T, a]), 4.0); B = np.concatenate([a, b]); B[:, 2] *= .87      # même échelle que forest.f32, dont les cimes sont rabotées (grandit() dans forest.gd)
-np.concatenate([[[len(a), 0, 0]], B]).astype("<f4").tofile(P("bois.f32"));      # première ligne : nombre de cimes relevées, qui viennent avant les arbres de complément
+OUVRE = [float(v) for v in (sys.argv[5] if len(sys.argv) > 5 else "22,3.3").split(",")]; V = passages(OUVRE[0]); print(len(V), "passages,", int(sum(len(v) for v in V) * 4 / 1000), "km"); v = np.concatenate([q for v in V for q in (v, (v[1:] + v[:-1]) / 2)]); voies.append((cKDTree(v), OUVRE[1]))
+if len(sys.argv) > 6: json.dump([v.round(1).tolist() for v in V], open(sys.argv[6], "w"))
+a = garde(pk, T, CIMES); b = garde(plein, np.concatenate([T, a]), PLEIN); B = np.concatenate([a, b]); B[:, 2] *= .87      # même échelle que forest.f32, dont les cimes sont rabotées (grandit() dans forest.gd)
+np.concatenate([[[len(a), 0, 0]], B]).astype("<f4").tofile(SORTIE);      # première ligne : nombre de cimes relevées, qui viennent avant les arbres de complément
 tout = np.concatenate([T, B]); dense = maximum_filter(H, 1) > 7; print(len(T), "déjà là +", len(a), "cimes +", len(b), "complément =", len(tout))
 q = tout[:, :2] - [X0, Z0]; n = 64; c = np.histogram2d(q[:, 1], q[:, 0], bins=N // n, range=[[0, N], [0, N]])[0] / n / n * 1e4; cov = (H > 7).reshape(N // n, n, N // n, n).mean((1, 3)); print("pleine forêt : %.0f arbres/ha (médiane %.0f)" % (c[cov > .7].mean(), np.median(c[cov > .7])))

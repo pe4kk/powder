@@ -136,7 +136,8 @@ void fragment() {
 		s = max(s, nu * air_frais() * 0.85 * smoothstep(-0.7, 0.25, n.y));      // mélèzes : chaque rameau est blanc
 		c = mix(c, mix(c * 0.85, vec3(0.16, 0.20, 0.27), s * (1.0 - t.a)), dessous); s *= 1.0 - dessous; n = normalize(n * mix(1.0, -0.35, dessous) + vec3(0.0, 0.001, 0.0));
 	} else {      // tronc : écorce en relief, neige plaquée du côté du vent et amassée au pied
-		ALPHA = 1.0; c0 = texture(t_eco, UV).rgb; float bruit = air_noise(vec2(UV.x * 9.0, v_sol * 3.0)) * 0.6 + air_noise(vec2(UV.x * 26.0, v_sol * 11.0)) * 0.4, au_vent = dot(normalize(n.xz + 1e-4), VENTE);
+		ALPHA = 1.0; c0 = texture(t_eco, UV).rgb; float tour = abs(UV.x - 0.5) * 2.0;      // le tour du tronc, sans couture là où il se referme
+		float bruit = air_noise(vec2(tour * 4.5, v_sol * 3.0)) * 0.6 + air_noise(vec2(tour * 13.0, v_sol * 11.0)) * 0.4, au_vent = dot(normalize(n.xz + 1e-4), VENTE);
 #ifdef CUISSON
 		au_vent = 0.0;
 #endif
@@ -145,9 +146,9 @@ void fragment() {
 		n = normalize(n - cote * q.x * 4.0 + vec3(0.0, q.y * 2.0, 0.0));
 #endif
 		c = c0 * 0.95 * mix(vec3(1.0), vec3(0.92, 1.12, 0.84), 0.6 * smoothstep(0.55, 0.72, bruit));      // lichens
-		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle - (1.0 - plaques) * (1.45 - 1.0 * air_noise(vec2(UV.x * 5.0, v_sol * 0.9))) + 0.22 * air_frais() - 1.5 * v_arbre.w), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
+		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle - (1.0 - plaques) * (1.45 - 1.0 * air_noise(vec2(tour * 2.5, v_sol * 0.9))) + 0.22 * air_frais() - 1.5 * v_arbre.w), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
 #ifdef PRES
-		if (plaques < 0.5 && s > 0.0) { vec3 b = air_noise_d(vec2(UV.x * 16.0, v_sol * 5.0)), b2 = air_noise_d(vec2(UV.x * 60.0, v_sol * 22.0)); creux = mix(1.0, 0.66 + 0.30 * b.x + 0.16 * b2.x, s); n = normalize(n - (cote * b.y + vec3(0.0, b.z, 0.0)) * 0.35 * s - (cote * b2.y + vec3(0.0, b2.z, 0.0)) * 0.12 * s); }      // neige collée au tronc : bosselée, jamais une plaque lisse
+		if (plaques < 0.5 && s > 0.0) { vec3 b = air_noise_d(vec2(tour * 8.0, v_sol * 5.0)), b2 = air_noise_d(vec2(tour * 30.0, v_sol * 22.0)); creux = mix(1.0, 0.66 + 0.30 * b.x + 0.16 * b2.x, s); n = normalize(n - (cote * b.y + vec3(0.0, b.z, 0.0)) * 0.35 * s - (cote * b2.y + vec3(0.0, b2.z, 0.0)) * 0.12 * s); }      // neige collée au tronc : bosselée, jamais une plaque lisse
 #endif
 	}
 	ALPHA_SCISSOR_THRESHOLD = 0.32; ALPHA_ANTIALIASING_EDGE = 0.36; ALPHA_TEXTURE_COORDINATE = UV;

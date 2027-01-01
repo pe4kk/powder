@@ -52,11 +52,17 @@ func _case(k: Vector2i) -> Array:
 		var a: Vector2 = nid + Vector2(g.randfn(), g.randfn()) * 2.6 if i < 11 and touffu else o + Vector2(g.randf(), g.randf()) * COTE; var s := 0 if i < 11 and touffu or i == 12 else 1 if i < 23 else 2 if i < 26 else 3; var u := g.randf(); var cap := g.randf() * TAU; var t := g.randf()
 		if s == 3: a = nid.lerp(a, 0.35) if i % 3 == 0 else a      # les coussins se touchent par endroits
 		if i < 11 and not touffu or s == 2 and u > 0.40 * smoothstep(0.4, 0.9, serre) or s == 1 and u > 0.7 or s == 3 and u > 0.9 * serre or not _ok(a, 5.0 if s == 2 else 3.0): continue
+		if s >= 2:      # un coussin ou un tronc couché ne se touche pas : on ne le trouve donc qu'au pied d'un arbre, là où les skis ne passent pas
+			var q := _f.nearest(a.x, a.y, 9.0); if q.i < 0 or q.d > 9.0: continue
+			var v := a - Vector2(_f.xs[q.i], _f.zs[q.i]); a = Vector2(_f.xs[q.i], _f.zs[q.i]) + v.normalized() * (0.9 if s == 2 else minf(q.d, 0.35 + 0.5 * t))
+			if s == 2:
+				for z in 8: if not _pris(a, cap): cap += TAU / 16.0
+				if not _pris(a, cap): continue
 		var h := _hf.height(a.x, a.y); var b: Basis
 		if s == 2:
 			var n := _hf.normal(a.x, a.y, 3.0); var d := Vector3(cos(cap), 0, sin(cap)); var y1 := _hf.height(a.x + d.x * 2.5, a.y + d.z * 2.5); var y0 := _hf.height(a.x - d.x * 2.5, a.y - d.z * 2.5); d.y = (y1 - y0) / 5.0 + g.randf_range(-0.02, 0.02); d = d.normalized(); var w := d.cross(n).normalized(); var r := g.randf_range(0.17, 0.29)
 			b = Basis(d * g.randf_range(4.5, 8.0), w.cross(d) * r, w * r); h = (y0 + y1) * 0.5 - r * 0.25; if absf(_hf.height(a.x, a.y) - (y0 + y1) * 0.5) > 0.22 or absf(d.y) > 0.5: continue      # un creux ou une bosse dessous : il serait en l'air
-		elif s == 3: var n := _hf.normal(a.x, a.y, 2.0); var x := n.cross(Vector3(sin(cap), 0, cos(cap))).normalized(); var e := 0.7 + 1.9 * u * u / maxf(serre, 0.3); b = Basis(x * e * g.randf_range(0.8, 1.35), Vector3(n.x * 0.4, 1, n.z * 0.4) * minf(e * 0.55, 0.75) * g.randf_range(0.55, 1.0), x.cross(n) * e); h -= 0.02
+		elif s == 3: var n := _hf.normal(a.x, a.y, 2.0); var x := n.cross(Vector3(sin(cap), 0, cos(cap))).normalized(); var e := 0.7 + 0.7 * u; b = Basis(x * e * g.randf_range(0.8, 1.35), Vector3(n.x * 0.4, 1, n.z * 0.4) * minf(e * 0.55, 0.75) * g.randf_range(0.55, 1.0), x.cross(n) * e); h -= 0.02
 		else: var e := g.randf_range(0.8, 2.3) if s == 0 else g.randf_range(0.35, 0.95); b = Basis(Vector3.UP, cap).scaled(Vector3(e * 0.8, e, e * 0.8)); h -= 0.05
 		l[s].append_array(PackedFloat32Array([b.x.x, b.y.x, b.z.x, a.x - ou.x, b.x.y, b.y.y, b.z.y, h - ou.y, b.x.z, b.y.z, b.z.z, a.y - ou.z, t, [0.0, 0.0, 1.0, 2.0][s], 0.0, 0.0]))
 	var out := []
@@ -65,6 +71,10 @@ func _case(k: Vector2i) -> Array:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = [_gaules, _brins, _troncs, _tas][s][g.randi() % [5, 3, 4, 5][s]]; mm.instance_count = l[s].size() / 16; mm.buffer = l[s]
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat; mi.position = ou; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if s == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = portee + 14.0; mi.set_meta("bouge", true); add_child(mi); out.append(mi)
 	return out
+func _pris(a: Vector2, cap: float) -> bool:      # les deux bouts du tronc couché touchent presque un arbre : personne ne passe entre
+	var d := Vector2(cos(cap), sin(cap))
+	for k in [-2.8, 2.8]: var q := _f.nearest(a.x + d.x * k, a.y + d.y * k, 9.0); if q.i < 0 or q.d > 2.2: return false
+	return true
 func _ok(a: Vector2, e: float) -> bool:
 	if _libres.has(Vector2i(floori(a.x / 6.0), floori(a.y / 6.0))) or _mask.building(a.x, a.y) > 0.02: return false
 	for d in [Vector2(e, 0), Vector2(-e, 0), Vector2(0, e), Vector2(0, -e)]: if _mask.piste(a.x + d.x, a.y + d.y) > 0.04 or _mask.building(a.x + d.x, a.y + d.y) > 0.04: return false

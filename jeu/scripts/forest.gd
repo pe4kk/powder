@@ -69,7 +69,9 @@ func _init(path: String, hf: HeightField, mask: Mask) -> void:
 	var raw := Annexe.floats(path.get_file(), 3)
 	raw.append_array(Annexe.floats("groves.f32", 3))      # bosquets d'altitude (tools/place_rocks.py)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--serre="): _mask = mask; raw = _serre_bois(raw, Array(a.get_slice("=", 1).split(",")).map(func(v): return float(v)))
-	if not OS.get_cmdline_user_args().has("--sans_bois"): var l := FileAccess.get_file_as_bytes("res://data/bois.f32").to_float32_array(); _releves = raw.size() / 3 + int(l[0] * 0.5); raw.append_array(l.slice(3))      # forêt serrée comme en vrai (tools/make_bois.py)
+	var bois := "res://data/bois.f32"      # --bois=fichier : une autre densité, pour comparer
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--bois="): bois = a.get_slice("=", 1)
+	if not OS.get_cmdline_user_args().has("--sans_bois"): var l := FileAccess.get_file_as_bytes(bois).to_float32_array(); _releves = raw.size() / 3 + int(l[0] * 0.5); raw.append_array(l.slice(3))      # forêt serrée comme en vrai (tools/make_bois.py)
 	count = raw.size() / 3; _releves = mini(_releves, count)
 	xs.resize(count); zs.resize(count); hs.resize(count); bs.resize(count); rs.resize(count)
 	for i in count:

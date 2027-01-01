@@ -25,7 +25,7 @@ void fragment() {
 	else if (v_t.y > 0.5) { float e = air_noise(vec2(COLOR.g * 9.0, COLOR.b * 22.0)) * 0.6 + air_noise(vec2(COLOR.g * 60.0, COLOR.b * 40.0)) * 0.4; bois *= 0.55 + 0.9 * e; s = smoothstep(0.55, 0.8, n.y + (e - 0.5) * 0.9); occ = smoothstep(-1.0, 0.3, n.y) * 0.6 + 0.4; }
 	else s = smoothstep(0.05 - 0.55 * fr, 0.60 - 0.45 * fr, n.y + (air_noise(v_w.xz * 7.0 + v_w.y * 5.0) - 0.45) * 0.9) * mix(0.75, 0.95, fr);      // givre et neige sur le dessus des rameaux, presque partout quand il vient de neiger
 	v_blanc = s; ALBEDO = (COLOR.r > 0.5 ? nei : mix(bois, mix(snow_cool, snow_sun, smoothstep(0.1, 0.9, n.y)) * 0.96, s)) * occ; if (v_t.y > 0.5) AO = 0.82 * (1.0 - 0.78 * penombre * texture(ombrage, core_uv(v_w.xz)).r); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ROUGHNESS = 0.9; SPECULAR = 0.0; FOG = v_air;
-	if (v_t.y > 1.5) reste *= 1.0 - smoothstep(0.72, 1.0, COLOR.g);      // le coussin se fond dans la neige du sol
+	if (v_t.y > 1.5) reste *= 1.0 - smoothstep(0.84, 1.0, COLOR.g);      // le coussin se fond dans la neige du sol
 	if (reste < 1.0 && fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) >= reste) discard;
 }
 void light() { DIFFUSE_LIGHT += ro_lumiere(LIGHT_COLOR * ATTENUATION * v_sunlit, max(dot(NORMAL, LIGHT), 0.0), v_blanc); }
