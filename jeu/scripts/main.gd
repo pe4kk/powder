@@ -102,7 +102,7 @@ var hud_fig: Label                       # dernière figure
 var jauge: Jauge                         # vitesse en plus, tant qu'elle dure
 const FIG_Y := 74.0                      # bas du nom de la figure, depuis le bas de l'écran : au milieu, sous les skis
 var hud_sous: Label                      # sous son nom : à l'envers, grab, vitesse gagnée
-var _fig_n := 0                          # à quel point la figure se fête, 0 à 5
+var _fig_n := 0                          # à quel point la figure se fête, 0 à 6
 var _fig_age := 9.0
 var _fig_t := 0.0
 var _ici := ""                           # piste ou lieu où l'on est ; vu à l'image d'avant ; dernier annoncé
@@ -1929,19 +1929,19 @@ func _toggle_map(on: bool) -> void:
 static func _pour_cent(x: float) -> String: return ("+ %.1f %%" % (x * 100.0)).replace(".", ",").replace(",0 %", " %")
 ## n = à quel point elle se fête (Figures.niveau) : plus grande, plus chaude, plus longtemps, et un accord de plus en plus plein
 func _figure(t: String, n := 0, sous := "") -> void:
-	var c: Color = Figures.TEINTES[n]; hud_fig.text = t; hud_sous.text = sous; _fig_n = n; _fig_age = 0.0; _fig_t = [2.0, 2.4, 2.8, 3.3, 4.2, 5.6][n]
-	var taille: int = [54, 58, 66, 76, 88, 104][n]; var w := police.get_string_size(Langue.dit(t), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x; taille = mini(taille, int(taille * 1200.0 / w)); w = minf(w, 1200.0)
-	hud_fig.add_theme_font_size_override("font_size", taille); hud_fig.add_theme_color_override("font_color", c); hud_fig.add_theme_color_override("font_outline_color", Color(0.08, 0.12, 0.27, 0.16 + 0.05 * n)); hud_fig.reset_size()
-	var m: ShaderMaterial = hud_fig.material; m.set_shader_parameter("fin", Figures.TEINTES[2] if n == 4 else c); m.set_shader_parameter("large", w); m.set_shader_parameter("aurore", 1.0 if n == 5 else 0.0)
+	var c: Color = Figures.TEINTES[n]; hud_fig.text = t; hud_sous.text = sous; _fig_n = n; _fig_age = 0.0; _fig_t = [2.0, 2.4, 2.8, 3.3, 4.2, 5.6, 6.6][n]
+	var taille: int = [54, 58, 66, 76, 88, 104, 112][n]; var w := police.get_string_size(Langue.dit(t), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x; taille = mini(taille, int(taille * 1200.0 / w)); w = minf(w, 1200.0)
+	hud_fig.add_theme_font_size_override("font_size", taille); hud_fig.add_theme_color_override("font_color", c if n < 6 else Color.WHITE); hud_fig.add_theme_color_override("font_outline_color", Color(0.08, 0.12, 0.27, 0.16 + 0.05 * n if n < 6 else 0.72)); hud_fig.reset_size()
+	var m: ShaderMaterial = hud_fig.material; m.set_shader_parameter("fin", Figures.TEINTES[2] if n == 4 else c); m.set_shader_parameter("large", w); m.set_shader_parameter("aurore", 1.0 if n == 5 else 0.0); m.set_shader_parameter("obsidienne", 1.0 if n == 6 else 0.0)
 ## fêtée : le nom, ce qu'elle rapporte, et son accord ; un nouveau rang, plus rare, garde le sien
 func _feter(nm: String, pts: int, elan := 0.0, son := true, grabs := []) -> void:
-	var n := Figures.niveau(pts); var d := PackedStringArray(); var gros := nm
+	var n := Figures.niveau(pts, Figures.saltos(nm)); var d := PackedStringArray(); var gros := nm
 	if nm.begins_with("Switch "): gros = nm.trim_prefix("Switch "); d.append("Switch")
 	var gr := " + ".join(PackedStringArray(grabs))
 	if gr != "" and gros.ends_with(" " + gr): gros = gros.trim_suffix(" " + gr); d.append(gr)      # un grab seul reste le nom de la figure
 	if elan >= 0.005: d.append(_pour_cent(elan))
 	_figure(gros, n, "    ".join(d))
-	if son and n > 0: audio.play("bravo_%d" % n, [0.0, 0.30, 0.38, 0.46, 0.56, 0.62][n])
+	if son and n > 0: audio.play("bravo_%d" % n, [0.0, 0.30, 0.38, 0.46, 0.56, 0.62, 0.66][n])
 
 func _message(t: String, dur: float) -> void:
 	hud_msg.text = t

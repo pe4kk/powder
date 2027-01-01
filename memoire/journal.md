@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.7.2 · Obsidienne : une couleur et un son pour les énormes figures
+
+- Demandé : « une autre couleur et son (peut-être obsidienne) pour les sauts comme septuple cork ». Septième niveau de fête, au-dessus de « légendaire » : lettres en verre noir taillé, reflets violets et bleus, liseré pâle pour rester lisible la nuit (`eclat.gdshader`) ; accord à part, une masse sourde puis un accord sombre en notes de verre (`obsidienne` dans `make_bravo.py`, `bravo_6.wav`).
+- Seuil choisi ici : sept saltos et plus, quels qu'ils soient, ou 11 800 points (Sextuple Cork 2160 en arrière avec un grab). Chez un ami regardé, même couleur ; les grabs ne comptent pas, seul son nom est reçu.
+- Vérifié : `fete`, `sans_fin`, `amis`, `menu` ; images de jour et de nuit, rendu complet et simplifié identiques. Son mesuré et vu, jamais écouté.
+
 ## 2027-01-01 · 0.7.1 · Neige comparée à ses photos
 
 - Demandé après le test complet : la neige (piste et poudreuse) à côté de ses photos. Planche photo / avant / après envoyée, acceptée.

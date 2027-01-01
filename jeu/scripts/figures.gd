@@ -93,20 +93,25 @@ func count(fam := -1, list := []) -> Vector2i:      # (réussies, en tout) ; lis
 
 func total() -> int: return count().x + count(-1, EXPLOITS).x      # figures et exploits : ce qui débloque des masques
 static func exploit(k: String) -> bool: return EXPLOITS.any(func(e): return e[0] == k)
-## combien une figure se fête, selon sa difficulté : 0 (180, 360), 1 (Backflip, 720), 2 (Cork 720, 1080, Double Backflip), 3 (Double Cork 720, 1440, Triple Backflip), 4 (Triple Cork 1080 et au-delà, 2160), 5 : légendaire (Quad Cork 1800, 2880 avec un grab, Triple Cork 1440 en arrière avec un grab)
-const PALIERS := [400, 1200, 2400, 4000, 6400]
-const TEINTES := [Color(1, 1, 1), Color(1.0, 0.94, 0.66), Color(1.0, 0.80, 0.30), Color(1.0, 0.60, 0.22), Color(1.0, 0.42, 0.56), Color(0.50, 0.96, 0.92)]      # du blanc au rose du soir sur les sommets, puis une aurore boréale pour les légendaires
-static func niveau(pts: int) -> int: return PALIERS.filter(func(p): return pts >= p).size()
-
-## la même chose d'après le seul nom (figure d'un ami, dont on ne reçoit que le nom) : même calcul que Skier.trick, sans les grabs
-static func niveau_nom(t: String) -> int:
-	var deg := 0; for mot in t.split(" "): if mot.is_valid_int(): deg = maxi(deg, int(mot))
+## combien une figure se fête, selon sa difficulté : 0 (180, 360), 1 (Backflip, 720), 2 (Cork 720, 1080, Double Backflip), 3 (Double Cork 720, 1440, Triple Backflip), 4 (Triple Cork 1080 et au-delà, 2160), 5 : légendaire (Quad Cork 1800, 2880 avec un grab, Triple Cork 1440 en arrière avec un grab), 6 : obsidienne, dès sept saltos dans le même saut (Septuple Cork et au-delà), ou ce qui vaut autant (Sextuple Cork 2160 en arrière avec un grab)
+const PALIERS := [400, 1200, 2400, 4000, 6400, 11800]
+const OBSIDIENNE := 7      # saltos
+const TEINTES := [Color(1, 1, 1), Color(1.0, 0.94, 0.66), Color(1.0, 0.80, 0.30), Color(1.0, 0.60, 0.22), Color(1.0, 0.42, 0.56), Color(0.50, 0.96, 0.92), Color(0.05, 0.04, 0.08)]      # du blanc au rose du soir sur les sommets, puis une aurore boréale pour les légendaires, et l'obsidienne au-dessus (dessinées par eclat.gdshader)
+static func niveau(pts: int, saltos := 0) -> int: return PALIERS.size() if saltos >= OBSIDIENNE else PALIERS.filter(func(p): return pts >= p).size()
+## nombre de saltos dit par le nom
+static func saltos(t: String) -> int:
 	var fl := 1 if ["flip", "Cork", "Misty", "Rodeo", "Salto"].any(func(x): return t.contains(x)) else 0
 	if fl > 0:
 		for i in range(2, Skier.FOIS.size()): if t.contains(Skier.FOIS[i]): fl = i
 		for mot in t.split(" "): if mot.ends_with("x") and mot.trim_suffix("x").is_valid_int(): fl = int(mot)
+	return fl
+
+## la même chose d'après le seul nom (figure d'un ami, dont on ne reçoit que le nom) : même calcul que Skier.trick, sans les grabs
+static func niveau_nom(t: String) -> int:
+	var deg := 0; for mot in t.split(" "): if mot.is_valid_int(): deg = maxi(deg, int(mot))
+	var fl := saltos(t)
 	var pts := float(maxi(0, 1000 * fl - 400) + deg + maxi(0, deg - 360) / 2 + maxi(0, deg - 900))
-	return niveau(roundi(pts * (1.1 if t.contains("Rodeo") else 1.0) * (1.35 if t.contains("Rewind") else 1.0) * (1.3 if t.contains("Late") else 1.0) * (1.2 if t.contains("Switch") else 1.0)))
+	return niveau(roundi(pts * (1.1 if t.contains("Rodeo") else 1.0) * (1.35 if t.contains("Rewind") else 1.0) * (1.3 if t.contains("Late") else 1.0) * (1.2 if t.contains("Switch") else 1.0)), fl)
 
 static func nom(k: String) -> String:
 	for e in LIST + EXPLOITS: if e[0] == k: return e[3]
