@@ -397,7 +397,7 @@ func _done(r: Dictionary, run: Dictionary) -> void:
 
 func _garde(nm: String, r: Dictionary, rec: bool) -> void:
 	if not rec: return
-	best[nm] = {"time": r.time, "splits": r.splits, "ghost": r.rec, "plus": r.plus}
+	best[nm] = {"time": r.time, "splits": r.splits, "ghost": r.rec, "plus": r.get("plus", 0.0)}
 	if save:
 		_flush(); var copy := best.duplicate()      # les records eux-mêmes ne sont jamais modifiés, seulement remplacés
 		_writing = WorkerThreadPool.add_task(func(): GameMenu.ecrire(SAVE, copy))      # 20 ms de mise en forme et d'écriture : hors de l'image
