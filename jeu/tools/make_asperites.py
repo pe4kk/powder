@@ -5,7 +5,7 @@
   3. bords : le long de toutes les pistes, une marche de 27 à 57 cm vers la poudreuse, restée plus haute que la neige damée.
 Usage : make_asperites.py data/        Relançable sans empiler : les bosses d'origine sont gardées dans tools/bosses_base.bin
 (si data/moguls.bin sort de stitch.py, il devient la nouvelle base). Tirage fixe : mêmes données, même résultat.
---seule=Tuffes (ou --seule=bosses : toutes les pistes à bosses) : ne remplace le relief qu'à moins de 44 m de ces pistes, le reste du fichier en place est gardé tel quel (sinon les aspérités de tout le domaine sont retirées au sort).
+--seule=Tuffes (ou --seule=Tuffes,Clair Blanc,@-325:-265 : plusieurs pistes, et des points x:z ; ou --seule=bosses : toutes les pistes à bosses) : ne remplace le relief qu'à moins de 44 m de ces pistes, le reste du fichier en place est gardé tel quel (sinon les aspérités de tout le domaine sont retirées au sort).
 Seules les vraies bosses ont une « zone » (canal A) ; le reste n'est que du relief, sans l'effet des bosses sur le skieur.
 Fichier écrit : « BOS2 », nombre de pages, pages par rangée, place de chaque page (x, z), puis deux PNG précédés de leur taille :
 la planche (pages de 64 m + 2 m de marge de chaque côté ; L = hauteur sur 1,6 m, A = zone) et la présence (1024², carrés de 8 m)."""
@@ -99,8 +99,8 @@ TYPES = {"classiques": (1.00, 6.1, 5.7, 1.35, .14), "hautes": (1.32, 6.8, 6.1, 1
          "serrées": (.92, 5.4, 4.9, 1.30, .10), "petites": (.76, 5.1, 4.8, 1.25, .15), "marches": (1.10, 7.2, 6.1, 2.30, .12), "dos ronds": (.80, 7.2, 7.0, 1.10, .18), "sauvages": (1.12, 6.7, 6.1, 1.40, .50),
          "grosses": (1.28, 7.9, 6.9, 1.45, .15)}      # en vrai, environ 5,7 m d'une bosse à l'autre (Physics Today, 2009) ; plus près, elles s'empilent
 BOSSES = {"Bois de l'Ours": ["classiques"], "Rouelles": ["hautes"], "Comborcière": ["longues"], "Clair Blanc": ["petites"], "Fond Blanc": ["serrées"], "Muguet": ["dos ronds"], "Malgovert": ["sauvages"], "Droset": ["longues", "hautes"], "Dou de l'Homme": ["géantes"],
-          "Varet": ["serrées", "classiques"], "Robert Blanc": ["hautes", "marches"], "Bosses": ["petites", "classiques", "longues", "hautes"], "Crêtes": ["marches"], "Tuffes": ["grosses"], "Lanches": ["grosses", "hautes"], "Refuge": ["hautes"]}      # plusieurs types : l'un après l'autre en descendant
-NEUVES = {"Crêtes": (.27, .36), "Tuffes": (.17, .27), "Lanches": (.22, .32), "Refuge": (.26, .37)}      # champs absents de la base : pente où ils commencent, pente où ils sont entiers
+          "Varet": ["serrées", "classiques"], "Robert Blanc": ["hautes", "marches"], "Bosses": ["petites", "classiques", "longues", "hautes"], "Crêtes": ["marches"], "Tuffes": ["grosses"], "Lanches": ["grosses", "hautes"], "Refuge": ["hautes"], "Edelweiss": ["petites"]}      # plusieurs types : l'un après l'autre en descendant
+NEUVES = {"Crêtes": (.27, .36), "Tuffes": (.17, .27), "Lanches": (.22, .32), "Refuge": (.26, .37), "Edelweiss": (.17, .22)}      # champs absents de la base : pente où ils commencent, pente où ils sont entiers
 rng = RNG["bosses"]; faits = []; cases = {}; saut = cKDTree(np.array([av(k, d) for k in K + S if k["lieu" if "lieu" in k else "x"] not in ("pente", "foret") for d in (-10, 0, 14)])); ligne = LOIN[0][0]
 def pres(a, r):      # une bosse déjà posée à moins de r mètres ?
     i, j = int(a[0] // 8), int(a[1] // 8); return any(math.dist(a, o) < r for x in (-1, 0, 1) for z in (-1, 0, 1) for o in cases.get((i + x, j + z), ()))
@@ -210,7 +210,7 @@ for a in range(0, M, 512): X[a + EDGE:a + EDGE + 512, EDGE:-EDGE, 0] = np.clip(o
 if SEULE:
     raw = open(P("moguls.bin"), "rb").read(); n, co = struct.unpack("<II", raw[4:12]); o = 12 + 4 * n; q = np.asarray(Image.open(io.BytesIO(raw[o + 4:o + 4 + struct.unpack("<I", raw[o:o + 4])[0]]))); V = np.zeros_like(X)
     for k in range(n): tx, tz = struct.unpack("<HH", raw[12 + 4 * k:16 + 4 * k]); V[tz * PAGE:tz * PAGE + W_, tx * PAGE:tx * PAGE + W_] = q[k // co * W_:, k % co * W_:][:W_, :W_]
-    c = np.concatenate([AXES[i][1] for i, p in enumerate(LIGNES) if (p["name"] == SEULE or SEULE == "bosses" and p["name"] in BOSSES) and AXES[i] is not None]) - LO + EDGE; T_ = cKDTree(c)
+    c = np.concatenate([AXES[i][1] for i, p in enumerate(LIGNES) if (p["name"] in SEULE.split(",") or SEULE == "bosses" and p["name"] in BOSSES) and AXES[i] is not None] + [np.array([[float(v) for v in q[1:].split(":")]]) for q in SEULE.split(",") if q[:1] == "@"]) - LO + EDGE; T_ = cKDTree(c)
     for z0 in range(0, len(X), 512):
         for x0 in range(0, len(X), 512):
             zz, xx = np.mgrid[z0:min(z0 + 512, len(X)), x0:min(x0 + 512, len(X))]

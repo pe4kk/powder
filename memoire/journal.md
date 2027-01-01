@@ -3,6 +3,14 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.8.1 · Bosses refaites d'après de vraies photos, et bosses sur Edelweiss
+
+- Demandé : « les bosses sont pas comme dans la vraie vie », « les bosses s'empilent ». Accepté sur images et film (« rajoute tout »).
+- Chaque champ part de bosses bien espacées, puis des centaines de skieurs simulés le creusent et y déposent la neige (`champ_bosses.py`) : buttes arrondies, creux qui se rejoignent, marques de skis dans le sens du passage (`make_raclures.py`). Bosses collées : 89 paires avant, 158 maintenant sur tout le domaine, mais deux champs ne se posent plus jamais l'un sur l'autre. Edelweiss en a dans sa partie la plus pentue (130 m de long).
+- `AVALE` 2,5 → 2,25 : les nouvelles formes pardonnaient trop au tout schuss.
+- Vérifié : `bosses_droit`, `vol_qualite` (0 défaut), `sol` (bon), images en Haute. Coût en Haute face aux bosses : + 2,6 % en rendu logiciel, pas mesuré sur une vraie carte. Pas de marques de skis en Très légère, pas regardée en image. Pas joué à la main.
+- Reste : médailles des pistes à bosses, à refaire une seule fois avec Peisey (fil « lieux ») ; la façon de skier dans les bosses (« on ne skie pas comme ça dedans normalement »), en cours.
+
 ## 2027-01-01 · 0.8.0 · Slalom et chronos : ce qui clochait, trouvé et corrigé
 
 - **Médailles inégales** : sur 47 pistes sur 107, la meilleure de six descentes d'un robot au clavier n'avait pas le bronze, et sur d'autres il avait l'or. 69 pistes corrigées (bronze et argent surtout ; l'or reste dur). Forêts et itinéraires inchangés.
