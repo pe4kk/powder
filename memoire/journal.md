@@ -10,6 +10,15 @@ Le détail est dans git (`git log`).
 - Posé en 0.8.1 à trois endroits, rejoué à l'identique depuis le départ et dans la vraie boucle du jeu : Col de la Gurraz (4925, 5565 ; 7,9 s, 39 % d'élan, quatre figures avant), Arandelières depuis l'Aiguille Rouge (3434, 3588 ; 7,8 s, 69 %, sept figures), Planay (5373, 115 ; 8 s, 83 %, onze figures). Nonuple posé aux trois. Gestes décalés de 0,08 s : 39 à 40 sur 40 au dernier saut.
 - Limites : le robot voit sa rotation parfaitement ; avec 0,15 s de retard il n'en pose plus que 12 à 28 sur 40. Les touches gardées ne valent plus dès que la glisse ou le relief change (déjà arrivé entre la 0.7.3 et la 0.8.1) : relancer la recherche.
 
+## 2027-01-01 · 0.9.0 · Peisey-Vallandry entier, et trois lieux refaits d'après le vrai terrain
+
+- Demandé : « il manque tout Peisey », « plein d'endroits ne sont pas comme aux Arcs » ; accepté sur images (« rajoute tout »).
+- **Peisey** : 10 × 10 km au lieu de 8 × 8. Relief, arbres et rochers relevés (LiDAR HD), villages de Vallandry, Plan-Peisey, Peisey et Nancroix, pistes jusqu'en bas (Aigle, Ours, Ourson, Poney, Morey, Combe, Écureuils, retours), remontées, départ du Vanoise Express, sept itinéraires en forêt, gens, traces, plan, montagnes du fond refaites autour. Tout est à part, dans `data/annexe/`, recollé au chargement (`annexe.gd`) : les fichiers du premier domaine ne bougent presque pas.
+- **Lieux** : mini tunnel en haut de Combettes, entrée étroite de Clair Blanc avant les barrières, Tuffes sur son vrai relief (`make_lieux.py`). Cause trouvée : nos pistes étaient des rubans aplanis.
+- **Médailles** refaites pour les 23 pistes changées et les 18 pistes à bosses de la 0.8.1, départs lancés compris ; un vieux record dont l'arrivée a bougé de plus de 200 m ne compte plus (il serait imbattable).
+- Prix : chargement + 2 s, mémoire + 0,9 Go (mesuré sans écran). Très légère, rendu logiciel : + 1 % en forêt, + 6 % sur la piste (bosses de la 0.8.1 comprises, un seul essai) ; mémoire de la carte + 280 Mo ; pas mesuré sur une vraie carte.
+- Vérifié : `tunnel`, `sol`, `vol_qualite`, `trous`, `bords`, `asperites`, `carte`, `plan`, `masquage`, `retard_masque`, `memoire`, `jour`, `anglais`, `telesiege`, `gares`, `departs`, `arrivees`, `toits`, `monde`, `foule`, `passants`, `decor`, `arbres`, `roches`, `coupe`, `vedette`, `slalom`, `retour`, `voie`, `recompenses`, `bosses_droit` (en virages 3 chutes, tout schuss 88), images en Haute, jeu empaqueté qui démarre.
+- À savoir : un skieur de la file se retrouve dans une cabane vers (-1776, 2557) (`passants`, 1 défaut) ; façades inventées ; pas joué à la main, jamais essayé sur un vrai PC ni à plusieurs.
 ## 2027-01-01 · 0.8.1 · Bosses refaites d'après de vraies photos, et bosses sur Edelweiss
 
 - Demandé : « les bosses sont pas comme dans la vraie vie », « les bosses s'empilent ». Accepté sur images et film (« rajoute tout »).

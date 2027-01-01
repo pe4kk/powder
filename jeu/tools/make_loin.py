@@ -8,12 +8,17 @@ from PIL import Image
 from scipy import ndimage as nd, sparse
 from scipy.spatial import Delaunay
 S, D = sys.argv[1], sys.argv[2]; QUOI = sys.argv[3:] or ["relief", "vue", "maille", "arbres", "images"]
-AT, DEMI = 2048., 4096.                      # zone skiable : milieu et demi-côté
+AT, DEMI = 2048., 4096.                      # milieu et demi-côté des images : le premier domaine, sans l'annexe (elles décrivent aussi ce qu'il y a sous elle, cela ne gêne pas)
+BX, BZ, BD = 1024., 3072., 5120.             # zone skiable d'aujourd'hui, annexe comprise (tools/annexe.py) : la maille et les arbres commencent à ce bord-là
+def bordure(x, z): return np.maximum(abs(x - BX), abs(z - BZ)) - BD
 P = lambda n: os.path.join(S, n)
 def pas(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def bloc(nom, n): return np.block([[np.fromfile(P(f"{nom}_{j}{i}.bil"), "<f4").reshape(2048, 2048) for i in range(n)] for j in range(n)])
 def lit(a, x, z, m, x0): return nd.map_coordinates(a, [(z - x0) / m - .5, (x - x0) / m - .5], order=1, mode="nearest", output="f4")      # a : grille de maille m dont le coin est en (x0, x0)
 def reach(x, z): return np.maximum(abs(x - AT), abs(z - AT))
+def ensemble():
+    """relief de toute la zone skiable, 5120², 2 m"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import annexe; return annexe.relief(D)
 def bruit(n, L, graine, octaves=5):
     """bruit de relief n × n, de grain L (points) à L / 2^octaves"""
     r = np.random.default_rng(graine); o = np.zeros((n, n), "f4"); a = 1.
@@ -42,15 +47,15 @@ def haut(x, z):
 
 if "vue" in QUOI:
     # ce qu'on voit depuis la zone skiable (carré de 512 m par carré de 512 m, et les sommets), et les crêtes qui s'y découpent sur un plan plus lointain ou sur le ciel
-    n = 2048; m = 40.; core = np.block([[np.fromfile(os.path.join(D, "core_low_%d.f32" % (b * 2 + a)), "<f4").reshape(2048, 2048) for a in range(2)] for b in range(2)])
-    c = XL + (np.arange(n) + .5) * m; x, z = np.meshgrid(c, c); H = haut(x.ravel(), z.ravel()).reshape(n, n); q = reach(x, z) < DEMI; H[q] = lit(core, x[q], z[q], 2., -2048.)
-    yeux = [(-2048 + 512 * (i + .5), -2048 + 512 * (j + .5)) for i in range(16) for j in range(16)]; t = core.reshape(16, 256, 16, 256).transpose(0, 2, 1, 3).reshape(256, -1).argmax(1); yeux += [(-2048 + 512 * (k % 16) + 2 * (v % 256), -2048 + 512 * (k // 16) + 2 * (v // 256)) for k, v in enumerate(t)]
+    n = 2048; m = 40.; core = ensemble()
+    c = XL + (np.arange(n) + .5) * m; x, z = np.meshgrid(c, c); H = haut(x.ravel(), z.ravel()).reshape(n, n); q = bordure(x, z) < 0; H[q] = nd.map_coordinates(core, [(z[q] - BZ + BD) / 2 - .5, (x[q] - BX + BD) / 2 - .5], order=1, mode="nearest")
+    x0, z0 = BX - BD, BZ - BD; yeux = [(x0 + 512 * (i + .5), z0 + 512 * (j + .5)) for i in range(20) for j in range(20)]; t = core.reshape(20, 256, 20, 256).transpose(0, 2, 1, 3).reshape(400, -1).argmax(1); yeux += [(x0 + 512 * (k % 20) + 2 * (v % 256), z0 + 512 * (k // 20) + 2 * (v // 256)) for k, v in enumerate(t)]
     r = [60.]
     while r[-1] < 58000: r.append(r[-1] + max(40., r[-1] * .009))
     r = np.array(r, "f4"); az = np.arange(4096) / 4096 * 2 * np.pi; dx, dz = np.sin(az), np.cos(az); vu = np.zeros(n * n, bool); cr = np.zeros(n * n, "f4")
     for ex, ez in yeux:
         px = ex + dx[:, None] * r; pz = ez + dz[:, None] * r; dans = (abs(px) < 40900) & (abs(pz) < 40900); i = np.clip((px - XL) / m, 0, n - 1).astype("i4") + np.clip((pz - XL) / m, 0, n - 1).astype("i4") * n
-        eye = float(lit(core, np.array([ex]), np.array([ez]), 2., -2048.)[0]) + 25; an = np.where(dans, (H.ravel()[i] - eye) / r, -9.); hz = np.maximum.accumulate(an, 1); vis = dans.copy(); vis[:, 1:] &= an[:, 1:] > hz[:, :-1] - 15 / r[1:]; vu[i[vis]] = True
+        eye = float(core[min(5119, int((ez - z0) / 2)), min(5119, int((ex - x0) / 2))]) + 25; an = np.where(dans, (H.ravel()[i] - eye) / r, -9.); hz = np.maximum.accumulate(an, 1); vis = dans.copy(); vis[:, 1:] &= an[:, 1:] > hz[:, :-1] - 15 / r[1:]; vu[i[vis]] = True
         mx = an >= hz; mx[:, :5] = False      # sommet de l'horizon à cet instant ; suivi d'un trou assez long, c'est une crête qui se découpe
         nxt = np.full(an.shape, 1e9, "f4"); last = np.full(4096, 1e9, "f4")
         for k in range(len(r) - 1, -1, -1): nxt[:, k] = last; last = np.where(mx[:, k], r[k], last)
@@ -60,14 +65,14 @@ if "vue" in QUOI:
 if "maille" in QUOI:
     vu = np.load(P("vu.npy")); cr = np.load(P("crete.npy")); FIN, LEGER = 1., 3.5
     def cand(a, b, m):      # points de relief possibles entre deux distances au bord
-        c = np.arange(-40960 + m / 2, 40960, m) if m > 10 else np.arange(XP + 2.5, XP + NP * MP, m); c = c[(abs(c - AT) < DEMI + b)]; x, z = np.meshgrid(c, c); r = reach(x, z) - DEMI; k = (r >= a) & (r < b); return np.stack([x[k], z[k]], 1).astype("f8")
+        c = np.arange(-40960 + m / 2, 40960, m) if m > 10 else np.arange(XP + 2.5, XP + NP * MP, m); x, z = np.meshgrid(c[abs(c - BX) < BD + b], c[abs(c - BZ) < BD + b]); r = bordure(x, z); k = (r >= a) & (r < b); return np.stack([x[k], z[k]], 1).astype("f8")
     def carte(a, p): i = np.clip((p - XL) / 40, 0, 2047).astype("i4"); return a[i[:, 1], i[:, 0]]
     C = np.concatenate([cand(8, 700, 5.), cand(700, 6000, 10.), cand(6000, 45000, 40.)]); e = cand(6000, 45000, 20.); C = np.concatenate([C, e[carte(cr, e)]]); C = C[np.maximum(abs(C[:, 0]), abs(C[:, 1])) < 40940]
-    h = haut(C[:, 0], C[:, 1]).astype("f8"); d = reach(C[:, 0], C[:, 1]) - DEMI; tol = .0013 * (d + 2200) * np.where(carte(cr, C), 1., np.where(carte(vu, C), 4.5, 25.)); print("points possibles", len(C), flush=True)
-    # bord de la zone skiable : les points de l'ancien relief à 16 m, où il plie ; bord du monde : tous les 5 km
-    t = np.r_[-2048., np.arange(-2040, 6144, 16.), 6144.]; B = np.concatenate([np.stack([np.full_like(t, -2048), t], 1), np.stack([np.full_like(t, 6144), t], 1), np.stack([t[1:-1], np.full_like(t[1:-1], -2048)], 1), np.stack([t[1:-1], np.full_like(t[1:-1], 6144)], 1)])
+    h = haut(C[:, 0], C[:, 1]).astype("f8"); d = bordure(C[:, 0], C[:, 1]); tol = .0013 * (d + 2200) * np.where(carte(cr, C), 1., np.where(carte(vu, C), 4.5, 25.)); print("points possibles", len(C), flush=True)
+    # bord de la zone skiable : le vrai relief tous les 16 m (annexe.py y ramène celui de la zone) ; bord du monde : tous les 5 km
+    x0, x1, z0, z1 = BX - BD, BX + BD, BZ - BD, BZ + BD; tx = np.r_[x0, np.arange(x0 + 8, x1, 16.), x1]; tz = np.r_[z0, np.arange(z0 + 8, z1, 16.), z1][1:-1]; B = np.concatenate([np.stack([np.full_like(tz, x0), tz], 1), np.stack([np.full_like(tz, x1), tz], 1), np.stack([tx, np.full_like(tx, z0)], 1), np.stack([tx, np.full_like(tx, z1)], 1)])
     u = np.linspace(-40960, 40960, 17); E = np.array([(a, b) for a in u for b in u if max(abs(a), abs(b)) > 40950]); V = np.concatenate([B, E]); mid = np.fromfile(P("mid_avant.f32"), "<f4").reshape(1024, 1024)
-    hB = lit(mid, B[:, 0], B[:, 1], 16., -8192.); hV = np.r_[hB, haut(E[:, 0], E[:, 1])].astype("f8"); rg = np.random.default_rng(1); pris = np.zeros(len(C), bool); lots = {}
+    m = lit(mid, B[:, 0], B[:, 1], 16., -8192.); hB = np.where(reach(B[:, 0], B[:, 1]) < DEMI + 1, m, haut(B[:, 0], B[:, 1])); hV = np.r_[hB, haut(E[:, 0], E[:, 1])].astype("f8"); rg = np.random.default_rng(1); pris = np.zeros(len(C), bool); lots = {}
     def tour(V, hV, tl, part):
         k = np.flatnonzero(~pris) if part >= 1 else rg.choice(len(C), int(len(C) * part), replace=False); T = Delaunay(V); s = np.concatenate([T.find_simplex(C[q]) for q in np.array_split(k, max(1, len(k) // 400000))]); k = k[s >= 0]; s = s[s >= 0]
         X = T.transform[s]; b = np.einsum("ijk,ik->ij", X[:, :2], C[k] - X[:, 2]); I = T.simplices[s]; f = hV[I[:, 0]] * b[:, 0] + hV[I[:, 1]] * b[:, 1] + hV[I[:, 2]] * (1 - b.sum(1)); e = abs(h[k] - f) / (tol[k] * tl)
@@ -89,11 +94,11 @@ if "maille" in QUOI or "fichier" in QUOI:
     Z = np.load(P("maille.npz")); V, hV, nB = Z["V"], Z["h"], int(Z["nB"]); O = []; tete = []; SECT = 12
     for nom in ("fin", "leger"):
         n = int(Z[nom]); T = Delaunay(V[:n]); I = T.simplices; a, b, c = (V[I[:, k]] for k in range(3)); s = (b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0]; I = np.where(s[:, None] > 0, I[:, [0, 1, 2]], I[:, [0, 2, 1]])      # face vers le ciel
-        g = V[I].mean(1); I = I[reach(g[:, 0], g[:, 1]) > DEMI]; g = V[I].mean(1); an = np.arctan2(g[:, 0] - AT, g[:, 1] - AT); r = reach(g[:, 0], g[:, 1]) - DEMI; sec = ((an / (2 * np.pi) + .5) * SECT).astype(int) % SECT + SECT * (r > 5000)
+        g = V[I].mean(1); I = I[bordure(g[:, 0], g[:, 1]) > 0]; g = V[I].mean(1); an = np.arctan2(g[:, 0] - BX, g[:, 1] - BZ); r = bordure(g[:, 0], g[:, 1]); sec = ((an / (2 * np.pi) + .5) * SECT).astype(int) % SECT + SECT * (r > 5000)
         # jupe : le bord descend de 40 m, pour qu'aucune fente ne s'ouvre contre la maille mobile de la zone skiable
         bo = {}; A = np.sort(np.stack([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]], 1).reshape(-1, 2), 1); A = A[(A < nB).all(1)]; A, k = np.unique(A, axis=0, return_counts=True); A = A[(k == 1)]
         for q in range(2 * SECT):
-            J = I[sec == q]; m = V[J].mean(1); o = np.lexsort((np.arctan2(m[:, 0] - AT, m[:, 1] - AT), reach(m[:, 0], m[:, 1]) // (250 if q < SECT else 600)));      # du plus proche au plus lointain : hors du rendu complet, rien ne trie, et une montagne cachée serait peinte pour rien
+            J = I[sec == q]; m = V[J].mean(1); o = np.lexsort((np.arctan2(m[:, 0] - BX, m[:, 1] - BZ), (bordure(m[:, 0], m[:, 1]) + BD) // (250 if q < SECT else 600)));      # du plus proche au plus lointain : hors du rendu complet, rien ne trie, et une montagne cachée serait peinte pour rien
             p, J = range_tri(J[o]); v = np.stack([V[p][:, 0], hV[p], V[p][:, 1]], 1).astype("<f4"); v[:, 1] = np.round(v[:, 1] * 10) / 10
             if q < SECT:
                 rg_ = np.full(len(V), -1); rg_[p] = np.arange(len(p)); e = A[(rg_[A] >= 0).all(1)]; e = rg_[e]; w = np.unique(e); bas = np.full(len(p), -1); bas[w] = np.arange(len(w)) + len(v); f = v[w].copy(); f[:, 1] -= 40; v = np.concatenate([v, f]); x, y = e[:, 0], e[:, 1]; X, Y = bas[x], bas[y]
@@ -103,24 +108,24 @@ if "maille" in QUOI or "fichier" in QUOI:
     brut = np.array([2, 2 * SECT] + tete, "<i4").tobytes() + b"".join(O); z = zlib.compress(brut, 9); open(os.path.join(D, "loin.bin"), "wb").write(np.array([len(brut)], "<i4").tobytes() + z); print("loin.bin %.2f Mo" % (len(z) / 1e6))
     # mid_low : la maille fine, relevée tous les 16 m ; le premier rang dans la zone skiable est tel que le bord tombe juste
     from scipy.interpolate import LinearNDInterpolator
-    old = np.fromfile(P("mid_avant.f32"), "<f4").reshape(1024, 1024); c = -8192 + (np.arange(1024) + .5) * 16; x, z = np.meshgrid(c, c); k = reach(x, z) > DEMI; new = old.copy(); proche = np.maximum(abs(V[:, 0]), abs(V[:, 1])) < 12000
-    new[k] = LinearNDInterpolator(V[proche], hV[proche])(x[k], z[k]); i0 = 384; i1 = 1024 - 128      # première et dernière case dans la zone skiable (-2040 … 6136)
-    b = lit(old, np.full(1024, -2048.), c, 16., -8192.); new[i0:i1, i0] = (2 * b - new[:, i0 - 1])[i0:i1]; b = lit(old, np.full(1024, 6144.), c, 16., -8192.); new[i0:i1, i1 - 1] = (2 * b - new[:, i1])[i0:i1]
-    b = lit(old, c, np.full(1024, -2048.), 16., -8192.); new[i0, i0:i1] = (2 * b - new[i0 - 1])[i0:i1]; b = lit(old, c, np.full(1024, 6144.), 16., -8192.); new[i1 - 1, i0:i1] = (2 * b - new[i1])[i0:i1]
+    old = np.fromfile(P("mid_avant.f32"), "<f4").reshape(1024, 1024); c = -8192 + (np.arange(1024) + .5) * 16; x, z = np.meshgrid(c, c); k = bordure(x, z) > 0; new = old.copy(); proche = np.maximum(abs(V[:, 0]), abs(V[:, 1])) < 15000
+    f = LinearNDInterpolator(V[proche], hV[proche]); new[k] = f(x[k], z[k]); i0, i1, j0 = (int((v + 8192) / 16) for v in (BX - BD, BX + BD, BZ - BD)); e = nd.distance_transform_edt(~k) * 16      # dans la zone : la maille prolongée, puis ce qu'il y avait ; première case (i0…i1-1, j0…)
+    b = f(np.full(1024, BX - BD + .01), c); new[j0:, i0] = (2 * b - new[:, i0 - 1])[j0:]; b = f(np.full(1024, BX + BD - .01), c); new[j0:, i1 - 1] = (2 * b - new[:, i1])[j0:]; b = f(c, np.full(1024, BZ - BD + .01)); new[j0, i0:i1] = (2 * b - new[j0 - 1])[i0:i1]; b = f(c, np.full(1024, BZ + BD - .01)); new[-1, i0:i1] = b[i0:i1]      # au sud, la grille finit avec la zone
     assert np.isfinite(new).all(); new.astype("<f4").tofile(os.path.join(D, "mid_low.f32")); print("mid_low : écart moyen avec l'ancien %.1f m, le plus grand %.1f m" % (abs(new - old)[k].mean(), abs(new - old)[k].max()))
 
 def bois_lidar():
     """hauteur des arbres autour de la zone skiable, 5 m : lidar, ou surface moins relief là où il manque ; le lidar prend les toits pour des arbres, on les retire"""
     from PIL import ImageDraw; import json; p = np.load(P("pres.npy")); a = bloc("pres_mnh", 2); b = bloc("pres_mns", 2) - bloc("pres_mnt", 2); a = np.where(a < -1, b, a); a = np.where((a < 1.2) | (a > 55) | (p > 2450), 0, a); a = nd.median_filter(a, 2)
     im = Image.new("L", (NP, NP)); dr = ImageDraw.Draw(im); F = json.load(open(os.path.join(D, "features.json")))
-    for q in F["buildings"] + F["farBuildings"]: dr.polygon([((x - XP) / MP, (z - XP) / MP) for x, z in q["pts"]], fill=255)
+    A = json.load(open(os.path.join(D, "annexe/objets.json")))["features"]
+    for q in F["buildings"] + A["buildings"] + F["farBuildings"]: dr.polygon([((x - XP) / MP, (z - XP) / MP) for x, z in q["pts"]], fill=255)
     a[nd.binary_dilation(np.array(im) > 0, iterations=2)] = 0; return a
 if "arbres" in QUOI or "images" in QUOI:
     # vrais arbres au-delà du bord, à leur place relevée au lidar : jusqu'à 1 400 m, là où une forêt peinte se verrait ; un par carré de 7 m au plus
     from scipy.interpolate import LinearNDInterpolator
-    a = bois_lidar(); a[a > 45] = 0; f = nd.maximum_filter(a, 3); j, i = np.nonzero((a == f) & (a > 5)); x = XP + (i + .5) * MP; z = XP + (j + .5) * MP; r = reach(x, z) - DEMI; k = (r > 1) & (r < 1400); x, z, a = x[k], z[k], a[j, i][k]; r = np.random.default_rng(4)
+    a = bois_lidar(); a[a > 45] = 0; f = nd.maximum_filter(a, 3); j, i = np.nonzero((a == f) & (a > 5)); x = XP + (i + .5) * MP; z = XP + (j + .5) * MP; r = bordure(x, z); k = (r > 1) & (r < 1400); x, z, a = x[k], z[k], a[j, i][k]; r = np.random.default_rng(4)
     o = np.argsort(-a - r.uniform(0, 6, len(a))); x, z, a = x[o], z[o], a[o]; _, u = np.unique((x // 7).astype("i8") * 100000 + (z // 7).astype("i8"), return_index=True); x, z, a = x[u], z[u], a[u]; x += r.uniform(-2, 2, len(x)); z += r.uniform(-2, 2, len(x))
-    Q = np.load(P("maille.npz")); V, hV = Q["V"], Q["h"]; q = reach(V[:, 0], V[:, 1]) < DEMI + 2500; y = LinearNDInterpolator(V[q], hV[q])(x, z); c = np.floor(x / 512).astype(int) * 1000 + np.floor(z / 512).astype(int); o = np.argsort(c, kind="stable")
+    Q = np.load(P("maille.npz")); V, hV = Q["V"], Q["h"]; q = bordure(V[:, 0], V[:, 1]) < 2500; y = LinearNDInterpolator(V[q], hV[q])(x, z); c = np.floor(x / 512).astype(int) * 1000 + np.floor(z / 512).astype(int); o = np.argsort(c, kind="stable")
     q = lambda v, u: np.round(v * u) / u; h = q(a, 8); T = np.zeros((len(x), 12), "<f4"); T[:, 0] = T[:, 5] = T[:, 10] = h; T[:, 3] = q(x, 4); T[:, 7] = q(y - .4, 8); T[:, 11] = q(z, 4); T = T[o]; _, n = np.unique(c[o], return_counts=True)      # une matrice 3 × 4 par arbre, telle que la carte graphique la lit
     brut = np.r_[len(n), n].astype("<i4").tobytes() + T.tobytes(); w = zlib.compress(brut, 9); open(os.path.join(D, "loin_arbres.bin"), "wb").write(np.array([len(brut)], "<i4").tobytes() + w); print("arbres", len(T), "%.2f Mo" % (len(w) / 1e6), "hauteur moyenne %.1f" % a.mean(), flush=True)
 

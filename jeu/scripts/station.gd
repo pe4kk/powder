@@ -61,7 +61,7 @@ func _init(features: Dictionary, h: HeightField, md: HeightField, m: Mask, f: Fo
 
 ## lampadaires, râteliers, tables, bonshommes de neige (data/village.json, tools/make_village.py) ; les gens : passants.gd
 func _life() -> void:
-	var v: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/village.json")); var i := 0
+	var v: Dictionary = Annexe.json("village"); var i := 0
 	for e in [["lampes", "Lampadaire", 700.0], ["rateliers", "Ratelier", 420.0], ["tables", "Table", 520.0], ["bonshommes", "Bonhomme", 300.0]]:
 		var sets := {}
 		for q in v[e[0]]:
@@ -69,6 +69,9 @@ func _life() -> void:
 			if not sets.has(k): sets[k] = []
 			sets[k].append([Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], _ground(q[0], q[1]) - 0.06, q[1])), [Color(0.50, 0.05, 0.05), Color(0.62, 0.32, 0.04), Color(0.04, 0.16, 0.36), Color(0.06, 0.28, 0.20)][i % 4]])
 		for k in sets: _many(e[1], sets[k], e[2])
+
+## creux du câble entre deux appuis ; très tendu sur les longues portées (Vanoise Express : 1 860 m d'un seul jet)
+func _fleche(L: float) -> float: return L * L * 0.00022 if L < 500.0 else minf(L * L * 0.00022, 55.0 + (L - 500.0) * 0.01)
 
 func _ground(x: float, z: float) -> float:
 	return hf.height(x, z) if hf.inside(x, z, 10.0) else mid.height(x, z)
@@ -169,7 +172,7 @@ func _lift(l: Dictionary) -> void:
 	var raw: Array = l["pts"]
 	var pts: Array[Vector2] = []
 	for q in raw:
-		if hf.inside(q[0], q[1], 30.0): pts.append(Vector2(q[0], q[1]))
+		if hf.inside(q[0], q[1], 30.0) or String(l["name"]).begins_with("Vanoise Express"): pts.append(Vector2(q[0], q[1]))      # le Vanoise Express traverse la vallée jusqu'à La Plagne, hors du domaine
 	if pts.size() < 2 or pts[0].distance_to(pts[-1]) < 60.0: return
 	if _ground(pts[0].x, pts[0].y) > _ground(pts[-1].x, pts[-1].y): pts.reverse()
 	if l["type"] in ["drag_lift", "t-bar", "platter"]:                      # un bout de téléski tombé dans un bâtiment (Premiers Virages) : ramené devant la façade
@@ -197,7 +200,7 @@ func _lift(l: Dictionary) -> void:
 		for i in knots.size() - 1:
 			var kd := knots[i + 1] - knots[i]; kd.y = 0; var L := kd.length(); kd /= maxf(L, 0.01)
 			for s in range(1, ceili(L / 4.0)):
-				var u := s * 4.0 / L; var c := knots[i].lerp(knots[i + 1], u); c.y -= 4.0 * u * (1.0 - u) * L * L * 0.00022
+				var u := s * 4.0 / L; var c := knots[i].lerp(knots[i + 1], u); c.y -= 4.0 * u * (1.0 - u) * _fleche(L)
 				var ends := minf(Vector2(c.x, c.z).distance_to(a), Vector2(c.x, c.z).distance_to(b)); var want := lerpf(minf(need, 3.3 if drag else 4.9), need, smoothstep(4.0, 24.0, ends))
 				var g := maxf(_ground(c.x - kd.z * gap, c.z + kd.x * gap), _ground(c.x + kd.z * gap, c.z - kd.x * gap))
 				if drag and _in_park(Vector2(c.x, c.z)): want = 5.6                       # le téléski passe au-dessus de l'entrée du snowpark
@@ -228,11 +231,11 @@ func _lift(l: Dictionary) -> void:
 		var side := Vector3(-d.z, 0, d.x) * gap
 		for s in 8:
 			var u := s / 8.0
-			var c := p.lerp(q, u) - Vector3(0, 4.0 * u * (1.0 - u) * L * L * 0.00022, 0)
+			var c := p.lerp(q, u) - Vector3(0, 4.0 * u * (1.0 - u) * _fleche(L), 0)
 			down.append(c - side)
 			if QUAIS and not drag and not cabin and L > 16.0 and knots.size() > 2 and (i == 0 or i == knots.size() - 2):      # brin montant : à plat sous la gare, puis il rejoint sa pente ; les passagers ne traversent plus la coque
 				var J := clampf(L * 0.7, 12.0, 30.0); var e: float = [0.0, 7.5, lerpf(7.5, J, 0.25), lerpf(7.5, J, 0.5), lerpf(7.5, J, 0.75), J, lerpf(J, L, 0.33), lerpf(J, L, 0.67), L][s if i == 0 else 8 - s]      # distance à la gare
-				u = e / L if i == 0 else 1.0 - e / L; c = p.lerp(q, u) - Vector3(0, 4.0 * u * (1.0 - u) * L * L * 0.00022, 0); var y := lerpf(p.y if i == 0 else q.y, c.y, smoothstep(7.5, J, e))
+				u = e / L if i == 0 else 1.0 - e / L; c = p.lerp(q, u) - Vector3(0, 4.0 * u * (1.0 - u) * _fleche(L), 0); var y := lerpf(p.y if i == 0 else q.y, c.y, smoothstep(7.5, J, e))
 				c.y = maxf(y, minf(c.y, _ground(c.x + side.x, c.z + side.z) + 3.6))
 			up.append(c + side)
 	var ld := (knots[-1] - knots[-2]); ld.y = 0; ld = ld.normalized()
@@ -1091,8 +1094,8 @@ func _marks(pistes: Array) -> void:
 			_text(String(p["name"]), pos + Vector3(0, 2.35, 0) + Vector3(sin(face), 0, cos(face)) * 0.17, face, 0.0036, 130.0, Color.WHITE)
 	if not connu: HeightField.garde_brut("jalons.bin", clef, neufs)
 	# tremplins : deux petits fanions à la lèvre, sans plus
-	var jumps: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json"))
-	var built: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json")) + jumps.filter(func(k): return k.lieu == "piste")
+	var jumps: Array = Annexe.json("sauts")
+	var built: Array = Annexe.json("kickers") + jumps.filter(func(k): return k.lieu == "piste")
 	for k in built:
 		var f := Vector2(sin(k.yaw), cos(k.yaw)); var w := Vector2(-f.y, f.x)
 		for e in [[-0.3, 1.0], [-0.3, -1.0]]:

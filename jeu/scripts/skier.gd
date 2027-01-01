@@ -193,7 +193,7 @@ func speed() -> float:
 
 func place(x: float, z: float, y_aw: float) -> void:
 	_jolt = 0.0
-	pos = Vector3(x, hf.height(x, z), z)
+	hf.sous = false; pos = Vector3(x, hf.height(x, z), z)
 	vel = Vector3.ZERO
 	yaw = y_aw
 	grounded = true
@@ -301,6 +301,7 @@ func _way_out() -> float:
 
 ## inp : steer (-1 gauche … 1 droite), tuck, brake, push (0..1), jump (bool)
 func step(dt: float, inp: Dictionary) -> void:
+	if hf.tunnel != null: hf.tunnel.suit(self)
 	t += dt; var fs: float = inp.get("flip", 0.0); fs = signf(fs) if absf(fs) > 0.5 else 0.0
 	_tenu = _tenu + dt if fs != 0.0 and fs == _tenu_s else 0.0; _tenu_s = fs
 	plant = minf(1.0, plant + dt / 0.45)

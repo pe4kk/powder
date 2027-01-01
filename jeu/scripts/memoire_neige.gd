@@ -68,7 +68,10 @@ func _exit_tree() -> void:
 
 static func secteur(x: float, z: float) -> int:
 	var i := floori((x - OX) / COTE); var j := floori((z - OX) / COTE)
-	return j * NB + i if i >= 0 and j >= 0 and i < NB and j < NB else -1
+	if i >= 0 and j >= 0 and i < NB and j < NB: return j * NB + i
+	return NB * NB + j * 40 + i + 8 if i >= -8 and j >= 0 and i < 32 and j < 40 else -1      # l'annexe (Peisey) : à la suite, sans changer les numéros d'avant ; gardés ici, pas encore partagés : le relais s'arrête à 1024
+static func coin(s: int) -> Vector2:
+	var q := s - NB * NB; return Vector2(s % NB, s / NB) * COTE + Vector2(OX, OX) if q < 0 else Vector2(q % 40 - 8, q / 40) * COTE + Vector2(OX, OX)
 static func maintenant() -> int: return int((Time.get_unix_time_from_system() - 1767225600.0) / 60.0)
 
 # ---------------------------------------------------------------- écrire
@@ -106,13 +109,13 @@ func fini() -> void:
 func _range() -> void:
 	if _cur.size() < 2 or _cur[0].o.distance_to(_cur[-1].o) < 0.8: return
 	var id := (randi() | 1); var b := PackedByteArray(); b.resize(TETE + _cur.size() * PT); b.encode_u32(0, id); b.encode_u32(4, maintenant()); b.encode_u16(8, _cur.size()); var k := TETE
-	var a := Vector2(OX + (_cs % NB) * COTE - MARGE, OX + int(_cs / float(NB)) * COTE - MARGE); var ech := 65535.0 / (COTE + MARGE * 2.0)
+	var a := coin(_cs) - Vector2(MARGE, MARGE); var ech := 65535.0 / (COTE + MARGE * 2.0)
 	for q in _cur:
 		b.encode_u16(k, clampi(roundi((q.o.x - a.x) * ech), 0, 65535)); b.encode_u16(k + 2, clampi(roundi((q.o.y - a.y) * ech), 0, 65535)); b.encode_u16(k + 4, roundi(fposmod(atan2(q.x.x, q.x.y), TAU) / TAU * 65535.0))
 		b.encode_s8(k + 6, clampi(roundi(q.e.x / 0.012), -127, 127)); b.encode_s8(k + 7, clampi(roundi(q.e.y / 0.012), -127, 127)); b[k + 8] = clampi(roundi(q.l * 250.0), 0, 255); b[k + 9] = clampi(roundi(q.d * 255.0), 0, 255)
 		b[k + 10] = clampi(roundi(q.n.x * 400.0), 0, 255); b[k + 11] = clampi(roundi(q.n.y * 500.0), 0, 255); b[k + 12] = clampi(roundi(q.n.z * 500.0), 0, 255); k += PT
 	_fraiche[id] = _poudre; _ajoute(_cs, b)
-	if partage and _envoi.size() < 400000: var c := PackedByteArray([0, 0]); c.encode_u16(0, _cs); _envoi.append_array(c); _envoi.append_array(b)
+	if partage and _cs < NB * NB and _envoi.size() < 400000: var c := PackedByteArray([0, 0]); c.encode_u16(0, _cs); _envoi.append_array(c); _envoi.append_array(b)
 
 func _ajoute(s: int, b: PackedByteArray) -> bool:
 	var e := _lis(s); var id := b.decode_u32(0)
@@ -145,11 +148,17 @@ func _lis(s: int) -> Dictionary:
 ## les passages d'avance d'un secteur : lus au moment de les dessiner, jamais gardés ni partagés
 func _avance(s: int) -> Array:
 	if dense < 0.5: return []
+	if s >= NB * NB:
+		if _livre2 == null: _livre2 = FileAccess.open(Annexe.DOS + "passages.bin", FileAccess.READ)
+		return _tire(_livre2, s - NB * NB)
 	if _livre == null: _livre = FileAccess.open(PASSAGES, FileAccess.READ)
-	if _livre == null: return []
-	_livre.seek(s * 12); var ou := _livre.get_32(); var n := _livre.get_32(); var brut := _livre.get_32()
+	return _tire(_livre, s)
+var _livre2: FileAccess
+func _tire(l: FileAccess, s: int) -> Array:
+	if l == null: return []
+	l.seek(s * 12); var ou := l.get_32(); var n := l.get_32(); var brut := l.get_32()
 	if n == 0: return []
-	_livre.seek(ou); return passages(_livre.get_buffer(n).decompress(brut, FileAccess.COMPRESSION_DEFLATE))
+	l.seek(ou); return passages(l.get_buffer(n).decompress(brut, FileAccess.COMPRESSION_DEFLATE))
 
 var _ecrit := -1
 var _rates := -1      # secteur qui n'a pas pu être écrit
@@ -185,7 +194,7 @@ func suit(p: Vector3, dt: float) -> void:
 	if partage and actif and _t_envoi > 5.0: _t_envoi = 0.0; _reseau(Vector2(p.x, p.z))
 
 static func _loin(s: int, p: Vector2) -> float:
-	var a := Vector2(OX + (s % NB) * COTE, OX + int(s / float(NB)) * COTE); return maxf(maxf(a.x - p.x, p.x - a.x - COTE), maxf(maxf(a.y - p.y, p.y - a.y - COTE), 0.0))
+	var a := coin(s); return maxf(maxf(a.x - p.x, p.x - a.x - COTE), maxf(maxf(a.y - p.y, p.y - a.y - COTE), 0.0))
 
 func _cherche(p: Vector2) -> void:
 	for s in _vus.keys():
@@ -213,7 +222,7 @@ func _lance(s: int) -> void:
 
 ## sur un autre fil : du plus récent au plus ancien. Un passage gardé se voit toujours en entier, sur piste comme en poudreuse (demandé le 2026-12-31) ; il ne s'arrête que là où COUVERT autres sont passés exactement au même endroit, sinon la neige virerait au noir
 static func _calcule(o: Dictionary, l: Array, core: HeightField) -> void:
-	var s: int = o.s; var a := Vector2(OX + (s % NB) * COTE - MARGE, OX + int(s / float(NB)) * COTE - MARGE); var ech := (COTE + MARGE * 2.0) / 65535.0; var cote := int((COTE + MARGE * 2.0) * 2.0); var foule := PackedByteArray(); foule.resize(cote * cote)
+	var s: int = o.s; var a := coin(s) - Vector2(MARGE, MARGE); var ech := (COTE + MARGE * 2.0) / 65535.0; var cote := int((COTE + MARGE * 2.0) * 2.0); var foule := PackedByteArray(); foule.resize(cote * cote)
 	var rubans := {}; var lames := {}
 	for z in range(l.size() - 1, -1, -1):
 		var b: PackedByteArray = l[z][0]; var n := b.decode_u16(8); var bords := []; var avant := {}; var cases := {}
@@ -314,7 +323,7 @@ func _reseau(p: Vector2) -> void:
 		if _req.request_raw(u, ["Content-Type: application/octet-stream"], HTTPClient.METHOD_POST, _envoi.slice(0, k)) != OK: _rate()
 		return
 	var l := []; var t := Time.get_ticks_msec()
-	for j in range(-2, 3): for i in range(-2, 3): var s := secteur(p.x + i * COTE, p.y + j * COTE); if s >= 0 and _loin(s, p) < 500.0 and t - int(_su.get(s, -10000000)) > 600000: l.append(s)      # relu toutes les dix minutes
+	for j in range(-2, 3): for i in range(-2, 3): var s := secteur(p.x + i * COTE, p.y + j * COTE); if s >= 0 and s < NB * NB and _loin(s, p) < 500.0 and t - int(_su.get(s, -10000000)) > 600000: l.append(s)      # relu toutes les dix minutes
 	l.sort_custom(func(a, b): return _loin(a, p) < _loin(b, p))
 	if l.is_empty() or l.size() < 5 and _loin(l[0], p) > 200.0: return      # par paquets : quelques demandes par minute en pleine descente
 	l = l.slice(0, 9); _demande = l; _quoi = "lecture"

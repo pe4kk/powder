@@ -112,12 +112,12 @@ func _teinte(i: int) -> float: return 0.85 + fmod(i * 0.618, 1.0) * 0.35
 
 func _matieres() -> void:
 	for k in 16:      # 9 à 11 : les parois de près, par finesse (parois.gd)
-		var m := ShaderMaterial.new(); mats.append(m); m.set_shader_parameter("core_h", _hf.texture); m.set_shader_parameter("sun_core", load("res://data/sun_core.png")); m.set_shader_parameter("fin", 1e5)
+		var m := ShaderMaterial.new(); mats.append(m); m.set_shader_parameter("core_h", _hf.texture); m.set_shader_parameter("sun_core", Annexe.tex("sun_core")); m.set_shader_parameter("fin", 1e5)
 		if k < 8: m.set_shader_parameter("plage", PLAGES[k])
 		if k in [M_OMBRE, M_MASSIF + 2, M_OMBRE_PRES]: m.set_shader_parameter("serre", 0.96 if k == M_OMBRE_PRES else 0.90 if k == M_MASSIF + 2 else 0.94)
 		for n in ["bancs", "dalle"]: m.set_shader_parameter(n, load("res://data/roche_%s.webp" % n))
 		for n in ["relief", "pente"]: m.set_shader_parameter("roche_" + n, load("res://data/roche_%s.png" % n))
-		if k >= M_PAROIS and k < M_MASSIF: m.set_shader_parameter("paroi_bord", load("res://data/paroi_bord.png"))
+		if k >= M_PAROIS and k < M_MASSIF: m.set_shader_parameter("paroi_bord", Annexe.tex("paroi_bord"))
 
 ## après chaque changement de qualité. n : finesse du sol (Terrain.N) ; neige : son niveau, 0 dessin allégé (LEGER), 3 complet (FIN) ; leger : modèles d'un cran plus simples. Un carré apparaît d'un bloc : ses rochers doivent tous être effacés avant.
 var parois: Parois
@@ -271,7 +271,7 @@ func _lire_modeles() -> void:
 
 func _init(path: String, hf: HeightField) -> void:
 	_hf = hf; _matieres(); _lire_modeles()
-	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
+	var raw := Annexe.floats(path.get_file(), 6)
 	var n := raw.size() / 6
 	_raw = raw; var im := Image.create_from_data(NX * NY, NX * 4, false, Image.FORMAT_RH, FileAccess.get_file_as_bytes("res://data/roches_sdf.f16")); im.convert(Image.FORMAT_RF); _vol = im.get_data().to_float32_array()
 	im = Image.create_from_data(NX2 * NY2, NX2 * 4, false, Image.FORMAT_RH, FileAccess.get_file_as_bytes("res://data/roches_grands.f16")); im.convert(Image.FORMAT_RF); _vol2 = im.get_data().to_float32_array()

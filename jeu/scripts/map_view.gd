@@ -20,7 +20,7 @@ var tex: Texture2D
 var _top: Control               # survol, viseur, skieur, bandeau
 var _on := {}                    # piste survolée
 var _zoom_t := 0.0
-var half := 4096.0
+var half := Annexe.DEMI
 var mid := Vector2.ZERO          # centre du terrain
 var mini := false
 var center := Vector2.ZERO       # monde (x, z) au centre de la vue
@@ -128,8 +128,13 @@ func _draw() -> void:
 	_frame()
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, Color(0.08, 0.1, 0.14, 0.92)); draw_rect(r, Color(0.80, 0.86, 0.92))
-	var w0 := world_to_screen(mid - Vector2(half, half)); var w1 := world_to_screen(mid + Vector2(half, half))
-	draw_texture_rect(tex, Rect2(w0, w1 - w0), false)
+	_carte(self, Color.WHITE)
+
+## le fond : la carte du premier domaine, et celles de l'annexe (ouest et sud) tout autour
+var _autour: Array = [load(Annexe.DOS + "carte_o.jpg"), load(Annexe.DOS + "carte_s.jpg")]
+func _carte(ci: CanvasItem, c: Color) -> void:
+	var v := Annexe.VIEUX; var u := Annexe.rect(); var l := [[tex, v], [_autour[0], Rect2(u.position, Vector2(v.position.x - u.position.x, v.size.y))], [_autour[1], Rect2(u.position.x, v.end.y, u.size.x, u.end.y - v.end.y)]]
+	for e in l: var w0 := world_to_screen(e[1].position); ci.draw_texture_rect(e[0], Rect2(w0, world_to_screen(e[1].end) - w0), false, c)
 
 ## petite carte : fond, tracés et noms sont peints une fois sur une feuille plus grande que le disque, refaite tous les 120 m environ ; chaque image n'en montre qu'un morceau, coupé en rond, anneau compris (plan_rond.gdshader).
 ## Dessinés trait par trait à chaque image, ils coûtaient un dixième de la qualité Très légère.
@@ -146,8 +151,8 @@ func _draw_mini() -> void:
 
 func _mini_traces() -> void:
 	var ci := _sheets[0]; var m := DEBORD / mpp; var bord := (Vector2.ONE * float(_four.size_2d_override.x) - size) / 2.0; ci.position = bord      # la feuille déborde du disque de tous côtés
-	var now := center; center = _ref[0][0]; var view := Rect2(screen_to_world(Vector2.ZERO), size * mpp).grow(DEBORD); var xf := _xf(); var w0 := world_to_screen(mid - Vector2(half, half)); var w1 := world_to_screen(mid + Vector2(half, half))
-	ci.draw_rect(Rect2(-bord, size + bord * 2.0), Color(0.70, 0.76, 0.85)); ci.draw_texture_rect(tex, Rect2(w0, w1 - w0), false, Color(0.86, 0.89, 0.96))      # au-delà du terrain : fond uni
+	var now := center; center = _ref[0][0]; var view := Rect2(screen_to_world(Vector2.ZERO), size * mpp).grow(DEBORD); var xf := _xf()
+	ci.draw_rect(Rect2(-bord, size + bord * 2.0), Color(0.70, 0.76, 0.85)); _carte(ci, Color(0.86, 0.89, 0.96))      # au-delà du terrain : fond uni
 	if plan != null: plan.draw_lines(ci, xf, view, mpp, true)
 	_glades(size.x / 2.0 + m, ci); _wilds(size.x / 2.0 + m, ci)
 	if plan != null: plan.draw_labels(ci, xf, view, mpp, ["piste", "freeride"])

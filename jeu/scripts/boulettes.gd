@@ -18,7 +18,7 @@ var _eveil := 0                     # boules encore en mouvement
 
 func _init(core: HeightField, vive: NeigeVive) -> void:
 	_core = core; _vive = vive; _p.resize(N); _v.resize(N); _r.resize(N); _dort.resize(N); _dort.fill(1); _marque.resize(N); _tour.resize(N); _tour.fill(Basis())
-	var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 8; s.rings = 4; var m := ShaderMaterial.new(); m.shader = load("res://shaders/boulette.gdshader"); m.set_shader_parameter("sun_core", load("res://data/sun_core.png")); s.material = m
+	var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 8; s.rings = 4; var m := ShaderMaterial.new(); m.shader = load("res://shaders/boulette.gdshader"); m.set_shader_parameter("sun_core", Annexe.tex("sun_core")); s.material = m
 	multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.mesh = s; multimesh.instance_count = N; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; extra_cull_margin = 16000.0; efface()
 
 func efface() -> void:

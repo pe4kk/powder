@@ -76,6 +76,7 @@ var hands := []
 var burst: GPUParticles3D
 var _kicks: Array = []
 var parc: Parc
+var tunnel: Tunnel
 var home_spot := []                 # dernier point de départ choisi : [position, cap, message]
 var spawn := Vector3.ZERO
 var spawn_yaw := 0.0
@@ -125,27 +126,29 @@ var args := {}
 var frames := 0
 
 const _LUES := ["core_mask_low.png", "core_tint.png", "map.jpg", "sun_core.png", "sun_mid.png", "sun_far.png", "mid_tint.png", "mid_forest.png"]
-func _exit_tree() -> void: Langue.fin()
+func _exit_tree() -> void: Langue.fin(); Annexe.fin()
 
 func _ready() -> void:
 	Langue.choisit(Langue.depart())
 	var _t0 := Time.get_ticks_msec(); (func(): _boot = (Time.get_ticks_msec() - _t0) / 1000.0).call_deferred()
+	Annexe.vide.call_deferred()      # les images lues d'avance (130 Mo) ne servent plus : il reste les textures
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	for f in _LUES: ResourceLoader.load_threaded_request("res://data/" + f)      # grandes images : lues sur les autres cœurs pendant que le reste se prépare
-	core = HeightField.new("res://data/core_low_%d.f32", 4096, 4096.0, Vector2(2048, 2048), "res://data/rampes.json"); core.add_bumps("res://data/moguls.bin")
-	parc = Parc.new(core); core.parc_box = parc.rect; core.parc = parc; add_child(parc)
+	Annexe.prepare(); core = HeightField.new("res://data/core_low_%d.f32", Annexe.N, Annexe.DEMI, Annexe.AT, "res://data/rampes.json"); core.add_bumps("res://data/moguls.bin", Annexe.DOS + "moguls.bin")
+	parc = Parc.new(core); core.parc_box = parc.rect; core.parc = parc; add_child(parc); tunnel = Tunnel.new(core); core.tunnel = tunnel; add_child(tunnel)
 	mid = HeightField.new("res://data/mid_low.f32", 1024, 8192.0)
 	far = HeightField.new("res://data/far_low.f32", 2048, 40960.0)
 	_environment()
+	mask = Mask.new("res://data/core_mask_low.png", core)      # avant la texture : elle prend la même image
 	var tex := {
-		"glow_map": load("res://data/glow.png"), "core_mask": load("res://data/core_mask_low.png"), "mid_forest": load("res://data/mid_forest.png"),
+		"glow_map": Annexe.tex("glow"), "core_mask": Annexe.tex("core_mask_low"), "mid_forest": load("res://data/mid_forest.png"),
 		"groom": _groom_texture(), "mogul": core.bumps, "mogul_at": core.bump_index, "mogul_near": core.bump_near,
-		"core_tint": _raw_texture("res://data/core_tint.png"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
-		"sun_core": load("res://data/sun_core.png"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
+		"core_tint": Annexe.tex("core_tint"), "mid_tint": _raw_texture("res://data/mid_tint.png"),
+		"sun_core": Annexe.tex("sun_core"), "sun_mid": load("res://data/sun_mid.png"), "sun_far": load("res://data/sun_far.png"),
 	}
-	mask = Mask.new("res://data/core_mask_low.png", core)
+	tex.tunnel_a = Vector4(tunnel.a.x, tunnel.a.y, tunnel.t.x, tunnel.t.y); tex.tunnel_l = tunnel.long
 	for f in _LUES: if f != "map.jpg": ResourceLoader.load_threaded_get("res://data/" + f)      # sans cet appel, Godot garde chaque image demandée d'avance jusqu'à la fin, même remplacée
 	forest = Forest.new("res://data/forest.f32", core, mask); forest.sun = sun; tex.sous_bois = Forest.SHADE[Forest.dense]; tex.woods = forest.woods
 	terrain = Terrain.new(core, mid, far, tex); terrain.masque = mask
@@ -155,11 +158,11 @@ func _ready() -> void:
 	solids = Solids.new(core); _nature()
 	font = load("res://fonts/BarlowCondensed-SemiBold.ttf"); font_bold = load("res://fonts/BarlowCondensed-Bold.ttf")
 	police = load("res://fonts/Overpass-Bold.ttf"); police_gras = load("res://fonts/Overpass-Black.ttf"); for f: FontFile in [police, police_gras]: f.fallbacks = [font_bold]      # flèches et signes rares
-	features = JSON.parse_string(FileAccess.get_file_as_string("res://data/features.json"))
+	features = Annexe.json("features")
 	station = Station.new(features, core, mid, mask, font_bold, solids)
 	add_child(station); monde = Monde.new(core, station); monde.save = not (args.has("sim") or args.has("shot")); add_child(monde); monde.discovered.connect(_found); monde.star.connect(_star)
 	figures = Figures.new(); figures.save = monde.save; add_child(figures)
-	parc.build(tex, station); skier.parc = parc
+	parc.build(tex, station); skier.parc = parc; tunnel.build(tex, station)
 	for e in parc.mods: if e.kind == "table": lips.append(e.o)
 	skier.station = station; solids.finish(); skier.solids = solids; monde.betes.installe(forest, rocks, solids, mask)
 	crowd = Crowd.new(features, core, mask, station); crowd.forest = forest; crowd.solids = solids; add_child(crowd)
@@ -169,7 +172,7 @@ func _ready() -> void:
 	var tops := [Vector2(spawn.x, spawn.z)]
 	for l in lifts: var q: Array = _start_near(l.top, str(l.name)); tops.append(Vector2(q[0].x, q[0].z))
 	glades = []
-	for g in JSON.parse_string(FileAccess.get_file_as_string("res://data/couloirs.json")):      # couloirs en forêt (tools/make_glades.py)
+	for g in Annexe.json("couloirs"):      # couloirs en forêt (tools/make_glades.py)
 		var gl := PackedVector2Array(); for q in g.pts: gl.append(Vector2(q[0], q[1]))
 		glades.append(gl)
 	var wild := []                      # grands itinéraires hors-piste (tools/make_itineraires.py)
@@ -195,8 +198,8 @@ func _ready() -> void:
 	burst = _make_spray(); burst.one_shot = true; burst.explosiveness = 0.92; burst.amount = 700; burst.lifetime = 1.1
 	var bp := burst.process_material as ParticleProcessMaterial
 	bp.spread = 75.0; bp.initial_velocity_min = 1.5; bp.initial_velocity_max = 7.0; bp.scale_max = 1.7; bp.emission_box_extents = Vector3(0.5, 0.3, 0.7); add_child(burst)
-	_kicks = JSON.parse_string(FileAccess.get_file_as_string("res://data/kickers.json"))
-	for k in _kicks + JSON.parse_string(FileAccess.get_file_as_string("res://data/sauts.json")):
+	_kicks = Annexe.json("kickers")
+	for k in _kicks + Annexe.json("sauts"):
 		if k.get("lieu", "") != "vagues": lips.append(Vector2(k.x, k.z))
 	spray = _make_spray()
 	add_child(spray)
@@ -343,8 +346,7 @@ func _raw_texture(path: String) -> Texture2D:
 	return ImageTexture.create_from_image((load(path) as Texture2D).get_image())
 
 func _groom_texture() -> ImageTexture:
-	var b := FileAccess.get_file_as_bytes("res://data/groom.f16")
-	return ImageTexture.create_from_image(Image.create_from_data(2048, 2048, false, Image.FORMAT_RGH, b))
+	return ImageTexture.create_from_image(Image.create_from_data(Annexe.N / 2, Annexe.N / 2, false, Image.FORMAT_RGH, Annexe.groom()))
 
 func _environment() -> void:
 	sky_mat = ShaderMaterial.new(); sky_mat.shader = load("res://shaders/sky.gdshader")
@@ -399,7 +401,7 @@ var _tree_mat: Material
 func _nature() -> void:
 	var kit := {}
 	var tree_mat := ShaderMaterial.new(); tree_mat.shader = load("res://shaders/lowpoly.gdshader")
-	tree_mat.set_shader_parameter("sun_core", load("res://data/sun_core.png"))
+	tree_mat.set_shader_parameter("sun_core", Annexe.tex("sun_core"))
 	var g2: Node3D = load("res://models/sapins.glb").instantiate()
 	for mi in g2.find_children("*", "MeshInstance3D", true, false): kit[String(mi.name)] = mi.mesh
 	g2.free(); var real := []
@@ -415,21 +417,16 @@ func _nature() -> void:
 
 ## parois rocheuses : triangles francs (data/cliffs.bin), par blocs de 256 m
 func _cliffs(m: ShaderMaterial) -> void:
-	var f := FileAccess.open("res://data/cliffs.bin", FileAccess.READ)
-	var hard := []; var q := 0; var bords := FileAccess.get_file_as_bytes("res://data/cliffs_bord.bin"); bords = bords.slice(4).decompress(bords.decode_u32(0), FileAccess.COMPRESSION_DEFLATE)      # distances aux bords libres (tools/make_bords_parois.py)
-	var nb := f.get_32(); if bords.size() != (f.get_length() - 4 - nb * 16) / 6: bords = PackedByteArray(); push_warning("cliffs_bord.bin à refaire")
-	var tous := []
-	for i in nb:
-		var n := f.get_32(); var c := Vector3(f.get_float(), f.get_float(), f.get_float())
-		var arr := []; arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); hard.append([arr[Mesh.ARRAY_VERTEX], c]); arr[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array()
-		if not bords.is_empty(): arr[Mesh.ARRAY_CUSTOM0] = bords.slice(q, q + n * 4); q += n * 4
-		tous.append([arr, c])
+	var hard := []; var tous := []; var lus := Annexe.parois(); var nb := lus.size()
+	for e in lus:
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = e[0]; arr[Mesh.ARRAY_NORMAL] = e[1]; hard.append([e[0], e[2]])
+		if not e[3].is_empty(): arr[Mesh.ARRAY_CUSTOM0] = e[3]
+		tous.append([arr, e[2]])
 	var mil := []; mil.resize(nb)      # du sommet au milieu de son triangle : de près, un carreau le remplace (parois.gd)
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(func(i: int): mil[i] = Parois.milieux(hard[i][0]), nb, -1, true))
 	for i in nb:
 		var arr: Array = tous[i][0]; arr[Mesh.ARRAY_CUSTOM1] = mil[i]; var c: Vector3 = tous[i][1]
-		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | (0 if bords.is_empty() else Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
+		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | (0 if arr[Mesh.ARRAY_CUSTOM0] == null else Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
 		var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = m; mi.position = c; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 3400.0; mi.add_to_group("falaises")
 		add_child(mi)
 	solids.add_cliffs(hard); rocks.parois = Parois.new(core, rocks.mats.slice(Rocks.M_CARREAUX, Rocks.M_MASSIF), hard); rocks.add_child(rocks.parois); solids.parois = rocks.parois
@@ -574,8 +571,8 @@ func _ultra(quoi: String, dose := 1.0) -> void:
 	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("grain_h", 1.0 if "neige" in u and not "sol" in u else 0.0); if "neige" in u: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0); q.set_shader_parameter("penombre", 1.0 if "creux" in u else 0.0)
-		if "creux" in u: q.set_shader_parameter("ombrage", load("res://data/ombrage.png"))      # pénombre sous les branches (make_ombrage.py)
-		if "sol" in u: q.set_shader_parameter("brasse", load("res://data/brasse.png")); q.set_shader_parameter("paquets", load("res://data/paquets.png")); q.set_shader_parameter("t_grain", load("res://data/grain.png"))
+		if "creux" in u: q.set_shader_parameter("ombrage", Annexe.tex("ombrage"))      # pénombre sous les branches (make_ombrage.py)
+		if "sol" in u: q.set_shader_parameter("brasse", Annexe.tex("brasse")); q.set_shader_parameter("paquets", load("res://data/paquets.png")); q.set_shader_parameter("t_grain", load("res://data/grain.png"))
 	_panache = 1.0 if "gerbe" in u else 0.0; var nb := 420 if "gerbe" in u else 150
 	if cloud.amount != nb: cloud.amount = nb      # même valeur ou non, le moteur relance le nuage à zéro
 	(cloud.draw_pass_1.surface_get_material(0) as ShaderMaterial).set_shader_parameter("blanc", _panache)
@@ -1257,6 +1254,7 @@ func _derriere(p: Vector3, back: Vector3, dist: float, height: float, dt: float,
 	target.y = maxf(p.y + height + leve * -3.0, core.height(target.x, target.z) + 1.3)
 	var ciel := minf(solids.plafond(p.x, p.z, p.y + 1.2), solids.plafond(target.x, target.z, p.y + 1.2)) - 1.1      # sous la coque d'une gare : la caméra se baisse au lieu d'entrer dedans
 	if ciel < target.y: target.y = maxf(ciel, core.height(target.x, target.z) + 1.3)
+	if core.sous: target = tunnel.camera(target, p)
 	return [_devant_les_murs(p, target), p + back * 5.0 * _pres + Vector3(0, 1.0 + leve * 3.0 - _steep * 6.5, 0)]
 
 ## quelle part du recul voulu est libre de murs, 0 à 1
@@ -1385,7 +1383,7 @@ func _make_spray() -> GPUParticles3D:
 	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.022, -0.05, 0), Vector3(0.006, 0.085, 0), Vector3(0.026, -0.035, 0)]); arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
 	var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/spray.gdshader"); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/spray.gdshader"); sm.set_shader_parameter("sun_core", Annexe.tex("sun_core")); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
@@ -1402,7 +1400,7 @@ func _make_cloud() -> GPUParticles3D:
 	for i in 8:
 		for k in [-1, i + 1, i]: var c8 := Vector2.ZERO if k < 0 else Vector2.from_angle((k + 0.5) * TAU / 8.0) * 0.5412; v.append(Vector3(c8.x, c8.y, 0)); u.append(Vector2(0.5 + c8.x, 0.5 - c8.y))
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("volute", load("res://data/volute.png")); sm.set_shader_parameter("core_h", core.texture); sm.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, sm); p.draw_pass_1 = q
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/nuage.gdshader"); sm.set_shader_parameter("volute", load("res://data/volute.png")); sm.set_shader_parameter("core_h", core.texture); sm.set_shader_parameter("sun_core", Annexe.tex("sun_core")); q.surface_set_material(0, sm); p.draw_pass_1 = q
 	return p
 
 ## ombre légère du panache sur la neige : c'est elle qui le pose dans la pente. Une traînée en travées inégales, jamais un rond
@@ -1427,7 +1425,7 @@ func _make_jet() -> GPUParticles3D:
 	for i in 8:
 		for k in [-1, i + 1, i]: var c8 := Vector2.ZERO if k < 0 else Vector2.from_angle((k + 0.5) * TAU / 8.0) * 0.5412; v.append(Vector3(c8.x * 0.30, c8.y * 0.44, 0)); u.append(Vector2(0.5 + c8.x, 0.5 - c8.y))
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = u; var q := ArrayMesh.new(); q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	_mat_jet = ShaderMaterial.new(); _mat_jet.shader = load("res://shaders/jet.gdshader"); _mat_jet.set_shader_parameter("volute", load("res://data/volute.png")); _mat_jet.set_shader_parameter("sun_core", load("res://data/sun_core.png")); q.surface_set_material(0, _mat_jet); p.draw_pass_1 = q
+	_mat_jet = ShaderMaterial.new(); _mat_jet.shader = load("res://shaders/jet.gdshader"); _mat_jet.set_shader_parameter("volute", load("res://data/volute.png")); _mat_jet.set_shader_parameter("sun_core", Annexe.tex("sun_core")); q.surface_set_material(0, _mat_jet); p.draw_pass_1 = q
 	return p
 
 func _jet_fx(on: bool, ob: Basis, out: float, turn: float) -> void:
@@ -2067,6 +2065,14 @@ func _replace_here(margin := 60.0) -> void:
 
 ## pistes qui descendent hors du terrain : une ligne de filets les ferme, au lieu d'un mur invisible
 func _closures() -> void:
+	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/filets.json")):      # filets de sécurité posés le long d'une piste (Clair Blanc : on tomberait depuis la bleue)
+		var nets := []
+		for i in l.size() - 1:
+			var a := Vector2(l[i][0], l[i][1]); var b := Vector2(l[i + 1][0], l[i + 1][1]); var d := (b - a).normalized(); var k := maxi(1, roundi(a.distance_to(b) / 5.9))
+			for j in k:
+				var c := a.lerp(b, (j + 0.5) / k); var y := core.height(c.x, c.y); var p0 := c - d * 2.9; var p1 := c + d * 2.9; var x := Vector3(p1.x - p0.x, core.height(p1.x, p1.y) - core.height(p0.x, p0.y), p1.y - p0.y)
+				nets.append([Transform3D(Basis(x / 5.8, Vector3.UP, Vector3(d.x, 0, d.y).cross(Vector3.UP)), Vector3(c.x, y - 0.05, c.y)), Color.WHITE])
+		if not nets.is_empty(): station._many("Filet", nets, 900.0, self)
 	var done := []; var m := Skier.EDGE + 8.0
 	for p in features["pistes"]:
 		if p.get("area", false): continue
