@@ -14,7 +14,7 @@ const CADENCE := 0.05                  # une pose toutes les 50 ms
 const RETARD := 0.13                   # on montre les autres avec ce petit retard, pour toujours avoir deux poses entre lesquelles glisser
 const RETARD_RELAIS := 0.2            # par le relais, les poses arrivent deux par deux
 const LETTRES := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"      # ni 0, O, 1, I : 32 signes, 5 bits
-enum {SALUT, ACCUEIL, FICHE, POSE, PARTI, NOUVELLE, HEURE, REFUS, SIEGE, TOP, TOC, CHRONO}      # les quatre derniers sont ignorés sans mal par une version plus ancienne : inutile de changer VERSION
+enum {SALUT, ACCUEIL, FICHE, POSE, PARTI, NOUVELLE, HEURE, REFUS, SIEGE, TOP, TOC, CHRONO, PING}      # les cinq derniers sont ignorés sans mal par une version plus ancienne : inutile de changer VERSION
 
 class Ami:
 	var id := 0
@@ -31,6 +31,7 @@ class Ami:
 	var siege := {}                    # assis sur un télésiège : {v : sa place chez nous (Station.voisin), t, fin : de quand à quand, à son heure}
 	var tenu := 0.0                    # 0 : là où il dit être .. 1 : là où est son siège chez nous
 	var _tv := 0.0
+	var ping := Vector2.INF            # l'endroit qu'il a marqué sur le plan (x, z) ; INF : aucun
 	var chrono := {}                   # son chrono : {title, time, info, hot, court (il tourne), recu (à notre heure)}
 
 var etat := "seul"                     # seul, ouvre, invite, rejoint, ami
@@ -286,6 +287,13 @@ func _lire(de: int, b: PackedByteArray) -> void:
 			if not amis.has(id) or b.size() != 13: return
 			_assoit(amis[id], b.decode_float(5), b[9], b.decode_u16(10), b[12])
 			if hote: b.encode_u32(1, id); _dire(b, 0, id)
+		PING:
+			if not amis.has(id) or b.size() != 14: return
+			var p := Vector2(b.decode_float(6), b.decode_float(10))
+			if b[5] == 0: amis[id].ping = Vector2.INF
+			elif p.is_finite() and Annexe.rect().has_point(p): amis[id].ping = p
+			else: return
+			if hote: b.encode_u32(1, id); _dire(b, 0, id)
 		CHRONO:
 			if not amis.has(id) or b.size() < 12 or b.size() > 700 or 12 + b[11] > b.size(): return
 			var temps := b.decode_float(7); var a: Ami = amis[id]
@@ -294,6 +302,13 @@ func _lire(de: int, b: PackedByteArray) -> void:
 				if c.court and avant.get("court", false) and avant.title == c.title and absf(avant.time - c.time) < 0.3: c.time = lerpf(avant.time, c.time, 0.25)      # les messages n'arrivent pas tous aussi vite : les chiffres ne sautent pas
 				a.chrono = c if b[5] > 0 else {}
 			if hote: b.encode_u32(1, id); _dire(b, 0, id)
+
+## notre ping, à chaque image ; dit aux autres dès qu'il change, et de nouveau quand quelqu'un arrive
+var _ping_dit = null
+func ping(p: Vector2) -> void:
+	if not ensemble(): _ping_dit = null; return
+	if _ping_dit != null and _ping_dit == p: return
+	_ping_dit = p; var b := _paquet(PING, moi); b.resize(14); b[5] = int(p != Vector2.INF); b.encode_float(6, p.x if b[5] else 0.0); b.encode_float(10, p.y if b[5] else 0.0); _dire(b, 0)
 
 ## notre chrono, à chaque image, tel que le panneau l'affiche ({} : rien) : dit aux autres dès qu'il change, puis deux fois par seconde ; entre deux, ils comptent eux-mêmes
 var _ch := {}
@@ -349,7 +364,7 @@ func se_presenter(n: String, f: Array) -> void:
 
 # ---------------------------------------------------------------- les autres skieurs
 func _nouveau(id: int, f: PackedByteArray) -> Ami:
-	var a := Ami.new(); a.id = id; a.corps = SkierBody.new(); add_child(a.corps); a.corps.position = Vector3(0, -4000, 0); amis[id] = a; _siege = [-1]      # le nouveau venu doit savoir où l'on est assis
+	var a := Ami.new(); a.id = id; a.corps = SkierBody.new(); add_child(a.corps); a.corps.position = Vector3(0, -4000, 0); amis[id] = a; _ping_dit = null; _siege = [-1]      # le nouveau venu doit savoir où l'on est assis
 	a.badge = Label3D.new(); a.badge.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED; a.badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED; a.badge.fixed_size = true; a.badge.pixel_size = 0.0011; a.badge.font_size = 34; a.badge.outline_size = 8; a.badge.modulate = Color(1, 1, 1, 0.92); a.badge.outline_modulate = Color(0.04, 0.08, 0.14, 0.75)
 	if police != null: a.badge.font = police
 	a.badge.visible = false; add_child(a.badge); _habiller(a, f); change.emit(); return a

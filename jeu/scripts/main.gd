@@ -1640,7 +1640,7 @@ func _build_ui() -> void:
 	hud_panel = VBoxContainer.new(); hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud_panel.add_theme_constant_override("separation", -8); hud_panel.visible = false; _place(hud_panel, Control.PRESET_TOP_RIGHT, Vector2(-70, 44))
 	hud_title = _label(34, Color.WHITE, police); hud_time = _label(84, Color.WHITE, police_gras); hud_info = _label(32, Color.WHITE, police)
 	for l in [hud_title, hud_time, hud_info]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud_panel.add_child(l)
-	repere = Repere.new(police); ui.add_child(repere); ui.move_child(repere, 0)      # le ping, sous tout le reste
+	repere = Repere.new(police); ui.add_child(repere); ui.move_child(repere, 0); repere.allume(self)      # le ping, sous tout le reste
 	jauge = Jauge.new(police, police_gras); _place(jauge, Control.PRESET_TOP_RIGHT, Vector2(-70, 44))
 	hud_fps = _label(28, Color.WHITE); _place(hud_fps, Control.PRESET_TOP_LEFT, Vector2(114, 26)); hud_fps.z_index = 1      # au-dessus du menu : on lit l'effet de chaque choix
 	# découvertes, nouvelles figures : une ligne en haut, au milieu
@@ -1824,7 +1824,7 @@ func _se_presenter() -> void:
 	reseau.se_presenter(str(menu.opts.get("nom", "Skieur")), [body.worn, Skis.porte(int(menu.opts.get("skis", 0)), figures), int(menu.opts.get("lens", 0)), int(menu.opts.get("bag", 1)), body.porte])
 
 func _ensemble(dt: float) -> void:
-	reseau.update(dt); reseau.siege(skier)
+	reseau.update(dt); reseau.siege(skier); reseau.ping(map_view.ping); _pings_amis()
 	if _find_t < 0.6 and not _dits.is_empty() and not menu.visible: _tell(_dits.pop_front(), 3.0)
 	if not reseau.ensemble():
 		if not map_view.amis.is_empty(): map_view.amis = []; mini_map.amis = []; map_view.voir_amis(); mini_map.queue_redraw()
@@ -1836,6 +1836,25 @@ func _ensemble(dt: float) -> void:
 	map_view.amis = l; mini_map.amis = l
 	if map_view.visible: map_view.voir_amis()
 	elif frames % 6 == 0: mini_map.queue_redraw()
+
+## les pings des amis : chacun sa couleur, gardée tant qu'il est là
+var reperes := {}                      # id -> Repere
+func _pings_amis() -> void:
+	if reperes.is_empty() and not reseau.ensemble(): return
+	var change := false
+	for id in reperes.keys(): if not reseau.amis.has(id): reperes[id].eteins(); reperes[id].queue_free(); reperes.erase(id); change = true
+	for id in reseau.amis:
+		var a: Reseau.Ami = reseau.amis[id]
+		if not reperes.has(id):
+			var n := 0; while reperes.values().any(func(r): return r.rang == n + 1): n += 1
+			var r := Repere.new(police, Repere.AMIS[n % Repere.AMIS.size()]); r.rang = n + 1; ui.add_child(r); ui.move_child(r, 0); r.allume(self); reperes[id] = r
+		var r: Repere = reperes[id]; if r.nom != a.nom: r.nom = a.nom; change = true
+		if r.at != a.ping:
+			r.pose(a.ping, _ground(a.ping.x, a.ping.y) if a.ping != Vector2.INF else 0.0); change = true
+			if r.actif(): audio.play("gate", 0.2)
+	if not change: return
+	var l := []; for r: Repere in reperes.values(): if r.actif(): l.append([r.at, r.col, r.nom])
+	map_view.pings = l; mini_map.pings = l; map_view.voir_amis(); mini_map.queue_redraw()
 
 ## regarder les amis skier, de leur point de vue (spectateur.gd)
 var spect: Spectateur
@@ -2372,6 +2391,6 @@ func _update_hud(dt: float) -> void:
 	var at := Vector2(foy.x, foy.z)      # redessinée seulement quand elle a bougé d'un tiers de pixel ou tourné d'un degré
 	if at.distance_squared_to(mini_map.center) > (0.5 if _q.res > 1 else 4.0) or absf(angle_difference(cap, mini_map.player_yaw)) > 0.02:
 		mini_map.center = at; mini_map.player = foy; mini_map.player_yaw = cap; mini_map.queue_redraw()
-	repere.suivre(camera, foy, not hide and not map_view.visible and not slalom.pris() and not bench.on, dt)
+	for r: Repere in [repere] + reperes.values(): r.suivre(camera, foy, not hide and not map_view.visible and not slalom.pris() and not bench.on, dt)
 	if map_view.visible:
 		map_view.player = skier.pos; map_view.player_yaw = skier.heading()

@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-01 · 0.9.3 · Le ping se partage entre amis, avec une colonne de lumière
+
+- Demandé : « pk pas » pour voir les pings des amis, et « une lumière au dessus du ping, un peu comme dans fortnite ».
+- Chaque ami a son ping, à sa couleur et avec son pseudo : dans la montagne, sur le plan et sur la petite carte. Celui qui rejoint la partie voit ceux déjà posés. Une ancienne version du jeu les ignore sans erreur.
+- Colonne de lumière de 420 m au-dessus de chaque ping, qui s'efface quand on arrive dessus.
+- Vérifié : `ping_amis` (nouveau, trois joueurs, vrais échanges), `ping`, `reseau`, `amis`, `amis_etats`, `chrono_ami`, `masquage`, `menu`, `anglais`, `discret` ; images de jour et de nuit, rendu complet et simplifié. Pas essayé : deux vrais PC par le relais, vraie carte graphique. En plein jour la lumière est plus pâle que la nuit ; deux pings très proches mêlent leurs textes.
+
 ## 2027-01-01 · 0.9.2 · Un ping sur le plan, et les grands sauts en points noirs
 
 - Demandé : « un système de ping sur la map, qu'on verra quand on joue », et des « points noirs discrets » là où sauter pour les octuples corks.
