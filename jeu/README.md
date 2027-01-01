@@ -72,9 +72,8 @@ Un nouveau 180 le remet face à la pente ; presque à l'arrêt, ↑ suffit. Les 
 
 ## Explorer
 
-- **119 lieux** à découvrir (sommets, cols, villages, refuges, trouvailles, secrets) et **624 étoiles** à ramasser, dans tout le domaine. Passer à côté suffit, rien n'interrompt la descente.
-- Le point doré de la petite carte montre le lieu inconnu le plus proche ; sur le plan (M), un « ? » marque chaque lieu à trouver.
-- Menu → **Carnet** : le compte par secteur. Les **tenues** sont toutes libres (Réglages → Tenue ; `Monde.FREE_WEAR`).
+- **120 étoiles** à ramasser (20 par secteur), au-dessus d'un saut ou dans un couloir (`tools/eclaircit_etoiles.py`). Pas de collection de lieux : ils sont tous nommés sur le plan ; refuges, igloos et animaux se croisent, rien ne les compte.
+- Menu → **Carnet** : les étoiles par secteur. Les 22 premières **tenues** et les 10 premiers **skis** sont libres ; les suivants se gagnent avec une énorme figure (`Monde.WEAR`, quatrième valeur ; `Skis.FIGURES`), sans fin pour les skis. Contrôle : `tests/banc.sh recompenses`.
 - Réglages → **Casque** : 15 choix, six formes (`scripts/casques.gd`, une ligne par casque : forme, couleurs, motif, mat ou brillant ; dessin : `shaders/casque.gdshader`). Accroché à l'os de la tête, visible chez les amis.
   Contrôle : `tests/banc.sh casques`. Une image d'essai : `--casque=5`.
 - Réglages → **Sac à dos** (Oui/Non) et **Masque** (Or, Argent, Bleu glacier, Noir, et cinq autres à gagner).

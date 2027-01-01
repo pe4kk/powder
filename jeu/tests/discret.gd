@@ -29,5 +29,5 @@ func _initialize() -> void:
 	vide(); m._start_race(l); ok(dit() == "|", "la même, refaite : « %s »" % dit())
 	vide(); m._new_tricks(PackedStringArray([Figures.LIST[3][0]])); ok(dit().begins_with("|Nouvelle figure") and dit().count("·") == 1, "nouvelle figure : « %s »" % dit())
 	vide(); m._new_tricks(PackedStringArray([Figures.EXPLOITS[0][0]])); ok(dit().begins_with("|Exploit"), "exploit : « %s »" % dit())
-	vide(); m._found(m.monde.places[0], 3, 80); ok(not "découvert" in dit(), "lieu : « %s »" % dit())
+	vide(); m._found(m.monde.places[0]); ok(not "découvert" in dit(), "lieu : « %s »" % dit())
 	print("DISCRET : %d défaut" % mal); m.queue_free(); quit(int(mal > 0))
