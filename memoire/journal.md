@@ -3,6 +3,13 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-02 · 0.9.8 · On sent mieux la pente quand c'est raide
+
+- Demandé : « qu'on se rende un peu mieux compte de la pente ». Film avant/après accepté (« Oui, les deux »).
+- Caméra, toutes qualités : elle plongeait autant que la pente (41° sur l'Aiguille Rouge), ce qui l'aplatissait ; plonger plus, essayé, est pire. Regard limité à 28°, horizon en haut de l'image, skis toujours visibles. Rien ne change en pente douce.
+- Neige, Haute et Ultra : rigoles et stries dans le sens de la pente, hors piste au-dessus de 28°.
+- Vérifié : `cadrage` (trois parts, comme avant), `regard`, `camera`, `camera_foret`, `vol_qualite`, `ultra`, `amis`, images en Haute et en Ultra. Prix de la neige : au plus 2 % (rendu logiciel, même image). Pas joué à la main ni sur une vraie carte graphique ; seule la lumière de grand bleu a été regardée.
+
 ## 2027-01-02 · 0.9.7 · Plus de traits droits dans la poudreuse en altitude (sa capture en Ultra, sous l'Aiguille Rouge)
 
 - Cause la plus probable : la neige que le vent fait courir au sol (au-dessus de 2 380 m) est dessinée par cases ; selon l'arrondi de la carte graphique, deux cases voisines ne se raccordaient plus. Reproduit ici en imitant cet arrondi : mêmes traits. Tous les bruits posés sur le monde sont raccordés exactement (`floor(i + 1.5)`), et cette neige soufflée s'efface au-dessus de 35 à 47 degrés, où elle s'étirait en barres.
