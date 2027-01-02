@@ -24,7 +24,7 @@ func _init(f: Forest) -> void:
 	for k in 3: _brins.append(_gaule(g, 3, 0.55))
 	for k in 4: _troncs.append(_tronc(g))
 	for k in 5: _tas.append(_coussin(g))
-	_mat.shader = load("res://shaders/sous_bois.gdshader"); _mat.set_shader_parameter("sun_core", load("res://data/sun_core.png"))
+	_mat.shader = load("res://shaders/sous_bois.gdshader"); _mat.set_shader_parameter("sun_core", Annexe.tex("sun_core"))
 
 func regle(p: float, neige: ShaderMaterial, sol: ShaderMaterial) -> void:      # portée en mètres ; 0 : rien
 	visible = p > 0.0; portee = p; _mat.set_shader_parameter("fin", p)

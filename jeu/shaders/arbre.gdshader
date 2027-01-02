@@ -41,6 +41,11 @@ varying float v_h;
 varying vec3 v_n;
 varying float v_blanc; varying float v_bout;
 varying flat float v_pin;
+#ifdef CUISSON
+#define PIED - 0.03 + 0.10 * au_vent
+#else
+#define PIED - 0.25 + 0.15 * au_vent      // l'écorce entre droit dans la neige ; une bande peinte tout autour se voyait, d'un autre ton que le sol
+#endif
 void vertex() {
 	v_pin = (essence >= 0 ? essence == 2 : INSTANCE_CUSTOM.r >= 0.0 && INSTANCE_CUSTOM.a < 0.0) ? 1.0 : 0.0; v_h = COLOR.b * 0.96 + 0.02; vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, g_eye.xz), t = fract(o.x * 0.37 + o.z * 0.61); vec2 off = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 0.0)).xz;
 	v_tas = arbre_seuil(COLOR.g, t, off / max(length(off), 0.3));
@@ -146,7 +151,7 @@ void fragment() {
 		n = normalize(n - cote * q.x * 4.0 + vec3(0.0, q.y * 2.0, 0.0));
 #endif
 		c = c0 * 0.95 * mix(vec3(1.0), vec3(0.92, 1.12, 0.84), 0.6 * smoothstep(0.55, 0.72, bruit));      // lichens
-		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle - (1.0 - plaques) * (1.45 - 1.0 * air_noise(vec2(tour * 2.5, v_sol * 0.9))) + 0.22 * air_frais() - 1.5 * v_arbre.w), smoothstep(-0.05, 0.05, bruit * 0.34 - 0.03 + 0.10 * au_vent - v_sol));
+		float colle = COLOR.g * (0.34 + 0.16 * smoothstep(3.0, 0.0, v_sol)); s = max((0.85 + 0.13 * COLOR.g) * smoothstep(1.02, 1.22, au_vent * (0.62 + 0.25 * COLOR.g) + c0.g * 1.6 + bruit * (0.55 + 0.55 * COLOR.g) + colle - (1.0 - plaques) * (1.45 - 1.0 * air_noise(vec2(tour * 2.5, v_sol * 0.9))) + 0.22 * air_frais() - 1.5 * v_arbre.w), smoothstep(-0.05, 0.05, bruit * 0.34 + PIED - max(v_sol, 0.0)));
 #ifdef PRES
 		if (plaques < 0.5 && s > 0.0) { vec3 b = air_noise_d(vec2(tour * 8.0, v_sol * 5.0)), b2 = air_noise_d(vec2(tour * 30.0, v_sol * 22.0)); creux = mix(1.0, 0.66 + 0.30 * b.x + 0.16 * b2.x, s); n = normalize(n - (cote * b.y + vec3(0.0, b.z, 0.0)) * 0.35 * s - (cote * b2.y + vec3(0.0, b2.z, 0.0)) * 0.12 * s); }      // neige collée au tronc : bosselée, jamais une plaque lisse
 #endif
