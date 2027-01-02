@@ -23,7 +23,7 @@ void vertex() {
 	if (a.w > 1.0 && b.w > 1.0) { float px = length((b.xy / b.w - a.xy / a.w) * VIEWPORT_SIZE) * 0.5; float gros = clamp(0.9 / max(px, 0.02), 1.0, 9.0); VERTEX += cote * (gros - 1.0); v_pale = 1.0 / gros; }
 }
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float bruit(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), u.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), u.x), u.y); }
+float bruit(vec2 p) { vec2 i = floor(p), j = floor(i + 1.5), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(vec2(j.x, i.y)), u.x), mix(h12(vec2(i.x, j.y)), h12(j), u.x), u.y); }
 void fragment() {
 	float poudre = smoothstep(0.05, 0.45, length(UV2) - 1.0) * mien, k = (1.0 - poudre * (1.0 - hors_carre(v_xz) * mix(0.25, 1.0, smoothstep(110.0, 200.0, v_dist)))) * UV.y; vec2 cote = normalize(UV2); k *= mix(0.55, 1.0, v_sunlit) * (1.0 - smoothstep(120.0, 400.0, v_dist)) * min(1.0, v_pale * 1.8);
 	float sy = max(sun_dir.y, 0.25), l = min(fwidth(UV.x), 2.0), f = 0.0;

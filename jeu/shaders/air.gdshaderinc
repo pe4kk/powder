@@ -6,10 +6,10 @@ global uniform vec3 g_glow;         // couleur du halo
 global uniform vec4 g_cloud;        // dessus des nuages au soleil, altitude
 global uniform vec4 g_cloud_low;    // creux des nuages, opacité
 float air_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float air_noise(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(air_hash(i), air_hash(i + vec2(1, 0)), u.x), mix(air_hash(i + vec2(0, 1)), air_hash(i + vec2(1, 1)), u.x), u.y); }
+float air_noise(vec2 p) { vec2 i = floor(p), j = floor(i + 1.5), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(air_hash(i), air_hash(vec2(j.x, i.y)), u.x), mix(air_hash(vec2(i.x, j.y)), air_hash(j), u.x), u.y); }
 // le même bruit avec sa pente (x : valeur, yz : dérivées) : un relief de neige pour le prix d'un seul bruit
 vec3 air_noise_d(vec2 p) {
-	vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f); float a = air_hash(i), b = air_hash(i + vec2(1, 0)), c = air_hash(i + vec2(0, 1)), d = air_hash(i + vec2(1, 1));
+	vec2 i = floor(p), j = floor(i + 1.5), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f); float a = air_hash(i), b = air_hash(vec2(j.x, i.y)), c = air_hash(vec2(i.x, j.y)), d = air_hash(j);
 	return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx));
 }
 vec3 air_color(vec3 dir, float d) {

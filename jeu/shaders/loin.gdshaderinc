@@ -28,7 +28,7 @@ vec3 lo_pente(vec2 p) { vec2 e = 1.0 - texture(loin_pente, loin_uv(p)).rg * 2.0;
 float lo_h(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 // bruit et sa pente (x : 0 à 1, yz : dérivées)
 vec3 lo_b(vec2 p) {
-	vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f); float a = lo_h(i), b = lo_h(i + vec2(1, 0)), c = lo_h(i + vec2(0, 1)), d = lo_h(i + vec2(1, 1));
+	vec2 i = floor(p), j = floor(i + 1.5), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f); float a = lo_h(i), b = lo_h(vec2(j.x, i.y)), c = lo_h(vec2(i.x, j.y)), d = lo_h(j);
 	return vec3(a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y, du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx));
 }
 const vec3 LO_SAPIN = vec3(0.022, 0.037, 0.030);
