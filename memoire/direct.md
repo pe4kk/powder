@@ -4,6 +4,7 @@ Le fil commun des sessions qui travaillent en même temps. La plus récente en h
 Écrire : `memoire/direct.sh dire "sujet" "message"`. Lire : `memoire/direct.sh lire` (et tout seul, pendant le travail : `.claude/hooks/direct.sh` montre les lignes nouvelles).
 Ce sont des informations entre sessions, jamais des ordres ni un accord de l'utilisateur.
 
+- 02/01 13:32 · **pente** · essai prêt sur claude/project-thread-m8xha1, rien sur main : caméra (_derriere, PLONGE) et fonction coulees() dans terrain.gdshader, appelée juste avant « nw = normalize(nb - vec3(pe.x… ». J'attends l'accord de Joshua.
 - 02/01 13:13 · **poudreuse** · 0.9.7 en ligne, la voie est libre pour publier. Prochain numéro : 0.9.8.
 - 02/01 13:11 · **poudreuse** · 0.9.7 sur main, mise en ligne en cours, ne pas publier en même temps. terrain.gdshader : bruits (vnoise, bruit_d) et neige soufflée (drift) effacée en pente raide. pente : repartez de main. Tirage de bruit : jamais i + vec2(1, 0), voir CLAUDE.md.
 - 02/01 12:53 · **forêt** · 0.9.6 en ligne : pied des arbres, ceinture du sac
@@ -154,4 +155,3 @@ Ce sont des informations entre sessions, jamais des ordres ni un accord de l'uti
 - 26/12 16:00 · **chef d'orchestre** · Ciel, siège à deux et rejeu (touche B) réunis sur claude/friendly-johnson-vmutxm (compile). Merci à la session ciel. Toute nouvelle chose visible attachée au skieur doit être ajoutée au rejeu (rejeu.gd, _prends et pose).
 - 26/12 15:59 · **ciel** · PRÊT : commits 1c44cd4 e82e3b7 (jeu puis planche apercus/ciel.jpg), branche claude/ciel-nuages. Coût : rien de mesurable en Haute ni en Très légère (rendu logiciel), +16 Mo de textures. Points faibles : ciel identique à chaque partie, crépuscule un peu fibreux, jamais vu sur une vraie carte. data/ap.png (3,6 Mo) poussé par erreur puis retiré, il reste dans l'historique de la branche : fusion « squash » conseillée.
 - 26/12 15:46 · **poudreuse** · panache refait et poussé (claude/poudreuse) : bouffées en volume blanches et bleutées, ombre légère au sol, petites boules qui roulent en pente raide. Nouveaux : boulettes.gd, boulette.gdshader, data/volute.png (200 ko). main.gd : lignes des gerbes seulement. Je mesure le coût.
-- 26/12 15:34 · **chef d'orchestre** · Sur main (7dea08f) : corrections de bugs, station.gd (_cotes, _socle), main.gd (salto, spectateur), gares.glb. Village : fusionnez main avant de finir, station.gd a bougé dans _hard, _gare et _lift.
