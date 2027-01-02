@@ -3,6 +3,12 @@
 La plus récente en haut. Format : date, titre, puis deux à cinq lignes : ce qui a changé, ce qui a été vérifié, ce qui reste.
 Le détail est dans git (`git log`).
 
+## 2027-01-02 · 0.9.7 · Plus de traits droits dans la poudreuse en altitude (sa capture en Ultra, sous l'Aiguille Rouge)
+
+- Cause la plus probable : la neige que le vent fait courir au sol (au-dessus de 2 380 m) est dessinée par cases ; selon l'arrondi de la carte graphique, deux cases voisines ne se raccordaient plus. Reproduit ici en imitant cet arrondi : mêmes traits. Tous les bruits posés sur le monde sont raccordés exactement (`floor(i + 1.5)`), et cette neige soufflée s'efface au-dessus de 35 à 47 degrés, où elle s'étirait en barres.
+- Vérifié : `raccords` (nouveau), `ultra`, images avant/après en Ultra, sol compilé dans toutes les qualités et les deux rendus. `vol_qualite` signale un défaut (carré et sol, skieur en l'air), déjà là sans ces changements. Jamais vu sur une vraie carte NVIDIA : attendre son avis.
+- Il dit des falaises en pierres scannées : « mieux qu'avant, en tout cas ».
+
 ## 2027-01-02 · 0.9.6 · Pied des arbres et ceinture du sac (sa capture en Ultra : « bizarre un peu non ? »)
 
 - Buttes de neige éclatantes à l'ombre : le sous-bois lisait l'ancienne carte d'ombre, sans Peisey, donc au mauvais endroit (`Annexe.tex`). Bande claire peinte tout autour du pied des troncs : retirée, l'écorce entre droit dans la neige. Ceinture et bretelles du sac en noir plat : leur creux mesuré valait 0, elles prennent maintenant la lumière comme la toile.
