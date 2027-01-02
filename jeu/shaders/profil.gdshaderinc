@@ -1,8 +1,8 @@
 // Coupe en travers du sillon laissé dans la poudreuse : la même pour l'image des creux (empreinte.gdshader, rappel.gdshader) et pour la trace vue de loin (sillage.gdshader).
 vec2 pf_h(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 float pf_b(vec2 p) {      // bruit doux, -1..1 environ
-	vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-	return 1.6 * mix(mix(dot(pf_h(i) * 2.0 - 1.0, f), dot(pf_h(i + vec2(1, 0)) * 2.0 - 1.0, f - vec2(1, 0)), u.x), mix(dot(pf_h(i + vec2(0, 1)) * 2.0 - 1.0, f - vec2(0, 1)), dot(pf_h(i + vec2(1, 1)) * 2.0 - 1.0, f - vec2(1, 1)), u.x), u.y);
+	vec2 i = floor(p), j = floor(i + 1.5), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	return 1.6 * mix(mix(dot(pf_h(i) * 2.0 - 1.0, f), dot(pf_h(vec2(j.x, i.y)) * 2.0 - 1.0, f - vec2(1, 0)), u.x), mix(dot(pf_h(vec2(i.x, j.y)) * 2.0 - 1.0, f - vec2(0, 1)), dot(pf_h(j) * 2.0 - 1.0, f - vec2(1, 1)), u.x), u.y);
 }
 // v : écart au milieu de la course (m) ; s : par ski, écart et demi-largeur balayée ; k : profondeur, bourrelet côté -, bourrelet côté + ; n : trois bruits, du plus large au plus fin ; mie : bruit des miettes.
 // Rend x hauteur (m), y neige remuée 0..1, z part de ce point qui appartient au sillon

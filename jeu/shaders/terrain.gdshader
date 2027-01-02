@@ -96,13 +96,15 @@ varying vec3 v_eclat;    // cristaux allumés (SPECULAR_AMOUNT est la force de l
 varying float v_soft;     // 1 = neige : lumière douce qui traverse un peu
 
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// j, le coin d'en face, s'écrit floor(i + 1.5) et jamais i + 1 : sinon la carte graphique peut regrouper les calculs du tirage, deux cases voisines ne trouvent plus le même nombre
+// pour leur coin commun, et de grands traits droits coupent la neige (sa capture du 2027-01-02). Même règle pour tout bruit posé sur le monde ; contrôle : tests/raccords.py
 float vnoise(vec2 p) {
-	vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
+	vec2 i = floor(p), j = floor(i + 1.5), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash12(i), hash12(vec2(j.x, i.y)), u.x), mix(hash12(vec2(i.x, j.y)), hash12(j), u.x), u.y);
 }
 // bruit doux et sa pente (x : valeur, yz : dérivées), en quatre tirages seulement
 vec3 bruit_d(vec2 p) {
-	vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f); float a = hash12(i), b = hash12(i + vec2(1, 0)), c = hash12(i + vec2(0, 1)), d = hash12(i + vec2(1, 1));
+	vec2 i = floor(p), j = floor(i + 1.5), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f); float a = hash12(i), b = hash12(vec2(j.x, i.y)), c = hash12(vec2(i.x, j.y)), d = hash12(j);
 	return vec3(a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y, du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx));
 }
 #include "res://shaders/contact.gdshaderinc"
@@ -558,7 +560,7 @@ void fragment() {
 		vec2 q = vec2(dot(p.xz, vec2(-0.50, 0.86)), dot(p.xz, vec2(0.86, 0.50))); q.y += (vnoise(q / 13.0 - vec2(TIME * 0.35, 0.0)) - 0.5) * 3.4;
 		float gust = smoothstep(0.42, 0.72, vnoise(vec2(q.x / 46.0 - TIME * 0.30, q.y / 11.0 + 3.0)));
 		float snake = smoothstep(0.50, 0.86, vnoise(vec2(q.x / 7.5 - TIME * 1.75, q.y / 0.75)) * 0.65 + vnoise(vec2(q.x / 2.6 - TIME * 4.4, q.y / 0.34)) * 0.35);
-		drift = gust * snake * gale * (1.0 - smoothstep(0.35, 0.60, slope));
+		drift = gust * snake * gale * (1.0 - smoothstep(0.16, 0.32, slope));      // pente raide (35 à 47 degrés) : ces filets, calculés à plat, s'y étiraient en barres verticales
 		alb = mix(alb, vec3(0.93, 0.96, 1.0), drift * 0.45); nw = normalize(mix(nw, vec3(0.0, 1.0, 0.0), drift * 0.6));
 	}
 	if (dist < 16.0 && neige_fine < 0.5) alb *= 1.0 + (vnoise(p.xz * 23.0) * 0.6 + hash12(floor(p.xz * 90.0)) * 0.4 - 0.5) * 0.075 * (1.0 - smoothstep(4.0, 16.0, dist));      // grain

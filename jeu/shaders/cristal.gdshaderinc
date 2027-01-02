@@ -3,8 +3,8 @@
 vec3 cr_h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 // bruit de pentes (x : valeur -1..1, yz : dérivées) : ni cases ni traînées, contrairement au bruit de valeurs
 vec3 cr_g(vec2 p) {
-	vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-	vec2 ga = cr_h3(i).xy * 2.0 - 1.0, gb = cr_h3(i + vec2(1, 0)).xy * 2.0 - 1.0, gc = cr_h3(i + vec2(0, 1)).xy * 2.0 - 1.0, gd = cr_h3(i + vec2(1, 1)).xy * 2.0 - 1.0;
+	vec2 i = floor(p), j = floor(i + 1.5), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+	vec2 ga = cr_h3(i).xy * 2.0 - 1.0, gb = cr_h3(vec2(j.x, i.y)).xy * 2.0 - 1.0, gc = cr_h3(vec2(i.x, j.y)).xy * 2.0 - 1.0, gd = cr_h3(j).xy * 2.0 - 1.0;
 	float a = dot(ga, f), b = dot(gb, f - vec2(1, 0)), c = dot(gc, f - vec2(0, 1)), d = dot(gd, f - vec2(1, 1));
 	return vec3(a + u.x * (b - a) + u.y * (c - a) + u.x * u.y * (a - b - c + d), ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd) + du * (u.yx * (a - b - c + d) + vec2(b, c) - a)) * 1.5;
 }

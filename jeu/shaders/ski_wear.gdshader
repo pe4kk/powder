@@ -66,7 +66,7 @@ void fragment() {
 	float rough = clamp(k.g * 0.55 + 0.42 + 0.06 * k.b, 0.0, 1.0), mat = part == 1 ? 0.80 : 1.0;      // mat : force des reflets
 	// trame du tissu : fine toile croisée, armature anti-déchirure sur les panneaux ; s'efface avec la distance
 	vec2 m = part == 1 ? UV * vec2(0.70, 1.0) : part == 0 ? (UV.y > 0.5 ? UV * vec2(1.26, 1.92) : UV * vec2(0.50, 1.32)) : part == 5 ? UV : part == 3 ? vec2(rp.x, rp.y + rp.z) : vec2(rp.x + rp.z, rp.y);
-	int sm = part == 5 ? int(COLOR.g * 3.0 + 0.5) : 0; if (part == 5) { k.b = sm == 0 ? 1.0 : 0.0; c = main_color * (sm == 0 ? 1.0 : sm == 1 ? 0.62 : sm == 2 ? 0.45 : 0.75); rough = sm == 2 ? 0.34 : sm == 0 ? 0.66 : 0.88; }
+	int sm = part == 5 ? int(COLOR.g * 3.0 + 0.5) : 0; if (part == 5) { k.b = sm == 0 ? 1.0 : 0.0; c = main_color * (sm == 0 ? 1.0 : sm == 1 ? 0.62 : sm == 2 ? 0.45 : 1.15); rough = sm == 2 ? 0.34 : sm == 1 ? 0.88 : 0.66; if (sm == 3) k.r = 0.62; }
 #ifndef LEGER
 	float px = max(fwidth(m.x), fwidth(m.y));
 	float near = 1.0 - smoothstep(0.0003, 0.0011, px);
@@ -89,12 +89,12 @@ void fragment() {
 	}
 	if (part == 5 && sm == 1) c *= 0.85 + 0.3 * step(0.5, fract(UV.y * 330.0));
 #ifndef LEGER
-	if (part == 5) { mat = sm == 0 ? 1.35 : sm == 2 ? 1.2 : 0.7; if (sm == 0) { vec2 q = UV * 6283.0 / 2.6; float gt = 1.0 - smoothstep(0.0005, 0.0019, px); n.xy += vec2(cos(q.x), cos(q.y)) * 0.10 * gt; c *= 1.0 + 0.22 * sin(q.x) * sin(q.y) * gt; rough = 0.58; } }
+	if (part == 5) { mat = sm == 1 ? 0.7 : sm == 2 ? 1.2 : 1.35; if (sm == 0 || sm == 3) { vec2 q = UV * 6283.0 / 2.6; float gt = 1.0 - smoothstep(0.0005, 0.0019, px); n.xy += vec2(cos(q.x), cos(q.y)) * 0.10 * gt; c *= 1.0 + 0.22 * sin(q.x) * sin(q.y) * gt; rough = 0.58; } }
 #endif
 	// tenue noire : bien noire, avec juste assez de reflet pour que les plis se lisent ; les couleurs vives ne changent pas
 	float nuit = 1.0 - smoothstep(0.0, 0.07, dot(c, vec3(0.3, 0.5, 0.2)));      // 1 : tissu noir
-	if (part != 5 || sm == 0) { if (g_beau > 0.5) c = c * (1.0 - 0.28 * nuit) + vec3(0.0024, 0.0028, 0.0037) * (0.55 + 0.9 * k.r) * nuit; else { c += vec3(0.0036, 0.0041, 0.0050) * (0.55 + 0.9 * k.r) * nuit; nuit = 0.0; } }      // sans la lumière du ciel de la Haute, le même noir ferait une tache
-	float ao = mix(0.35, 1.0, smoothstep(0.05, 0.75, COLOR.r));
+	if (part != 5 || sm == 0 || sm == 3) { if (g_beau > 0.5) c = c * (1.0 - 0.28 * nuit) + vec3(0.0024, 0.0028, 0.0037) * (0.55 + 0.9 * k.r) * nuit; else { c += vec3(0.0036, 0.0041, 0.0050) * (0.55 + 0.9 * k.r) * nuit; nuit = 0.0; } }      // sans la lumière du ciel de la Haute, le même noir ferait une tache
+	float ao = mix(0.35, 1.0, smoothstep(0.05, 0.75, COLOR.r)); if (sm == 1 || sm == 3) ao = max(ao, 0.88);      // bretelles et ceinture : collées à la veste, leur creux mesuré vaut 0, elles devenaient des bandes noires plates
 	// poudre accrochée au tissu : motif posé sur les UV (m, en mètres), jamais sur rp, qui suit la pose et ferait glisser les grains
 	float ht = 1.06 - UV.y * 0.98, bas = part == 1 ? 1.0 - smoothstep(0.03, 0.46, ht) : 0.0;
 	float s = part == 4 ? 0.0 : neige * (bas * 0.88 + 0.30 * smoothstep(0.25, 0.95, wn.y) + 0.10 * (1.0 - ao));      // d'abord le bas des jambes, puis épaules, cuisses et plis
