@@ -250,6 +250,22 @@ void vertex() {
 	}
 }
 
+#ifndef LEGER
+// Pente raide hors piste : la neige y a coulé. Rigoles douces et fines stries, toujours dans le sens de la plus grande pente : l'œil voit où ça tombe.
+// Le sens est pris par douzièmes de demi-tour, deux lectures fondues : suivi au degré près, le dessin se tordrait. d : sens de la pente ; rend pente du relief (xy) et creux (z, 0 à 1)
+uniform float raide = 0.0;
+vec3 coulees(vec2 p, vec2 d, float px) {
+	float k = atan(d.y, d.x) / 0.2617994 + 24.0, i = floor(k), f = smoothstep(0.25, 0.75, k - i), fin = 1.0 - smoothstep(0.10, 0.45, px), gros = 1.0 - smoothstep(0.7, 2.4, px); vec3 r = vec3(0.0);
+	for (int e = 0; e < 2; e++) {
+		float w = e == 0 ? 1.0 - f : f, q = mod(i + float(e), 12.0), a = q * 0.2617994; if (w < 0.01) continue;
+		vec2 c = vec2(cos(a), sin(a)), t = vec2(-c.y, c.x), uv = vec2(dot(p, c), dot(p, t)) + q * vec2(37.0, 61.0);
+		vec3 g = cr_g(uv / vec2(52.0, 6.5)), h = cr_g(uv / vec2(11.0, 1.15) + 9.0);
+		float x = g.x / 0.20, b = exp(-x * x) * gros; vec2 s = 0.50 * b * 2.0 * x / 0.20 * g.yz / vec2(52.0, 6.5) + 0.10 * fin * h.yz / vec2(11.0, 1.15);
+		r += w * vec3(c * s.x + t * s.y, b - 0.55 * h.x * fin);
+	}
+	return r;
+}
+#endif
 // Bord de piste : la dameuse a coupé la poudreuse. Le relief joué est une pente douce de 1,3 m ; l'œil, lui, voit une vraie marche : le rayon du regard est prolongé jusqu'à elle (replat, tranche
 // inclinée, dessus). Vue de la poudreuse, la tranche est donc cachée derrière l'arête ; vue de la piste, on la voit en entier.
 // nb : normale du sol sans la marche, h : hauteur du sol au-dessus de la piste, H : hauteur de la marche, gl : pente, aval : vers la piste, v : vers l'œil. Rend x tranche, y arête arrondie, z pied, w ombre portée de la marche ;
@@ -504,6 +520,12 @@ void fragment() {
 			const mat2 RB = mat2(vec2(0.8480, 0.5299), vec2(-0.5299, 0.8480)); vec2 ag = textureGrad(piste_amas, RB * p.xz / 13.0, RB * dpx / 13.0, RB * dpy / 13.0).rg * 2.0 - 1.0;
 			pe = pe * (1.0 - 0.5 * mog) + (rc.xy * mix(0.42, 0.75, fond) * mix(0.55, 1.15, smoothstep(0.30, 0.70, vnoise(p.xz / 3.3 + 11.0))) + (ag * RB) * 0.35) * lo * mix(0.36, 1.0, clair); rac_ = rc.z * lo; creux = mix(creux, 0.60, 0.5 * mog * fond);
 			alb0 *= 1.0 + fond * lo * mix(0.35, 1.0, clair) * vec3(0.06, 0.03, 0.0);      // alb0 divise : fonds un peu bleutés
+		}
+		if (raide > 0.0 && in_core && piste < 0.99 && mog < 0.05) {
+			float tp = length(n0.xz) / max(n0.y, 0.1), ra = raide * smoothstep(0.52, 0.84, tp) * (1.0 - piste) * (1.0 - smoothstep(0.02, 0.3, v_couvert)) * (1.0 - smoothstep(700.0, 1100.0, dist));      // à partir de 28°, entières à 40°
+			if (ra > 0.01) {      // à l'ombre le relief ne se voit pas : c'est la teinte qui parle
+				vec3 co = coulees(p.xz, n0.xz, px); pe = pe * (1.0 - 0.45 * ra) + co.xy * ra; creux = clamp(creux * (1.0 - 0.3 * ra) + co.z * mix(0.85, 0.5, clair) * ra, 0.0, 1.0);
+			}
 		}
 		nw = normalize(nb - vec3(pe.x, 0.0, pe.y)); alb = cr_blanc(creux, piste) * mix(vec3(1.0), alb / alb0, piste);
 		alb *= 1.0 + gh * vec3(0.27, 0.23, 0.17) + rac_ * vec3(0.30, 0.25, 0.18);

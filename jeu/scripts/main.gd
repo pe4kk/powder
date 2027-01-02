@@ -573,6 +573,7 @@ func _ultra(quoi: String, dose := 1.0) -> void:
 	for q in rocks.mats: q.set_shader_parameter("penombre", 1.0 if "creux" in u else 0.0); if "creux" in u: q.set_shader_parameter("ombrage", Annexe.tex("ombrage"))
 	for q in [terrain.material, terrain.vive] + terrain.mats:
 		q.set_shader_parameter("grain_h", 1.0 if "neige" in u and not "sol" in u else 0.0); if "neige" in u: q.set_shader_parameter("t_grain", load("res://data/grain.png"))
+		q.set_shader_parameter("raide", float(args.get("raide", 1.0)) if "neige" in u else 0.0)      # neige coulée des pentes raides
 		q.set_shader_parameter("ultra", 1.0 if "sol" in u else 0.0); q.set_shader_parameter("penombre", 1.0 if "creux" in u else 0.0)
 		if "creux" in u: q.set_shader_parameter("ombrage", Annexe.tex("ombrage"))      # pénombre sous les branches (make_ombrage.py)
 		if "sol" in u: q.set_shader_parameter("brasse", Annexe.tex("brasse")); q.set_shader_parameter("paquets", load("res://data/paquets.png")); q.set_shader_parameter("t_grain", load("res://data/grain.png"))
@@ -1220,6 +1221,7 @@ func _devant_les_murs(p: Vector3, target: Vector3) -> Vector3:
 	if c > target.y - 0.7 and c < target.y + 5.0: target.y = c + 0.7
 	return target
 
+const PLONGE := 28.0                   # la caméra ne regarde pas plus bas que cela (degrés), même dans le très raide
 ## la caméra derrière quelqu'un (nous, ou un ami qu'on regarde) : [où elle va, ce qu'elle vise]. Sapins, rochers, murs, plafonds et fortes pentes compris
 func _derriere(p: Vector3, back: Vector3, dist: float, height: float, dt: float, snap: bool, leve := 0.0, montre := 0.0) -> Array:
 	var target := Vector3.ZERO
@@ -1255,12 +1257,18 @@ func _derriere(p: Vector3, back: Vector3, dist: float, height: float, dt: float,
 	var gr := (core.height(p.x - back.x * 5.0, p.z - back.z * 5.0) - core.height(p.x + back.x * 22.0, p.z + back.z * 22.0)) / 27.0
 	var st := clampf(gr - 0.25, 0.0, 0.7) * (1.0 - 0.7 * montre)
 	_steep = st if snap else lerpf(_steep, st, 1.0 - exp(-2.2 * dt))
-	height += _steep * 2.6
-	target.y = maxf(p.y + height + leve * -3.0, core.height(target.x, target.z) + 1.3)
+	height += _steep * 2.6; var vide := int(args.get("vide", 1)) > 0      # --vide=0 : comme avant le 2027-01-02, pour comparer
+	target.y = maxf(p.y + height + leve * -3.0, core.height(target.x, target.z) + 1.3 + (_steep * 0.5 if vide else 0.0))
 	var ciel := minf(solids.plafond(p.x, p.z, p.y + 1.2), solids.plafond(target.x, target.z, p.y + 1.2)) - 1.1      # sous la coque d'une gare : la caméra se baisse au lieu d'entrer dedans
 	if ciel < target.y: target.y = maxf(ciel, core.height(target.x, target.z) + 1.3)
 	if core.sous: target = tunnel.camera(target, p)
-	return [_devant_les_murs(p, target), p + back * 5.0 * _pres + Vector3(0, 1.0 + leve * 3.0 - _steep * 6.5, 0)]
+	# mais pas autant que la pente : regardée dans son axe, une pente à 40 degrés paraît plate. L'horizon reste en haut de l'image, et la neige s'enfuit dessous (PLONGE)
+	var vise := 1.0 - _steep * 6.5
+	if vide:
+		var d := Vector2(target.x - p.x, target.z - p.z).length(); var sous := target.y + leve * 3.0 - p.y
+		var bas := maxf(deg_to_rad(PLONGE), atan2(sous, d) - deg_to_rad(camera.fov * 0.5 - 7.0))      # les skis ne sortent jamais par le bas de l'image
+		vise = lerpf(vise, maxf(vise, sous - (d + 5.0 * _pres) * tan(bas)), smoothstep(0.03, 0.2, _steep))
+	return [_devant_les_murs(p, target), p + back * 5.0 * _pres + Vector3(0, vise + leve * 3.0, 0)]
 
 ## quelle part du recul voulu est libre de murs, 0 à 1
 var _cote := 0.0                       # de combien la caméra s'est écartée d'un mur (rad)
